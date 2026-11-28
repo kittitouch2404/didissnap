@@ -71,7 +71,15 @@ extern "C" void app_main(void) {
     if (nvs_get_i32(h, "rmode", &v) == ESP_OK) rmode = v;
     nvs_close(h);
   }
-  board_init(rmode);
+  // ความถี่สัญญาณจอ: "pclk" = ค่าที่ยืนยันแล้ว · "pclk_try" = ค่าที่เพิ่งเลือก (ลบทิ้งทันที → ถ้าภาพเพี้ยน/ค้าง แค่ถอดเสียบก็กลับค่าเดิม)
+  int pclk = 30, pclkTry = 0;
+  if (nvs_open("ui", NVS_READWRITE, &h) == ESP_OK) {
+    int32_t v;
+    if (nvs_get_i32(h, "pclk", &v) == ESP_OK) pclk = v;
+    if (nvs_get_i32(h, "pclk_try", &v) == ESP_OK) { pclkTry = v; nvs_erase_key(h, "pclk_try"); nvs_commit(h); }
+    nvs_close(h);
+  }
+  board_init(rmode, pclkTry ? pclkTry : pclk);
   // หน้าเปิดเครื่อง: ขึ้นทันทีที่จอพร้อม (ไม่ต้องรอสร้างหน้าปัด/อ่านการ์ด) แล้วเปิดไฟจอเลย — ไม่เห็นจอดำนาน ๆ
   int bri = 85;
   if (nvs_open("ui", NVS_READONLY, &h) == ESP_OK) {
@@ -108,6 +116,7 @@ extern "C" void app_main(void) {
   lv_obj_invalidate(lv_screen_active());
   lv_obj_invalidate(lv_layer_top());
   lvgl_port_unlock();
+  ui::setPclkTrial(pclkTry);                       // เพิ่งเปลี่ยนความถี่จอ → ถามยืนยัน (15 วิ)
   board_backlight(ui::bri());
   slink::begin();
   ESP_LOGI("main", "ready · free internal %u · psram %u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),

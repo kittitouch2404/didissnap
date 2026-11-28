@@ -79,11 +79,14 @@ void board_keepalive(void) {
 static int s_mode = 0;
 int board_render_mode(void) { return s_mode; }
 
+static int s_pclk = 30;
+int board_pclk(void) { return s_pclk; }
+
 static esp_lcd_panel_handle_t lcd_new(int nfb) {
   esp_lcd_rgb_panel_config_t c;
   memset(&c, 0, sizeof(c));
   c.clk_src = LCD_CLK_SRC_DEFAULT;
-  c.timings.pclk_hz = 30 * 1000 * 1000;
+  c.timings.pclk_hz = s_pclk * 1000 * 1000;        // 30 MHz = 32.7 ภาพ/วิ · 36 = 39 · 40 = 43.7
   c.timings.h_res = LCD_W;
   c.timings.v_res = LCD_H;
   c.timings.hsync_pulse_width = 162;
@@ -155,7 +158,8 @@ static esp_lcd_touch_handle_t touch_new(void) {
   return tp;
 }
 
-lv_display_t* board_init(int mode) {
+lv_display_t* board_init(int mode, int pclkMHz) {
+  s_pclk = pclkMHz >= 24 && pclkMHz <= 44 ? pclkMHz : 30;
   i2c_master_bus_config_t bc;
   memset(&bc, 0, sizeof(bc));
   bc.i2c_port = I2C_NUM_0;

@@ -16,6 +16,7 @@
 #include "lvgl.h"
 #include "nvs.h"
 #include "skin.h"
+#include "esp_lvgl_port.h"
 #include "bfile.h"
 #include "slink.h"
 #include "vdata.h"
@@ -27,7 +28,7 @@ LV_FONT_DECLARE(f_t28)
 LV_FONT_DECLARE(f_t20)
 }
 
-#define FW_VER "7B 2026.11.28p"
+#define FW_VER "7B 2026.11.29a"
 
 namespace ui {
 
@@ -474,6 +475,7 @@ static void onRmode(lv_event_t* e) {
 }
 // ---- เกียร์จาก รอบ / ความเร็ว: ขับในเกียร์นั้นนิ่ง ๆ แล้วแตะเลขเกียร์ = จำไว้
 static void subGear();
+static void onPclkPick(lv_event_t* e);
 static void onBarPin(lv_event_t* e);
 static void onGearLearn(lv_event_t* e) {
   int i = (int)(intptr_t)lv_event_get_user_data(e);
@@ -541,6 +543,22 @@ static void subSystem() {
   sw(r, cfg.fps, onFps);
   r = row(b, T("วาดเร็ว (RAM ภายใน) · ปิด = ไม่ฉีกแต่ช้า", "Fast render (internal RAM) · off = no tearing, slower"));
   sw(r, board_render_mode(), onRmode);
+  {
+    char t[96];
+    snprintf(t, sizeof(t), T("ความถี่จอ (ตอนนี้ %d MHz)", "Display rate (now %d MHz)"), board_pclk());
+    r = row(b, t, 90);
+    static const int opts[3] = {30, 36, 40};
+    lv_obj_t* last = nullptr;
+    for (int i = 2; i >= 0; i--) {
+      char bt[24];
+      snprintf(bt, sizeof(bt), "%d (%dfps)", opts[i], (int)(opts[i] * 1000000LL / (1386 * 661)));
+      lv_obj_t* o = btn(r, bt, onPclkPick, opts[i] == board_pclk() ? 0x1E3A1E : 0x2A2A32);
+      lv_obj_remove_event_cb(o, onPclkPick);
+      lv_obj_add_event_cb(o, onPclkPick, LV_EVENT_CLICKED, (void*)(intptr_t)opts[i]);
+      if (last) lv_obj_align_to(o, last, LV_ALIGN_OUT_LEFT_MID, -8, 0); else lv_obj_align(o, LV_ALIGN_RIGHT_MID, 0, 0);
+      last = o;
+    }
+  }
   r = row(b, T("แถบปุ่มล่าง (PREV · PEAK · RESET · NEXT) โชว์ตลอด", "Bottom button bar always on"));
   sw(r, cfg.bar, onBarPin);
   r = row(b, T("เกียร์จากรอบ / ความเร็ว", "Gear from rpm / speed"), 90);
@@ -727,6 +745,61 @@ static void fpsTick(int64_t now) {
   float sec = (now - t0) / 1e6f;
   t0 = now;
   if (fpsL && cfg.fps) lv_label_set_text_fmt(fpsL, "%d FPS  ·  draw %d ms", (int)lroundf(n / sec), n ? (int)(r / n / 1000) : 0);
+}
+
+// ---------------------------------------------------------------- ความถี่สัญญาณจอ (เพดานภาพ/วิ)
+static int pclkTrial = 0;
+static int64_t pclkUntil = 0;
+static lv_obj_t* pclkDlg = nullptr;
+static lv_obj_t* pclkDlgL = nullptr;
+static void pclkSave(const char* key, int v) {
+  nvs_handle_t h;
+  if (nvs_open("ui", NVS_READWRITE, &h) != ESP_OK) return;
+  nvs_set_i32(h, key, v);
+  nvs_commit(h);
+  nvs_close(h);
+}
+static void onPclkKeep(lv_event_t*) {
+  pclkSave("pclk", pclkTrial);
+  pclkTrial = 0;
+  pclkUntil = 0;
+  if (pclkDlg) { lv_obj_delete(pclkDlg); pclkDlg = nullptr; pclkDlgL = nullptr; }
+  toast(T("ใช้ความถี่จอใหม่แล้ว", "New display rate saved"));
+}
+static void pclkDialog() {
+  pclkDlg = lv_obj_create(lv_layer_top());
+  lv_obj_set_size(pclkDlg, 640, 260);
+  lv_obj_center(pclkDlg);
+  lv_obj_set_style_bg_color(pclkDlg, lv_color_hex(0x111114), 0);
+  lv_obj_set_style_border_color(pclkDlg, accent(), 0);
+  lv_obj_set_style_border_width(pclkDlg, 3, 0);
+  lv_obj_set_style_radius(pclkDlg, 16, 0);
+  lv_obj_remove_flag(pclkDlg, LV_OBJ_FLAG_SCROLLABLE);
+  pclkDlgL = lv_label_create(pclkDlg);
+  lv_obj_set_style_text_font(pclkDlgL, &f_t28, 0);
+  lv_obj_set_style_text_color(pclkDlgL, lv_color_hex(0xFFFFFF), 0);
+  lv_obj_set_style_text_align(pclkDlgL, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_width(pclkDlgL, 600);
+  lv_label_set_long_mode(pclkDlgL, LV_LABEL_LONG_WRAP);
+  lv_obj_align(pclkDlgL, LV_ALIGN_TOP_MID, 0, 10);
+  lv_obj_t* b = btn(pclkDlg, T("ภาพปกติ ใช้ค่านี้", "Looks fine — keep"), onPclkKeep, 0x1E3A1E);
+  lv_obj_align(b, LV_ALIGN_BOTTOM_MID, 0, -10);
+}
+static void pclkTick(int64_t now) {
+  if (!pclkTrial) return;
+  int left = (int)((pclkUntil - now) / 1000000);
+  if (left < 0) { esp_restart(); return; }                // ไม่กดยืนยัน = กลับค่าเดิม
+  if (pclkDlgL)
+    lv_label_set_text_fmt(pclkDlgL, T("ลองความถี่จอ %d MHz (%d ภาพ/วิ)\nภาพปกติไหม? ไม่กดภายใน %d วิ จะกลับค่าเดิม",
+                                      "Trying %d MHz display rate (%d fps max)\nLooks OK? Reverting in %d s"),
+                          pclkTrial, (int)(pclkTrial * 1000000LL / (1386 * 661)), left);
+}
+static void onPclkPick(lv_event_t* e) {
+  int v = (int)(intptr_t)lv_event_get_user_data(e);
+  if (v == board_pclk()) return;
+  if (v == 30) { pclkSave("pclk", 30); esp_restart(); }   // กลับค่าโรงงาน ไม่ต้องลอง
+  pclkSave("pclk_try", v);
+  esp_restart();
 }
 
 // ---------------------------------------------------------------- แถบปุ่มล่าง (แตะจอ 1 ครั้ง = โชว์ 5 วิ · ปักไว้ได้ในเมนูระบบ)
@@ -960,6 +1033,7 @@ static void tick(lv_timer_t*) {
     }
   }
   if (barUntil && now > barUntil) barShow(false);
+  pclkTick(now);
   if (toastUntil && now > toastUntil) { toastUntil = 0; lv_obj_add_flag(toastL, LV_OBJ_FLAG_HIDDEN); }
   if (pageChangedAt && now - pageChangedAt > 3000000) { pageChangedAt = 0; cfg.page = curPage; cfgSave(); }
   static int64_t ka = 0;
@@ -1067,6 +1141,12 @@ void previewGear() {
 namespace ui {
 int previewGo(int p) { goPage(p); lv_obj_t* t = lv_tileview_get_tile_active(tv); return t ? lv_obj_get_x(t) / LCD_W : -1; }
 void activateCurrent() { skin::setActive(curPage); }
+void setPclkTrial(int mhz) {
+  pclkTrial = mhz;
+  if (!mhz) return;
+  pclkUntil = esp_timer_get_time() + 15000000;
+  if (lvgl_port_lock(0)) { pclkDialog(); pclkTick(esp_timer_get_time()); lvgl_port_unlock(); }
+}
 void previewBar(int peak) {
   lv_obj_add_flag(toastL, LV_OBJ_FLAG_HIDDEN);
   skin::setPeakMode(peak);

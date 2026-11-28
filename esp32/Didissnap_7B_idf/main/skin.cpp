@@ -554,6 +554,88 @@ static lv_obj_t* mkLabel(lv_obj_t* p, const char* txt, const lv_font_t* f, lv_co
   return l;
 }
 
+// ---- ตัวเลขค่า: วาดเอง + วาดใหม่เฉพาะหลักที่เปลี่ยน (ฟอนต์ตัวเลขกว้างเท่ากันทุกตัว)
+//  เช่น รอบ 5928 → 5931 วาดใหม่แค่ 2 หลักท้าย แทนทั้งช่อง (ป้าย LVGL ปกติวาดใหม่ทั้งกล่องทุกครั้ง)
+struct NumTxt { char t[16]; lv_text_align_t al; };
+static void numDraw(lv_event_t* e) {
+  lv_obj_t* o = (lv_obj_t*)lv_event_get_current_target(e);
+  NumTxt* n = (NumTxt*)lv_obj_get_user_data(o);
+  if (!n || !n->t[0]) return;
+  lv_draw_label_dsc_t d;
+  lv_draw_label_dsc_init(&d);
+  d.font = lv_obj_get_style_text_font(o, 0);
+  d.color = lv_obj_get_style_text_color(o, 0);
+  d.opa = lv_obj_get_style_text_opa(o, 0);
+  d.align = n->al;
+  d.text = n->t;
+  d.text_local = 1;
+  lv_area_t a;
+  lv_obj_get_coords(o, &a);
+  lv_draw_label(lv_event_get_layer(e), &d, &a);
+}
+static void numDel(lv_event_t* e) {
+  lv_obj_t* o = (lv_obj_t*)lv_event_get_current_target(e);
+  void* n = lv_obj_get_user_data(o);
+  if (n) { lv_free(n); lv_obj_set_user_data(o, nullptr); }
+}
+static int numStartX(lv_obj_t* o, const lv_font_t* f, const char* t, int* total) {
+  int w = 0;
+  for (const char* c = t; *c; c++) w += lv_font_get_glyph_width(f, (uint8_t)c[0], (uint8_t)c[1]);
+  *total = w;
+  lv_area_t a;
+  lv_obj_get_coords(o, &a);
+  NumTxt* n = (NumTxt*)lv_obj_get_user_data(o);
+  int bw = lv_area_get_width(&a);
+  if (n->al == LV_TEXT_ALIGN_CENTER) return a.x1 + (bw - w) / 2;
+  if (n->al == LV_TEXT_ALIGN_RIGHT) return a.x2 + 1 - w;
+  return a.x1;
+}
+static void numSet(lv_obj_t* o, const char* s) {
+  NumTxt* n = (NumTxt*)lv_obj_get_user_data(o);
+  if (!n) return;
+  const lv_font_t* f = lv_obj_get_style_text_font(o, 0);
+  size_t lo = strlen(n->t), ln = strlen(s);
+  int wo, wn;
+  int xo = numStartX(o, f, n->t, &wo);
+  int xn = numStartX(o, f, s, &wn);
+  lv_area_t a;
+  lv_obj_get_coords(o, &a);
+  if (lo != ln || wo != wn || xo != xn || !lo) {
+    lv_obj_invalidate(o);                                 // ความยาว/ตำแหน่งเปลี่ยน → วาดใหม่ทั้งช่อง
+  } else {
+    int x = xn;
+    for (size_t i = 0; i < ln; i++) {
+      int cw = lv_font_get_glyph_width(f, (uint8_t)s[i], (uint8_t)s[i + 1]);
+      if (s[i] != n->t[i]) {
+        lv_area_t r = {(int32_t)(x - 4), a.y1, (int32_t)(x + cw + 4), a.y2};
+        if (r.x1 < a.x1) r.x1 = a.x1;
+        if (r.x2 > a.x2) r.x2 = a.x2;
+        lv_obj_invalidate_area(o, &r);
+      }
+      x += cw;
+    }
+  }
+  snprintf(n->t, sizeof(n->t), "%s", s);
+}
+static lv_obj_t* mkNum(lv_obj_t* p, const char* txt, const lv_font_t* f, lv_color_t c, int x, int y, int w, lv_text_align_t al) {
+  lv_obj_t* o = lv_obj_create(p);
+  lv_obj_remove_style_all(o);
+  lv_obj_set_style_text_font(o, f, 0);
+  lv_obj_set_style_text_color(o, c, 0);
+  lv_obj_set_pos(o, x, y);
+  lv_obj_set_size(o, w > 0 ? w : 300, f->line_height);
+  NumTxt* n = (NumTxt*)lv_malloc(sizeof(NumTxt));
+  snprintf(n->t, sizeof(n->t), "%s", txt ? txt : "");
+  n->al = al;
+  lv_obj_set_user_data(o, n);
+  lv_obj_add_event_cb(o, numDraw, LV_EVENT_DRAW_MAIN, nullptr);
+  lv_obj_add_event_cb(o, numDel, LV_EVENT_DELETE, nullptr);
+  lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_flag(o, LV_OBJ_FLAG_EVENT_BUBBLE);
+  return o;
+}
+
 static void plain(lv_obj_t* o) {
   lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
@@ -648,11 +730,11 @@ static void mkTile(lv_obj_t* p, W& w, cJSON* j) {
   int vh = vf->line_height;
   if (row) {
     if (unit) mkLabel(t, unit, &f_t20, C_DIM, 16, hh - 34, 120, LV_TEXT_ALIGN_LEFT);
-    w.obj = mkLabel(t, "-", vf, accC, 120, (hh - vh) / 2, ww - 140, LV_TEXT_ALIGN_RIGHT);
+    w.obj = mkNum(t, "-", vf, accC, 120, (hh - vh) / 2, ww - 140, LV_TEXT_ALIGN_RIGHT);
   } else {
     if (unit) mkLabel(t, unit, &f_t20, C_DIM, 16, hh - 32, ww - 32, LV_TEXT_ALIGN_RIGHT);
     int top = tf->line_height + 8;
-    w.obj = mkLabel(t, "-", vf, accC, 4, top + (hh - top - 28 - vh) / 2, ww - 8, LV_TEXT_ALIGN_CENTER);
+    w.obj = mkNum(t, "-", vf, accC, 4, top + (hh - top - 28 - vh) / 2, ww - 8, LV_TEXT_ALIGN_CENTER);
   }
   w.col = accC;
 }
@@ -941,7 +1023,7 @@ static void buildWidget(lv_obj_t* tile, Page& pg, cJSON* j) {
   } else if (!strcmp(t, "value")) {
     w.type = T_VALUE;
     w.col = colorOf(jStr(j, "color"), lv_color_hex(0xF2F2F4));
-    w.obj = mkLabel(tile, "-", fontOf(jStr(j, "font"), &f_num96), w.col, jInt(j, "x", 0), jInt(j, "y", 0), jInt(j, "w", 300),
+    w.obj = mkNum(tile, "-", fontOf(jStr(j, "font"), &f_num96), w.col, jInt(j, "x", 0), jInt(j, "y", 0), jInt(j, "w", 300),
                     alignOf(jStr(j, "align")));
   } else if (!strcmp(t, "tile")) {
     w.type = T_TILE;
@@ -1376,7 +1458,7 @@ static void setText(W& w, const char* s) {
   if (gNow - w.lastTxtUs < 80000 && w.last[0] != '\x01' && strcmp(s, "-")) return;
   w.lastTxtUs = gNow;
   strncpy(w.last, s, sizeof(w.last) - 1);
-  lv_label_set_text(w.obj, s);
+  numSet(w.obj, s);
 }
 static void setColor(W& w, int state) {   // 0 ปกติ · 1 เตือน · 2 ต่ำ
   if (state == w.lastState) return;

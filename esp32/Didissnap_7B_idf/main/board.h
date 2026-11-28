@@ -15,7 +15,8 @@ extern "C" {
 
 // เปิดจอ + ทัช + LVGL (คืนจอที่สร้างแล้ว) · ต้องเรียกก่อนอย่างอื่น
 // mode 1 = วาดใน RAM ภายใน (เร็ว · อาจเห็นรอยต่อจาง ๆ ตอนเข็มวิ่ง) · 0 = วาดตรงลงเฟรมบัฟเฟอร์ PSRAM 2 ชุด (ไม่ฉีก แต่ช้า)
-lv_display_t* board_init(int mode);
+lv_display_t* board_init(int mode, int pclkMHz);   // pclkMHz: ความถี่สัญญาณจอ (30 = ค่าโรงงาน)
+int board_pclk(void);
 int board_render_mode(void);   // โหมดที่ใช้จริง (ถ้า RAM ไม่พอจะถอยไปโหมด 0)
 // ความสว่าง 0-100 %
 void board_backlight(int pct);

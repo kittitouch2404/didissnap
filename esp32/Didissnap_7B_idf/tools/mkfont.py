@@ -22,8 +22,16 @@ def main():
     asc, desc = f.getmetrics()
     chars = [c for c in expand(spec)]
     bitmap, dsc = bytearray(), []
+    # TABULAR=1: ตัวเลข 0-9 กว้างเท่ากันหมด (ตัวเลขไม่ขยับซ้ายขวาเวลาค่าเปลี่ยน + จอวาดใหม่เฉพาะหลักที่เปลี่ยนได้)
+    import os
+    tab = os.environ.get('TABULAR') == '1'
+    tabAdv = max(f.getlength(d) for d in '0123456789') if tab else 0
     for ch in chars:
         adv = int(round(f.getlength(ch) * 16))
+        shift = 0
+        if tab and ch in '0123456789':
+            shift = int(round((tabAdv - f.getlength(ch)) / 2))
+            adv = int(round(tabAdv * 16))
         x0, y0, x1, y1 = f.getbbox(ch, anchor='ls')
         w, h = max(0, x1 - x0), max(0, y1 - y0)
         idx = len(bitmap)
@@ -38,7 +46,7 @@ def main():
                 bitmap.append((nib[k] << 4) | nib[k + 1])
         else:
             w = h = 0
-        dsc.append((idx, adv, w, h, x0, -y1 if h else 0))
+        dsc.append((idx, adv, w, h, x0 + shift, -y1 if h else 0))
     cps = [ord(c) for c in chars]
     start = cps[0]
     with open(outp, 'w', encoding='utf-8') as o:
