@@ -27,7 +27,7 @@ LV_FONT_DECLARE(f_t28)
 LV_FONT_DECLARE(f_t20)
 }
 
-#define FW_VER "7B 2026.11.28l"
+#define FW_VER "7B 2026.11.28m"
 
 namespace ui {
 
@@ -181,6 +181,7 @@ static void loadSkin(const char* name) {
   if (!n) n = skin::build(tv, skin::BUILTIN, err, sizeof(err), true);
   if (curPage >= n) curPage = 0;
   lv_tileview_set_tile_by_index(tv, curPage, 0, LV_ANIM_OFF);
+  lv_obj_set_scroll_dir(tv, LV_DIR_NONE);
   rebuildDots();
   skin::setActive(curPage);
   ESP_LOGI(TAG, "skin '%s' %d pages", name && name[0] ? name : "built-in", n);
@@ -334,14 +335,11 @@ static void onSaveSkin(lv_event_t*) {
   toast(T("บันทึก skins/default.json แล้ว — เอาไปแก้ในคอมได้", "Saved skins/default.json — edit it on a PC"), 4000);
 }
 static void onRestart(lv_event_t*) { esp_restart(); }
+static void goPage(int p);
 static void onGoPage(lv_event_t* e) {
   int p = (int)(intptr_t)lv_event_get_user_data(e);
-  curPage = p;
-  lv_tileview_set_tile_by_index(tv, p, 0, LV_ANIM_OFF);
-  rebuildDots();
-  skin::setActive(p);
-  pageChangedAt = esp_timer_get_time();
   closeAll();
+  goPage(p);
 }
 
 // ---------------------------------------------------------------- หน้าย่อย
@@ -755,11 +753,19 @@ static void barPeakText() {
     } else lv_obj_add_flag(peakBadge, LV_OBJ_FLAG_HIDDEN);
   }
 }
+// เปลี่ยนหน้าแบบทันที: อบส่วนนิ่งของหน้าใหม่ก่อน (วาดเต็มหน้าครั้งเดียวนอกจอ) แล้วค่อยสลับ
+//  (แบบเลื่อนตามนิ้ว จอต้องวาดสองหน้าเต็ม ๆ ทุกเฟรม = 6-9 FPS ดูหน่วง)
 static void goPage(int p) {
   int n = skin::pageCount();
   if (n <= 0) return;
   p = (p % n + n) % n;
-  lv_tileview_set_tile_by_index(tv, p, 0, LV_ANIM_ON);   // ปัดจบแล้ว onTile จะอัปเดตหน้า/จุด/อบรูป
+  if (p == curPage) return;
+  skin::setActive(p);
+  curPage = p;
+  lv_tileview_set_tile_by_index(tv, p, 0, LV_ANIM_OFF);
+  lv_obj_set_scroll_dir(tv, LV_DIR_NONE);
+  rebuildDots();
+  pageChangedAt = esp_timer_get_time();
 }
 static void barKick() { if (!cfg.bar) barUntil = esp_timer_get_time() + 5000000; }
 static void onBarPrev(lv_event_t*) { barKick(); goPage(curPage - 1); }
@@ -843,16 +849,22 @@ static void pollLongPress() {
   int64_t now = esp_timer_get_time();
   static int64_t firstAt = 0;
   static bool moved = false, onBar = false;
+  static lv_point_t pStart, pLast;
   if (!down) {
     // แตะสั้น ๆ (ไม่ปัด ไม่ค้าง) บนหน้าปัด = โชว์/ซ่อนแถบปุ่มล่าง
     if (firstAt && !fired && !moved && !onBar && !menu && !sub && now - firstAt < 400000) {
       if (barVisible() && !cfg.bar) barShow(false); else barShow(true);
     }
+    // ปัดซ้าย/ขวา = เปลี่ยนหน้า (นิ้วไปทางซ้าย = หน้าถัดไป)
+    int dx = pLast.x - pStart.x, dy = pLast.y - pStart.y;
+    if (firstAt && moved && !fired && !onBar && !menu && !sub && LV_ABS(dx) > 90 && LV_ABS(dx) > LV_ABS(dy) * 3 / 2)
+      goPage(curPage + (dx < 0 ? 1 : -1));
     downAt = 0; firstAt = 0; fired = false; moved = false; onBar = false;
     return;
   }
+  pLast = p;
   if (!downAt) {
-    downAt = firstAt = now; p0 = p;
+    downAt = firstAt = now; p0 = pStart = p;
     onBar = barVisible() && p.y >= LCD_H - BAR_H;
     return;
   }
@@ -860,6 +872,9 @@ static void pollLongPress() {
   if (LV_ABS(p.x - p0.x) > 24 || LV_ABS(p.y - p0.y) > 24) { downAt = now; p0 = p; moved = true; return; }   // กำลังปัด
   if (now - downAt > 700000 && !onBar) { fired = true; barShow(cfg.bar); buildMenu(); }
 }
+
+// tileview คืนทิศเลื่อนเป็นแนวนอนทุกครั้งที่เปลี่ยนหน้า → ปิดอีกรอบ
+static void onTvScrollEnd(lv_event_t*) { lv_obj_set_scroll_dir(tv, LV_DIR_NONE); }
 
 // ---------------------------------------------------------------- ทุกเฟรม
 static void onTile(lv_event_t*) {
@@ -963,6 +978,8 @@ void build() {
   lv_obj_set_style_bg_color(tv, lv_color_hex(0x000000), 0);
   lv_obj_set_scrollbar_mode(tv, LV_SCROLLBAR_MODE_OFF);
   lv_obj_add_event_cb(tv, onTile, LV_EVENT_VALUE_CHANGED, nullptr);
+  lv_obj_add_event_cb(tv, onTvScrollEnd, LV_EVENT_SCROLL_END, nullptr);
+  lv_obj_set_scroll_dir(tv, LV_DIR_NONE);         // ไม่เลื่อนตามนิ้ว — ปัดแล้วสลับหน้าทันที (ดู goPage)
 
   chip = lv_obj_create(lv_layer_top());
   lv_obj_set_height(chip, 34);
@@ -1048,6 +1065,7 @@ void previewGear() {
 }  // namespace ui
 
 namespace ui {
+int previewGo(int p) { goPage(p); lv_obj_t* t = lv_tileview_get_tile_active(tv); return t ? lv_obj_get_x(t) / LCD_W : -1; }
 void previewBar(int peak) {
   lv_obj_add_flag(toastL, LV_OBJ_FLAG_HIDDEN);
   skin::setPeakMode(peak);
