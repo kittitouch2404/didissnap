@@ -24,7 +24,8 @@ bool board_sd_mount(void);
 bool board_sd_ok(void);
 bool board_touch_ok(void);
 int board_framebuffers(void** fb0, void** fb1);   // เฟรมบัฟเฟอร์ของจอ (1 หรือ 2 ชุด)
-bool board_touched(void);                         // มีนิ้วแตะจออยู่ (อ่านตรงจากชิปทัช)   // เจอชิปทัช GT911 ไหม
+bool board_touched(void);
+void board_draw_full(const void* rgb565);       // ส่งภาพเต็มจอ 1024x600 ขึ้นจอตรง (ใช้ตอนโลโก้ ก่อน LVGL)                         // มีนิ้วแตะจออยู่ (อ่านตรงจากชิปทัช)   // เจอชิปทัช GT911 ไหม
 // เรียกทุก ~2 วิ: ย้ำค่าให้ชิปขยายขา (ถ้ามันรีสตาร์ท ไฟจอกลับมาเอง)
 void board_keepalive(void);
 

@@ -279,3 +279,6 @@ bool board_touched(void) {
 #pragma GCC diagnostic pop
   return p && n > 0;
 }
+void board_draw_full(const void* rgb565) {
+  if (s_panel) esp_lcd_panel_draw_bitmap(s_panel, 0, 0, LCD_W, LCD_H, rgb565);
+}

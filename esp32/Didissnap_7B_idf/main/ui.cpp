@@ -27,7 +27,7 @@ LV_FONT_DECLARE(f_t28)
 LV_FONT_DECLARE(f_t20)
 }
 
-#define FW_VER "7B 2026.11.28o"
+#define FW_VER "7B 2026.11.28p"
 
 namespace ui {
 
@@ -1066,6 +1066,7 @@ void previewGear() {
 
 namespace ui {
 int previewGo(int p) { goPage(p); lv_obj_t* t = lv_tileview_get_tile_active(tv); return t ? lv_obj_get_x(t) / LCD_W : -1; }
+void activateCurrent() { skin::setActive(curPage); }
 void previewBar(int peak) {
   lv_obj_add_flag(toastL, LV_OBJ_FLAG_HIDDEN);
   skin::setPeakMode(peak);

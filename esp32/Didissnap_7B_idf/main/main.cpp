@@ -22,25 +22,24 @@ LV_FONT_DECLARE(f_t40)
 LV_FONT_DECLARE(f_t20)
 }
 
-static uint16_t* s_fb[2] = {nullptr, nullptr};
+static uint16_t* s_big = nullptr;              // 1024x600 สำหรับส่งขึ้นจอ (ขอบดำ)
 static bool s_touchHeld = false;
+static volatile bool s_animDone = false;
 // 480x272 → 960x544 กลางจอ 1024x600 (ขยายพิกเซลละ 2x2 = ตัวหนังสือแบบพิกเซลคมเหมือนบนจอ 4.3)
+// ส่งผ่าน esp_lcd_panel_draw_bitmap (ไดรเวอร์จัดการแคช PSRAM ให้ · เขียนเฟรมบัฟเฟอร์เองตรง ๆ แล้วภาพไม่ขึ้น)
 static void bootFlush(const uint16_t* src) {
-  for (int k = 0; k < 2; k++) {
-    uint16_t* fb = s_fb[k];
-    if (!fb) continue;
-    for (int y = 0; y < 272; y++) {
-      const uint16_t* s = src + y * 480;
-      uint32_t* d0 = (uint32_t*)(fb + (28 + y * 2) * 1024 + 32);
-      uint32_t* d1 = (uint32_t*)(fb + (28 + y * 2 + 1) * 1024 + 32);
-      for (int x = 0; x < 480; x++) {
-        uint32_t p = s[x] | ((uint32_t)s[x] << 16);
-        d0[x] = p;
-        d1[x] = p;
-      }
+  for (int y = 0; y < 272; y++) {
+    const uint16_t* s = src + y * 480;
+    uint32_t* d0 = (uint32_t*)(s_big + (28 + y * 2) * 1024 + 32);
+    uint32_t* d1 = (uint32_t*)(s_big + (28 + y * 2 + 1) * 1024 + 32);
+    for (int x = 0; x < 480; x++) {
+      uint32_t p = s[x] | ((uint32_t)s[x] << 16);
+      d0[x] = p;
+      d1[x] = p;
     }
   }
-  vTaskDelay(pdMS_TO_TICKS(8));                  // ให้งานอื่น/วอตช์ด็อกได้หายใจ (~30-40 เฟรม/วิ)
+  board_draw_full(s_big);
+  vTaskDelay(pdMS_TO_TICKS(6));
 }
 static bool bootSkip() {
   static int64_t last = 0;
@@ -50,6 +49,12 @@ static bool bootSkip() {
   bool t = board_touched();
   if (s_touchHeld) { if (!t) s_touchHeld = false; return false; }
   return t;
+}
+// โลโก้เล่นในงานแยก (คอร์ 1) — งานหลักสร้างหน้าปัด + อบทุกหน้าไปพร้อมกัน
+static void animTask(void*) {
+  bootanim::play(bootFlush, bootSkip);
+  s_animDone = true;
+  vTaskDelete(nullptr);
 }
 
 extern "C" void app_main(void) {
@@ -74,48 +79,19 @@ extern "C" void app_main(void) {
     if (nvs_get_i32(h, "bri", &v) == ESP_OK) bri = v;
     nvs_close(h);
   }
-  // โลโก้สุ่มแบบจอ 4.3 (OYT · สี/ฟอนต์สุ่มทุกครั้ง · ~6 วิ · แตะจอ = ข้าม): วาด 480x272 แล้วขยาย 2 เท่าลงเฟรมบัฟเฟอร์ตรง ๆ
-  if (lvgl_port_lock(0)) {                         // กัน LVGL วาดทับระหว่างเล่น
-    void *f0, *f1;
-    int nfb = board_framebuffers(&f0, &f1);
-    if (nfb) {
-      for (int i = 0; i < nfb; i++) memset(i ? f1 : f0, 0, 1024 * 600 * 2);
-      s_fb[0] = (uint16_t*)f0;
-      s_fb[1] = nfb > 1 ? (uint16_t*)f1 : nullptr;
-      board_backlight(bri);
-      s_touchHeld = board_touched();               // นิ้ววางค้างตั้งแต่เปิดเครื่อง → ไม่นับเป็นข้าม
-      bootanim::play(bootFlush, bootSkip);
-    }
-    lvgl_port_unlock();
+  // โลโก้สุ่มแบบจอ 4.3 (OYT · สี/ฟอนต์สุ่มทุกครั้ง · ~6 วิ · แตะจอ = ข้าม)
+  //  ระหว่างโลโก้: อ่านการ์ด → สร้างหน้าปัด → อบส่วนนิ่งทุกหน้าเก็บไว้ (เปลี่ยนหน้าทีหลังไม่ต้องวาดใหม่ทั้งหน้า)
+  lvgl_port_lock(0);                               // LVGL ห้ามวาดขึ้นจอระหว่างโลโก้
+  s_big = (uint16_t*)heap_caps_calloc(1024 * 600, 2, MALLOC_CAP_SPIRAM);
+  if (s_big) {
+    board_draw_full(s_big);
+    board_backlight(bri);
+    s_touchHeld = board_touched();               // นิ้ววางค้างตั้งแต่เปิดเครื่อง → ไม่นับเป็นข้าม
+    xTaskCreatePinnedToCore(animTask, "logo", 6144, nullptr, 5, nullptr, 1);
+  } else {
+    s_animDone = true;
+    board_backlight(bri);
   }
-  lv_obj_t* splash = nullptr;
-  if (lvgl_port_lock(0)) {
-    splash = lv_obj_create(lv_layer_top());
-    lv_obj_remove_style_all(splash);
-    lv_obj_set_size(splash, 1024, 600);
-    lv_obj_set_style_bg_color(splash, lv_color_hex(0x000000), 0);
-    lv_obj_set_style_bg_opa(splash, LV_OPA_COVER, 0);
-    lv_obj_t* t = lv_label_create(splash);
-    lv_obj_set_style_text_font(t, &f_t40, 0);
-    lv_obj_set_style_text_color(t, lv_color_hex(0xFFFFFF), 0);
-    lv_obj_set_style_text_letter_space(t, 8, 0);
-    lv_label_set_text(t, "DIDISSNAP");
-    lv_obj_align(t, LV_ALIGN_CENTER, 0, -20);
-    lv_obj_t* bar = lv_obj_create(splash);
-    lv_obj_remove_style_all(bar);
-    lv_obj_set_size(bar, 220, 4);
-    lv_obj_set_style_bg_color(bar, lv_color_hex(0xFF7A00), 0);
-    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
-    lv_obj_align(bar, LV_ALIGN_CENTER, 0, 24);
-    lv_obj_t* s2 = lv_label_create(splash);
-    lv_obj_set_style_text_font(s2, &f_t20, 0);
-    lv_obj_set_style_text_color(s2, lv_color_hex(0x8A8A90), 0);
-    lv_label_set_text(s2, "starting...");
-    lv_obj_align(s2, LV_ALIGN_CENTER, 0, 56);
-    lvgl_port_unlock();
-  }
-  vTaskDelay(pdMS_TO_TICKS(60));
-  board_backlight(bri);
   if (board_sd_mount()) {
     mkdir("/sdcard/skins", 0777);
     struct stat st;
@@ -124,11 +100,14 @@ extern "C" void app_main(void) {
       if (f) { fputs(skin::BUILTIN, f); fclose(f); }
     }
   }
-  if (lvgl_port_lock(0)) {
-    ui::build();
-    if (splash) lv_obj_delete(splash);
-    lvgl_port_unlock();
-  }
+  ui::build();
+  skin::prebakeAll();
+  ui::activateCurrent();                           // หน้าแรกใช้รูปที่อบไว้
+  while (!s_animDone) vTaskDelay(pdMS_TO_TICKS(20));
+  if (s_big) { heap_caps_free(s_big); s_big = nullptr; }
+  lv_obj_invalidate(lv_screen_active());
+  lv_obj_invalidate(lv_layer_top());
+  lvgl_port_unlock();
   board_backlight(ui::bri());
   slink::begin();
   ESP_LOGI("main", "ready · free internal %u · psram %u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),

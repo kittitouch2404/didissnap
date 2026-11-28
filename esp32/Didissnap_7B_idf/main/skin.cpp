@@ -359,6 +359,80 @@ const char* const BUILTIN = R"JSON({
 })JSON";
 
 // ---------------------------------------------------------------- วิดเจ็ต
+// ---------------------------------------------------------------- เก็บรูปที่อบไว้แบบบีบอัด (RLE) ใน PSRAM
+//  อบครั้งเดียวตอนเปิดเครื่อง (ระหว่างโลโก้) → เปลี่ยนหน้าแค่คลายรูป (~20 ms) ไม่ต้องวาดหน้าใหม่ทั้งหน้า (~300 ms)
+//  หน้าปัดพื้นเรียบ ๆ บีบได้ 10-30 เท่า (1.2 MB → 40-120 KB)
+struct Rle {
+  uint8_t* d = nullptr;
+  size_t n = 0;
+  uint16_t w = 0, h = 0;
+  uint8_t bpp = 2;
+  lv_color_format_t cf = LV_COLOR_FORMAT_RGB565;
+};
+static void rleFree(Rle& r) { if (r.d) heap_caps_free(r.d); r = Rle(); }
+template <typename T>
+static size_t rleRun(const lv_draw_buf_t* b, uint8_t* out) {   // out = nullptr: นับขนาดอย่างเดียว
+  size_t n = 0;
+  int w = b->header.w, h = b->header.h;
+  T cur = 0;
+  uint32_t cnt = 0;
+  auto put = [&]() {
+    if (!cnt) return;
+    if (out) { uint16_t c = (uint16_t)cnt; memcpy(out + n, &c, 2); memcpy(out + n + 2, &cur, sizeof(T)); }
+    n += 2 + sizeof(T);
+    cnt = 0;
+  };
+  for (int y = 0; y < h; y++) {
+    const T* row = (const T*)(b->data + (size_t)y * b->header.stride);
+    for (int x = 0; x < w; x++) {
+      if (cnt && (row[x] != cur || cnt == 65535)) put();
+      if (!cnt) cur = row[x];
+      cnt++;
+    }
+  }
+  put();
+  return n;
+}
+static bool rleEncode(const lv_draw_buf_t* b, Rle& r) {
+  rleFree(r);
+  if (!b) return false;
+  bool four = b->header.cf == LV_COLOR_FORMAT_ARGB8888;
+  size_t n = four ? rleRun<uint32_t>(b, nullptr) : rleRun<uint16_t>(b, nullptr);
+  r.d = (uint8_t*)heap_caps_malloc(n, MALLOC_CAP_SPIRAM);
+  if (!r.d) return false;
+  if (four) rleRun<uint32_t>(b, r.d); else rleRun<uint16_t>(b, r.d);
+  r.n = n;
+  r.w = b->header.w;
+  r.h = b->header.h;
+  r.bpp = four ? 4 : 2;
+  r.cf = (lv_color_format_t)b->header.cf;
+  return true;
+}
+template <typename T>
+static void rleUnrun(const Rle& r, lv_draw_buf_t* b) {
+  size_t i = 0;
+  int x = 0, y = 0;
+  T* row = (T*)b->data;
+  while (i + 2 + sizeof(T) <= r.n && y < r.h) {
+    uint16_t c;
+    T v;
+    memcpy(&c, r.d + i, 2);
+    memcpy(&v, r.d + i + 2, sizeof(T));
+    i += 2 + sizeof(T);
+    while (c--) {
+      row[x++] = v;
+      if (x == r.w) { x = 0; if (++y >= r.h) break; row = (T*)(b->data + (size_t)y * b->header.stride); }
+    }
+  }
+}
+static lv_draw_buf_t* rleDecode(const Rle& r) {
+  if (!r.d) return nullptr;
+  lv_draw_buf_t* b = lv_draw_buf_create(r.w, r.h, r.cf, LV_STRIDE_AUTO);
+  if (!b) return nullptr;
+  if (r.bpp == 4) rleUnrun<uint32_t>(r, b); else rleUnrun<uint16_t>(r, b);
+  return b;
+}
+
 enum Type { T_LABEL, T_VALUE, T_TILE, T_ARC, T_BAR, T_SHIFT, T_RECT, T_IMAGE, T_TICKS, T_NEEDLE, T_ANUM, T_SEGBAR, T_LAMP, T_COVER, T_GIFRPM };
 
 struct W {
@@ -373,6 +447,7 @@ struct W {
   lv_scale_section_t* sec[2] = {nullptr, nullptr};   // ticks: ช่วงที่ติด / ติดในโซนแดง
   lv_obj_t* litArc = nullptr;                         // ticks ตอนอบรูป: arc ที่ใช้รูป "ขีดติดทั้งวง" เป็นลาย
   lv_draw_buf_t* litBuf = nullptr;
+  Rle litR;                                           // ลาย "ขีดติดทั้งวง" ที่บีบเก็บไว้
   lv_point_precise_t* pts = nullptr;                  // needle
   float cx = 0, cy = 0, r0 = 0, r1 = 0, rot = 0, sweep = 0;
   int lastI = -1;
@@ -395,6 +470,7 @@ struct Page {
   std::vector<W> w;
   lv_obj_t* tile = nullptr;
   lv_draw_buf_t* bake = nullptr;   // รูปส่วนนิ่งของหน้า (RGB565 เต็มจอ)
+  Rle bakeR;                       // รูปเดียวกันแบบบีบ (เก็บไว้ตลอด · คลายตอนเข้าหน้า)
   lv_obj_t* bakeImg = nullptr;
   std::vector<lv_obj_t*> hid;      // ของนิ่งที่ซ่อนไว้ตอนใช้รูป
   std::vector<Saved> clear;        // กล่องที่มีค่าอยู่ข้างใน: ทำพื้นใสชั่วคราว
@@ -1072,7 +1148,9 @@ int build(lv_obj_t* tv, const char* json, char* err, size_t errLen, bool english
   for (int k = 0; k < (int)pages.size(); k++) {   // รูปที่อบไว้ไม่ใช่วิดเจ็ต → คืนหน่วยความจำเอง
     Page& pg = pages[k];
     if (pg.bake) lv_draw_buf_destroy(pg.bake);
+    rleFree(pg.bakeR);
     for (auto& w : pg.w) {
+      rleFree(w.litR);
       if (w.litBuf) lv_draw_buf_destroy(w.litBuf);
       for (auto* f : w.frames) lv_draw_buf_destroy(f);
     }
@@ -1201,21 +1279,34 @@ static void bake(Page& pg) {
   if (!worth) return;
   int64_t t0 = esp_timer_get_time();
   lv_obj_update_layout(pg.tile);
-  // 1) ขีดที่ติดตามค่า: ถ่ายรูปตอน "ติดทั้งวง" (พื้นใส) ไว้เป็นลายของ arc · แล้วคืนเป็นดับทั้งวงให้ไปอยู่ในรูปพื้น
-  for (auto& w : pg.w) {
-    if (w.type != T_TICKS || !w.sec[0]) continue;
-    lv_scale_section_set_range(w.sec[0], (int32_t)w.mn, (int32_t)w.mx);
-    if (w.red < w.mx) lv_scale_section_set_range(w.sec[1], (int32_t)w.red, (int32_t)w.mx);
-    w.litBuf = lv_snapshot_take(w.obj, LV_COLOR_FORMAT_ARGB8888);
-    lv_scale_section_set_range(w.sec[0], (int32_t)w.mx + 1, (int32_t)w.mx + 1);
-    lv_scale_section_set_range(w.sec[1], (int32_t)w.mx + 1, (int32_t)w.mx + 1);
-  }
-  // 2) ซ่อนของที่ขยับ แล้วถ่ายรูปทั้งหน้า
   std::vector<lv_obj_t*> dyn;
-  dynObjs(pg, dyn);
-  for (auto* o : dyn) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
-  pg.bake = lv_snapshot_take(pg.tile, LV_COLOR_FORMAT_RGB565);
-  for (auto* o : dyn) lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+  bool cached = pg.bakeR.d != nullptr;
+  if (cached) {                       // อบไว้แล้ว → แค่คลายรูป
+    pg.bake = rleDecode(pg.bakeR);
+    for (auto& w : pg.w)
+      if (w.type == T_TICKS && w.litR.d) {
+        w.litBuf = rleDecode(w.litR);
+        lv_scale_section_set_range(w.sec[0], (int32_t)w.mx + 1, (int32_t)w.mx + 1);
+        lv_scale_section_set_range(w.sec[1], (int32_t)w.mx + 1, (int32_t)w.mx + 1);
+      }
+  } else {
+    // 1) ขีดที่ติดตามค่า: ถ่ายรูปตอน "ติดทั้งวง" (พื้นใส) ไว้เป็นลายของ arc · แล้วคืนเป็นดับทั้งวงให้ไปอยู่ในรูปพื้น
+    for (auto& w : pg.w) {
+      if (w.type != T_TICKS || !w.sec[0]) continue;
+      lv_scale_section_set_range(w.sec[0], (int32_t)w.mn, (int32_t)w.mx);
+      if (w.red < w.mx) lv_scale_section_set_range(w.sec[1], (int32_t)w.red, (int32_t)w.mx);
+      w.litBuf = lv_snapshot_take(w.obj, LV_COLOR_FORMAT_ARGB8888);
+      lv_scale_section_set_range(w.sec[0], (int32_t)w.mx + 1, (int32_t)w.mx + 1);
+      lv_scale_section_set_range(w.sec[1], (int32_t)w.mx + 1, (int32_t)w.mx + 1);
+      rleEncode(w.litBuf, w.litR);
+    }
+    // 2) ซ่อนของที่ขยับ แล้วถ่ายรูปทั้งหน้า
+    dynObjs(pg, dyn);
+    for (auto* o : dyn) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+    pg.bake = lv_snapshot_take(pg.tile, LV_COLOR_FORMAT_RGB565);
+    for (auto* o : dyn) lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+    rleEncode(pg.bake, pg.bakeR);
+  }
   if (!pg.bake) {
     ESP_LOGW("skin", "bake %s: no memory (psram free %u)", pg.name, (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
     for (auto& w : pg.w) if (w.litBuf) { lv_draw_buf_destroy(w.litBuf); w.litBuf = nullptr; }
@@ -1258,8 +1349,17 @@ static void bake(Page& pg) {
   strip(pg, pg.tile, dyn);
   pg.tileBg = lv_obj_get_style_bg_opa(pg.tile, 0);
   lv_obj_set_style_bg_opa(pg.tile, LV_OPA_TRANSP, 0);
-  ESP_LOGI("skin", "baked %s in %d ms (psram free %u)", pg.name, (int)((esp_timer_get_time() - t0) / 1000),
-           (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+  ESP_LOGI("skin", "%s %s in %d ms (rle %u KB · psram free %u)", cached ? "unpacked" : "baked", pg.name,
+           (int)((esp_timer_get_time() - t0) / 1000), (unsigned)(pg.bakeR.n / 1024), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+}
+// อบทุกหน้าไว้ล่วงหน้า (เรียกตอนเปิดเครื่อง ระหว่างโลโก้) — progress(i, n) บอกความคืบหน้า
+void prebakeAll(void (*progress)(int, int)) {
+  for (int i = 0; i < (int)pages.size(); i++) {
+    if (progress) progress(i, (int)pages.size());
+    if (pages[i].bakeR.d || pages[i].bake) continue;
+    bake(pages[i]);
+    unbake(pages[i]);
+  }
 }
 void setActive(int page) {
   for (int i = 0; i < (int)pages.size(); i++) {
