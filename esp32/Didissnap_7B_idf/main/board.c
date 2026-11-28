@@ -115,6 +115,8 @@ static esp_lcd_panel_handle_t lcd_new(int nfb) {
 }
 
 static bool s_touchOk = false;
+static esp_lcd_touch_handle_t s_tp = NULL;
+static esp_lcd_panel_handle_t s_panel = NULL;
 bool board_touch_ok(void) { return s_touchOk; }
 
 static esp_lcd_touch_handle_t touch_new(void) {
@@ -178,6 +180,8 @@ lv_display_t* board_init(int mode) {
   esp_lcd_panel_handle_t panel = lcd_new(mode ? 1 : 2);
   esp_lcd_touch_handle_t tp = touch_new();
   s_touchOk = tp != NULL;
+  s_tp = tp;
+  s_panel = panel;
 
   lvgl_port_cfg_t lc = ESP_LVGL_PORT_INIT_CONFIG();
   lc.task_priority = 4;
@@ -256,3 +260,22 @@ bool board_sd_mount(void) {
 }
 
 bool board_sd_ok(void) { return s_sd; }
+
+// สำหรับโลโก้ตอนเปิดเครื่อง (วาดลงเฟรมบัฟเฟอร์ตรง ๆ ก่อน LVGL เริ่มวาด)
+int board_framebuffers(void** fb0, void** fb1) {
+  *fb0 = *fb1 = NULL;
+  if (!s_panel) return 0;
+  if (esp_lcd_rgb_panel_get_frame_buffer(s_panel, s_mode ? 1 : 2, fb0, fb1) != ESP_OK) return 0;
+  return s_mode ? 1 : 2;
+}
+bool board_touched(void) {
+  if (!s_tp) return false;
+  if (esp_lcd_touch_read_data(s_tp) != ESP_OK) return false;
+  uint16_t x, y, st;
+  uint8_t n = 0;
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+  bool p = esp_lcd_touch_get_coordinates(s_tp, &x, &y, &st, &n, 1);   // มีทุกเวอร์ชันของ esp_lcd_touch
+#pragma GCC diagnostic pop
+  return p && n > 0;
+}

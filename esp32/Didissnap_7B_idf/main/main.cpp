@@ -1,5 +1,7 @@
 // main.cpp — Didissnap 7B: จอ 7" 1024x600 (Waveshare ESP32-S3-Touch-LCD-7B) รับค่ารถจาก ESP32-Superlink ทาง BLE
 #include <stdio.h>
+#include <string.h>
+#include "esp_timer.h"
 #include <sys/stat.h>
 #include "board.h"
 #include "esp_heap_caps.h"
@@ -13,10 +15,41 @@
 #include "slink.h"
 #include "ui.h"
 #include "vdata.h"
+#include "bootanim.h"
 
 extern "C" {
 LV_FONT_DECLARE(f_t40)
 LV_FONT_DECLARE(f_t20)
+}
+
+static uint16_t* s_fb[2] = {nullptr, nullptr};
+static bool s_touchHeld = false;
+// 480x272 → 960x544 กลางจอ 1024x600 (ขยายพิกเซลละ 2x2 = ตัวหนังสือแบบพิกเซลคมเหมือนบนจอ 4.3)
+static void bootFlush(const uint16_t* src) {
+  for (int k = 0; k < 2; k++) {
+    uint16_t* fb = s_fb[k];
+    if (!fb) continue;
+    for (int y = 0; y < 272; y++) {
+      const uint16_t* s = src + y * 480;
+      uint32_t* d0 = (uint32_t*)(fb + (28 + y * 2) * 1024 + 32);
+      uint32_t* d1 = (uint32_t*)(fb + (28 + y * 2 + 1) * 1024 + 32);
+      for (int x = 0; x < 480; x++) {
+        uint32_t p = s[x] | ((uint32_t)s[x] << 16);
+        d0[x] = p;
+        d1[x] = p;
+      }
+    }
+  }
+  vTaskDelay(pdMS_TO_TICKS(8));                  // ให้งานอื่น/วอตช์ด็อกได้หายใจ (~30-40 เฟรม/วิ)
+}
+static bool bootSkip() {
+  static int64_t last = 0;
+  int64_t now = esp_timer_get_time();
+  if (now - last < 50000) return false;          // อ่านทัชทุก 50 ms พอ
+  last = now;
+  bool t = board_touched();
+  if (s_touchHeld) { if (!t) s_touchHeld = false; return false; }
+  return t;
 }
 
 extern "C" void app_main(void) {
@@ -40,6 +73,20 @@ extern "C" void app_main(void) {
     int32_t v;
     if (nvs_get_i32(h, "bri", &v) == ESP_OK) bri = v;
     nvs_close(h);
+  }
+  // โลโก้สุ่มแบบจอ 4.3 (OYT · สี/ฟอนต์สุ่มทุกครั้ง · ~6 วิ · แตะจอ = ข้าม): วาด 480x272 แล้วขยาย 2 เท่าลงเฟรมบัฟเฟอร์ตรง ๆ
+  if (lvgl_port_lock(0)) {                         // กัน LVGL วาดทับระหว่างเล่น
+    void *f0, *f1;
+    int nfb = board_framebuffers(&f0, &f1);
+    if (nfb) {
+      for (int i = 0; i < nfb; i++) memset(i ? f1 : f0, 0, 1024 * 600 * 2);
+      s_fb[0] = (uint16_t*)f0;
+      s_fb[1] = nfb > 1 ? (uint16_t*)f1 : nullptr;
+      board_backlight(bri);
+      s_touchHeld = board_touched();               // นิ้ววางค้างตั้งแต่เปิดเครื่อง → ไม่นับเป็นข้าม
+      bootanim::play(bootFlush, bootSkip);
+    }
+    lvgl_port_unlock();
   }
   lv_obj_t* splash = nullptr;
   if (lvgl_port_lock(0)) {
