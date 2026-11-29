@@ -24,6 +24,8 @@ void board_backlight(int pct);
 // SD card (โหมด 1 บิต) ที่ /sdcard · true = ใช้ได้
 bool board_sd_mount(void);
 bool board_sd_ok(void);
+int board_sd_err(void);        // ESP_FAIL (-1) = อ่านการ์ดได้แต่ไม่ใช่ FAT32 · อื่น ๆ = ไม่เจอการ์ด/หน้าสัมผัส
+uint32_t board_sd_mb(void);
 bool board_touch_ok(void);
 int board_framebuffers(void** fb0, void** fb1);   // เฟรมบัฟเฟอร์ของจอ (1 หรือ 2 ชุด)
 bool board_touched(void);

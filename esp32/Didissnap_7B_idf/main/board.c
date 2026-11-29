@@ -39,6 +39,8 @@ static uint8_t s_out = 0xDF;   // ทุกขา HIGH ยกเว้น IO5 (�
 static int s_bri = -1;
 static uint8_t s_pwm = 0;
 static bool s_sd = false;
+static int s_sdErr = 0;
+static uint32_t s_sdMB = 0;
 
 static bool exp_wr(uint8_t reg, uint8_t v) {
   uint8_t b[2] = {reg, v};
@@ -329,14 +331,29 @@ bool board_sd_mount(void) {
   sc.d0 = GPIO_NUM_13;
   sc.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
   sdmmc_card_t* card = NULL;
-  esp_err_t e = esp_vfs_fat_sdmmc_mount("/sdcard", &host, &sc, &mc, &card);
+  // ความเร็วสูงก่อน · การ์ดบางรุ่น/หน้าสัมผัสไม่ดี → ลดความเร็วแล้วลองใหม่
+  const int speeds[3] = {SDMMC_FREQ_HIGHSPEED, SDMMC_FREQ_DEFAULT, 10000};
+  esp_err_t e = ESP_FAIL;
+  if (s_sd) return true;
+  for (int i = 0; i < 3; i++) {
+    host.max_freq_khz = speeds[i];
+    e = esp_vfs_fat_sdmmc_mount("/sdcard", &host, &sc, &mc, &card);
+    if (e == ESP_OK) break;
+    ESP_LOGW(TAG, "SD @%d kHz: %s", speeds[i], esp_err_to_name(e));
+    if (e == ESP_FAIL) break;                  // อ่านการ์ดได้ แต่ระบบไฟล์ไม่ใช่ FAT (เช่น exFAT) → ลดความเร็วไม่ช่วย
+  }
   s_sd = e == ESP_OK;
-  if (s_sd) ESP_LOGI(TAG, "SD %llu MB", ((uint64_t)card->csd.capacity) * card->csd.sector_size / (1024 * 1024));
-  else ESP_LOGW(TAG, "no SD card (%s)", esp_err_to_name(e));
+  s_sdErr = e;
+  if (s_sd) {
+    s_sdMB = (uint32_t)(((uint64_t)card->csd.capacity) * card->csd.sector_size / (1024 * 1024));
+    ESP_LOGI(TAG, "SD %u MB", (unsigned)s_sdMB);
+  } else ESP_LOGW(TAG, "no SD card (%s)", esp_err_to_name(e));
   return s_sd;
 }
 
 bool board_sd_ok(void) { return s_sd; }
+int board_sd_err(void) { return s_sdErr; }
+uint32_t board_sd_mb(void) { return s_sdMB; }
 
 // สำหรับโลโก้ตอนเปิดเครื่อง (วาดลงเฟรมบัฟเฟอร์ตรง ๆ ก่อน LVGL เริ่มวาด)
 int board_framebuffers(void** fb0, void** fb1) {

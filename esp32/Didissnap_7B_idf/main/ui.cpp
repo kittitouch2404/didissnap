@@ -29,7 +29,7 @@ LV_FONT_DECLARE(f_t20)
 LV_FONT_DECLARE(f_shift)
 }
 
-#define FW_VER "7B 2026.11.29h"
+#define FW_VER "7B 2026.11.29i"
 
 namespace ui {
 
@@ -622,6 +622,44 @@ static void subPages() {
     lv_obj_add_event_cb(s, onPageShow, LV_EVENT_VALUE_CHANGED, (void*)(intptr_t)i);
   }
 }
+// รายชื่อไฟล์รูป/สกินในโฟลเดอร์ (ไม่เกิน 14 ไฟล์ต่อโฟลเดอร์)
+static void sdList(const char* dir, const char* pre, std::string& out) {
+  DIR* d = opendir(dir);
+  if (!d) return;
+  struct dirent* e;
+  int n = 0;
+  while ((e = readdir(d)) && n < 14) {
+    const char* nm = e->d_name;
+    if (nm[0] == '.') continue;
+    size_t L = strlen(nm);
+    const char* x = L > 4 ? nm + L - 4 : "";
+    bool img = !strcasecmp(x, ".jpg") || !strcasecmp(x, ".png") || !strcasecmp(x, ".gif") || !strcasecmp(x, "json") || (L > 5 && !strcasecmp(nm + L - 5, ".jpeg"));
+    if (!img) continue;
+    std::string full = std::string(dir) + "/" + nm;
+    struct stat st;
+    long kb = stat(full.c_str(), &st) == 0 ? (long)(st.st_size / 1024) : -1;
+    char t[96];
+    snprintf(t, sizeof(t), "• %s%s  (%ld KB)\n", pre, nm, kb);
+    out += t;
+    n++;
+  }
+  closedir(d);
+}
+static void subSd();
+static void onSdRescan(lv_event_t*) {
+  if (!board_sd_ok()) board_sd_mount();
+  if (board_sd_ok()) {
+    mkdir("/sdcard/skins", 0777);
+    lv_image_cache_drop(nullptr);
+    char keep[24];
+    snprintf(keep, sizeof(keep), "%s", skin::pageName(curPage));
+    loadSkin(cfg.skin);
+    for (int q = 0; q < skin::pageCount(); q++)
+      if (!strcmp(skin::pageName(q), keep)) { curPage = q; lv_tileview_set_tile_by_index(tv, q, 0, LV_ANIM_OFF); rebuildDots(); skin::setActive(q); }
+  }
+  subSd();
+  toast(board_sd_ok() ? T("อ่านการ์ดใหม่แล้ว", "Card rescanned") : T("ยังอ่านการ์ดไม่ได้", "Still can't read the card"));
+}
 static void onRecvOpen(lv_event_t*) {
   if (!board_sd_ok()) { toast(T("ไม่มี SD card", "No SD card")); return; }
   if (bfile::windowLeft()) bfile::closeWindow();
@@ -634,12 +672,27 @@ static void subSd() {
   lv_obj_align(bo, LV_ALIGN_RIGHT_MID, 0, 0);
   subRecvL = text(b, "", &f_t20, accent(), 0, 0, LCD_W - 60);
   scanSkins();
-  lv_obj_t* r = row(b, T("สถานะ", "Status"));
-  char t[96];
-  if (board_sd_ok()) snprintf(t, sizeof(t), T("ใช้ได้ · สกิน %d ไฟล์ (โฟลเดอร์ skins)", "OK · %d skin files (skins folder)"), (int)skinFiles.size());
-  else snprintf(t, sizeof(t), "%s", T("ไม่มีการ์ด (ใช้สกินในตัว)", "No card (using built-in skin)"));
-  lv_obj_t* l = text(r, t, &f_t20, lv_color_hex(0xB4B4BA), 0, 0);
-  lv_obj_align(l, LV_ALIGN_RIGHT_MID, 0, 0);
+  lv_obj_t* r = row(b, T("สถานะ", "Status"), 90);
+  char t[160];
+  if (board_sd_ok()) snprintf(t, sizeof(t), T("ใช้ได้ · %u MB · สกิน %d ไฟล์", "OK · %u MB · %d skin files"), (unsigned)board_sd_mb(), (int)skinFiles.size());
+  else if (board_sd_err() == -1) snprintf(t, sizeof(t), "%s", T("อ่านการ์ดได้ แต่ไม่ใช่ FAT32 (exFAT/NTFS ใช้ไม่ได้)\nฟอร์แมตการ์ดเป็น FAT32 ในคอม", "Card found but not FAT32 (exFAT/NTFS not supported)\nformat it as FAT32 on a PC"));
+  else snprintf(t, sizeof(t), "%s", T("ไม่เจอการ์ด — ถอดเสียบการ์ดใหม่แล้วกด ตรวจการ์ดใหม่", "No card found — reinsert it and tap Rescan"));
+  lv_obj_t* l = text(r, t, &f_t20, board_sd_ok() ? lv_color_hex(0x7CFC9A) : lv_color_hex(0xFF6A6A), 0, 0, 640, LV_TEXT_ALIGN_RIGHT);
+  lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+  lv_obj_align(l, LV_ALIGN_RIGHT_MID, -190, 0);
+  lv_obj_t* rs = btn(r, T("ตรวจการ์ดใหม่", "Rescan"), onSdRescan, 0x2A2A32);
+  lv_obj_align(rs, LV_ALIGN_RIGHT_MID, 0, 0);
+  // ไฟล์รูป/GIF/สกินที่จอมองเห็น (ไว้เช็กว่าวางถูกที่ / ชื่อถูกไหม)
+  if (board_sd_ok()) {
+    std::string lst;
+    sdList("/sdcard/skins", "skins/", lst);
+    sdList("/sdcard", "", lst);
+    if (lst.empty()) lst = T("(ไม่มีไฟล์ .jpg .png .gif .json ทั้งในโฟลเดอร์ skins และนอกโฟลเดอร์)", "(no .jpg .png .gif .json files in skins/ or the card root)");
+    std::string head = T("ไฟล์ที่จอเห็น — หน้า PHOTO ใช้ skins/photo.jpg · หน้า ANIME ใช้ skins/anime.gif\n", "Files the screen sees — PHOTO uses skins/photo.jpg · ANIME uses skins/anime.gif\n");
+    lv_obj_t* fl = text(b, (head + lst).c_str(), &f_t20, lv_color_hex(0xD0D0D6), 0, 0, LCD_W - 60);
+    lv_label_set_long_mode(fl, LV_LABEL_LONG_WRAP);
+    lv_obj_set_height(fl, LV_SIZE_CONTENT);
+  }
   r = row(b, T("สกินตัวอย่าง", "Sample skin"), 90);
   lv_obj_t* bs = btn(r, T("บันทึกสกินในตัวลง SD", "Save built-in skin to SD"), onSaveSkin, 0x2A2A32);
   lv_obj_align(bs, LV_ALIGN_RIGHT_MID, 0, 0);

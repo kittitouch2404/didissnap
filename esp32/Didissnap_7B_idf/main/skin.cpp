@@ -944,6 +944,7 @@ static bool isFile(const std::string& p) { struct stat st; return stat(p.c_str()
 static std::string findGifAlt(const std::string& posix) {
   std::string base = posix.substr(posix.rfind('/') + 1);
   std::string stem = lowerStr(base.substr(0, base.rfind('.')));
+  std::string ext = lowerStr(base.substr(base.rfind('.')));          // ".gif" / ".jpg" / ".png"
   const char* dirs[] = {"/sdcard/skins", "/sdcard"};
   for (const char* d : dirs) {
     std::string exact = std::string(d) + "/" + base;
@@ -956,7 +957,10 @@ static std::string findGifAlt(const std::string& posix) {
     std::string hit;
     while ((e = readdir(dp))) {
       std::string n = lowerStr(e->d_name);
-      if (n.empty() || n[0] == '.' || n.size() < 4 || n.compare(n.size() - 4, 4, ".gif")) continue;
+      if (n.empty() || n[0] == '.') continue;
+      bool extOk = n.size() >= ext.size() && !n.compare(n.size() - ext.size(), ext.size(), ext);
+      if (!extOk && ext == ".jpg") extOk = n.size() > 5 && !n.compare(n.size() - 5, 5, ".jpeg");
+      if (!extOk) continue;
       if (n.compare(0, stem.size(), stem)) continue;
       hit = std::string(d) + "/" + e->d_name;
       break;
@@ -1066,6 +1070,38 @@ static bool isGif(const char* src) {
   size_t n = strlen(src);
   return n > 4 && !strcasecmp(src + n - 4, ".gif");
 }
+// JPG: ตัวถอดในจอรับเฉพาะ baseline (ไม่รับ progressive) และขนาดไม่ใหญ่เกิน (รูปจากกล้องมือถือ 4000x3000 = RAM ไม่พอ)
+static const char* jpgProblem(const std::string& posix, int* w, int* h) {
+  FILE* f = fopen(posix.c_str(), "rb");
+  if (!f) return "not found";
+  uint8_t b[4];
+  const char* r = "not a JPG file";
+  if (fread(b, 1, 2, f) == 2 && b[0] == 0xFF && b[1] == 0xD8) {
+    r = "can't read JPG header";
+    for (int guard = 0; guard < 64; guard++) {
+      int c = fgetc(f);
+      while (c != EOF && c != 0xFF) c = fgetc(f);
+      while (c == 0xFF) c = fgetc(f);
+      if (c == EOF) break;
+      if (c == 0xD8 || (c >= 0xD0 && c <= 0xD7) || c == 0x01) continue;
+      if (fread(b, 1, 2, f) != 2) break;
+      int len = (b[0] << 8) | b[1];
+      if (c == 0xC0 || c == 0xC1 || c == 0xC2 || c == 0xC3) {
+        uint8_t d[5];
+        if (fread(d, 1, 5, f) != 5) break;
+        *h = (d[1] << 8) | d[2];
+        *w = (d[3] << 8) | d[4];
+        if (c == 0xC2) r = "progressive JPG not supported";
+        else if ((long)*w * *h > 1600L * 1200) r = "too big";
+        else r = nullptr;
+        break;
+      }
+      if (len < 2 || fseek(f, len - 2, SEEK_CUR)) break;
+    }
+  }
+  fclose(f);
+  return r;
+}
 static lv_obj_t* mkImage(lv_obj_t* tile, Page& pg, const char* src) {
   lv_obj_t* im;
   if (isGif(src)) {
@@ -1078,7 +1114,30 @@ static lv_obj_t* mkImage(lv_obj_t* tile, Page& pg, const char* src) {
     pg.gifs.push_back(im);
   } else {
     im = lv_image_create(tile);
-    lv_image_set_src(im, src);
+    std::string use = src;
+    const char* why = nullptr;
+    int jw = 0, jh = 0;
+    if (src[0] == 'S' && src[1] == ':') {                    // ไฟล์ใน SD: หาให้ + เช็กว่าเปิดได้
+      std::string posix = std::string("/sdcard/") + (src + 2);
+      std::string p = isFile(posix) ? posix : findGifAlt(posix);
+      if (p.empty()) why = "not found";
+      else {
+        use = "S:" + p.substr(8);
+        std::string lx = lowerStr(p.substr(p.rfind('.')));
+        if (lx == ".jpg" || lx == ".jpeg") why = jpgProblem(p, &jw, &jh);
+      }
+    }
+    if (!why) lv_image_set_src(im, use.c_str());
+    else {
+      const char* sn = strrchr(src, '/') ? strrchr(src, '/') + 1 : src + 2;
+      char m[200];
+      if (!strcmp(why, "not found")) snprintf(m, sizeof(m), "%s not found on SD card - put it in folder  skins/", sn);
+      else if (!strcmp(why, "too big")) snprintf(m, sizeof(m), "%s is %d x %d - too big, resize to 1024 x 600 or send it from the app", sn, jw, jh);
+      else snprintf(m, sizeof(m), "%s: %s - re-save as normal JPG or send it from the app", sn, why);
+      lv_obj_t* l = mkLabel(tile, m, &f_t20, lv_color_hex(0xFF5A5A), 40, 360, 944, LV_TEXT_ALIGN_CENTER);
+      lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+      ESP_LOGW("skin", "image %s: %s", src, why);
+    }
   }
   plain(im);
   return im;
