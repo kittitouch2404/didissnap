@@ -21,6 +21,10 @@ static Snap cur;
 static int64_t lastUs = 0;
 static bool demoOn = false;
 static char infoTxt[64] = "";
+// เดารอบแบบจอ 4.3: ค่ารอบใหม่มาห่าง ๆ (K-line ~4-7 ครั้ง/วิ) → จำอัตราเปลี่ยน (รอบ/วิ) แล้วต่อเส้นไปข้างหน้าไม่เกิน 0.25 วิ
+static uint32_t gwRpmT = 0;      // เวลาค่ารอบฝั่ง Superlink (เปลี่ยน = ได้ค่ารอบใหม่)
+static int64_t rpmUs = 0;        // เวลาที่จอได้ค่ารอบนั้น
+static float rpmRaw = 0, rpmRate = 0;
 
 static inline int64_t nowUs() { return esp_timer_get_time(); }
 
@@ -102,6 +106,16 @@ void feed(const uint8_t* d, int n) {
     cur.link = g.link;
     cur.proto = g.proto;
     cur.rate = g.rate;
+    if (g.rpmT != gwRpmT && g.rpm > -998.f) {          // ค่ารอบใหม่ → อัตราเปลี่ยน
+      int64_t t = nowUs();
+      float dt = rpmUs ? (t - rpmUs) / 1e6f : 0;
+      rpmRate = (dt > .02f && dt < 1.f) ? (g.rpm - rpmRaw) / dt : 0;
+      if (rpmRate > 9000.f) rpmRate = 9000.f;
+      if (rpmRate < -9000.f) rpmRate = -9000.f;
+      rpmRaw = g.rpm;
+      rpmUs = t;
+      gwRpmT = g.rpmT;
+    }
     put(RPM, g.rpm); put(SPD, g.spd); put(ECT, g.ect); put(IAT, g.iat); put(VOLT, g.volt); put(LOAD, g.load);
     put(TPS, g.tps); put(MAP, g.map); put(MAF, g.maf); put(FUEL, g.fuel); put(STFT, g.stft);
     if (g.afrMode) put(AFR, g.afr); else cur.have[AFR] = false;
@@ -200,6 +214,31 @@ static void peaks(Snap& s) {
   memcpy(s.phave, pkHave, sizeof(pkHave));
 }
 
+// ให้ตัวเลข/เข็มไหลลื่นแทนกระโดดเป็นขั้น (เหมือนจอ 4.3): รอบ = เดาต่อ + กรองเร็ว · ค่าอื่นกรองตามความไวของแต่ละค่า
+static void smoothVals(Snap& s) {
+  static float sm[NKEY];
+  static bool init[NKEY];
+  static int64_t last = 0;
+  int64_t t = nowUs();
+  float dt = last ? (t - last) / 1e6f : 0.016f;
+  last = t;
+  if (dt > 0.2f) dt = 0.2f;
+  if (s.have[RPM] && rpmUs) {
+    float age = (t - rpmUs) / 1e6f;
+    if (age < 0.25f) { s.v[RPM] = rpmRaw + rpmRate * age; if (s.v[RPM] < 0) s.v[RPM] = 0; }
+  }
+  // ความไว (1/วินาที): ยิ่งมากยิ่งตามทัน · เท่าจอ 4.3
+  static const float RATE[NKEY] = {16, 9, 4, 4, 5, 10, 14, 10, 10, 3, 6, 8, 6, 4, 4, 6, 6, 6, 6, 10, 0, 0, 0};
+  for (int k = 0; k < NKEY; k++) {
+    if (!s.have[k] || RATE[k] <= 0) { init[k] = false; continue; }
+    if (!init[k]) { sm[k] = s.v[k]; init[k] = true; continue; }
+    float a = dt * RATE[k];
+    if (a > 1.f) a = 1.f;
+    sm[k] += (s.v[k] - sm[k]) * a;
+    s.v[k] = sm[k];
+  }
+}
+
 void get(Snap& s) {
   if (demoOn) demoFill(s);
   else {
@@ -208,6 +247,7 @@ void get(Snap& s) {
     portEXIT_CRITICAL(&mux);
     s.live = lastUs && nowUs() - lastUs < 1500000 && s.link == 2;
     s.have[GEAR] = false;
+    smoothVals(s);
   }
   calcGear(s);
   // ระยะทางตั้งแต่เปิดจอ (km) จากความเร็ว · สถานะเชื่อมต่อรถ (1 = ได้ค่าจากรถ/จำลอง)

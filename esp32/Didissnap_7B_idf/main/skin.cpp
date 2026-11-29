@@ -1630,7 +1630,7 @@ void update(int page, const vd::Snap& s) {
   float dt = lastUs ? (nowUs - lastUs) / 1e6f : 0.016f;
   lastUs = nowUs;
   if (dt > 0.2f) dt = 0.2f;
-  const float k = 1.f - expf(-dt / 0.085f);
+  const float k = 1.f - expf(-dt / 0.05f);    // ค่าจาก vdata กรองมาแล้ว → ตรงนี้กรองเบา ๆ (ไม่หน่วงซ้ำ)
   for (W& w : pages[page].w) {
     // ค่าสูงสุด/ต่ำสุด: ช่องที่ตั้ง "peak" ไว้ · หรือทั้งหน้าตอนกดปุ่ม PEAK (ยกเว้นเกียร์ ระยะทาง สถานะเชื่อมต่อ)
     int pm = w.peak;

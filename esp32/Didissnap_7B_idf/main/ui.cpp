@@ -29,7 +29,7 @@ LV_FONT_DECLARE(f_t20)
 LV_FONT_DECLARE(f_shift)
 }
 
-#define FW_VER "7B 2026.11.29i"
+#define FW_VER "7B 2026.11.29j"
 
 namespace ui {
 
