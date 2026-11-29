@@ -35,7 +35,6 @@ const char* const BUILTIN = R"JSON({
   "bg": "#0A0A0C",
   "pages": [
     {"name": "MAIN", "w": [
-      {"t": "shift", "x": 24, "y": 8, "w": 976, "h": 16, "v": "rpm", "from": 4800, "to": 6600, "n": 24},
       {"t": "arc", "x": 24, "y": 36, "size": 548, "width": 30, "v": "rpm", "min": 0, "max": 8000, "red": 6500, "scale": 1000},
       {"t": "value", "x": 98, "y": 196, "w": 400, "v": "spd", "font": "n170", "dec": 0, "align": "center"},
       {"t": "label", "x": 98, "y": 398, "w": 400, "text": "km/h", "font": "t28", "color": "#8A8A90", "align": "center"},
@@ -82,12 +81,9 @@ const char* const BUILTIN = R"JSON({
       {"t": "value", "x": 90, "y": 206, "w": 360, "v": "rpm", "font": "n96", "dec": 0, "align": "center"},
       {"t": "rect", "x": 155, "y": 338, "w": 230, "h": 3, "color": "#FFFFFF", "radius": 0},
       {"t": "value", "x": 120, "y": 334, "w": 300, "v": "spd", "font": "n60", "dec": 0, "align": "center"},
-      {"t": "label", "x": 170, "y": 406, "w": 200, "text": "KMH", "font": "t20", "align": "center"},
-      {"t": "rect", "x": 12, "y": 544, "w": 1000, "h": 46, "color": "#C8C8C8", "radius": 4},
-      {"t": "shift", "x": 330, "y": 553, "w": 364, "h": 28, "v": "rpm", "from": 4500, "to": 6500, "n": 10, "off": "#3A3A3A"}
+      {"t": "label", "x": 170, "y": 406, "w": 200, "text": "KMH", "font": "t20", "align": "center"}
     ]},
     {"name": "RACE", "w": [
-      {"t": "shift", "x": 24, "y": 8, "w": 976, "h": 40, "v": "rpm", "from": 4800, "to": 6600, "n": 16},
       {"t": "bar", "x": 24, "y": 60, "w": 976, "h": 34, "v": "rpm", "min": 0, "max": 8000, "red": 6500},
       {"t": "value", "x": 24, "y": 98, "w": 360, "v": "rpm", "font": "n60", "dec": 0, "color": "accent"},
       {"t": "label", "x": 24, "y": 172, "w": 200, "text": "rpm", "font": "t20", "color": "#8A8A90"},
@@ -150,7 +146,6 @@ const char* const BUILTIN = R"JSON({
       {"t": "shift", "x": 830, "y": 546, "w": 110, "h": 9, "v": "load", "mode": "level", "color": "#00E05A", "off": "#333333", "from": 0, "to": 100, "n": 6, "gap": 4, "radius": 1}
     ]},
     {"name": "RACE DASH", "w": [
-      {"t": "shift", "x": 17, "y": 12, "w": 990, "h": 34, "v": "rpm", "from": 3850, "to": 7000, "n": 12, "gap": 10, "off": "#2A2A2A"},
       {"t": "bar", "x": 17, "y": 58, "w": 990, "h": 14, "v": "rpm", "min": 0, "max": 8000, "color": "#FF7A00"},
       {"t": "label", "x": 17, "y": 92, "w": 300, "text": "Water TMP", "font": "t28", "color": "#FF7A00"},
       {"t": "value", "x": 17, "y": 128, "w": 240, "v": "ect", "font": "n60", "dec": 0, "align": "center", "color": "#FF7A00", "warn": 105},

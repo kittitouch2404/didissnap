@@ -26,16 +26,17 @@ LV_FONT_DECLARE(f_num60)
 LV_FONT_DECLARE(f_t40)
 LV_FONT_DECLARE(f_t28)
 LV_FONT_DECLARE(f_t20)
+LV_FONT_DECLARE(f_shift)
 }
 
-#define FW_VER "7B 2026.11.29f"
+#define FW_VER "7B 2026.11.29g"
 
 namespace ui {
 
 static const char* TAG = "ui";
 
 // ---------------------------------------------------------------- ค่าตั้ง (NVS "ui")
-struct Cfg { int bri = 85; int demo = 0; int fps = 0; int page = 0; int en = 0; int color = 0; int bar = 0; char skin[48] = ""; };
+struct Cfg { int bri = 85; int demo = 0; int fps = 0; int page = 0; int en = 0; int color = 0; int bar = 0; int shift = 1; int shiftRpm = 6500; int shiftBri = 100; char skin[48] = ""; };
 static Cfg cfg;
 static void cfgLoad() {
   nvs_handle_t h;
@@ -48,6 +49,9 @@ static void cfgLoad() {
   if (nvs_get_i32(h, "en", &v) == ESP_OK) cfg.en = v;
   if (nvs_get_i32(h, "color", &v) == ESP_OK) cfg.color = v;
   if (nvs_get_i32(h, "bar", &v) == ESP_OK) cfg.bar = v;
+  if (nvs_get_i32(h, "shift", &v) == ESP_OK) cfg.shift = v;
+  if (nvs_get_i32(h, "shiftr", &v) == ESP_OK) cfg.shiftRpm = v;
+  if (nvs_get_i32(h, "shiftb", &v) == ESP_OK) cfg.shiftBri = v;
   size_t n = sizeof(cfg.skin);
   if (nvs_get_str(h, "skin", cfg.skin, &n) != ESP_OK) cfg.skin[0] = 0;
   char hide[256];
@@ -65,6 +69,9 @@ static void cfgSave() {
   nvs_set_i32(h, "en", cfg.en);
   nvs_set_i32(h, "color", cfg.color);
   nvs_set_i32(h, "bar", cfg.bar);
+  nvs_set_i32(h, "shift", cfg.shift);
+  nvs_set_i32(h, "shiftr", cfg.shiftRpm);
+  nvs_set_i32(h, "shiftb", cfg.shiftBri);
   nvs_set_str(h, "skin", cfg.skin);
   nvs_commit(h);
   nvs_close(h);
@@ -108,6 +115,7 @@ static lv_obj_t* peakBadge = nullptr;
 static int64_t barUntil = 0;           // ซ่อนเองเมื่อเลยเวลานี้ (0 = ปักไว้/ซ่อนอยู่)     // ตัวนับ FPS มุมขวาล่าง
 static lv_obj_t* menu = nullptr;      // หน้าเมนูหลัก (สร้างใหม่ทุกครั้งที่เปิด/เปลี่ยนภาษา/สี)
 static lv_obj_t* sub = nullptr;       // หน้าย่อย
+static lv_obj_t* shiftRpmL = nullptr; // ตัวเลขรอบเตือน (ในหน้าย่อยหน้าปัด)
 static int curPage = 0;
 static int64_t pageChangedAt = 0;
 static int64_t toastUntil = 0;
@@ -234,7 +242,7 @@ static lv_obj_t* btn(lv_obj_t* p, const char* t, lv_event_cb_t cb, uint32_t bg) 
 
 static void buildMenu();
 static void closeSub() {
-  if (sub) { lv_obj_delete(sub); sub = nullptr; subLink = nullptr; subGearL = nullptr; subRecvL = nullptr; }
+  if (sub) { shiftRpmL = nullptr; lv_obj_delete(sub); sub = nullptr; subLink = nullptr; subGearL = nullptr; subRecvL = nullptr; }
 }
 static void closeAll() {
   closeSub();
@@ -362,6 +370,72 @@ static void subConnection() {
   lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
   lv_obj_set_height(hint, LV_SIZE_CONTENT);
 }
+// ---------------------------------------------------------------- หน้าเตือน SHIFTUP (แทนแถบไฟ shift light ทุกหน้า)
+// รอบถึงที่ตั้ง → ทั้งจอเป็นสีเหลือง-เขียว + SHIFTUP ตัวใหญ่ · ลดรอบลง 150 = กลับหน้าเดิม
+static lv_obj_t* shiftOv = nullptr;
+static bool shiftOn = false;
+static int64_t shiftTestUntil = 0;
+static lv_color_t dimc(uint32_t hex, int pct) {
+  lv_color_t c = lv_color_hex(hex);
+  c.red = (uint8_t)(c.red * pct / 100);
+  c.green = (uint8_t)(c.green * pct / 100);
+  c.blue = (uint8_t)(c.blue * pct / 100);
+  return c;
+}
+static void shiftStyle() {
+  if (!shiftOv) return;
+  int b = cfg.shiftBri < 10 ? 10 : cfg.shiftBri > 100 ? 100 : cfg.shiftBri;
+  lv_obj_set_style_bg_color(shiftOv, dimc(0xFFF000, b), 0);        // บน เหลือง
+  lv_obj_set_style_bg_grad_color(shiftOv, dimc(0x2EE600, b), 0);   // ล่าง เขียว
+}
+static void shiftShow(bool on) {
+  if (!shiftOv || on == shiftOn) return;
+  shiftOn = on;
+  if (on) { lv_obj_move_foreground(shiftOv); lv_obj_remove_flag(shiftOv, LV_OBJ_FLAG_HIDDEN); }
+  else lv_obj_add_flag(shiftOv, LV_OBJ_FLAG_HIDDEN);
+}
+static void shiftBuild() {
+  shiftOv = lv_obj_create(lv_layer_top());
+  lv_obj_remove_style_all(shiftOv);
+  lv_obj_set_size(shiftOv, LCD_W, LCD_H);
+  lv_obj_set_style_bg_opa(shiftOv, LV_OPA_COVER, 0);
+  lv_obj_set_style_bg_grad_dir(shiftOv, LV_GRAD_DIR_VER, 0);
+  lv_obj_remove_flag(shiftOv, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_remove_flag(shiftOv, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_t* l = lv_label_create(shiftOv);
+  lv_obj_set_style_text_font(l, &f_shift, 0);
+  lv_obj_set_style_text_color(l, lv_color_hex(0x000000), 0);
+  lv_label_set_text(l, "SHIFTUP");
+  lv_obj_center(l);
+  shiftStyle();
+  lv_obj_add_flag(shiftOv, LV_OBJ_FLAG_HIDDEN);
+}
+static void shiftTick(int64_t now) {
+  bool want = false;
+  if (shiftTestUntil) {
+    if (now < shiftTestUntil) want = true; else shiftTestUntil = 0;
+  }
+  if (!want && cfg.shift && !menu && !sub && snap.have[vd::RPM] && (snap.live || cfg.demo)) {
+    float r = snap.v[vd::RPM];
+    want = shiftOn ? r >= cfg.shiftRpm - 150 : r >= cfg.shiftRpm;
+  }
+  shiftShow(want);
+}
+static void shiftPreview(int ms) { shiftTestUntil = esp_timer_get_time() + (int64_t)ms * 1000; shiftOn = false; shiftShow(true); }
+static void onShiftSw(lv_event_t* e) {
+  cfg.shift = lv_obj_has_state((lv_obj_t*)lv_event_get_target(e), LV_STATE_CHECKED);
+  cfgSave();
+}
+static void shiftRpmShow() { if (shiftRpmL) lv_label_set_text_fmt(shiftRpmL, "%d", cfg.shiftRpm); }
+static void onShiftMinus(lv_event_t*) { if (cfg.shiftRpm > 2000) cfg.shiftRpm -= 100; shiftRpmShow(); cfgSave(); }
+static void onShiftPlus(lv_event_t*) { if (cfg.shiftRpm < 12000) cfg.shiftRpm += 100; shiftRpmShow(); cfgSave(); }
+static void onShiftBri(lv_event_t* e) {
+  cfg.shiftBri = lv_slider_get_value((lv_obj_t*)lv_event_get_target(e));
+  shiftStyle();
+  if (lv_event_get_code(e) == LV_EVENT_RELEASED) { cfgSave(); shiftPreview(1500); }
+}
+static void onShiftTest(lv_event_t*) { shiftPreview(2500); }
+
 static void subDisplay() {
   lv_obj_t* b = openSub(T("หน้าปัด", "DISPLAY"));
   lv_obj_t* r = row(b, T("ความสว่าง", "Brightness"));
@@ -375,6 +449,38 @@ static void subDisplay() {
   lv_obj_align(sl, LV_ALIGN_RIGHT_MID, -20, 0);
   lv_obj_add_event_cb(sl, onBri, LV_EVENT_VALUE_CHANGED, nullptr);
   lv_obj_add_event_cb(sl, onBri, LV_EVENT_RELEASED, nullptr);
+  // เตือนเปลี่ยนเกียร์
+  r = row(b, T("เตือนเปลี่ยนเกียร์ (จอ SHIFTUP)", "Shift alert (SHIFTUP screen)"));
+  sw(r, cfg.shift, onShiftSw);
+  {
+    lv_obj_t* t = btn(r, T("ทดสอบ", "Test"), onShiftTest, 0x2A2A32);
+    lv_obj_align(t, LV_ALIGN_RIGHT_MID, -110, 0);
+  }
+  r = row(b, T("รอบที่เตือน", "Alert at rpm"));
+  {
+    lv_obj_t* pl = btn(r, "+", onShiftPlus, 0x2A2A32);
+    lv_obj_set_width(pl, 90);
+    lv_obj_align(pl, LV_ALIGN_RIGHT_MID, 0, 0);
+    shiftRpmL = text(r, "", &f_t40, lv_color_hex(0xFFFFFF), 0, 0, 160, LV_TEXT_ALIGN_CENTER);
+    lv_obj_align_to(shiftRpmL, pl, LV_ALIGN_OUT_LEFT_MID, -10, 0);
+    lv_obj_t* mi = btn(r, "-", onShiftMinus, 0x2A2A32);
+    lv_obj_set_width(mi, 90);
+    lv_obj_align_to(mi, shiftRpmL, LV_ALIGN_OUT_LEFT_MID, -10, 0);
+    shiftRpmShow();
+  }
+  r = row(b, T("ความสว่างการเตือน", "Alert brightness"));
+  {
+    lv_obj_t* s2 = lv_slider_create(r);
+    lv_obj_set_size(s2, 520, 22);
+    lv_slider_set_range(s2, 10, 100);
+    lv_slider_set_value(s2, cfg.shiftBri, LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(s2, lv_color_hex(0xB8F000), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(s2, lv_color_hex(0xFFFFFF), LV_PART_KNOB);
+    lv_obj_set_style_pad_all(s2, 10, LV_PART_KNOB);
+    lv_obj_align(s2, LV_ALIGN_RIGHT_MID, -20, 0);
+    lv_obj_add_event_cb(s2, onShiftBri, LV_EVENT_VALUE_CHANGED, nullptr);
+    lv_obj_add_event_cb(s2, onShiftBri, LV_EVENT_RELEASED, nullptr);
+  }
   r = row(b, T("สกินหน้าจอ", "Skin"));
   scanSkins();
   std::string o = T("ในตัว (Didissnap Dark)", "Built-in (Didissnap Dark)");
@@ -964,8 +1070,9 @@ static void onTile(lv_event_t*) {
 static void tick(lv_timer_t*) {
   pollLongPress();
   vd::get(snap);
-  if (!menu && !sub) skin::update(curPage, snap);
   int64_t now = esp_timer_get_time();
+  shiftTick(now);
+  if (!menu && !sub && !shiftOn) skin::update(curPage, snap);
   fpsTick(now);
   static int k = 0;
   if (++k % 8 == 0) {                 // ~4 ครั้ง/วิ: สถานะ
@@ -1115,6 +1222,7 @@ void build() {
   lv_display_add_event_cb(lv_display_get_default(), onDispEv, LV_EVENT_RENDER_START, nullptr);
   lv_display_add_event_cb(lv_display_get_default(), onDispEv, LV_EVENT_RENDER_READY, nullptr);
   buildBar();
+  shiftBuild();
 
   loadSkin(cfg.skin);
   if (fpsL) { if (cfg.fps) lv_obj_remove_flag(fpsL, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(fpsL, LV_OBJ_FLAG_HIDDEN); }
