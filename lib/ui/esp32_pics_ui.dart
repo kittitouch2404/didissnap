@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -12,6 +14,7 @@ import 'package:image_picker/image_picker.dart';
 import '../data/esp32_pics.dart';
 import '../data/hub.dart';
 import '../data/screen_send.dart';
+import '../data/native.dart';
 import 'paint_utils.dart';
 
 const int kBoardW = 480, kBoardH = 272;
@@ -559,6 +562,28 @@ const _targets7b = [
   _Screen7bTarget('GIF หน้า ANIME (กรอบซ้ายบน · ภาพเดินตามรอบ)', 'anime.gif', 602, 306, true, 1536 * 1024, 'กรอบ ANIME'),
 ];
 
+// รูปทั่วไปลงโฟลเดอร์ skins ของจอ 7B: GIF ส่งไฟล์เดิม · รูปอื่นย่อให้ไม่เกิน 1024×600 (คงสัดส่วน)
+// มีพื้นใส (PNG) → PNG · ที่เหลือ → JPG แบบ baseline (ตัวถอด JPG ในจอไม่รองรับแบบ progressive)
+class FreePicOut {
+  FreePicOut(this.bytes, this.ext);
+  final Uint8List bytes;
+  final String ext;
+}
+
+FreePicOut processFreePic(Uint8List src) {
+  if (_isGif(src)) return FreePicOut(src, 'gif');
+  var im = img.decodeImage(src);
+  if (im == null) throw Exception('อ่านรูปนี้ไม่ได้ (รองรับ JPG, PNG, WebP, GIF)');
+  im = img.bakeOrientation(im);
+  if (im.width > 1024 || im.height > 600) {
+    final k = math.min(1024 / im.width, 600 / im.height);
+    im = img.copyResize(im,
+        width: (im.width * k).round(), height: (im.height * k).round(), interpolation: img.Interpolation.average);
+  }
+  if (im.hasAlpha) return FreePicOut(img.encodePng(im, level: 6), 'png');
+  return FreePicOut(img.encodeJpg(im, quality: 85), 'jpg');
+}
+
 class _Screen7bPicsSectionState extends State<Screen7bPicsSection> {
   bool _busy = false;
   String? _step, _err;
@@ -623,6 +648,106 @@ class _Screen7bPicsSectionState extends State<Screen7bPicsSection> {
     if (err == null) _snack('ส่ง ${t.file} เข้าจอ 7B แล้ว');
   }
 
+  // ชื่อไฟล์บนจอ: a-z 0-9 _ - เท่านั้น (จอรับชื่อยาวรวมนามสกุลไม่เกิน 32)
+  Future<String?> _askName(String def, String ext, String hint) async {
+    final c = TextEditingController(text: def);
+    final r = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('ตั้งชื่อไฟล์ (.$ext)'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          TextField(controller: c, autofocus: true, decoration: InputDecoration(suffixText: '.$ext')),
+          const SizedBox(height: 8),
+          Text(hint, style: const TextStyle(fontSize: 12, color: Colors.white54)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ยกเลิก')),
+          TextButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('ส่ง')),
+        ],
+      ),
+    );
+    if (r == null) return null;
+    var n = r.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_-]'), '_');
+    if (n.isEmpty) n = def;
+    if (n.length > 24) n = n.substring(0, 24);
+    return '$n.$ext';
+  }
+
+  Future<void> _sendNamed(String name, Uint8List out) async {
+    if (!mounted) return;
+    setState(() {
+      _busy = true;
+      _err = null;
+      _step = 'กำลังส่ง $name (${fmtBytes(out.length)}) เข้าจอ 7B ทาง Bluetooth ...';
+    });
+    final err = await ScreenSend.send(name, out);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _step = null;
+      _err = err;
+    });
+    if (err == null) _snack('ส่ง $name เข้าจอ 7B แล้ว (โฟลเดอร์ skins)');
+  }
+
+  Future<void> _pickFree() async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, requestFullMetadata: false);
+    if (x == null || !mounted) return;
+    final src = await x.readAsBytes();
+    setState(() {
+      _busy = true;
+      _err = null;
+      _step = 'กำลังเตรียมรูป ...';
+    });
+    FreePicOut o;
+    try {
+      o = await compute(processFreePic, src);
+    } catch (e) {
+      if (mounted) setState(() { _busy = false; _step = null; _err = '$e'; });
+      return;
+    }
+    if (!mounted) return;
+    setState(() { _busy = false; _step = null; });
+    if (o.bytes.length > 2 * 1024 * 1024) {
+      setState(() => _err = 'ไฟล์ใหญ่ ${fmtBytes(o.bytes.length)} (เกิน 2 MB) — GIF ให้ใช้ช่อง ANIME ด้านบน (แอปย่อให้) หรือทำให้สั้นลง');
+      return;
+    }
+    final name = await _askName('pic1', o.ext,
+        'ในสกินอ้างเป็น "S:skins/ชื่อนี้.${o.ext}" · ชื่อซ้ำ = แทนไฟล์เดิม');
+    if (name == null) return;
+    await _sendNamed(name, o.bytes);
+  }
+
+  Future<void> _pickSkin() async {
+    final path = await Native.pickFile();
+    if (path == null || !mounted) return;
+    Uint8List b;
+    try {
+      b = await File(path).readAsBytes();
+    } catch (_) {
+      _snack('อ่านไฟล์ไม่ได้');
+      return;
+    }
+    String? why;
+    try {
+      final j = jsonDecode(utf8.decode(b));
+      if (j is! Map || j['pages'] is! List || (j['pages'] as List).isEmpty) why = 'ไม่ใช่ไฟล์สกิน (ต้องมี "pages")';
+    } catch (e) {
+      why = 'ไฟล์ JSON ผิดรูปแบบ: $e';
+    }
+    if (why != null) {
+      setState(() => _err = why);
+      return;
+    }
+    if (b.length > 1024 * 1024) {
+      setState(() => _err = 'ไฟล์สกินใหญ่เกิน 1 MB');
+      return;
+    }
+    final name = await _askName('myskin', 'json', 'ที่จอ: แตะค้าง → หน้าปัด → สกินหน้าจอ → เลือกชื่อนี้');
+    if (name == null) return;
+    await _sendNamed(name, b);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -646,6 +771,24 @@ class _Screen7bPicsSectionState extends State<Screen7bPicsSection> {
           enabled: !_busy,
           onTap: () => _pick(t),
         ),
+      ListTile(
+        dense: true,
+        leading: const Icon(Icons.add_photo_alternate_outlined),
+        title: const Text('รูป/GIF อื่น ๆ (ตั้งชื่อเอง · ใช้ในสกิน)'),
+        subtitle: const Text('ย่อไม่เกิน 1024×600 · เก็บใน skins/ชื่อ.jpg / .png / .gif', style: TextStyle(fontSize: 11)),
+        trailing: const Icon(Icons.upload),
+        enabled: !_busy,
+        onTap: _pickFree,
+      ),
+      ListTile(
+        dense: true,
+        leading: const Icon(Icons.dashboard_customize_outlined),
+        title: const Text('ไฟล์สกิน (.json)'),
+        subtitle: const Text('เลือกไฟล์จากมือถือ · ตรวจรูปแบบก่อนส่ง · เก็บใน skins/ชื่อ.json', style: TextStyle(fontSize: 11)),
+        trailing: const Icon(Icons.upload),
+        enabled: !_busy,
+        onTap: _pickSkin,
+      ),
       if (_busy)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
