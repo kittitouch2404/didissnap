@@ -70,7 +70,7 @@ const char* const BUILTIN = R"JSON({
       {"t": "label", "x": 918, "y": 416, "w": 80, "text": "%", "font": "t28"},
       {"t": "label", "x": 560, "y": 484, "w": 424, "text": "ENGINE LOAD", "text_th": "โหลดเครื่อง", "font": "t28", "align": "right"},
       {"t": "circle", "x": 270, "y": 284, "r": 246, "color": "#0C0C0C"},
-      {"t": "ticks", "x": 270, "y": 284, "r": 229, "v": "rpm", "min": 0, "max": 8000, "red": 6500, "n": 100, "len": 16, "width": 7, "rot": 120, "sweep": 300, "on": "#F2F2F2", "off": "#5A5A5A", "redon": "#FF3A3A"},
+      {"t": "ticks", "x": 270, "y": 284, "r": 229, "v": "rpm", "min": 0, "max": 8000, "red": 6500, "n": 40, "len": 18, "width": 10, "rot": 120, "sweep": 300, "on": "#F2F2F2", "off": "#5A5A5A", "redon": "#FF3A3A"},
       {"t": "ticks", "x": 270, "y": 284, "r": 246, "min": 0, "max": 8000, "red": 6500, "n": 8, "len": 12, "width": 9, "rot": 120, "sweep": 300, "on": "#FF2A2A", "off": "#FF2A2A", "labels": 1, "font": "t40", "label": "#E8E8E8", "redlabel": "#FF6A6A", "gap": 26},
       {"t": "circle", "x": 270, "y": 284, "r": 155, "color": "#E0101C", "grad": "#7A0006", "border": "#B8B8B8", "bw": 16},
       {"t": "needle", "x": 270, "y": 284, "r0": 158, "r1": 196, "v": "rpm", "min": 0, "max": 8000, "rot": 120, "sweep": 300, "width": 14, "color": "#FFD21E"},
@@ -121,7 +121,7 @@ const char* const BUILTIN = R"JSON({
     {"name": "STRIP", "w": [
       {"t": "value", "x": 16, "y": 0, "w": 300, "v": "rpm", "font": "n96", "dec": 0, "warn": 6500},
       {"t": "label", "x": 18, "y": 118, "w": 200, "text": "RPM", "font": "t20", "color": "#BBBBBB"},
-      {"t": "shift", "x": 320, "y": 14, "w": 683, "h": 44, "v": "rpm", "mode": "heat", "color": "#FF7A00", "off": "#3A2A10", "from": 0, "to": 8000, "red": 6500, "n": 60, "gap": 3, "radius": 1, "tall_every": 5, "tall_h": 16},
+      {"t": "shift", "x": 320, "y": 14, "w": 683, "h": 44, "v": "rpm", "mode": "heat", "color": "#FF7A00", "off": "#3A2A10", "from": 0, "to": 8000, "red": 6500, "n": 32, "gap": 6, "radius": 2, "tall_every": 4, "tall_h": 16},
       {"t": "label", "x": 375, "y": 80, "w": 60, "text": "1", "font": "t28", "color": "#FFFFFF", "align": "center"},
       {"t": "label", "x": 460, "y": 80, "w": 60, "text": "2", "font": "t28", "color": "#FFFFFF", "align": "center"},
       {"t": "label", "x": 546, "y": 80, "w": 60, "text": "3", "font": "t28", "color": "#FFFFFF", "align": "center"},
