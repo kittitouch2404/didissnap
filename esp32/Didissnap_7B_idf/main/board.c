@@ -13,6 +13,8 @@
 #include "esp_vfs_fat.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/semphr.h"
+#include "esp_cache.h"
 #include "sdmmc_cmd.h"
 
 static const char* TAG = "board";
@@ -228,6 +230,12 @@ lv_display_t* board_init(int mode, int pclkMHz) {
       disp = lvgl_port_add_disp_rgb(&d, &rc);
     }
     s_mode = 1;
+    // โหมด 1: callback vsync ของ esp_lvgl_port ไม่ได้ทำอะไร (ไม่มี avoid_tearing) → ใช้ของเราแทน
+    s_vs = xSemaphoreCreateBinary();
+    esp_lcd_rgb_panel_event_callbacks_t cb;
+    memset(&cb, 0, sizeof(cb));
+    cb.on_vsync = onVsync;
+    if (!s_vs || esp_lcd_rgb_panel_register_event_callbacks(panel, &cb, NULL) != ESP_OK) s_vs = NULL;
   } else {
     d.buffer_size = LCD_W * LCD_H;
     d.flags.buff_spiram = 1;
@@ -294,6 +302,29 @@ bool board_touched(void) {
 #pragma GCC diagnostic pop
   return p && n > 0;
 }
+// ---- โลโก้ตอนเปิดเครื่อง: เขียนลงเฟรมบัฟเฟอร์ของจอตรง ๆ ทันทีหลังจอเริ่มสแกนเฟรมใหม่ (vsync)
+// เดิมก๊อปภาพทั้งจอทับระหว่างจอกำลังสแกน → เห็นภาพครึ่งเก่าครึ่งใหม่ (สั่น/ฉีก)
+static SemaphoreHandle_t s_vs = NULL;
+static IRAM_ATTR bool onVsync(esp_lcd_panel_handle_t p, const esp_lcd_rgb_panel_event_data_t* e, void* u) {
+  BaseType_t w = pdFALSE;
+  if (s_vs) xSemaphoreGiveFromISR(s_vs, &w);
+  return w == pdTRUE;
+}
+uint16_t* board_logo_fb(void) {
+  if (!s_panel || s_mode != 1 || !s_vs) return NULL;   // โหมด 0 ใช้ vsync ของ LVGL อยู่ → ใช้ทางเดิม
+  void* fb = NULL;
+  if (esp_lcd_rgb_panel_get_frame_buffer(s_panel, 1, &fb) != ESP_OK) return NULL;
+  return (uint16_t*)fb;
+}
+bool board_wait_vsync(int ms) {
+  if (!s_vs) return false;
+  xSemaphoreTake(s_vs, 0);                       // ทิ้งสัญญาณเก่า รอเฟรมถัดไปจริง ๆ
+  return xSemaphoreTake(s_vs, pdMS_TO_TICKS(ms)) == pdTRUE;
+}
+void board_fb_sync(void* p, size_t n) {
+  esp_cache_msync(p, n, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+}
+
 void board_draw_full(const void* rgb565) {
   if (s_panel) esp_lcd_panel_draw_bitmap(s_panel, 0, 0, LCD_W, LCD_H, rgb565);
 }

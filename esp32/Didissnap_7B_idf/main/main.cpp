@@ -27,7 +27,30 @@ static bool s_touchHeld = false;
 static volatile bool s_animDone = false;
 // 480x272 → 960x544 กลางจอ 1024x600 (ขยายพิกเซลละ 2x2 = ตัวหนังสือแบบพิกเซลคมเหมือนบนจอ 4.3)
 // ส่งผ่าน esp_lcd_panel_draw_bitmap (ไดรเวอร์จัดการแคช PSRAM ให้ · เขียนเฟรมบัฟเฟอร์เองตรง ๆ แล้วภาพไม่ขึ้น)
+static uint16_t* s_fb = nullptr;               // โหมด 1: เฟรมบัฟเฟอร์ของจอ (เขียนตรง)
+static uint16_t* s_prev = nullptr;             // ภาพโลโก้เฟรมก่อน (480x272) → เขียนเฉพาะแถวที่เปลี่ยน
 static void bootFlush(const uint16_t* src) {
+  if (s_fb) {
+    // รอจอเริ่มเฟรมใหม่ แล้วเขียนจากบนลงล่าง (เร็วกว่าจอสแกน → ทั้งเฟรมเป็นภาพใหม่ ไม่ฉีก)
+    board_wait_vsync(60);
+    for (int y = 0; y < 272; y++) {
+      const uint16_t* s = src + y * 480;
+      if (s_prev) {
+        if (!memcmp(s, s_prev + y * 480, 960)) continue;
+        memcpy(s_prev + y * 480, s, 960);
+      }
+      uint16_t* row = s_fb + (28 + y * 2) * 1024;
+      uint32_t* d0 = (uint32_t*)(row + 32);
+      uint32_t* d1 = (uint32_t*)(row + 1024 + 32);
+      for (int x = 0; x < 480; x++) {
+        uint32_t p = s[x] | ((uint32_t)s[x] << 16);
+        d0[x] = p;
+        d1[x] = p;
+      }
+      board_fb_sync(row, 1024 * 2 * 2);
+    }
+    return;
+  }
   for (int y = 0; y < 272; y++) {
     const uint16_t* s = src + y * 480;
     uint32_t* d0 = (uint32_t*)(s_big + (28 + y * 2) * 1024 + 32);
@@ -90,9 +113,17 @@ extern "C" void app_main(void) {
   // โลโก้สุ่มแบบจอ 4.3 (OYT · สี/ฟอนต์สุ่มทุกครั้ง · ~6 วิ · แตะจอ = ข้าม)
   //  ระหว่างโลโก้: อ่านการ์ด → สร้างหน้าปัด → อบส่วนนิ่งทุกหน้าเก็บไว้ (เปลี่ยนหน้าทีหลังไม่ต้องวาดใหม่ทั้งหน้า)
   lvgl_port_lock(0);                               // LVGL ห้ามวาดขึ้นจอระหว่างโลโก้
-  s_big = (uint16_t*)heap_caps_calloc(1024 * 600, 2, MALLOC_CAP_SPIRAM);
-  if (s_big) {
-    board_draw_full(s_big);
+  s_fb = board_logo_fb();
+  if (s_fb) {
+    memset(s_fb, 0, 1024 * 600 * 2);
+    board_fb_sync(s_fb, 1024 * 600 * 2);
+    s_prev = (uint16_t*)heap_caps_malloc(480 * 272 * 2, MALLOC_CAP_SPIRAM);
+    if (s_prev) memset(s_prev, 0, 480 * 272 * 2);
+  } else {
+    s_big = (uint16_t*)heap_caps_calloc(1024 * 600, 2, MALLOC_CAP_SPIRAM);
+    if (s_big) board_draw_full(s_big);
+  }
+  if (s_fb || s_big) {
     board_backlight(bri);
     s_touchHeld = board_touched();               // นิ้ววางค้างตั้งแต่เปิดเครื่อง → ไม่นับเป็นข้าม
     xTaskCreatePinnedToCore(animTask, "logo", 6144, nullptr, 5, nullptr, 1);
@@ -113,6 +144,8 @@ extern "C" void app_main(void) {
   ui::activateCurrent();                           // หน้าแรกใช้รูปที่อบไว้
   while (!s_animDone) vTaskDelay(pdMS_TO_TICKS(20));
   if (s_big) { heap_caps_free(s_big); s_big = nullptr; }
+  if (s_prev) { heap_caps_free(s_prev); s_prev = nullptr; }
+  s_fb = nullptr;
   lv_obj_invalidate(lv_screen_active());
   lv_obj_invalidate(lv_layer_top());
   lvgl_port_unlock();
