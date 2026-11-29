@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.11.29a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.11.29b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.11.29a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.11.29b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -849,16 +849,14 @@ static void obdTask(void*) {
     }
     static uint32_t lastCust = 0;
     if (millis() - lastCust > 400) { lastCust = millis(); pollCust(); }   // Custom PID ~2-3 ครั้ง/วินาที รวมทุกช่อง
-    // ชุดเร็ว 8 คำถาม: รอบ ความเร็ว รอบ TPS รอบ โหลด รอบ [AFR/ค่าช้า]
-    //  รอบได้ครึ่งหนึ่ง · ความเร็ว TPS โหลด ได้ 1 ใน 8 · K-line (~15 คำถาม/วิ) = รอบ ~7 ครั้ง/วิ อื่น ๆ ~2 ครั้ง/วิ
-    //  ช่องสุดท้าย: AFR 3 ใน 4 ชุด อีกชุดถามค่าช้า (น้ำ อากาศ แบต ฯลฯ วนทีละตัว) · รถไม่มี AFR = ค่าช้าทุกชุด
-    int k = step % 8, set = step / 8;
+    // ชุดเร็ว 9 คำถาม: รอบ เร็ว รอบ TPS รอบ TPS โหลด รอบ เร็ว
+    //  ครบ 2 ชุด แทรก 1 คำถาม: AFR สลับกับค่าช้า (น้ำ อากาศ แบต ฯลฯ วนทีละตัว) · รถไม่มี AFR = ค่าช้าทุกครั้ง
+    static const uint8_t FAST[9] = {0x0C, 0x0D, 0x0C, 0x11, 0x0C, 0x11, 0x04, 0x0C, 0x0D};
+    static uint8_t extra = 0;
+    int k = step % 19;
     step++;
-    if (k == 1) pid(fastOn(0x0D) ? 0x0D : 0x0C);
-    else if (k == 3) pid(fastOn(0x11) ? 0x11 : 0x0C);
-    else if (k == 5) pid(fastOn(0x04) ? 0x04 : 0x0C);
-    else if (k == 7) {
-      if (afrPid && set % 4 != 3) pid(afrPid);
+    if (k == 18) {
+      if (afrPid && (extra++ & 1)) pid(afrPid);
       else {
         bool asked = false;
         for (int g = 0; g < (int)sizeof(SLOW); g++) {   // ข้าม PID ที่รถไม่รองรับ
@@ -866,9 +864,12 @@ static void obdTask(void*) {
           slow = (slow + 1) % sizeof(SLOW);
           if (pidOn(p)) { pid(p); asked = true; break; }
         }
-        if (!asked) pid(0x0C);
+        if (!asked) pid(afrPid ? afrPid : 0x0C);
       }
-    } else pid(0x0C);
+    } else {
+      uint8_t p = FAST[k % 9];
+      pid(fastOn(p) ? p : 0x0C);
+    }
     if (fails >= 8) lostCheck();
   }
 }
