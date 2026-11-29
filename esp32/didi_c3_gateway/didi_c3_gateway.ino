@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.11.28a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.11.29a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.11.28a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.11.29a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -175,6 +175,8 @@ static bool pidOn(uint8_t p) {
   if (p < 1 || p > 0x60) return false;
   return (pidMask[(p - 1) / 32] >> (31 - (p - 1) % 32)) & 1;
 }
+// ชุดเร็ว: ถ้าอ่านรายการ PID ไม่ได้ (mask ว่าง) ก็ถามไปเลย
+static bool fastOn(uint8_t p) { return pidOn(p) || !pidMask[0]; }
 static bool readMasks() {
   memset(pidMask, 0, sizeof(pidMask));
   for (int g = 0; g < 3; g++) {
@@ -819,7 +821,7 @@ static void lostCheck() {
   disconnect();
 }
 static void obdTask(void*) {
-  static const uint8_t SLOW[] = {0x0D, 0x05, 0x0F, 0x04, 0x0B, 0x10, 0x2F, 0x06, 0x42, 0x0E, 0x5C};
+  static const uint8_t SLOW[] = {0x05, 0x0F, 0x0B, 0x10, 0x2F, 0x06, 0x42, 0x0E, 0x5C};   // ค่าช้า (ความเร็ว/โหลดย้ายไปชุดเร็วแล้ว)
   int slow = 0;
   uint32_t step = 0;
   for (;;) {
@@ -847,18 +849,24 @@ static void obdTask(void*) {
     }
     static uint32_t lastCust = 0;
     if (millis() - lastCust > 400) { lastCust = millis(); pollCust(); }   // Custom PID ~2-3 ครั้ง/วินาที รวมทุกช่อง
-    // ลำดับเหมือนจอ S3: รอบ → TPS → AFR (ทุกชุดที่ 4 = ค่าช้าแทน) → รอบ
-    int k = step % 4, set = step / 4;
+    // ชุดเร็ว 8 คำถาม: รอบ ความเร็ว รอบ TPS รอบ โหลด รอบ [AFR/ค่าช้า]
+    //  รอบได้ครึ่งหนึ่ง · ความเร็ว TPS โหลด ได้ 1 ใน 8 · K-line (~15 คำถาม/วิ) = รอบ ~7 ครั้ง/วิ อื่น ๆ ~2 ครั้ง/วิ
+    //  ช่องสุดท้าย: AFR 3 ใน 4 ชุด อีกชุดถามค่าช้า (น้ำ อากาศ แบต ฯลฯ วนทีละตัว) · รถไม่มี AFR = ค่าช้าทุกชุด
+    int k = step % 8, set = step / 8;
     step++;
-    if (k == 1) pid(0x11);
-    else if (k == 2) {
+    if (k == 1) pid(fastOn(0x0D) ? 0x0D : 0x0C);
+    else if (k == 3) pid(fastOn(0x11) ? 0x11 : 0x0C);
+    else if (k == 5) pid(fastOn(0x04) ? 0x04 : 0x0C);
+    else if (k == 7) {
       if (afrPid && set % 4 != 3) pid(afrPid);
       else {
+        bool asked = false;
         for (int g = 0; g < (int)sizeof(SLOW); g++) {   // ข้าม PID ที่รถไม่รองรับ
           uint8_t p = SLOW[slow];
           slow = (slow + 1) % sizeof(SLOW);
-          if (pidOn(p)) { pid(p); break; }
+          if (pidOn(p)) { pid(p); asked = true; break; }
         }
+        if (!asked) pid(0x0C);
       }
     } else pid(0x0C);
     if (fails >= 8) lostCheck();
