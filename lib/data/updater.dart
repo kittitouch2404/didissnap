@@ -28,6 +28,18 @@ String get kVersion => verName(kBuild);
 class Updater extends ChangeNotifier {
   Updater(this.s);
   final AppSettings s;
+  /// บอกสาเหตุให้ตรง (เดิมขึ้น "ไม่มีเน็ต?" ทุกกรณี)
+  static String _why(Object e) {
+    if (e is HandshakeException || e is TlsException) {
+      return 'เช็กไม่ได้: เชื่อมต่อปลอดภัยไม่ผ่าน — วันที่/เวลาในเครื่องตรงไหม?';
+    }
+    if (e is TimeoutException) return 'เช็กไม่ได้: GitHub ตอบช้าเกิน (เน็ตช้า/สัญญาณอ่อน)';
+    if (e is SocketException) return 'เช็กไม่ได้: ไม่มีเน็ต / หา GitHub ไม่เจอ';
+    final t = '$e';
+    if (t.contains('HTTP')) return 'เช็กไม่ได้: GitHub ตอบ ${t.replaceAll('Exception: ', '')}';
+    return 'เช็กไม่ได้: $t';
+  }
+
   static const _api = 'https://api.github.com/repos/kittitouch2404/didissnap/releases/latest';
 
   int latest = 0;
@@ -79,6 +91,15 @@ class Updater extends ChangeNotifier {
         status = s.ghToken.trim().isEmpty ? 'repo เป็นส่วนตัว: ใส่ token ก่อน' : 'token ใช้ไม่ได้ / หมดอายุ';
         return;
       }
+      if (rs.statusCode == 403 || rs.statusCode == 429) {
+        // GitHub ให้เช็กแบบไม่มี token ได้ 60 ครั้ง/ชม. ต่อ IP (เน็ตมือถือ/ฮอตสปอตใช้ IP ร่วมกับคนอื่น → เต็มเร็ว)
+        final reset = int.tryParse(rs.headers.value('x-ratelimit-reset') ?? '');
+        final mins = reset == null ? null : ((reset * 1000 - DateTime.now().millisecondsSinceEpoch) / 60000).ceil();
+        status = 'GitHub จำกัดจำนวนครั้งเช็ก' + (mins != null && mins > 0 && mins < 120 ? ' — ลองใหม่ใน $mins นาที' : '') +
+            (s.ghToken.trim().isEmpty ? ' (ใส่ token = ไม่ติดลิมิต)' : '');
+        AppLog.i('เช็กอัปเดต: HTTP ${rs.statusCode} rate limit');
+        return;
+      }
       if (rs.statusCode != 200) throw Exception('HTTP ${rs.statusCode}');
       final j = jsonDecode(body) as Map<String, dynamic>;
       latest = int.tryParse('${j['tag_name'] ?? ''}'.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
@@ -88,7 +109,7 @@ class Updater extends ChangeNotifier {
       status = hasNew ? 'มีเวอร์ชันใหม่ ${verName(latest)}' : 'ล่าสุดแล้ว ($kVersion)';
       AppLog.i('เช็กอัปเดต: $status');
     } catch (e) {
-      status = 'เช็กไม่ได้ (ไม่มีเน็ต?)';
+      status = _why(e);
       AppLog.e('เช็กอัปเดตไม่ได้', e);
     } finally {
       c.close(force: true);
