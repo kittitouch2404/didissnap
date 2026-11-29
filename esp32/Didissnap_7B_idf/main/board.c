@@ -15,6 +15,7 @@
 #include "freertos/task.h"
 #include "freertos/semphr.h"
 #include "esp_cache.h"
+#include "esp_rom_sys.h"
 #include "sdmmc_cmd.h"
 
 static const char* TAG = "board";
@@ -75,7 +76,53 @@ void board_keepalive(void) {
     if (s_bri >= 0) exp_wr(0x05, s_pwm);
   }
   if (ok && !s_expOk) ESP_LOGW(TAG, "io-expander came back");
+  if (!ok) {                                   // สายสัญญาณ I2C ค้าง → ปลดแล้วลองใหม่ (ไฟจอกลับมาเอง)
+    static int fails = 0;
+    if (++fails >= 2) {
+      fails = 0;
+      ESP_LOGW(TAG, "i2c bus reset");
+      i2c_master_bus_reset(s_bus);
+      if (exp_wr(0x02, 0xFF)) {
+        ok = true;
+        exp_wr(0x03, s_out);
+        if (s_bri >= 0) exp_wr(0x05, s_pwm);
+      }
+    }
+  }
   s_expOk = ok;
+}
+
+// กดรีเซ็ต/รีสตาร์ทกลางคันตอนชิปทัชหรือชิปขยายขากำลังส่งข้อมูล → ชิปนั้นค้างดึงสาย SDA ไว้
+// (ESP32 รีเซ็ตแต่ชิปพวกนั้นไม่รีเซ็ต) → I2C ใช้ไม่ได้ → เปิดไฟจอไม่ได้ = จอดำจนกว่าจะถอดสาย
+// แก้: ก่อนเริ่ม I2C ตีสัญญาณนาฬิกา 9 ครั้ง ให้ชิปที่ค้างส่งบิตที่เหลือจนจบ แล้วส่ง STOP ปิดท้าย
+static void i2c_recover(void) {
+  gpio_config_t g;
+  memset(&g, 0, sizeof(g));
+  g.pin_bit_mask = (1ULL << PIN_SDA) | (1ULL << PIN_SCL);
+  g.mode = GPIO_MODE_INPUT_OUTPUT_OD;
+  g.pull_up_en = GPIO_PULLUP_ENABLE;
+  gpio_config(&g);
+  gpio_set_level(PIN_SDA, 1);
+  gpio_set_level(PIN_SCL, 1);
+  esp_rom_delay_us(20);
+  int stuck = !gpio_get_level(PIN_SDA);
+  for (int i = 0; i < 9; i++) {
+    gpio_set_level(PIN_SCL, 0);
+    esp_rom_delay_us(10);
+    gpio_set_level(PIN_SCL, 1);
+    esp_rom_delay_us(10);
+  }
+  gpio_set_level(PIN_SCL, 0);                  // STOP: SCL ต่ำ → SDA ต่ำ → SCL สูง → SDA สูง
+  esp_rom_delay_us(10);
+  gpio_set_level(PIN_SDA, 0);
+  esp_rom_delay_us(10);
+  gpio_set_level(PIN_SCL, 1);
+  esp_rom_delay_us(10);
+  gpio_set_level(PIN_SDA, 1);
+  esp_rom_delay_us(20);
+  if (stuck) ESP_LOGW(TAG, "i2c SDA was stuck low -> %s", gpio_get_level(PIN_SDA) ? "freed" : "still low");
+  gpio_reset_pin(PIN_SDA);
+  gpio_reset_pin(PIN_SCL);
 }
 
 static int s_mode = 0;
@@ -179,6 +226,7 @@ static esp_lcd_touch_handle_t touch_new(void) {
 
 lv_display_t* board_init(int mode, int pclkMHz) {
   s_pclk = pclkMHz >= 24 && pclkMHz <= 36 ? pclkMHz : pclkMHz > 36 ? 36 : 30;   // เกิน 36 = ภาพซ้อน → ใช้ 36
+  i2c_recover();
   i2c_master_bus_config_t bc;
   memset(&bc, 0, sizeof(bc));
   bc.i2c_port = I2C_NUM_0;

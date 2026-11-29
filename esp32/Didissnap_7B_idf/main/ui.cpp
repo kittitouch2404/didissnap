@@ -29,14 +29,14 @@ LV_FONT_DECLARE(f_t20)
 LV_FONT_DECLARE(f_shift)
 }
 
-#define FW_VER "7B 2026.11.29g"
+#define FW_VER "7B 2026.11.29h"
 
 namespace ui {
 
 static const char* TAG = "ui";
 
 // ---------------------------------------------------------------- ค่าตั้ง (NVS "ui")
-struct Cfg { int bri = 85; int demo = 0; int fps = 0; int page = 0; int en = 0; int color = 0; int bar = 0; int shift = 1; int shiftRpm = 6500; int shiftBri = 100; char skin[48] = ""; };
+struct Cfg { int bri = 85; int demo = 0; int fps = 0; int page = 0; int en = 0; int color = 0; int bar = 0; int shift = 1; int shiftRpm = 6500; int shiftBri = 100; int shiftCol = 1; int shiftHz = 6; char skin[48] = ""; };
 static Cfg cfg;
 static void cfgLoad() {
   nvs_handle_t h;
@@ -52,6 +52,8 @@ static void cfgLoad() {
   if (nvs_get_i32(h, "shift", &v) == ESP_OK) cfg.shift = v;
   if (nvs_get_i32(h, "shiftr", &v) == ESP_OK) cfg.shiftRpm = v;
   if (nvs_get_i32(h, "shiftb", &v) == ESP_OK) cfg.shiftBri = v;
+  if (nvs_get_i32(h, "shiftc", &v) == ESP_OK) cfg.shiftCol = v;
+  if (nvs_get_i32(h, "shifth", &v) == ESP_OK) cfg.shiftHz = v;
   size_t n = sizeof(cfg.skin);
   if (nvs_get_str(h, "skin", cfg.skin, &n) != ESP_OK) cfg.skin[0] = 0;
   char hide[256];
@@ -72,6 +74,8 @@ static void cfgSave() {
   nvs_set_i32(h, "shift", cfg.shift);
   nvs_set_i32(h, "shiftr", cfg.shiftRpm);
   nvs_set_i32(h, "shiftb", cfg.shiftBri);
+  nvs_set_i32(h, "shiftc", cfg.shiftCol);
+  nvs_set_i32(h, "shifth", cfg.shiftHz);
   nvs_set_str(h, "skin", cfg.skin);
   nvs_commit(h);
   nvs_close(h);
@@ -116,6 +120,8 @@ static int64_t barUntil = 0;           // ซ่อนเองเมื่อ�
 static lv_obj_t* menu = nullptr;      // หน้าเมนูหลัก (สร้างใหม่ทุกครั้งที่เปิด/เปลี่ยนภาษา/สี)
 static lv_obj_t* sub = nullptr;       // หน้าย่อย
 static lv_obj_t* shiftRpmL = nullptr; // ตัวเลขรอบเตือน (ในหน้าย่อยหน้าปัด)
+static lv_obj_t* shiftColB[2] = {};   // ปุ่มเลือกสีเตือน
+static lv_obj_t* shiftHzB[6] = {};    // ปุ่มเลือกความถี่กระพริบ
 static int curPage = 0;
 static int64_t pageChangedAt = 0;
 static int64_t toastUntil = 0;
@@ -242,7 +248,7 @@ static lv_obj_t* btn(lv_obj_t* p, const char* t, lv_event_cb_t cb, uint32_t bg) 
 
 static void buildMenu();
 static void closeSub() {
-  if (sub) { shiftRpmL = nullptr; lv_obj_delete(sub); sub = nullptr; subLink = nullptr; subGearL = nullptr; subRecvL = nullptr; }
+  if (sub) { shiftRpmL = nullptr; memset(shiftColB, 0, sizeof(shiftColB)); memset(shiftHzB, 0, sizeof(shiftHzB)); lv_obj_delete(sub); sub = nullptr; subLink = nullptr; subGearL = nullptr; subRecvL = nullptr; }
 }
 static void closeAll() {
   closeSub();
@@ -382,11 +388,26 @@ static lv_color_t dimc(uint32_t hex, int pct) {
   c.blue = (uint8_t)(c.blue * pct / 100);
   return c;
 }
+static lv_obj_t* shiftLbl = nullptr;
+static int shiftPh = 0;
+// สีเตือน 0 = เหลือง-เขียว (ไล่สี) · 1 = เขียว-แดง · กระพริบ = สลับเฟส 0/1
 static void shiftStyle() {
   if (!shiftOv) return;
   int b = cfg.shiftBri < 10 ? 10 : cfg.shiftBri > 100 ? 100 : cfg.shiftBri;
-  lv_obj_set_style_bg_color(shiftOv, dimc(0xFFF000, b), 0);        // บน เหลือง
-  lv_obj_set_style_bg_grad_color(shiftOv, dimc(0x2EE600, b), 0);   // ล่าง เขียว
+  if (cfg.shiftCol == 1) {
+    lv_obj_set_style_bg_grad_dir(shiftOv, LV_GRAD_DIR_NONE, 0);
+    lv_obj_set_style_bg_color(shiftOv, shiftPh ? dimc(0xFF1A1A, b) : dimc(0x00E040, b), 0);
+    lv_obj_set_style_text_color(shiftLbl, lv_color_hex(0x000000), 0);
+  } else if (!shiftPh) {
+    lv_obj_set_style_bg_grad_dir(shiftOv, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_color(shiftOv, dimc(0xFFF000, b), 0);        // บน เหลือง
+    lv_obj_set_style_bg_grad_color(shiftOv, dimc(0x2EE600, b), 0);   // ล่าง เขียว
+    lv_obj_set_style_text_color(shiftLbl, lv_color_hex(0x000000), 0);
+  } else {
+    lv_obj_set_style_bg_grad_dir(shiftOv, LV_GRAD_DIR_NONE, 0);
+    lv_obj_set_style_bg_color(shiftOv, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_text_color(shiftLbl, dimc(0xD8FF00, b), 0);
+  }
 }
 static void shiftShow(bool on) {
   if (!shiftOv || on == shiftOn) return;
@@ -403,6 +424,7 @@ static void shiftBuild() {
   lv_obj_remove_flag(shiftOv, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_remove_flag(shiftOv, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_t* l = lv_label_create(shiftOv);
+  shiftLbl = l;
   lv_obj_set_style_text_font(l, &f_shift, 0);
   lv_obj_set_style_text_color(l, lv_color_hex(0x000000), 0);
   lv_label_set_text(l, "SHIFTUP");
@@ -419,6 +441,10 @@ static void shiftTick(int64_t now) {
     float r = snap.v[vd::RPM];
     want = shiftOn ? r >= cfg.shiftRpm - 150 : r >= cfg.shiftRpm;
   }
+  if (want && cfg.shiftHz > 0) {                 // กระพริบ: สลับสีทุก ๆ ครึ่งรอบ
+    int ph = (int)((now / (500000 / cfg.shiftHz)) & 1);
+    if (ph != shiftPh) { shiftPh = ph; shiftStyle(); }
+  } else if (shiftPh) { shiftPh = 0; shiftStyle(); }
   shiftShow(want);
 }
 static void shiftPreview(int ms) { shiftTestUntil = esp_timer_get_time() + (int64_t)ms * 1000; shiftOn = false; shiftShow(true); }
@@ -435,6 +461,25 @@ static void onShiftBri(lv_event_t* e) {
   if (lv_event_get_code(e) == LV_EVENT_RELEASED) { cfgSave(); shiftPreview(1500); }
 }
 static void onShiftTest(lv_event_t*) { shiftPreview(2500); }
+static void shiftHl() {
+  for (int i = 0; i < 2; i++) if (shiftColB[i]) lv_obj_set_style_bg_color(shiftColB[i], lv_color_hex(i == cfg.shiftCol ? 0x1E5A1E : 0x2A2A32), 0);
+  static const int hz[6] = {0, 2, 4, 6, 8, 10};
+  for (int i = 0; i < 6; i++) if (shiftHzB[i]) lv_obj_set_style_bg_color(shiftHzB[i], lv_color_hex(hz[i] == cfg.shiftHz ? 0x1E5A1E : 0x2A2A32), 0);
+}
+static void onShiftCol(lv_event_t* e) {
+  cfg.shiftCol = (int)(intptr_t)lv_event_get_user_data(e);
+  shiftPh = 0;
+  shiftStyle();
+  shiftHl();
+  cfgSave();
+  shiftPreview(2000);
+}
+static void onShiftHz(lv_event_t* e) {
+  cfg.shiftHz = (int)(intptr_t)lv_event_get_user_data(e);
+  shiftHl();
+  cfgSave();
+  shiftPreview(2000);
+}
 
 static void subDisplay() {
   lv_obj_t* b = openSub(T("หน้าปัด", "DISPLAY"));
@@ -456,6 +501,37 @@ static void subDisplay() {
     lv_obj_t* t = btn(r, T("ทดสอบ", "Test"), onShiftTest, 0x2A2A32);
     lv_obj_align(t, LV_ALIGN_RIGHT_MID, -110, 0);
   }
+  r = row(b, T("สีเตือน", "Alert colours"));
+  {
+    const char* nm[2] = {T("เหลือง-เขียว", "Yellow-green"), T("เขียว-แดง", "Green-red")};
+    lv_obj_t* last = nullptr;
+    for (int i = 1; i >= 0; i--) {
+      lv_obj_t* o = btn(r, nm[i], onShiftCol, 0x2A2A32);
+      lv_obj_remove_event_cb(o, onShiftCol);
+      lv_obj_add_event_cb(o, onShiftCol, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+      if (last) lv_obj_align_to(o, last, LV_ALIGN_OUT_LEFT_MID, -10, 0); else lv_obj_align(o, LV_ALIGN_RIGHT_MID, 0, 0);
+      last = o;
+      shiftColB[i] = o;
+    }
+  }
+  r = row(b, T("กระพริบ (ครั้ง/วิ)", "Flash (per second)"));
+  {
+    static const int hz[6] = {0, 2, 4, 6, 8, 10};
+    lv_obj_t* last = nullptr;
+    for (int i = 5; i >= 0; i--) {
+      char t[16];
+      snprintf(t, sizeof(t), "%s", hz[i] ? "" : T("ปิด", "Off"));
+      if (hz[i]) snprintf(t, sizeof(t), "%d", hz[i]);
+      lv_obj_t* o = btn(r, t, onShiftHz, 0x2A2A32);
+      lv_obj_set_width(o, hz[i] ? 76 : 96);
+      lv_obj_remove_event_cb(o, onShiftHz);
+      lv_obj_add_event_cb(o, onShiftHz, LV_EVENT_CLICKED, (void*)(intptr_t)hz[i]);
+      if (last) lv_obj_align_to(o, last, LV_ALIGN_OUT_LEFT_MID, -8, 0); else lv_obj_align(o, LV_ALIGN_RIGHT_MID, 0, 0);
+      last = o;
+      shiftHzB[i] = o;
+    }
+  }
+  shiftHl();
   r = row(b, T("รอบที่เตือน", "Alert at rpm"));
   {
     lv_obj_t* pl = btn(r, "+", onShiftPlus, 0x2A2A32);
