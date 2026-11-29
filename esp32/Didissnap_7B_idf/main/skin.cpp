@@ -6,6 +6,9 @@
 #include <strings.h>
 #include <string>
 #include <vector>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <ctype.h>
 #include "cJSON.h"
 #include "esp_timer.h"
 #include "esp_log.h"
@@ -937,6 +940,74 @@ static void mkCover(lv_obj_t* p, W& w, cJSON* j) {
   w.obj = c;
 }
 
+// ---- หาไฟล์ GIF + แก้หัวไฟล์ให้ตัวถอด LVGL อ่านได้
+// ตัวถอด GIF ของ LVGL รับเฉพาะ "GIF89a" ที่มีจานสีรวม (global palette) — GIF จากบางโปรแกรม
+// เป็น GIF87a หรือมีแต่จานสีรายเฟรม → เปิดไม่ได้ → ทำสำเนาที่แก้หัวไฟล์แล้ว (.fix_ชื่อ.gif) ไว้ใช้แทน
+// หาไฟล์ไม่เจอที่ skins/ → ลองหาที่รากการ์ด และชื่อที่ขึ้นต้นเหมือนกัน (เช่น anime.gif.gif จาก Windows ที่ซ่อนนามสกุล)
+static std::string lowerStr(std::string t) { for (auto& c : t) c = (char)tolower((unsigned char)c); return t; }
+static bool isFile(const std::string& p) { struct stat st; return stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode); }
+static std::string findGifAlt(const std::string& posix) {
+  std::string base = posix.substr(posix.rfind('/') + 1);
+  std::string stem = lowerStr(base.substr(0, base.rfind('.')));
+  const char* dirs[] = {"/sdcard/skins", "/sdcard"};
+  for (const char* d : dirs) {
+    std::string exact = std::string(d) + "/" + base;
+    if (isFile(exact)) return exact;
+  }
+  for (const char* d : dirs) {
+    DIR* dp = opendir(d);
+    if (!dp) continue;
+    struct dirent* e;
+    std::string hit;
+    while ((e = readdir(dp))) {
+      std::string n = lowerStr(e->d_name);
+      if (n.empty() || n[0] == '.' || n.size() < 4 || n.compare(n.size() - 4, 4, ".gif")) continue;
+      if (n.compare(0, stem.size(), stem)) continue;
+      hit = std::string(d) + "/" + e->d_name;
+      break;
+    }
+    closedir(dp);
+    if (!hit.empty()) return hit;
+  }
+  return "";
+}
+// 0 = ใช้ได้เลย · 1 = ทำสำเนาแก้แล้ว · -1 = ไม่ใช่ GIF / เขียนสำเนาไม่ได้
+static int gifFix(const std::string& in, std::string& out) {
+  FILE* f = fopen(in.c_str(), "rb");
+  if (!f) return -1;
+  uint8_t h[13];
+  if (fread(h, 1, 13, f) != 13 || memcmp(h, "GIF", 3)) { fclose(f); return -1; }
+  bool badVer = memcmp(h + 3, "89a", 3) != 0;
+  bool noPal = !(h[10] & 0x80);
+  if (!badVer && !noPal) { fclose(f); out = in; return 0; }
+  std::string base = in.substr(in.rfind('/') + 1);
+  out = "/sdcard/skins/.fix_" + base;
+  FILE* o = fopen(out.c_str(), "wb");
+  if (!o) { fclose(f); return -1; }
+  memcpy(h + 3, "89a", 3);
+  if (noPal) { h[10] = (uint8_t)((h[10] & 0x70) | 0x80); h[11] = 0; }   // จานสีรวม 2 สี (ดำ/ขาว) แค่ให้ผ่าน
+  fwrite(h, 1, 13, o);
+  if (noPal) { const uint8_t pal[6] = {0, 0, 0, 255, 255, 255}; fwrite(pal, 1, 6, o); }
+  static uint8_t buf[8192];
+  size_t n;
+  while ((n = fread(buf, 1, sizeof(buf), f)) > 0) fwrite(buf, 1, n, o);
+  fclose(f);
+  fclose(o);
+  ESP_LOGW("skin", "gif header fixed: %s -> %s (%s%s)", in.c_str(), out.c_str(), badVer ? "87a " : "", noPal ? "no-palette" : "");
+  return 1;
+}
+// "S:skins/a.gif" → พาธ lv_fs ที่เปิดได้จริง (หรือ "" + เหตุผลใน err)
+static std::string resolveGif(const char* src, const char** err) {
+  std::string posix = (src[0] && src[1] == ':') ? std::string("/sdcard/") + (src + 2) : std::string(src);
+  std::string base = posix.substr(posix.rfind('/') + 1);
+  std::string p = isFile(posix) ? posix : findGifAlt(posix);
+  if (p.empty()) { *err = "not found"; return ""; }
+  std::string use;
+  if (gifFix(p, use) < 0) { *err = "not a GIF file"; return ""; }
+  if (use.compare(0, 8, "/sdcard/")) { *err = "bad path"; return ""; }
+  return "S:" + use.substr(8);
+}
+
 // ---- GIF ตามรอบ (แบบหน้า Anime ของ 4.3): ถอดทุกเฟรมเก็บไว้ (RGB565) แล้วเลือกเฟรมตามรอบ — เหยียบ = เดินหน้า ปล่อย = ถอยกลับ
 static void mkGifRpm(lv_obj_t* p, Page& pg, W& w, cJSON* j) {
   const char* src = jStr(j, "src");
@@ -947,8 +1018,22 @@ static void mkGifRpm(lv_obj_t* p, Page& pg, W& w, cJSON* j) {
   w.mn = jNum(j, "min", 0);
   w.mx = jNum(j, "max", 5500);
   if (!src) return;
-  gd_GIF* gif = gd_open_gif_file(src);
-  if (!gif) { ESP_LOGW("skin", "gifrpm: open %s failed", src); return; }
+  const char* err = nullptr;
+  std::string path = resolveGif(src, &err);
+  gd_GIF* gif = path.empty() ? nullptr : gd_open_gif_file(path.c_str());
+  if (!gif) {                                               // บอกบนจอเลยว่าทำไมไม่ขึ้น
+    const char* sn = strrchr(src, '/') ? strrchr(src, '/') + 1 : src;
+    char m[160];
+    if (err && !strcmp(err, "not found"))
+      snprintf(m, sizeof(m), "%s not found on SD card - put it in folder  skins/", sn);
+    else
+      snprintf(m, sizeof(m), "%s can't be read (%s) - re-save as GIF or send from the app", sn, err ? err : "decode failed");
+    int bx = jInt(j, "x", 0), by = jInt(j, "y", 0), bw = jInt(j, "w", 600), bh = jInt(j, "h", 300);
+    lv_obj_t* l = mkLabel(p, m, &f_t20, lv_color_hex(0xFF5A5A), bx + 10, by + bh - 70, bw - 20, LV_TEXT_ALIGN_CENTER);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    ESP_LOGW("skin", "gifrpm: %s %s", src, err ? err : "decode failed");
+    return;
+  }
   size_t one = (size_t)gif->width * gif->height * 2;
   int nf = 0;
   gif->loop_count = 1;                                      // ไม่ให้วนซ้ำ (GIF ที่ตั้งเล่นวนไม่รู้จบ)
@@ -978,7 +1063,7 @@ static void mkGifRpm(lv_obj_t* p, Page& pg, W& w, cJSON* j) {
     lv_image_set_inner_align(im, LV_IMAGE_ALIGN_STRETCH);
   }
   pg.live.push_back(im);
-  ESP_LOGI("skin", "gifrpm %s: %d of %d frames", src, (int)w.frames.size(), nf);
+  ESP_LOGI("skin", "gifrpm %s: %d of %d frames", path.c_str(), (int)w.frames.size(), nf);
 }
 
 // รูป: .gif = เล่นวน (ไม่อบเป็นรูปนิ่ง · หยุดเล่นตอนไม่ได้อยู่หน้านั้น) · อื่น ๆ (jpg/png) = รูปนิ่ง
@@ -990,7 +1075,10 @@ static lv_obj_t* mkImage(lv_obj_t* tile, Page& pg, const char* src) {
   lv_obj_t* im;
   if (isGif(src)) {
     im = lv_gif_create(tile);
-    lv_gif_set_src(im, src);
+    const char* err = nullptr;
+    std::string path = resolveGif(src, &err);
+    if (path.empty()) ESP_LOGW("skin", "gif %s: %s", src, err);
+    lv_gif_set_src(im, path.empty() ? src : path.c_str());
     pg.live.push_back(im);
     pg.gifs.push_back(im);
   } else {
