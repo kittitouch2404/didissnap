@@ -673,7 +673,7 @@ static void subSd() {
   subRecvL = text(b, "", &f_t20, accent(), 0, 0, LCD_W - 60);
   scanSkins();
   lv_obj_t* r = row(b, T("สถานะ", "Status"), 90);
-  char t[160];
+  char t[256];
   if (board_sd_ok()) snprintf(t, sizeof(t), T("ใช้ได้ · %u MB · สกิน %d ไฟล์", "OK · %u MB · %d skin files"), (unsigned)board_sd_mb(), (int)skinFiles.size());
   else if (board_sd_err() == -1) snprintf(t, sizeof(t), "%s", T("อ่านการ์ดได้ แต่ไม่ใช่ FAT32 (exFAT/NTFS ใช้ไม่ได้)\nฟอร์แมตการ์ดเป็น FAT32 ในคอม", "Card found but not FAT32 (exFAT/NTFS not supported)\nformat it as FAT32 on a PC"));
   else snprintf(t, sizeof(t), "%s", T("ไม่เจอการ์ด — ถอดเสียบการ์ดใหม่แล้วกด ตรวจการ์ดใหม่", "No card found — reinsert it and tap Rescan"));
