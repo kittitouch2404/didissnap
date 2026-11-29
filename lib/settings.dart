@@ -643,6 +643,21 @@ class AppSettings extends ChangeNotifier {
   set alertShift(bool v) => _setB('alertShift', v);
   int get alertShiftRpm => _i('alertShiftRpm', 0); // 0 = ใช้ค่าไฟ Shift
   set alertShiftRpm(int v) => _setI('alertShiftRpm', v);
+  // หน้าเตือน SHIFT เต็มจอ (เหมือนจอ 7B): สีจาก kShiftPalette (index)
+  bool get shiftFullOn => _b('shiftFullOn', false);
+  set shiftFullOn(bool v) => _setB('shiftFullOn', v);
+  int get shiftFullRpm => _i('shiftFullRpm', 6500);
+  set shiftFullRpm(int v) => _setI('shiftFullRpm', v);
+  int get shiftFullHz => _i('shiftFullHz', 6);
+  set shiftFullHz(int v) => _setI('shiftFullHz', v);
+  int get shiftFullBri => _i('shiftFullBri', 100);
+  set shiftFullBri(int v) => _setI('shiftFullBri', v);
+  int get shiftFullBg1 => _i('shiftFullBg1', 0);
+  set shiftFullBg1(int v) => _setI('shiftFullBg1', v);
+  int get shiftFullBg2 => _i('shiftFullBg2', 1);
+  set shiftFullBg2(int v) => _setI('shiftFullBg2', v);
+  int get shiftFullTx => _i('shiftFullTx', 9);
+  set shiftFullTx(int v) => _setI('shiftFullTx', v);
   bool get alertSpeed => _b('alertSpeed', false);
   set alertSpeed(bool v) => _setB('alertSpeed', v);
   int get alertSpeedKmh => _i('alertSpeedKmh', 120);

@@ -31,6 +31,7 @@ import '../settings.dart';
 import 'esp32_pics_ui.dart';
 import 'cvt_scan_page.dart';
 import 'paint_utils.dart';
+import 'shift_alert.dart';
 
 part 'settings_more.dart';
 part 'menu_hud.dart';

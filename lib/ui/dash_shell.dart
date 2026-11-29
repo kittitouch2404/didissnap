@@ -21,6 +21,7 @@ import 'pids_page.dart';
 import 'race_dash.dart';
 import 'round_gauge.dart';
 import 'settings_page.dart';
+import 'shift_alert.dart';
 
 /// หน้าหลัก: ปัดซ้าย/ขวาสลับหน้าปัด + ปุ่ม MENU มุมขวาบน
 class DashShell extends StatefulWidget {
@@ -200,6 +201,8 @@ class _DashShellState extends State<DashShell> {
             right: 0,
             child: _Dots(count: _ids.length, index: _page, color: Color(widget.settings.menuColor)),
           ),
+          // หน้าเตือน SHIFT เต็มจอ (ถึงรอบที่ตั้ง) — ทับทุกอย่าง แต่ไม่กินการแตะ
+          Positioned.fill(child: ShiftAlert(hub: hub, settings: widget.settings)),
         ],
       ),
     );

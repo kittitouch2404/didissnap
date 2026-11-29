@@ -77,6 +77,36 @@ class TripAlertTab extends StatelessWidget {
         if (s.alertShift)
           _StepRow('ที่รอบ', s.alertShiftRpm, 0, 12000, 100, (v) => s.alertShiftRpm = v,
               fmt: (v) => v == 0 ? 'ไฟ Shift (${s.shiftStart})' : '$v'),
+        const _Header('หน้าเตือน SHIFT (เต็มจอ)'),
+        SwitchListTile(
+          dense: true,
+          title: const Text('ขึ้นหน้า SHIFT เต็มจอเมื่อถึงรอบ'),
+          subtitle: const Text('ทับทุกหน้าปัด · รอบลดลง 150 = กลับหน้าเดิม'),
+          value: s.shiftFullOn,
+          onChanged: (v) => s.shiftFullOn = v,
+        ),
+        _StepRow('รอบที่เตือน', s.shiftFullRpm, 1000, 12000, 100, (v) => s.shiftFullRpm = v),
+        ListTile(
+          dense: true,
+          title: const Text('กระพริบ (ครั้ง/วิ)'),
+          trailing: Wrap(spacing: 6, children: [
+            for (final hz in const [0, 2, 4, 6, 8, 10])
+              ChoiceChip(
+                label: Text(hz == 0 ? 'ปิด' : '$hz'),
+                selected: s.shiftFullHz == hz,
+                onSelected: (_) => s.shiftFullHz = hz,
+              ),
+          ]),
+        ),
+        _ShiftColorRow('สีพื้น 1', s.shiftFullBg1, (i) => s.shiftFullBg1 = i),
+        _ShiftColorRow('สีพื้น 2 (ตอนกระพริบ)', s.shiftFullBg2, (i) => s.shiftFullBg2 = i),
+        _ShiftColorRow('สีตัวหนังสือ', s.shiftFullTx, (i) => s.shiftFullTx = i),
+        _StepRow('ความสว่างหน้าเตือน', s.shiftFullBri, 10, 100, 10, (v) => s.shiftFullBri = v, unit: '%'),
+        ListTile(
+          dense: true,
+          title: const Text('ดูตัวอย่าง'),
+          trailing: FilledButton.tonal(onPressed: () => showShiftPreview(context, s), child: const Text('ทดสอบ')),
+        ),
         SwitchListTile(dense: true, title: const Text('ขับเร็วเกิน'), value: s.alertSpeed, onChanged: (v) => s.alertSpeed = v),
         if (s.alertSpeed)
           _StepRow('เกิน', s.alertSpeedKmh, 40, 220, 5, (v) => s.alertSpeedKmh = v, unit: ' km/h'),
@@ -556,5 +586,39 @@ Future<String> _restore(AppSettings s, String path) async {
     try {
       File(path).deleteSync();
     } catch (_) {}
+  }
+}
+
+/// แถวเลือกสี 10 สี (หน้าเตือน SHIFT)
+class _ShiftColorRow extends StatelessWidget {
+  const _ShiftColorRow(this.label, this.sel, this.onPick);
+  final String label;
+  final int sel;
+  final ValueChanged<int> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      dense: true,
+      title: Text(label, style: const TextStyle(fontSize: 14)),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Wrap(spacing: 8, runSpacing: 8, children: [
+          for (int i = 0; i < kShiftPalette.length; i++)
+            GestureDetector(
+              onTap: () => onPick(i),
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: Color(kShiftPalette[i]),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: i == sel ? Colors.white : const Color(0xFF555555), width: i == sel ? 3.5 : 1),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
   }
 }
