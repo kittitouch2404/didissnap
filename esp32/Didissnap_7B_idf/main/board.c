@@ -133,6 +133,12 @@ static esp_lcd_panel_handle_t lcd_new(int nfb, int lines) {
 static bool s_touchOk = false;
 static esp_lcd_touch_handle_t s_tp = NULL;
 static esp_lcd_panel_handle_t s_panel = NULL;
+static SemaphoreHandle_t s_vs = NULL;
+static IRAM_ATTR bool onVsync(esp_lcd_panel_handle_t p, const esp_lcd_rgb_panel_event_data_t* e, void* u) {
+  BaseType_t w = pdFALSE;
+  if (s_vs) xSemaphoreGiveFromISR(s_vs, &w);
+  return w == pdTRUE;
+}
 bool board_touch_ok(void) { return s_touchOk; }
 
 static esp_lcd_touch_handle_t touch_new(void) {
@@ -304,12 +310,6 @@ bool board_touched(void) {
 }
 // ---- โลโก้ตอนเปิดเครื่อง: เขียนลงเฟรมบัฟเฟอร์ของจอตรง ๆ ทันทีหลังจอเริ่มสแกนเฟรมใหม่ (vsync)
 // เดิมก๊อปภาพทั้งจอทับระหว่างจอกำลังสแกน → เห็นภาพครึ่งเก่าครึ่งใหม่ (สั่น/ฉีก)
-static SemaphoreHandle_t s_vs = NULL;
-static IRAM_ATTR bool onVsync(esp_lcd_panel_handle_t p, const esp_lcd_rgb_panel_event_data_t* e, void* u) {
-  BaseType_t w = pdFALSE;
-  if (s_vs) xSemaphoreGiveFromISR(s_vs, &w);
-  return w == pdTRUE;
-}
 uint16_t* board_logo_fb(void) {
   if (!s_panel || s_mode != 1 || !s_vs) return NULL;   // โหมด 0 ใช้ vsync ของ LVGL อยู่ → ใช้ทางเดิม
   void* fb = NULL;
