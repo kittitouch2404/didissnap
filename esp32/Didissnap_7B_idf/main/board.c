@@ -170,7 +170,7 @@ static esp_lcd_touch_handle_t touch_new(void) {
 }
 
 lv_display_t* board_init(int mode, int pclkMHz) {
-  s_pclk = pclkMHz >= 24 && pclkMHz <= 44 ? pclkMHz : 30;
+  s_pclk = pclkMHz >= 24 && pclkMHz <= 36 ? pclkMHz : pclkMHz > 36 ? 36 : 30;   // เกิน 36 = ภาพซ้อน → ใช้ 36
   i2c_master_bus_config_t bc;
   memset(&bc, 0, sizeof(bc));
   bc.i2c_port = I2C_NUM_0;
