@@ -82,7 +82,12 @@ int board_render_mode(void) { return s_mode; }
 static int s_pclk = 30;
 int board_pclk(void) { return s_pclk; }
 
-static esp_lcd_panel_handle_t lcd_new(int nfb) {
+// บัฟเฟอร์กันกระตุก (bounce): ยิ่งความถี่จอสูง จอยิ่งดึงข้อมูลจาก PSRAM เร็ว
+// ถ้า PSRAM ถูกแย่ง (ตอนวาด) จนส่งไม่ทัน ภาพจะสั่น/เป็นเส้น → ใช้บัฟเฟอร์ยาวขึ้นเผื่อช่วงที่ถูกแย่ง
+// (600 ต้องหารด้วยจำนวนเส้นลงตัว)
+static int bounceLines(void) { return s_pclk >= 37 ? 24 : s_pclk >= 35 ? 20 : 10; }
+
+static esp_lcd_panel_handle_t lcd_new(int nfb, int lines) {
   esp_lcd_rgb_panel_config_t c;
   memset(&c, 0, sizeof(c));
   c.clk_src = LCD_CLK_SRC_DEFAULT;
@@ -99,7 +104,7 @@ static esp_lcd_panel_handle_t lcd_new(int nfb) {
   c.data_width = 16;
   c.bits_per_pixel = 16;
   c.num_fbs = nfb;                            // 2 ชุด (โหมด 0): LVGL วาดชุดหนึ่ง จอแสดงอีกชุด · 1 ชุด (โหมด 1)
-  c.bounce_buffer_size_px = LCD_W * 10;       // จอดึงภาพผ่าน RAM ภายใน (PSRAM ไม่ต้องตอบทันที)
+  c.bounce_buffer_size_px = LCD_W * lines;    // จอดึงภาพผ่าน RAM ภายใน (PSRAM ไม่ต้องตอบทันที)
   c.dma_burst_size = 64;
   c.hsync_gpio_num = 46;
   c.vsync_gpio_num = 3;
@@ -111,7 +116,13 @@ static esp_lcd_panel_handle_t lcd_new(int nfb) {
   for (int i = 0; i < 16; i++) c.data_gpio_nums[i] = data[i];
   c.flags.fb_in_psram = 1;
   esp_lcd_panel_handle_t p = NULL;
-  ESP_ERROR_CHECK(esp_lcd_new_rgb_panel(&c, &p));
+  esp_err_t e = esp_lcd_new_rgb_panel(&c, &p);
+  if (e != ESP_OK && lines > 10) {            // RAM ภายในไม่พอ → ลดกลับ 10 เส้น
+    ESP_LOGW(TAG, "bounce %d lines failed (%s), using 10", lines, esp_err_to_name(e));
+    return lcd_new(nfb, 10);
+  }
+  ESP_ERROR_CHECK(e);
+  ESP_LOGI(TAG, "panel %d MHz · bounce %d lines", s_pclk, lines);
   ESP_ERROR_CHECK(esp_lcd_panel_reset(p));
   ESP_ERROR_CHECK(esp_lcd_panel_init(p));
   return p;
@@ -181,7 +192,7 @@ lv_display_t* board_init(int mode, int pclkMHz) {
   if (s_expOk) exp_wr(0x03, s_out);
   ESP_LOGI(TAG, "io-expander %s", s_expOk ? "ok" : "MISSING");
 
-  esp_lcd_panel_handle_t panel = lcd_new(mode ? 1 : 2);
+  esp_lcd_panel_handle_t panel = lcd_new(mode ? 1 : 2, bounceLines());
   esp_lcd_touch_handle_t tp = touch_new();
   s_touchOk = tp != NULL;
   s_tp = tp;
@@ -206,7 +217,7 @@ lv_display_t* board_init(int mode, int pclkMHz) {
   lv_display_t* disp = NULL;
   if (mode) {
     // วาดลงบัฟเฟอร์เล็กใน RAM ภายใน (เร็วกว่า PSRAM หลายเท่า) แล้วก๊อปลงเฟรมบัฟเฟอร์ทีเดียว
-    d.buffer_size = LCD_W * 32;
+    d.buffer_size = LCD_W * (s_pclk >= 35 ? 20 : 32);   // ความถี่สูง: bounce ใช้ RAM ภายในมากขึ้น → บัฟเฟอร์วาดเล็กลง
     d.flags.buff_dma = 1;                     // บังคับ RAM ภายใน
     disp = lvgl_port_add_disp_rgb(&d, &rc);
     if (!disp) {                              // RAM ภายในไม่พอ → บัฟเฟอร์เล็กใน PSRAM

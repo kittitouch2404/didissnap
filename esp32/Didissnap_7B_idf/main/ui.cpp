@@ -28,7 +28,7 @@ LV_FONT_DECLARE(f_t28)
 LV_FONT_DECLARE(f_t20)
 }
 
-#define FW_VER "7B 2026.11.29b"
+#define FW_VER "7B 2026.11.29c"
 
 namespace ui {
 
@@ -547,9 +547,9 @@ static void subSystem() {
     char t[96];
     snprintf(t, sizeof(t), T("ความถี่จอ (ตอนนี้ %d MHz)", "Display rate (now %d MHz)"), board_pclk());
     r = row(b, t, 90);
-    static const int opts[3] = {30, 36, 40};
+    static const int opts[4] = {30, 36, 38, 40};
     lv_obj_t* last = nullptr;
-    for (int i = 2; i >= 0; i--) {
+    for (int i = 3; i >= 0; i--) {
       char bt[24];
       snprintf(bt, sizeof(bt), "%d (%dfps)", opts[i], (int)(opts[i] * 1000000LL / (1386 * 661)));
       lv_obj_t* o = btn(r, bt, onPclkPick, opts[i] == board_pclk() ? 0x1E3A1E : 0x2A2A32);
