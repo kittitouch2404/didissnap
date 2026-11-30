@@ -1242,12 +1242,53 @@ Future<BtDevice?> pickBondedDevice(BuildContext context, String title) async {
             Expanded(child: Text('ค้นหาอุปกรณ์ใกล้ ๆ (ยังไม่ได้จับคู่ก็เลือกได้)')),
           ]),
         ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(ctx, 'mac'),
+          child: const Row(children: [
+            Icon(Icons.keyboard, size: 20),
+            SizedBox(width: 10),
+            Expanded(child: Text('ใส่ที่อยู่ (MAC) เอง — ดูได้จากหน้า Bluetooth ของวิทยุ')),
+          ]),
+        ),
       ],
     ),
   );
   if (r is BtDevice) return r;
-  if (r != 'scan' || !context.mounted) return null;
+  if (!context.mounted) return null;
+  if (r == 'mac') return _enterMac(context);
+  if (r != 'scan') return null;
   return _scanAndPick(context, title);
+}
+
+/// พิมพ์ MAC เอง (เช่น 78421C651B56 หรือ 78:42:1C:65:1B:56) → ต่อแบบไม่ต้องจับคู่
+Future<BtDevice?> _enterMac(BuildContext context) async {
+  final c = TextEditingController();
+  final v = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('ที่อยู่ Bluetooth ของ Superlink'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('ตัวเลข 12 หลักต่อท้ายชื่อ DIDI-SL-... ในหน้า Bluetooth ของวิทยุ', style: TextStyle(fontSize: 13)),
+        TextField(
+          controller: c,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: '78421C651B56'),
+        ),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ยกเลิก')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('ตกลง')),
+      ],
+    ),
+  );
+  if (v == null) return null;
+  final hex = v.toUpperCase().replaceAll(RegExp('[^0-9A-F]'), '');
+  if (hex.length != 12) {
+    if (context.mounted) _snack(context, 'ที่อยู่ต้องมี 12 หลัก (0-9, A-F)');
+    return null;
+  }
+  final mac = [for (int i = 0; i < 12; i += 2) hex.substring(i, i + 2)].join(':');
+  return BtDevice('DIDI-SL-${hex.substring(8)}', mac);
 }
 
 /// ค้นหา → เลือก → แอปจับคู่ให้เอง (PIN 1234) · จับคู่ไม่ผ่านก็ยังเลือกได้ (Superlink ต่อแบบไม่จับคู่ได้)
