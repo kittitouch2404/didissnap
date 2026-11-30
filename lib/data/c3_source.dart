@@ -29,6 +29,8 @@ class C3Source implements CarSource {
   String _bleState = '';
   String _curAddr = '', _pairAddr = '';
   Timer? _authT;
+  DateTime _connAt = DateTime.fromMillisecondsSinceEpoch(0), _anyRx = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _kicked = false;
   bool _authed = false;
   int _link = 1, _proto0 = 0, _rate = 0;
   String _info = '';
@@ -80,12 +82,17 @@ class C3Source implements CarSource {
       if (e == 'connected' && _bleState != 'connected') {
         // ยืนยันตัวกับ C3 ก่อน (จับคู่) — C3 เฟิร์มแวร์เก่าไม่ตอบใน 3 วิ = ใช้ได้ตามเดิม
         _authed = false;
+        _connAt = DateTime.now();
+        _kicked = false;
         final pair = _hub?.c3pair;
-        Timer(const Duration(milliseconds: 300), () {
-          if (_bleState == 'connected' && pair != null) _write(pair.packet(0));
-        });
+        // ส่งคำขอยืนยันซ้ำหลายครั้ง: ตอนเพิ่งต่อ (เปิดเครื่อง/Bluetooth ธรรมดา) แพ็กแรกมักหลุด
+        for (final ms in const [300, 1100, 1900, 2700, 3500, 4300]) {
+          Timer(Duration(milliseconds: ms), () {
+            if (_bleState == 'connected' && !_authed && pair != null) _write(pair.packet(0));
+          });
+        }
         _authT?.cancel();
-        _authT = Timer(const Duration(milliseconds: 3300), () {
+        _authT = Timer(const Duration(milliseconds: 5200), () {
           if (_bleState == 'connected' && !_authed) {
             AppLog.i('C3: no pairing reply (old firmware)');
             _hub?.c3pair.setLegacy();
@@ -106,6 +113,7 @@ class C3Source implements CarSource {
       return;
     }
     if (e is! Uint8List || e.length < 6) return;
+    _anyRx = DateTime.now();
     final b = ByteData.sublistView(e);
     if (b.getUint32(0, Endian.little) != _magic) return;
     switch (e[4]) {
@@ -230,6 +238,16 @@ class C3Source implements CarSource {
     final hub = _hub;
     if (hub == null || !_running) return;
     final fresh = DateTime.now().difference(_last).inMilliseconds < 1500;
+    // ต่อติดแต่ไม่มีอะไรส่งมาเลยเกิน 10 วิ (ลิงก์ค้างตอนเปิดเครื่อง) → ต่อใหม่เอง ไม่ต้องกดเอง
+    if (_bleState == 'connected' && !_kicked && !hub.c3ota.running) {
+      final since = _anyRx.isAfter(_connAt) ? _anyRx : _connAt;
+      if (DateTime.now().difference(since).inSeconds >= 10) {
+        _kicked = true;
+        AppLog.i('C3: connected but silent 10 s -> reconnect');
+        hub.restart();
+        return;
+      }
+    }
     if (hub.dynoActive && _bleState == 'connected') {
       // วัดไดโน: ให้ C3 ถามแค่รอบ/ความเร็ว/TPS (ต่ออายุทุก 1 วิ — C3 หมดอายุเองใน 2.5 วิ)
       final now = DateTime.now();
