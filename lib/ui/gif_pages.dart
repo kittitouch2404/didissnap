@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../data/gif_cfg.dart';
@@ -698,15 +697,13 @@ Future<void> showGifSettings(BuildContext context, AppSettings s, int index) {
       }
 
       Future<void> pick() async {
-        final x = await ImagePicker().pickImage(source: ImageSource.gallery);
+        final x = await Native.pickImageRaw();   // ไฟล์ต้นฉบับ (GIF ยังเคลื่อนไหว)
         if (x == null) return;
         final docs = await getApplicationDocumentsDirectory();
         final dir = Directory('${docs.path}/gifpages');
         await dir.create(recursive: true);
-        final dot = x.name.lastIndexOf('.');
-        final ext = dot >= 0 ? x.name.substring(dot).toLowerCase() : '.gif';
-        final dst = '${dir.path}/gif${index}_${DateTime.now().millisecondsSinceEpoch}$ext';
-        await File(x.path).copy(dst);
+        final dst = '${dir.path}/gif${index}_${DateTime.now().millisecondsSinceEpoch}${x.ext}';
+        await File(dst).writeAsBytes(x.bytes);
         final old = c.path;
         c.path = dst;
         save();

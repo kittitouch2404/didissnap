@@ -3,10 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
+import '../data/native.dart';
 import '../settings.dart';
 
 /// โลโก้ของฉัน: เล่นต่อจากโลโก้สุ่ม OYT  (รูป / GIF เคลื่อนไหว / วิดีโอ)  แตะจอ = ข้าม
@@ -24,14 +24,33 @@ class CustomLogoPage extends StatefulWidget {
   static bool has(AppSettings s) => s.myLogoOn && s.myLogoPath.isNotEmpty && File(s.myLogoPath).existsSync();
 
   /// เลือกไฟล์ (รูป/GIF/วิดีโอ) แล้วก๊อปเก็บไว้ในแอป
+  ///  ใช้ตัวเลือกไฟล์ของระบบ (ได้ไฟล์ต้นฉบับทุกไบต์) — ตัวเลือกรูปจากแกลเลอรีบางเครื่องแปลง GIF เป็นภาพนิ่งให้
   static Future<bool> pick(AppSettings s) async {
-    final x = await ImagePicker().pickMedia();
-    if (x == null) return false;
+    final src = await Native.pickFile();
+    if (src == null) return false;
+    final f = File(src);
+    final head = await f.openRead(0, 16).fold<List<int>>([], (a, b) => a..addAll(b));
+    String ext;
+    if (head.length >= 6 && String.fromCharCodes(head.sublist(0, 3)) == 'GIF') {
+      ext = '.gif';
+    } else if (head.length >= 3 && head[0] == 0xFF && head[1] == 0xD8) {
+      ext = '.jpg';
+    } else if (head.length >= 4 && head[0] == 0x89 && head[1] == 0x50 && head[2] == 0x4E && head[3] == 0x47) {
+      ext = '.png';
+    } else if (head.length >= 12 && String.fromCharCodes(head.sublist(0, 4)) == 'RIFF' && String.fromCharCodes(head.sublist(8, 12)) == 'WEBP') {
+      ext = '.webp';
+    } else if (head.length >= 12 && String.fromCharCodes(head.sublist(4, 8)) == 'ftyp') {
+      ext = String.fromCharCodes(head.sublist(8, 10)) == 'qt' ? '.mov' : '.mp4';
+    } else if (head.length >= 4 && head[0] == 0x1A && head[1] == 0x45 && head[2] == 0xDF && head[3] == 0xA3) {
+      ext = '.webm';
+    } else {
+      try { f.deleteSync(); } catch (_) {}
+      return false;
+    }
     final docs = await getApplicationDocumentsDirectory();
-    final dot = x.name.lastIndexOf('.');
-    final ext = dot >= 0 ? x.name.substring(dot).toLowerCase() : '.png';
     final dst = '${docs.path}/mylogo_${DateTime.now().millisecondsSinceEpoch}$ext';
-    await File(x.path).copy(dst);
+    await f.copy(dst);
+    try { f.deleteSync(); } catch (_) {}
     final old = s.myLogoPath;
     s.myLogoPath = dst;
     s.myLogoOn = true;

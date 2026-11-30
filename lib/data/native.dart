@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import 'dart:io';
 import 'package:flutter/services.dart';
 
 /// ช่องทางคุยกับโค้ด Kotlin (MainActivity.kt)
@@ -151,6 +153,34 @@ class Native {
       return await m.invokeMethod<String>('pickFile', {'mime': mime});
     } catch (_) {
       return null;
+    }
+  }
+
+  /// เลือกรูปด้วยตัวเลือกไฟล์ของระบบ → ไบต์ต้นฉบับ + นามสกุลจริง (.gif/.jpg/.png/.webp)
+  ///  (ตัวเลือกรูปจากแกลเลอรีบางเครื่องแปลง GIF เคลื่อนไหวเป็นภาพนิ่ง) · null = ยกเลิก/ไม่ใช่รูป
+  static Future<({Uint8List bytes, String ext})?> pickImageRaw() async {
+    final p = await pickFile(mime: 'image/*');
+    if (p == null) return null;
+    final f = File(p);
+    try {
+      final b = await f.readAsBytes();
+      String? ext;
+      if (b.length >= 6 && b[0] == 0x47 && b[1] == 0x49 && b[2] == 0x46) {
+        ext = '.gif';
+      } else if (b.length >= 3 && b[0] == 0xFF && b[1] == 0xD8) {
+        ext = '.jpg';
+      } else if (b.length >= 4 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) {
+        ext = '.png';
+      } else if (b.length >= 12 && b[0] == 0x52 && b[1] == 0x49 && b[8] == 0x57 && b[9] == 0x45) {
+        ext = '.webp';
+      }
+      return ext == null ? null : (bytes: b, ext: ext);
+    } catch (_) {
+      return null;
+    } finally {
+      try {
+        f.deleteSync();
+      } catch (_) {}
     }
   }
 

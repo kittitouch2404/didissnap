@@ -9,7 +9,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
 import 'package:image/image.dart' as img;
-import 'package:image_picker/image_picker.dart';
 
 import '../data/esp32_pics.dart';
 import '../data/hub.dart';
@@ -287,9 +286,9 @@ class _Esp32PicsSectionState extends State<Esp32PicsSection> {
   }
 
   Future<void> _add() async {
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery, requestFullMetadata: false);
+    final x = await Native.pickImageRaw();   // ไฟล์ต้นฉบับ (GIF ยังเคลื่อนไหว)
     if (x == null || !mounted) return;
-    final src = await x.readAsBytes();
+    final src = x.bytes;
     int iw, ih;
     try {
       final codec = await ui.instantiateImageCodec(src);
@@ -593,9 +592,9 @@ class _Screen7bPicsSectionState extends State<Screen7bPicsSection> {
     ..showSnackBar(SnackBar(content: Text(m)));
 
   Future<void> _pick(_Screen7bTarget t) async {
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery, requestFullMetadata: false);
+    final x = await Native.pickImageRaw();   // ไฟล์ต้นฉบับ (GIF ยังเคลื่อนไหว)
     if (x == null || !mounted) return;
-    final src = await x.readAsBytes();
+    final src = x.bytes;
     int iw, ih;
     try {
       final codec = await ui.instantiateImageCodec(src);
@@ -691,9 +690,9 @@ class _Screen7bPicsSectionState extends State<Screen7bPicsSection> {
   }
 
   Future<void> _pickFree() async {
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery, requestFullMetadata: false);
+    final x = await Native.pickImageRaw();   // ไฟล์ต้นฉบับ (GIF ยังเคลื่อนไหว)
     if (x == null || !mounted) return;
-    final src = await x.readAsBytes();
+    final src = x.bytes;
     setState(() {
       _busy = true;
       _err = null;
