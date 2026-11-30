@@ -117,12 +117,25 @@ inline void sppTick() {
   }
 }
 
+// จับคู่แบบเก่า (ใส่รหัส PIN): วิทยุจีนหลายรุ่นใช้แบบนี้ และส่งรหัสที่ตั้งไว้ในเครื่องเอง (ส่วนใหญ่ 1234 หรือ 0000)
+//  เดิมไม่ได้ตั้งรหัส → ตอบรหัสว่าง = จับคู่ไม่ผ่านทุกครั้ง · ตอนนี้: เริ่มที่ 1234 ถ้าไม่ผ่านสลับเป็น 0000 (สลับไปมา)
+static bool pin0000 = false;
+static void pinApply() { SBT.setPin(pin0000 ? "0000" : "1234", 4); }
+static void onAuth(bool ok) {
+  if (ok) { Serial.printf("[bt] paired (PIN %s or SSP)\n", pin0000 ? "0000" : "1234"); return; }
+  pin0000 = !pin0000;
+  pinApply();
+  Serial.printf("[bt] pairing failed -> next try PIN %s\n", pin0000 ? "0000" : "1234");
+}
+
 inline bool begin(bool coldBoot) {
   coreBegin("DIDI-SL", coldBoot);
-  // Bluetooth ธรรมดา: จับคู่แบบไม่ต้องใส่รหัส (just works) · ชื่อเดียวกับ BLE
+  // Bluetooth ธรรมดา: เครื่องใหม่จับคู่แบบไม่ต้องใส่รหัส (just works) · เครื่องเก่า/วิทยุจีน = รหัส 1234 / 0000 · ชื่อเดียวกับ BLE
   SBT.enableSSP(false, false);
   SBT.register_callback(sppCb);
   bool okSpp = SBT.begin(String(devName), false, false);
+  SBT.onAuthComplete(onAuth);
+  pinApply();
   BLEDevice::setCustomGattsHandler(gattsHook);
   BLEDevice::init(String(devName));
   BLEDevice::setMTU(DIDIBLE_MTU);
