@@ -3,6 +3,9 @@ package com.didissnap.didissnap
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
@@ -215,6 +218,8 @@ class MainActivity : FlutterActivity() {
                 }
                 "ensurePermission" -> ensurePermission(result)
                 "bonded" -> result.success(bondedDevices())
+                "scanBt" -> scanBt(result)
+                "bondBt" -> bondBt(call.argument<String>("address") ?: "", call.argument<String>("pin") ?: "1234", result)
                 "connect" -> {
                     val address = call.argument<String>("address")
                     if (address.isNullOrEmpty()) {
@@ -629,6 +634,86 @@ class MainActivity : FlutterActivity() {
     private fun adapter(): BluetoothAdapter? =
         (getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
 
+    // ค้นหาอุปกรณ์ Bluetooth ธรรมดาใกล้ ๆ (ยังไม่จับคู่ก็เห็น) ~12 วิ
+    @SuppressLint("MissingPermission")
+    private fun scanBt(result: MethodChannel.Result) {
+        if (!hasConnectPermission()) { result.success(emptyList<Map<String, String>>()); return }
+        val ad = adapter() ?: run { result.success(emptyList<Map<String, String>>()); return }
+        val found = LinkedHashMap<String, Map<String, String>>()
+        var done = false
+        val rx = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, i: Intent?) {
+                if (i?.action != BluetoothDevice.ACTION_FOUND) return
+                val d: BluetoothDevice = (if (Build.VERSION.SDK_INT >= 33)
+                    i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                else @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)) ?: return
+                val name = try { d.name } catch (e: SecurityException) { null } ?: i.getStringExtra(BluetoothDevice.EXTRA_NAME)
+                found[d.address] = mapOf("name" to (name ?: d.address), "address" to d.address,
+                    "bonded" to (if (d.bondState == BluetoothDevice.BOND_BONDED) "1" else "0"))
+            }
+        }
+        fun finish() {
+            if (done) return
+            done = true
+            try { unregisterReceiver(rx) } catch (e: Exception) {}
+            try { ad.cancelDiscovery() } catch (e: Exception) {}
+            result.success(found.values.toList())
+        }
+        try {
+            registerReceiver(rx, IntentFilter(BluetoothDevice.ACTION_FOUND))
+            try { ad.cancelDiscovery() } catch (e: Exception) {}
+            if (!ad.startDiscovery()) { finish(); return }
+        } catch (e: Exception) { finish(); return }
+        mainHandler.postDelayed({ finish() }, 12000)
+    }
+
+    // จับคู่จากในแอป: ใส่รหัส PIN ให้เอง (วิทยุจีนบางรุ่นจับคู่ได้แค่มือถือในหน้า Bluetooth ของมัน)
+    @SuppressLint("MissingPermission")
+    private fun bondBt(address: String, pin: String, result: MethodChannel.Result) {
+        val ad = adapter()
+        if (ad == null || !hasConnectPermission() || address.isEmpty()) { result.success("no bluetooth"); return }
+        val dev = try { ad.getRemoteDevice(address) } catch (e: Exception) { result.success("bad address"); return }
+        if (dev.bondState == BluetoothDevice.BOND_BONDED) { result.success("ok"); return }
+        var done = false
+        var started = false
+        val rx = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, i: Intent?) {
+                val d: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33)
+                    i?.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                else @Suppress("DEPRECATION") i?.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                if (d?.address != address) return
+                when (i?.action) {
+                    BluetoothDevice.ACTION_PAIRING_REQUEST -> {
+                        try { d.setPin(pin.toByteArray()) } catch (e: Exception) {}
+                        try { abortBroadcast() } catch (e: Exception) {}
+                    }
+                    BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
+                        val st = i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
+                        if (st == BluetoothDevice.BOND_BONDING) started = true
+                        if (st == BluetoothDevice.BOND_BONDED) end("ok")
+                        else if (st == BluetoothDevice.BOND_NONE && started) end("failed")
+                    }
+                }
+            }
+            fun end(r: String) {
+                if (done) return
+                done = true
+                try { unregisterReceiver(this) } catch (e: Exception) {}
+                result.success(r)
+            }
+        }
+        val f = IntentFilter(BluetoothDevice.ACTION_PAIRING_REQUEST).apply {
+            addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+            priority = IntentFilter.SYSTEM_HIGH_PRIORITY - 1
+        }
+        try {
+            registerReceiver(rx, f)
+            try { ad.cancelDiscovery() } catch (e: Exception) {}
+            if (!dev.createBond()) rx.end("refused")
+        } catch (e: Exception) { rx.end("error: ${e.message}") }
+        mainHandler.postDelayed({ rx.end("timeout") }, 30000)
+    }
+
     @SuppressLint("MissingPermission")
     private fun bondedDevices(): List<Map<String, String>> {
         if (!hasConnectPermission()) return emptyList()
@@ -659,9 +744,13 @@ class MainActivity : FlutterActivity() {
             // ต้องใช้สิทธิ์ SCAN บน Android 12+ ไม่จำเป็น ข้ามได้
         }
 
+        val bonded = try { device.bondState == BluetoothDevice.BOND_BONDED } catch (e: Exception) { false }
+        val secure: () -> BluetoothSocket = { device.createRfcommSocketToServiceRecord(sppUuid) }
+        val insecure: () -> BluetoothSocket = { device.createInsecureRfcommSocketToServiceRecord(sppUuid) }
+        // ยังไม่จับคู่ → ลองแบบไม่ต้องจับคู่ก่อน (Superlink ยอมรับได้)
         val makers: List<() -> BluetoothSocket> = listOf(
-            { device.createRfcommSocketToServiceRecord(sppUuid) },
-            { device.createInsecureRfcommSocketToServiceRecord(sppUuid) },
+            if (bonded) secure else insecure,
+            if (bonded) insecure else secure,
             {
                 device.javaClass
                     .getMethod("createRfcommSocket", Int::class.javaPrimitiveType)

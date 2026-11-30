@@ -1218,7 +1218,7 @@ class _DtcTabState extends State<DtcTab> {
 Future<BtDevice?> pickBondedDevice(BuildContext context, String title) async {
   final list = await BtTransport.bonded();
   if (!context.mounted) return null;
-  return showDialog<BtDevice>(
+  final r = await showDialog<Object>(
     context: context,
     builder: (ctx) => SimpleDialog(
       title: Text(title),
@@ -1233,9 +1233,68 @@ Future<BtDevice?> pickBondedDevice(BuildContext context, String title) async {
             onPressed: () => Navigator.pop(ctx, d),
             child: Text('${d.name}\n${d.address}'),
           ),
+        const Divider(),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(ctx, 'scan'),
+          child: const Row(children: [
+            Icon(Icons.bluetooth_searching, size: 20),
+            SizedBox(width: 10),
+            Expanded(child: Text('ค้นหาอุปกรณ์ใกล้ ๆ (ยังไม่ได้จับคู่ก็เลือกได้)')),
+          ]),
+        ),
       ],
     ),
   );
+  if (r is BtDevice) return r;
+  if (r != 'scan' || !context.mounted) return null;
+  return _scanAndPick(context, title);
+}
+
+/// ค้นหา → เลือก → แอปจับคู่ให้เอง (PIN 1234) · จับคู่ไม่ผ่านก็ยังเลือกได้ (Superlink ต่อแบบไม่จับคู่ได้)
+Future<BtDevice?> _scanAndPick(BuildContext context, String title) async {
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => const AlertDialog(
+      content: Row(children: [
+        SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3)),
+        SizedBox(width: 16),
+        Expanded(child: Text('กำลังค้นหา Bluetooth ใกล้ ๆ (~12 วิ)...')),
+      ]),
+    ),
+  );
+  List<BtDevice> found = const [];
+  try {
+    found = await BtTransport.scan();
+  } catch (_) {}
+  if (!context.mounted) return null;
+  Navigator.of(context).pop();
+  // ชื่อ DIDI-SL ขึ้นก่อน
+  found = [...found]..sort((a, b) => (b.name.startsWith('DIDI') ? 1 : 0) - (a.name.startsWith('DIDI') ? 1 : 0));
+  final d = await showDialog<BtDevice>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: Text(title),
+      children: [
+        if (found.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('ไม่เจออุปกรณ์ — เช็กว่า Superlink เสียบไฟอยู่ แล้วลองใหม่'),
+          ),
+        for (final x in found)
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, x),
+            child: Text('${x.name}\n${x.address}'),
+          ),
+      ],
+    ),
+  );
+  if (d == null || !context.mounted) return d;
+  final res = await BtTransport.bond(d.address);
+  if (context.mounted) {
+    _snack(context, res == 'ok' ? 'จับคู่ ${d.name} แล้ว' : 'จับคู่ไม่ผ่าน ($res) — แอปจะลองต่อแบบไม่จับคู่');
+  }
+  return d;
 }
 
 class AutoStartTab extends StatefulWidget {
@@ -2584,7 +2643,8 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
               padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
               child: Text(
                 'ใช้ได้กับ Superlink รุ่น ESP32 (บอร์ด 30 ขา) เท่านั้น — C3 ไม่มี Bluetooth ธรรมดา\n'
-                'จับคู่ "DIDI-SL-..." ในตั้งค่า Bluetooth ของเครื่องก่อน (ไม่ต้องใส่รหัส) แล้วกดเลือกด้านล่าง',
+                'กด เลือก → ค้นหาอุปกรณ์ใกล้ ๆ → แตะ "DIDI-SL-..." (แอปจับคู่ให้เอง รหัส 1234)\n'
+                'ไม่ต้องจับคู่ในหน้า Bluetooth ของวิทยุ · อย่าเลือก ESP32-OBD (นั่นคือจอ CYD)',
                 style: TextStyle(color: kGrey, fontSize: 12),
               ),
             ),

@@ -52,6 +52,17 @@ class BtTransport implements ElmTransport {
         .toList();
   }
 
+  /// ค้นหาอุปกรณ์ใกล้ ๆ (รวมตัวที่ยังไม่จับคู่) ~12 วิ
+  static Future<List<BtDevice>> scan() async {
+    if (!await ensurePermission()) return const [];
+    final raw = await Native.m.invokeMethod<List<dynamic>>('scanBt') ?? const [];
+    return raw.whereType<Map>().map((m) => BtDevice('${m['name']}', '${m['address']}')).toList();
+  }
+
+  /// จับคู่จากในแอป (ใส่ PIN ให้เอง) → 'ok' / 'failed' / 'timeout' / ...
+  static Future<String> bond(String address, {String pin = '1234'}) async =>
+      (await Native.m.invokeMethod<String>('bondBt', {'address': address, 'pin': pin})) ?? 'error';
+
   @override
   Stream<String> get incoming => _ctrl.stream;
 
