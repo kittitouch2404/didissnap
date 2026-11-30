@@ -2912,11 +2912,11 @@ class _C3OtaSection extends StatelessWidget {
             ? (ota.linked ? 'ไม่ทราบ (เฟิร์มแวร์เก่า ยังไม่รองรับ — แฟลชผ่าน USB ครั้งแรกก่อน)' : 'ยังไม่ได้ต่อ C3')
             : '${ota.fwVer}  ·  ลงได้สูงสุด ${(ota.freeSpace / 1024).round()} KB';
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const _Header('อัปเดตเฟิร์มแวร์ C3 (ทาง Bluetooth)'),
+          _Header(ota.fwVer.startsWith('sl ') ? 'อัปเดตเฟิร์มแวร์ Superlink (ทาง Bluetooth)' : 'อัปเดตเฟิร์มแวร์ C3 (ทาง Bluetooth)'),
           ListTile(
             dense: true,
             leading: const Icon(Icons.memory),
-            title: Text('เฟิร์มแวร์ใน C3: $ver'),
+            title: Text('${ota.fwVer.startsWith('sl ') ? 'เฟิร์มแวร์ใน Superlink' : 'เฟิร์มแวร์ใน C3'}: $ver'),
             trailing: ota.running
                 ? OutlinedButton(onPressed: ota.cancel, child: const Text('ยกเลิก'))
                 : FilledButton.icon(
@@ -2968,8 +2968,9 @@ class _C3OtaSection extends StatelessWidget {
                 ),
               ]),
             ),
-          const _Hint('ไฟล์: Arduino IDE → Sketch → Export Compiled Binary → ใช้ไฟล์ didi_c3_gateway.ino.bin (ไม่ใช่ .merged.bin)\n'
-              'แอปตรวจไฟล์ให้ก่อน (ต้องเป็นของ ESP32-C3) · C3 ตรวจ MD5 ก่อนเปลี่ยน ไฟล์เสีย/หลุดกลางทาง = ใช้เฟิร์มแวร์เดิมต่อ'),
+          const _Hint('ง่ายสุด: กด "อัปเดตจาก GitHub" (ต้องมีเน็ต) · หรือ "เลือกไฟล์ .bin":\n'
+              '  Superlink บอร์ด 30 ขา = didi_sl_esp32.bin · ESP32-C3 = didi_c3_gateway.bin (ไม่ใช่ไฟล์ _full_usb / .merged)\n'
+              'แอปตรวจไฟล์ให้ก่อน · ตัวรับตรวจ MD5 ก่อนเปลี่ยน ไฟล์เสีย/หลุดกลางทาง = ใช้เฟิร์มแวร์เดิมต่อ'),
         ]);
       },
     );
