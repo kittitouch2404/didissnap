@@ -56,6 +56,13 @@ class Updater extends ChangeNotifier {
 
   bool get hasNew => kBuild > 0 && latest > kBuild;
 
+  /// แอปผูกเน็ตไว้กับ WiFi ตอนต่อ ESP32 / ELM327 WiFi / ส่งรูปเข้าจอ (WiFi พวกนั้นไม่มีอินเทอร์เน็ต)
+  ///  → ตอนเช็ก/โหลดจาก GitHub ปลดออกก่อน แล้วผูกกลับถ้าโหมดที่ใช้อยู่ต้องใช้
+  Future<void> _netOpen() async => Native.unbindWifi();
+  Future<void> _netClose() async {
+    if (s.source == SourceType.esp32 || s.source == SourceType.wifiElm) await Native.bindWifi();
+  }
+
   HttpClient _client() => HttpClient()..connectionTimeout = const Duration(seconds: 10);
 
   void _auth(HttpClientRequest rq) {
@@ -81,6 +88,7 @@ class Updater extends ChangeNotifier {
     status = 'กำลังเช็ก...';
     notifyListeners();
     final c = _client();
+    await _netOpen();
     try {
       final rq = await c.getUrl(Uri.parse(_api));
       rq.headers.set('Accept', 'application/vnd.github+json');
@@ -113,6 +121,7 @@ class Updater extends ChangeNotifier {
       AppLog.e('เช็กอัปเดตไม่ได้', e);
     } finally {
       c.close(force: true);
+      await _netClose();
       busy = false;
       notifyListeners();
     }
@@ -140,6 +149,7 @@ class Updater extends ChangeNotifier {
     if (_c3Busy || (!force && DateTime.now().difference(_c3At).inMinutes < 60)) return;
     _c3Busy = true;
     final c = _client();
+    await _netOpen();
     try {
       final rq = await c.getUrl(Uri.parse('$_apiRel$fam-latest'));
       rq.headers.set('Accept', 'application/vnd.github+json');
@@ -161,6 +171,7 @@ class Updater extends ChangeNotifier {
       AppLog.e('เช็กเฟิร์มแวร์ C3 ไม่ได้', e);
     } finally {
       c.close(force: true);
+      await _netClose();
       _c3Busy = false;
     }
   }
@@ -170,6 +181,7 @@ class Updater extends ChangeNotifier {
     if (c3Asset.isEmpty) await checkC3(force: true);
     if (c3Asset.isEmpty) return null;
     final c = _client()..autoUncompress = false;
+    await _netOpen();
     try {
       final rq = await c.getUrl(Uri.parse(c3Asset));
       rq.followRedirects = false;
@@ -195,6 +207,7 @@ class Updater extends ChangeNotifier {
       return null;
     } finally {
       c.close(force: true);
+      await _netClose();
     }
   }
 
@@ -206,6 +219,7 @@ class Updater extends ChangeNotifier {
     status = 'กำลังโหลด...';
     notifyListeners();
     final c = _client()..autoUncompress = false;
+    await _netOpen();
     try {
       // 1) API ของไฟล์ -> ได้ลิงก์ชั่วคราว (redirect)  2) โหลดจากลิงก์นั้นโดยไม่ส่ง token ต่อ
       final rq = await c.getUrl(Uri.parse(assetApi));
@@ -248,6 +262,7 @@ class Updater extends ChangeNotifier {
       AppLog.e('โหลดอัปเดตไม่สำเร็จ', e);
     } finally {
       c.close(force: true);
+      await _netClose();
       busy = false;
       progress = -1;
       notifyListeners();

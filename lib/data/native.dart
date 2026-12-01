@@ -184,6 +184,12 @@ class Native {
     }
   }
 
+  static Future<void> unbindWifi() async {
+    try {
+      await m.invokeMethod('bindWifi', {'on': false});
+    } catch (_) {}
+  }
+
   static Future<void> bindWifi() async {
     try {
       await m.invokeMethod('bindWifi', {'on': true});
