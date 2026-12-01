@@ -59,7 +59,7 @@ static int openFlag(const NimBLEAdvertisedDevice* d) {
 
 static bool isC3(const NimBLEAdvertisedDevice* d) {
   return d->isAdvertisingService(NimBLEUUID(DIDIBLE_SVC)) || d->getName() == DIDIBLE_NAME ||
-         d->getName().rfind("DIDI-C3", 0) == 0;
+         d->getName().rfind("DIDI-C3", 0) == 0 || d->getName().rfind("DIDI-SL", 0) == 0;
 }
 
 // เลือก C3 จากผลสแกน: จับคู่แล้ว = ตัวเดิมเท่านั้น · ยังไม่จับคู่ = ตัวที่เปิดโหมดจับคู่ สัญญาณแรงสุด
@@ -81,7 +81,7 @@ inline const NimBLEAdvertisedDevice* pick(NimBLEScanResults& r) {
     if (f < 0 && !legacy) legacy = d;
   }
   if (best) return best;
-  msg = paired() ? "C3 not found" : "no C3 in pairing mode";
+  msg = paired() ? "Superlink not found" : "no Superlink in pairing mode (hold BOOT 6s)";
   return legacy;   // C3 เฟิร์มแวร์เก่า (ไม่มีระบบจับคู่) ใช้ได้ตามเดิม
 }
 
@@ -112,10 +112,10 @@ inline bool login(NimBLERemoteCharacteristic* cmd, const NimBLEAddress& addr) {
   uint32_t t0 = millis();
   while (res < 0 && millis() - t0 < 2500) delay(20);
   String a = addr.toString().c_str();
-  if (res < 0) { msg = "old C3 firmware (no pairing)"; return true; }   // C3 รุ่นเก่า: ใช้ได้ตามเดิม
+  if (res < 0) { msg = "old Superlink firmware (no pairing)"; return true; }   // C3 รุ่นเก่า: ใช้ได้ตามเดิม
   if (res == DN_AUTHR_DENIED) {
     reject(a);
-    msg = "C3 belongs to another car";
+    msg = "Superlink belongs to another car";
     Serial.printf("[c3] %s denied (paired with other screens)\n", a.c_str());
     return false;
   }
@@ -137,7 +137,7 @@ inline void forget(NimBLERemoteCharacteristic* cmd) {
   c3Name = "";
   pref.remove("addr");
   pref.remove("name");
-  msg = "forgot C3";
+  msg = "forgot Superlink";
 }
 
 // ให้ C3 เปิดโหมดจับคู่ 3 นาที (เพิ่มจอใหม่)

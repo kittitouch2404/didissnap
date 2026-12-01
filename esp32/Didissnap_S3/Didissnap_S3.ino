@@ -166,13 +166,13 @@ static void onObdForget() {
   menu::toast("OBD FORGOTTEN");
 }
 static void onC3Pair() {
-  if (!c3link::connected()) { menu::toast("C3 NOT CONNECTED"); return; }
+  if (!c3link::connected()) { menu::toast("SUPERLINK NOT CONNECTED"); return; }
   c3link::openPairing();
-  menu::toast("C3 PAIRING OPEN 3 MIN");
+  menu::toast("SUPERLINK PAIRING OPEN 3 MIN");
 }
 static void onC3Forget() {
   c3link::forgetC3();
-  menu::toast("C3 FORGOTTEN - SEARCHING");
+  menu::toast("SUPERLINK FORGOTTEN - SEARCHING");
 }
 static bool gwOnly = false;   // ค่ารถมาจาก C3 (Super Mini ที่ช่อง OBD) ทาง ESP-NOW
 static const char* obdStatus() { return gwOnly ? didinow::gwStatus() : obdOn ? obdble::status() : "off"; }
@@ -332,7 +332,7 @@ void setup() {
   if (!stripBuf) { Serial.println("strip buffer: no internal RAM -> PSRAM"); stripBuf = (uint16_t*)ps_malloc(LCD_W * STRIP_H * 2); }
   wantCore2 = !safeDraw && DIDI_2CORE;
   // ไม่ใช้ Bluetooth (OBD SOURCE = C3 / ปิด) → จองบัฟเฟอร์วาดชุดที่สองเลยตอนนี้ ก่อน WiFi แบ่ง RAM ภายในเป็นชิ้นเล็ก ๆ
-  if ((prefs.getInt("obdBle", 1) & 3) != 1) { core2Early = true; tryCore2(); core2Early = false; }
+  if ((prefs.getInt("obdBle", 2) & 3) != 1) { core2Early = true; tryCore2(); core2Early = false; }
 
   step(4, "wifi");                                  // ต้องเปิด WiFi ก่อนเว็บเซิร์ฟเวอร์ (ไม่งั้น crash)
   if (skip(4)) { Serial.println("SAFE MODE: skip WiFi"); wifiOn = false; }
@@ -375,7 +375,7 @@ void setup() {
   menu::toast("SWIPE UP = MENU");  // จอสัมผัส: บอกวิธีเปิดเมนูครั้งแรก
 #endif
   // ตัวอ่าน OBD แบบ BLE (เริ่มหลังจองแรมจอ/วาดเสร็จ เพราะ Bluetooth ใช้ RAM ภายในเยอะ)
-  menu::obdMode = prefs.getInt("obdBle", 1) & 3;   // 0 ปิด · 1 BLE · 2 C3 · 3 C3 จำลอง
+  menu::obdMode = prefs.getInt("obdBle", 2) & 3;   // 0 ปิด · 1 BLE · 2 C3 · 3 C3 จำลอง
   menu::onObd = onObd;
   menu::onObdForget = onObdForget;
   menu::onC3Pair = onC3Pair;

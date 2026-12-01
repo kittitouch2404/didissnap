@@ -38,12 +38,12 @@ static const Item L_PAGES[] = {
     {"BACK", nullptr, 0, 0, 0, "Back to the menu"},
 };
 static const Item L_OBD[] = {
-    {"OBD SOURCE", "obdBle", 0, 3, 1, "OFF / BLE adapter / C3 at OBD port / C3 demo (restarts)"},
+    {"OBD SOURCE", "obdBle", 0, 3, 1, "OFF / ELM327 BLE adapter / Superlink (BLE) / Superlink demo (restarts)"},
     {"READ DTC", nullptr, 0, 0, 0, "Read stored fault codes from the car"},
     {"CLEAR DTC", nullptr, 0, 0, 0, "Erase fault codes (engine OFF, key ON)"},
     {"FORGET ADAPTER", nullptr, 0, 0, 0, "Forget the saved adapter and search again"},
-    {"PAIR NEW SCREEN", nullptr, 0, 0, 0, "C3 lets a new screen / phone pair for 3 min"},
-    {"FORGET C3", nullptr, 0, 0, 0, "Unpair, then pair with the C3 in pairing mode"},
+    {"PAIR NEW SCREEN", nullptr, 0, 0, 0, "Superlink lets a new screen / phone pair for 3 min"},
+    {"FORGET SUPERLINK", nullptr, 0, 0, 0, "Unpair, then pair with the Superlink in pairing mode"},
     {"BACK", nullptr, 0, 0, 0, "Back to the menu"},
 };
 static const Item L_CAR[] = {
@@ -190,7 +190,7 @@ inline void fmt(const Item& it, char* b, size_t n) {
   else if (!strcmp(it.key, "tps0") || !strcmp(it.key, "tps1")) snprintf(b, n, "raw %d %%", v);
   else if (!strncmp(it.key, "lay1", 4)) snprintf(b, n, "%s", v ? "LIKE P13" : "TOP BAR");
   else if (!strcmp(it.key, "needle")) snprintf(b, n, "%s", pages::NEEDLE_NAMES[v % pages::N_NEEDLE]);
-  else if (!strcmp(it.key, "obdBle")) { static const char* const OS[] = {"OFF", "BLE", "C3", "C3 DEMO"}; snprintf(b, n, "%s", OS[v & 3]); }
+  else if (!strcmp(it.key, "obdBle")) { static const char* const OS[] = {"OFF", "ELM BLE", "SUPERLINK", "SL DEMO"}; snprintf(b, n, "%s", OS[v & 3]); }
   else if (!strcmp(it.key, "copySpd")) snprintf(b, n, "%d MB/s", v);
   else if (!strcmp(it.key, "gifTest")) { static const char* const GT[] = {"NORMAL", "DECODE ONLY", "NO DECODE", "DECODE NO WRITE", "CPU LOAD ONLY"}; snprintf(b, n, "%s", GT[v % 5]); }
   else if (!strcmp(it.key, "fontMem")) snprintf(b, n, v ? "FLASH" : "PSRAM");
@@ -450,8 +450,8 @@ inline void choose() {
   else if (!strcmp(it.label, "TRIP RESET")) { if (onTrip) onTrip(); toast("TRIP RESET"); }
   else if (!strcmp(it.label, "FORGET ADAPTER")) { if (onObdForget) onObdForget(); }
   else if (!strcmp(it.label, "PAIR NEW SCREEN")) { if (onC3Pair) onC3Pair(); }
-  else if (!strcmp(it.label, "FORGET C3")) {
-    if (!c3Arm || millis() - c3Arm > 3000) { c3Arm = millis(); toast(AGAIN_T "FORGET C3"); }
+  else if (!strcmp(it.label, "FORGET SUPERLINK")) {
+    if (!c3Arm || millis() - c3Arm > 3000) { c3Arm = millis(); toast(AGAIN_T "FORGET SUPERLINK"); }
     else { c3Arm = 0; if (onC3Forget) onC3Forget(); }
   }
   else if (!strcmp(it.label, "READ DTC")) { if (!dtcStart || !dtcStart(1)) toast("OBD NOT CONNECTED"); }

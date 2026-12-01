@@ -246,20 +246,20 @@ inline const char* gwStatus() {
   static char b[72];
   static const char* const AM[] = {"", "  AFR wide", "  O2 narrow", "  AFR cmd"};
   if (!gwHeard()) {
-    if (!strncmp(gwInfo, "sleep", 5)) return "C3 asleep - start engine to wake";
-    if (c3link::connected()) return "C3 BLE: waiting data";
+    if (!strncmp(gwInfo, "sleep", 5)) return "Superlink asleep - start engine to wake";
+    if (c3link::connected()) return "Superlink BLE: waiting data";
     static char b[48];
-    snprintf(b, sizeof(b), "C3: %s", *c3pair::msg ? c3pair::msg : "searching...");
+    snprintf(b, sizeof(b), "SL: %s", *c3pair::msg ? c3pair::msg : "searching...");
     return b;
   }
   uint8_t p = gwPkt.proto < DN_P_COUNT ? gwPkt.proto : 0;
-  if (gwPkt.link == DN_LINK_DEMO) return "C3 DEMO";
+  if (gwPkt.link == DN_LINK_DEMO) return "SUPERLINK DEMO";
   if (gwPkt.link != DN_LINK_OK) {
-    if (!gwInfo[0]) return "C3: searching car...";
-    snprintf(b, sizeof(b), "C3: %s", gwInfo);
+    if (!gwInfo[0]) return "SL: searching car...";
+    snprintf(b, sizeof(b), "SL: %s", gwInfo);
     return b;
   }
-  snprintf(b, sizeof(b), "C3 %s %u/s%s", DN_P_NAME[p], (unsigned)gwPkt.rate, AM[gwPkt.afrMode & 3]);
+  snprintf(b, sizeof(b), "SL %s %u/s%s", DN_P_NAME[p], (unsigned)gwPkt.rate, AM[gwPkt.afrMode & 3]);
   return b;
 }
 // ส่งคำขอ DTC ของจอ CYD ต่อให้ C3 (C3 ตอบทุกจอด้วยเลข id เดิม)
