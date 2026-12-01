@@ -662,7 +662,8 @@ class AppSettings extends ChangeNotifier {
   // หน้าเตือน SHIFT เต็มจอ (เหมือนจอ 7B): สีจาก kShiftPalette (index)
   bool get shiftFullOn => _b('shiftFullOn', false);
   set shiftFullOn(bool v) => _setB('shiftFullOn', v);
-  int get shiftFullRpm => _i('shiftFullRpm', 6500);
+  int get shiftFullRpm => _i('shiftFullRpm', 0); // 0 = ใช้ "รอบเปลี่ยนเกียร์" (shiftStart)
+  int get shiftFullAt => shiftFullRpm == 0 ? shiftStart : shiftFullRpm;
   set shiftFullRpm(int v) => _setI('shiftFullRpm', v);
   int get shiftFullHz => _i('shiftFullHz', 6);
   set shiftFullHz(int v) => _setI('shiftFullHz', v);

@@ -99,16 +99,16 @@ class _ConnectionTabState extends State<ConnectionTab> {
         SourceType.demo => 'จำลอง (Demo)',
         SourceType.btElm => 'OBD2 ELM327 Bluetooth',
         SourceType.wifiElm => 'OBD2 ELM327 WiFi',
-        SourceType.esp32 => 'ESP32-Superlink WiFi',
-        SourceType.c3 => 'ESP32-Superlink BLE  ★',
+        SourceType.esp32 => 'Superlink WiFi รุ่นเก่า (บอร์ดจอ ESP32)',
+        SourceType.c3 => 'Superlink (Bluetooth / WiFi)  ★',
       };
 
   static String _sub(SourceType t) => switch (t) {
         SourceType.demo => 'ทดสอบหน้าจอโดยไม่ต้องต่อรถ',
         SourceType.btElm => 'ต่อตรงจากมือถือ ไม่ต้องมีกล่องเสริม (รองรับ Vgate และ ELM327 ทั่วไป)',
         SourceType.wifiElm => 'ตัวเสียบ OBD2 ที่ปล่อย WiFi เอง — ต่อ WiFi ของตัวนั้นแล้วเปิดแอป',
-        SourceType.esp32 => 'ระบบ Superlink รุ่น WiFi — แอปกับจอ CYD เห็นค่าเดียวกันพร้อมกัน',
-        SourceType.c3 => 'ตัวเสียบ Superlink อ่าน CAN / K-line เอง ส่งให้แอป + จอ S3 + จอ CYD พร้อมกัน ไม่ต้องใช้ WiFi',
+        SourceType.esp32 => 'ระบบเดิมที่บอร์ดจอปล่อย WiFi — ใช้เมื่อยังไม่มีตัวเสียบ Superlink',
+        SourceType.c3 => 'ตัวเสียบ Superlink (C3 หรือบอร์ด 30 ขา) อ่าน CAN / K-line เอง ส่งให้แอป + จอ 2.8" / 4.3" / 7" พร้อมกัน',
       };
 
   Future<void> _pickBt() async {
@@ -232,23 +232,6 @@ class _ConnectionTabState extends State<ConnectionTab> {
                 title: Text(_title(t)),
                 subtitle: Text(_sub(t)),
               ),
-            const _Header('ส่งค่าให้จอ ESP32 CYD (WiFi)'),
-            SwitchListTile(
-              dense: true,
-              title: const Text('ส่งค่าให้จอ CYD'),
-              subtitle: ListenableBuilder(
-                listenable: hub.cyd,
-                builder: (_, __) => Text(hub.cyd.status),
-              ),
-              value: s.cydLink,
-              onChanged: (v) async {
-                s.cydLink = v;
-                await Native.syncAutoStart();
-              },
-            ),
-            const _Hint(
-                'ให้จอแอนดรอยด์กับจอ CYD ต่อฮอตสปอตมือถือตัวเดียวกัน — แอปต่อ Vgate แล้วส่งค่าให้จอ CYD ราว 20 ครั้ง/วินาที\n'
-                'แอปทำงานเบื้องหลังต่อได้ (เปิดยูทูป/แผนที่ทับได้) — ปิด "ประหยัดแบตเตอรี่" ให้แอปนี้ในเมนู เปิดแอปอัตโนมัติ'),
             if (s.source == SourceType.c3) _C3WifiSection(hub: hub),
             if (s.source == SourceType.c3) _C3PairSection(hub: hub),
             if (s.source == SourceType.c3) _C3OtaSection(hub: hub),
@@ -278,6 +261,25 @@ class _ConnectionTabState extends State<ConnectionTab> {
               const _Hint(
                   'ให้มือถือต่อ WiFi "Didissnap" (รหัส 12345678) ที่ ESP32 ปล่อยออกมา\n'
                   'ถ้ามือถือถามว่า "WiFi นี้ไม่มีอินเทอร์เน็ต" ให้กด "ใช้ต่อ/คงการเชื่อมต่อ"'),
+            ],
+            if (s.source == SourceType.btElm || s.source == SourceType.wifiElm || s.cydLink) ...[
+              const _Header('ส่งค่าให้จอ ESP32 CYD (WiFi)'),
+              SwitchListTile(
+                dense: true,
+                title: const Text('ส่งค่าให้จอ CYD'),
+                subtitle: ListenableBuilder(
+                  listenable: hub.cyd,
+                  builder: (_, __) => Text(hub.cyd.status),
+                ),
+                value: s.cydLink,
+                onChanged: (v) async {
+                  s.cydLink = v;
+                  await Native.syncAutoStart();
+                },
+              ),
+              const _Hint(
+                  'ให้จอแอนดรอยด์กับจอ CYD ต่อฮอตสปอตมือถือตัวเดียวกัน — แอปต่อ Vgate แล้วส่งค่าให้จอ CYD ราว 20 ครั้ง/วินาที\n'
+                  'แอปทำงานเบื้องหลังต่อได้ (เปิดยูทูป/แผนที่ทับได้) — ปิด "ประหยัดแบตเตอรี่" ให้แอปนี้ในเมนู เปิดแอปอัตโนมัติ'),
             ],
           ],
         );
@@ -324,10 +326,31 @@ class _StepRow extends StatelessWidget {
   }
 }
 
-class DisplayTab extends StatelessWidget {
-  const DisplayTab({super.key, required this.settings, required this.hub});
+class DisplayTab extends StatefulWidget {
+  const DisplayTab({super.key, required this.settings, required this.hub, this.logoFirst = false});
   final AppSettings settings;
   final DataHub hub;
+  /// เปิดจากการ์ด "โลโก้ / เสียง" → เลื่อนไปที่ส่วนโลโก้ให้เลย
+  final bool logoFirst;
+  @override
+  State<DisplayTab> createState() => _DisplayTabState();
+}
+
+class _DisplayTabState extends State<DisplayTab> {
+  final _logoKey = GlobalKey();
+  AppSettings get settings => widget.settings;
+  DataHub get hub => widget.hub;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.logoFirst) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final c = _logoKey.currentContext;
+        if (c != null) Scrollable.ensureVisible(c);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -335,6 +358,7 @@ class DisplayTab extends StatelessWidget {
     return AnimatedBuilder(
       animation: s,
       builder: (context, _) => ListView(
+        cacheExtent: 4000,
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           const _Header('รอบเครื่อง'),
@@ -345,7 +369,7 @@ class DisplayTab extends StatelessWidget {
           }),
           _StepRow('Redline (กะพริบเตือน)', s.redline, s.shiftStart + 100,
               s.maxRpm, 100, (v) => s.redline = v),
-          _StepRow('ไฟ Shift เริ่มติดที่', s.shiftStart, 1000, s.redline - 100,
+          _StepRow('รอบเปลี่ยนเกียร์ (ไฟ Shift / บี๊บ / หน้า SHIFT)', s.shiftStart, 1000, s.redline - 100,
               100, (v) => s.shiftStart = v),
           const _Header('อื่น ๆ'),
           _StepRow('ความเร็วสูงสุด', s.maxSpeed, 120, 360, 20,
@@ -370,7 +394,7 @@ class DisplayTab extends StatelessWidget {
             value: s.flip,
             onChanged: (v) => s.flip = v,
           ),
-          const _Header('ตอนเปิดแอป'),
+          KeyedSubtree(key: _logoKey, child: const _Header('ตอนเปิดแอป')),
           for (final (v, t, sub) in const [
             (2, 'โลโก้สุ่ม OYT (แบบจอ ESP32-S3 4.3")', 'สุ่มสี 8 สี + ฟอนต์ 8/16/32-bit ทุกครั้ง ~6 วินาที (แตะจอเพื่อข้าม)'),
             (1, 'คลิปวิดีโอ', 'เล่นจนจบ → จอดำ → เข้าหน้าปัด (แตะจอเพื่อข้าม)'),
@@ -2177,7 +2201,7 @@ class _CvtTempSectionState extends State<_CvtTempSection> {
           subtitle: SelectableText(d.cvtRaw.isEmpty ? tr('(ยังไม่มี — ต่อ OBD ติดก่อน)') : d.cvtRaw,
               style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
         ),
-        const _Hint('ทดลอง: ใช้ได้เฉพาะรถ CAN (GE / GK / FC / FK ฯลฯ) — Honda รุ่นใหม่ กล่องเกียร์มักอยู่ที่ 18DA1EF1 (29 บิต ใช้ได้กับ C3)\n'
+        const _Hint('ทดลอง: ใช้ได้เฉพาะรถ CAN (GE / GK / FC / FK ฯลฯ) — Honda รุ่นใหม่ กล่องเกียร์มักอยู่ที่ 18DA1EF1 (29 บิต ใช้ได้กับ Superlink)\n'
             'Honda ไม่เปิดเผย PID นี้ ต้องลองเอง: ถ้าคำตอบขึ้น 7F ... = กล่องไม่รองรับคำสั่งนั้น, NO DATA = ไม่มีใครตอบ\n'
             'ค่าที่ได้ส่งต่อให้จอ CYD ด้วย (เลือก CVT TEMP ในช่องขวาของหน้า GIF)'),
       ],
@@ -2492,11 +2516,13 @@ class CalTab extends StatelessWidget {
         builder: (context, _) => ListView(
           padding: const EdgeInsets.only(bottom: 24),
           children: [
+            const _Header('ความเร็วให้ตรงจริง'),
+            _SpeedCalSection(s: settings, hub: hub),
             if (settings.source == SourceType.c3)
               _C3CalSection(hub: hub)
             else ...[
               const _Header('ปรับค่าให้ตรง (Superlink BLE)'),
-              const _Hint('ใช้ได้เมื่อเชื่อมต่อแบบ C3 (ESP32-C3 ผ่าน Bluetooth) — เลือกได้ที่เมนู การเชื่อมต่อ'),
+              const _Hint('ใช้ได้เมื่อแหล่งข้อมูลเป็น Superlink (Bluetooth / WiFi) — เลือกได้ที่เมนู การเชื่อมต่อ'),
             ],
           ],
         ),
@@ -2522,11 +2548,11 @@ class _C3CalSection extends StatelessWidget {
           const _Header('ปรับค่าให้ตรง (Superlink BLE)'),
         ];
         if (!cal.have) {
-          rows.add(const _Hint('ยังไม่ได้รับค่าจาก C3 — ต่อ C3 ให้ได้ก่อน (C3 ต้องเป็นเฟิร์มแวร์รุ่นใหม่)'));
+          rows.add(const _Hint('ยังไม่ได้รับค่าจาก Superlink — ต่อ Superlink ให้ได้ก่อน (Superlink ต้องเป็นเฟิร์มแวร์รุ่นใหม่)'));
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
         }
         for (var i = 0; i < C3Cal.n; i++) {
-          if (i == C3Cal.iSpd) continue; // ความเร็ว: ตั้งที่ ทริป / เตือน → ความเร็วให้ตรงจริง (ค่าเดียวกัน)
+          if (i == C3Cal.iSpd) continue; // ความเร็ว: อยู่ด้านบนของหน้านี้ (ความเร็วให้ตรงจริง)
           final div = C3Cal.ofsDiv(i), st = C3Cal.ofsStep(i), mx = C3Cal.ofsMax(i);
           final gi = (cal.g[i] * 1000).round(), oi = (cal.o[i] * div).round();
           final u = C3Cal.units[i];
@@ -2598,9 +2624,9 @@ class _C3CalSection extends StatelessWidget {
             ),
           ]),
         ));
-        rows.add(_Hint('ค่าที่โชว์ = ค่าจากรถ x gain + offset · C3 จำไว้ในตัว ทุกจอ (S3 / CYD / แอป) ได้ค่าที่ปรับแล้วเหมือนกัน\n'
-            'ความเร็ว: ตั้งที่เมนู ทริป / เตือน → ความเร็วให้ตรงจริง (ตั้งเอง หรือเรียนรู้จาก GPS) — ส่งเข้า C3 ให้ทุกจออัตโนมัติ\n'
-            'AFR แบบ narrowband (โวลต์) C3 ไม่ปรับ · ${cal.connected ? 'ต่อ C3 อยู่ (ชุดค่าที่ ${cal.ver})' : 'ยังไม่ได้ต่อ C3 — แก้ค่าแล้วจะส่งไม่ได้'}'));
+        rows.add(_Hint('ค่าที่โชว์ = ค่าจากรถ x gain + offset · Superlink จำไว้ในตัว ทุกจอ (S3 / CYD / แอป) ได้ค่าที่ปรับแล้วเหมือนกัน\n'
+            'ความเร็ว: ตั้งที่หัวข้อ ความเร็วให้ตรงจริง ด้านบน (ตั้งเอง หรือเรียนรู้จาก GPS) — ส่งเข้า Superlink ให้ทุกจออัตโนมัติ\n'
+            'AFR แบบ narrowband (โวลต์) Superlink ไม่ปรับ · ${cal.connected ? 'ต่อ Superlink อยู่ (ชุดค่าที่ ${cal.ver})' : 'ยังไม่ได้ต่อ Superlink — แก้ค่าแล้วจะส่งไม่ได้'}'));
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
       },
     );
@@ -2655,14 +2681,14 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
       listenable: w,
       builder: (context, _) {
         final st = !w.have
-            ? (w.connected ? 'C3 ไม่ตอบเรื่อง WiFi (เฟิร์มแวร์เก่า — อัปเดต C3)' : 'ยังไม่ได้ต่อ C3')
+            ? (w.connected ? 'Superlink ไม่ตอบเรื่อง WiFi (เฟิร์มแวร์เก่า — อัปเดต Superlink)' : 'ยังไม่ได้ต่อ Superlink')
             : switch (w.state) {
-                2 => 'C3 ต่อ WiFi "${w.ssid}" แล้ว · ${w.ip} · สัญญาณ ${w.rssi} dBm · จอทาง WiFi ${w.clients} จอ',
-                1 => 'C3 กำลังต่อ WiFi "${w.ssid}"... (เปิดฮอตสปอตมือถือหรือยัง?)',
-                _ => 'C3 ยังไม่ได้ตั้ง WiFi',
+                2 => 'Superlink ต่อ WiFi "${w.ssid}" แล้ว · ${w.ip} · สัญญาณ ${w.rssi} dBm · จอทาง WiFi ${w.clients} จอ',
+                1 => 'Superlink กำลังต่อ WiFi "${w.ssid}"... (เปิดฮอตสปอตมือถือหรือยัง?)',
+                _ => 'Superlink ยังไม่ได้ตั้ง WiFi',
               };
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const _Header('ช่องทางต่อ C3'),
+          const _Header('ช่องทางต่อ Superlink'),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
             child: Align(
@@ -2685,7 +2711,7 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
               child: Text(
-                'ใช้ได้กับ Superlink รุ่น ESP32 (บอร์ด 30 ขา) เท่านั้น — C3 ไม่มี Bluetooth ธรรมดา\n'
+                'ใช้ได้กับ Superlink บอร์ด 30 ขา (ESP32) เท่านั้น — รุ่น ESP32-C3 ไม่มี Bluetooth ธรรมดา\n'
                 'กด เลือก → ค้นหาอุปกรณ์ใกล้ ๆ → แตะ "DIDI-SL-..." (แอปจับคู่ให้เอง รหัส 1234)\n'
                 'ไม่ต้องจับคู่ในหน้า Bluetooth ของวิทยุ · อย่าเลือก ESP32-OBD (นั่นคือจอ CYD)',
                 style: TextStyle(color: kGrey, fontSize: 12),
@@ -2738,7 +2764,7 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
               ),
               FilledButton.tonalIcon(
                 icon: const Icon(Icons.send),
-                label: const Text('ส่งให้ C3'),
+                label: const Text('ส่งให้ Superlink'),
                 onPressed: !w.connected
                     ? null
                     : () async {
@@ -2749,21 +2775,21 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
                         }
                         s.c3WifiSsid = ssid;
                         final ok = await w.set(ssid, _pass.text);
-                        if (context.mounted) _snack(context, ok ? 'ส่งแล้ว — C3 กำลังต่อ "$ssid"' : 'ส่งไม่ได้ (ยังไม่ได้ต่อ C3)');
+                        if (context.mounted) _snack(context, ok ? 'ส่งแล้ว — Superlink กำลังต่อ "$ssid"' : 'ส่งไม่ได้ (ยังไม่ได้ต่อ Superlink)');
                       },
               ),
               if (w.have && w.state != 0)
                 TextButton(
                   onPressed: !w.connected || w.viaWifi ? null : () => w.off(),
-                  child: const Text('ปิด WiFi ของ C3'),
+                  child: const Text('ปิด WiFi ของ Superlink'),
                 ),
             ]),
           ),
-          const _Hint('สำหรับจอรถที่หา C3 ทาง Bluetooth ไม่เจอ (จอจีนหลายรุ่นไม่มี BLE ให้แอป):\n'
-              '1) มือถือ: เปิดแอปนี้ ต่อ C3 ทาง Bluetooth → ใส่ชื่อ/รหัสฮอตสปอตของมือถือ → ส่งให้ C3\n'
+          const _Hint('สำหรับจอรถที่หา Superlink ทาง Bluetooth ไม่เจอ (จอจีนหลายรุ่นไม่มี BLE ให้แอป):\n'
+              '1) มือถือ: เปิดแอปนี้ ต่อ Superlink ทาง Bluetooth → ใส่ชื่อ/รหัสฮอตสปอตของมือถือ → ส่งให้ Superlink\n'
               '2) เปิดฮอตสปอตมือถือ · ให้จอรถต่อฮอตสปอตนั้น (จอได้เน็ตจากมือถือด้วย)\n'
-              '3) จอรถ: แหล่งข้อมูล ESP32-Superlink BLE → ช่องทาง WiFi · ครั้งแรกถอดเสียบ C3 ให้รอจับคู่ (2 นาที)\n'
-              'จอ S3 / CYD ยังต่อ C3 ทาง Bluetooth ได้พร้อมกัน · อัปเดตเฟิร์มแวร์ C3 ต้องใช้ทาง Bluetooth'),
+              '3) จอรถ: แหล่งข้อมูล ESP32-Superlink BLE → ช่องทาง WiFi · ครั้งแรกถอดเสียบ Superlink ให้รอจับคู่ (2 นาที)\n'
+              'จอ S3 / CYD ยังต่อ Superlink ทาง Bluetooth ได้พร้อมกัน · อัปเดตเฟิร์มแวร์ Superlink ต้องใช้ทาง Bluetooth'),
         ]);
       },
     );
@@ -2816,16 +2842,16 @@ class _C3PairSectionState extends State<_C3PairSection> {
     final s = widget.hub.settings;
     final left = p.openLeft;
     final String line1 = !p.paired
-        ? 'ยังไม่จับคู่ — แอปจะเลือก C3 ที่รอจับคู่ สัญญาณแรงสุด (ในรถเรา)'
+        ? 'ยังไม่จับคู่ — แอปจะเลือก Superlink ที่รอจับคู่ สัญญาณแรงสุด (ในรถเรา)'
         : 'จับคู่กับ ${s.c3PairName.isEmpty ? s.c3PairAddr : s.c3PairName}${p.connected ? ' · ต่ออยู่' : ''}';
     final String line2 = p.legacy
-        ? 'C3 เฟิร์มแวร์เก่า ยังไม่มีระบบจับคู่ — อัปเดต C3 ด้านล่าง'
+        ? 'Superlink เฟิร์มแวร์เก่า ยังไม่มีระบบจับคู่ — อัปเดต Superlink ด้านล่าง'
         : p.connected
             ? 'จอที่จับคู่ ${p.screens.length} จอ: ${p.screens.join(', ')}'
                 '${left < 0 ? ' · รอจับคู่ตลอด (ยังไม่มีจอจับคู่)' : left > 0 ? ' · เปิดรับจอใหม่อีก $left วิ' : ''}'
             : '';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const _Header('จับคู่ C3 (หลายคันจอดรวมกันไม่ต่อผิดคัน)'),
+      const _Header('จับคู่ Superlink (หลายคันจอดรวมกันไม่ต่อผิดคัน)'),
       ListTile(
         dense: true,
         leading: Icon(p.paired ? Icons.link : Icons.link_off, color: p.paired ? kGreen : kAmber),
@@ -2843,18 +2869,18 @@ class _C3PairSectionState extends State<_C3PairSection> {
                 : () async {
                     final ok = await p.openPairing();
                     if (context.mounted) {
-                      _snack(context, ok ? 'C3 เปิดรับจอใหม่ 3 นาที — เปิดจอ S3 / CYD / มือถืออีกเครื่องได้เลย' : 'ส่งคำสั่งไม่ได้');
+                      _snack(context, ok ? 'Superlink เปิดรับจอใหม่ 3 นาที — เปิดจอ S3 / CYD / มือถืออีกเครื่องได้เลย' : 'ส่งคำสั่งไม่ได้');
                     }
                   },
           ),
           OutlinedButton.icon(
             icon: const Icon(Icons.link_off),
-            label: const Text('ลืม C3 นี้'),
+            label: const Text('ลืม Superlink นี้'),
             onPressed: !p.paired
                 ? null
                 : () async {
-                    if (!await _confirm('ลืม C3 นี้?',
-                        'แอปจะหา C3 ตัวใหม่ที่รอจับคู่\n(ถอดเสียบ C3 ใหม่ = รอจับคู่ 2 นาที)')) return;
+                    if (!await _confirm('ลืม Superlink นี้?',
+                        'แอปจะหา Superlink ตัวใหม่ที่รอจับคู่\n(ถอดเสียบ Superlink ใหม่ = รอจับคู่ 2 นาที)')) return;
                     await p.forget();
                   },
           ),
@@ -2864,7 +2890,7 @@ class _C3PairSectionState extends State<_C3PairSection> {
             onPressed: !p.connected || p.legacy
                 ? null
                 : () async {
-                    if (!await _confirm('ล้างจออื่นที่จับคู่กับ C3?',
+                    if (!await _confirm('ล้างจออื่นที่จับคู่กับ Superlink?',
                         'จอ S3 / CYD / มือถืออื่นต้องจับคู่ใหม่ (เหลือแอปนี้เครื่องเดียว)\nใช้ตอนขาย/ย้ายจอ หรือมีจอแปลกปลอม')) return;
                     final ok = await p.clearOthers();
                     if (context.mounted) _snack(context, ok ? 'ล้างแล้ว' : 'ส่งคำสั่งไม่ได้');
@@ -2872,8 +2898,8 @@ class _C3PairSectionState extends State<_C3PairSection> {
           ),
         ]),
       ),
-      const _Hint('C3 จะส่งค่า/รับคำสั่งเฉพาะจอที่จับคู่แล้ว · จับคู่จอใหม่ได้เมื่อ: ยังไม่เคยจับคู่ใคร / 2 นาทีแรกหลังเสียบ C3 / '
-          'กด "เพิ่มจอใหม่" / กดปุ่ม BOOT ที่ C3 ค้าง 6 วิ (ไฟกะพริบคู่ = รอจับคู่)'),
+      const _Hint('Superlink จะส่งค่า/รับคำสั่งเฉพาะจอที่จับคู่แล้ว · จับคู่จอใหม่ได้เมื่อ: ยังไม่เคยจับคู่ใคร / 2 นาทีแรกหลังเสียบ Superlink / '
+          'กด "เพิ่มจอใหม่" / กดปุ่ม BOOT ที่ Superlink ค้าง 6 วิ (ไฟกะพริบคู่ = รอจับคู่)'),
     ]);
   }
 }
@@ -2901,7 +2927,7 @@ class _C3OtaSection extends StatelessWidget {
 
   /// โหลดเฟิร์มแวร์ล่าสุดจาก GitHub แล้วอัปเดต (ไม่ต้องใช้คอม)
   Future<void> _fromGithub(BuildContext context) async {
-    _snack(context, 'กำลังโหลดเฟิร์มแวร์ C3 ล่าสุด...');
+    _snack(context, 'กำลังโหลดเฟิร์มแวร์ Superlink ล่าสุด...');
     final f = await hub.updater.downloadC3();
     if (!context.mounted) return;
     if (f == null) {
@@ -2931,11 +2957,11 @@ class _C3OtaSection extends StatelessWidget {
     final go = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('อัปเดตเฟิร์มแวร์ C3?'),
+        title: const Text('อัปเดตเฟิร์มแวร์ Superlink?'),
         content: Text('ไฟล์: $name\nขนาด: ${(f.length / 1024).toStringAsFixed(0)} KB\n'
             'เฟิร์มแวร์ตอนนี้: ${ota.fwVer.isEmpty ? '-' : ota.fwVer}\n\n'
             'ใช้เวลาราว 1-3 นาที · ระหว่างนี้จอทุกจอจะไม่มีค่า\n'
-            'ห้ามดับเครื่อง/ถอด C3 · ถ้าหลุดกลางทาง เฟิร์มแวร์เดิมยังอยู่ ลองใหม่ได้'),
+            'ห้ามดับเครื่อง/ถอด Superlink · ถ้าหลุดกลางทาง เฟิร์มแวร์เดิมยังอยู่ ลองใหม่ได้'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('ยกเลิก')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('เริ่มอัปเดต')),
@@ -2952,14 +2978,14 @@ class _C3OtaSection extends StatelessWidget {
       listenable: ota,
       builder: (context, _) {
         final ver = ota.fwVer.isEmpty
-            ? (ota.linked ? 'ไม่ทราบ (เฟิร์มแวร์เก่า ยังไม่รองรับ — แฟลชผ่าน USB ครั้งแรกก่อน)' : 'ยังไม่ได้ต่อ C3')
+            ? (ota.linked ? 'ไม่ทราบ (เฟิร์มแวร์เก่า ยังไม่รองรับ — แฟลชผ่าน USB ครั้งแรกก่อน)' : 'ยังไม่ได้ต่อ Superlink')
             : '${ota.fwVer}  ·  ลงได้สูงสุด ${(ota.freeSpace / 1024).round()} KB';
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _Header(ota.fwVer.startsWith('sl ') ? 'อัปเดตเฟิร์มแวร์ Superlink (ทาง Bluetooth)' : 'อัปเดตเฟิร์มแวร์ C3 (ทาง Bluetooth)'),
+          _Header(ota.fwVer.startsWith('sl ') ? 'อัปเดตเฟิร์มแวร์ Superlink (ทาง Bluetooth)' : 'อัปเดตเฟิร์มแวร์ Superlink (ทาง Bluetooth)'),
           ListTile(
             dense: true,
             leading: const Icon(Icons.memory),
-            title: Text('${ota.fwVer.startsWith('sl ') ? 'เฟิร์มแวร์ใน Superlink' : 'เฟิร์มแวร์ใน C3'}: $ver'),
+            title: Text('${ota.fwVer.startsWith('sl ') ? 'เฟิร์มแวร์ใน Superlink' : 'เฟิร์มแวร์ใน Superlink C3'}: $ver'),
             trailing: ota.running
                 ? OutlinedButton(onPressed: ota.cancel, child: const Text('ยกเลิก'))
                 : FilledButton.icon(
@@ -2980,7 +3006,7 @@ class _C3OtaSection extends StatelessWidget {
                     ? 'ล่าสุดบน GitHub: ยังไม่ได้เช็ก'
                     : newer
                         ? 'มีเวอร์ชันใหม่: $latest'
-                        : 'ล่าสุดบน GitHub: $latest${ota.fwVer == latest ? ' (ตรงกับใน C3 แล้ว)' : ''}'),
+                        : 'ล่าสุดบน GitHub: $latest${ota.fwVer == latest ? ' (ตรงกับใน Superlink แล้ว)' : ''}'),
                 trailing: ota.running
                     ? null
                     : Wrap(spacing: 6, children: [

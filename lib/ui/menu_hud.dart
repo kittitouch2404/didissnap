@@ -153,10 +153,17 @@ class _HudMenuPageState extends State<HudMenuPage> {
           child: AlertDialog(
             title: const Text('อัปเดต / log'),
             content: SizedBox(
-              width: 560,
+              width: s.source == SourceType.c3 ? 820 : 560,
               child: Row(children: [
                 big(Icons.system_update_alt, u.hasNew ? 'อัปเดต! ${verName(u.latest)}' : 'อัปเดตแอป',
                     'ตอนนี้ $kVersion', _updateDialog),
+                if (s.source == SourceType.c3) ...[
+                  const SizedBox(width: 12),
+                  big(Icons.memory, 'เฟิร์มแวร์ Superlink',
+                      hub.c3ota.fwVer.isEmpty ? 'ต่อ Superlink ก่อน' : 'ตอนนี้ ${hub.c3ota.fwVer}',
+                      () => _open('อัปเดตเฟิร์มแวร์ Superlink',
+                          () => ListView(padding: const EdgeInsets.only(bottom: 24), children: [_C3OtaSection(hub: hub)]))),
+                ],
                 const SizedBox(width: 12),
                 big(Icons.bug_report_outlined, 'ส่ง log ปัญหา', 'ดู / บันทึกไว้ส่งให้ช่วยดู', _logDialog),
               ]),
@@ -246,7 +253,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
           SourceType.btElm => 'BT',
           SourceType.wifiElm => 'WIFI',
           SourceType.esp32 => 'ESP32',
-          SourceType.c3 => 'C3',
+          SourceType.c3 => 'Superlink',
         };
         final fa = s.live('fuelA'), fk = s.live('fuelKmA');
         final avg = fa > 0.02 && fk > 0.2 ? ' · ${(fk / fa).toStringAsFixed(1)} km/L' : '';
@@ -270,7 +277,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
           ('เปิดอัตโนมัติ', s.autoWake ? 'จอรถตื่น · เปิด' : (s.autoBoot || s.autoPower || s.autoBt ? 'เปิดอยู่' : 'ปิด'), Icons.power_settings_new,
               () => _open('เปิดอัตโนมัติ', () => AutoStartTab(settings: s))),
           ('โลโก้ / เสียง', '${switch (s.bootMode) { 2 => 'OYT สุ่ม', 1 => 'คลิป', _ => 'ไม่มีโลโก้' }} · ${KeySound.builtIn[s.keySound.clamp(0, KeySound.builtIn.length - 1)].$1}',
-              Icons.auto_awesome, _openDisplay),
+              Icons.auto_awesome, () => _open('โลโก้ / เสียง', () => DisplayTab(settings: s, hub: hub, logoFirst: true))),
           ('อัปเดต / log', hub.updater.hasNew ? 'มีเวอร์ชันใหม่ ${verName(hub.updater.latest)}' : '$kVersion · ส่ง log ปัญหา',
               hub.updater.hasNew ? Icons.new_releases_outlined : Icons.system_update_alt, _toolsDialog),
         ];

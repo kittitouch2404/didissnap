@@ -38,8 +38,6 @@ class TripAlertTab extends StatelessWidget {
             ),
           ),
         const _Hint('น้ำมันคำนวณจาก MAF + ค่า stoich (AFR SCALE) — เป็นค่าประมาณ ลองเทียบกับการเติมเต็มถังแล้วปรับ stoich ได้'),
-        const _Header('ความเร็วให้ตรงจริง'),
-        _SpeedCalSection(s: s, hub: hub),
         const _Header('เปลี่ยนถ่ายน้ำมันเครื่อง'),
         _Live(
           builder: () {
@@ -76,16 +74,21 @@ class TripAlertTab extends StatelessWidget {
         SwitchListTile(dense: true, title: const Text('บี๊บตอนถึงรอบเปลี่ยนเกียร์'), value: s.alertShift, onChanged: (v) => s.alertShift = v),
         if (s.alertShift)
           _StepRow('ที่รอบ', s.alertShiftRpm, 0, 12000, 100, (v) => s.alertShiftRpm = v,
-              fmt: (v) => v == 0 ? 'ไฟ Shift (${s.shiftStart})' : '$v'),
+              fmt: (v) => v == 0 ? 'รอบเปลี่ยนเกียร์ (${s.shiftStart})' : '$v'),
+        SwitchListTile(dense: true, title: const Text('ขับเร็วเกิน'), value: s.alertSpeed, onChanged: (v) => s.alertSpeed = v),
+        if (s.alertSpeed)
+          _StepRow('เกิน', s.alertSpeedKmh, 40, 220, 5, (v) => s.alertSpeedKmh = v, unit: ' km/h'),
+        _StepRow('ความดังเสียงเตือน', s.alertVol, 10, 100, 10, (v) => s.alertVol = v, unit: '%'),
         const _Header('หน้าเตือน SHIFT (เต็มจอ)'),
         SwitchListTile(
           dense: true,
           title: const Text('ขึ้นหน้า SHIFT เต็มจอเมื่อถึงรอบ'),
-          subtitle: const Text('ทับทุกหน้าปัด · รอบลดลง 150 = กลับหน้าเดิม'),
+          subtitle: const Text('ทับทุกหน้าปัด · รอบลดลง 150 = กลับหน้าเดิม · รอบตั้งที่ หน้าปัด → รอบเปลี่ยนเกียร์'),
           value: s.shiftFullOn,
           onChanged: (v) => s.shiftFullOn = v,
         ),
-        _StepRow('รอบที่เตือน', s.shiftFullRpm, 1000, 12000, 100, (v) => s.shiftFullRpm = v),
+        _StepRow('ที่รอบ', s.shiftFullRpm, 0, 12000, 100, (v) => s.shiftFullRpm = v,
+            fmt: (v) => v == 0 ? 'รอบเปลี่ยนเกียร์ (${s.shiftStart})' : '$v'),
         ListTile(
           dense: true,
           title: const Text('กระพริบ (ครั้ง/วิ)'),
@@ -107,10 +110,6 @@ class TripAlertTab extends StatelessWidget {
           title: const Text('ดูตัวอย่าง'),
           trailing: FilledButton.tonal(onPressed: () => showShiftPreview(context, s), child: const Text('ทดสอบ')),
         ),
-        SwitchListTile(dense: true, title: const Text('ขับเร็วเกิน'), value: s.alertSpeed, onChanged: (v) => s.alertSpeed = v),
-        if (s.alertSpeed)
-          _StepRow('เกิน', s.alertSpeedKmh, 40, 220, 5, (v) => s.alertSpeedKmh = v, unit: ' km/h'),
-        _StepRow('ความดังเสียงเตือน', s.alertVol, 10, 100, 10, (v) => s.alertVol = v, unit: '%'),
         const _Header('เสียงของแต่ละเรื่อง'),
         for (final k in AlertEngine.kinds)
           ListTile(

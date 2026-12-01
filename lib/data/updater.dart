@@ -165,10 +165,10 @@ class Updater extends ChangeNotifier {
         if ('${a['name']}' == (fam == 'sl' ? 'didi_sl_esp32.bin' : 'didi_c3_gateway.bin')) c3Asset = '${a['url']}';
       }
       _c3At = DateTime.now();
-      AppLog.i('C3 firmware latest: ${c3Latest.isEmpty ? '?' : c3Latest}');
+      AppLog.i('Superlink firmware latest: ${c3Latest.isEmpty ? '?' : c3Latest}');
       notifyListeners();
     } catch (e) {
-      AppLog.e('เช็กเฟิร์มแวร์ C3 ไม่ได้', e);
+      AppLog.e('เช็กเฟิร์มแวร์ Superlink ไม่ได้', e);
     } finally {
       c.close(force: true);
       await _netClose();
@@ -203,7 +203,7 @@ class Updater extends ChangeNotifier {
       }
       return Uint8List.fromList(b);
     } catch (e) {
-      AppLog.e('โหลดเฟิร์มแวร์ C3 ไม่ได้', e);
+      AppLog.e('โหลดเฟิร์มแวร์ Superlink ไม่ได้', e);
       return null;
     } finally {
       c.close(force: true);

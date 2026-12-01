@@ -69,7 +69,7 @@ class _ShiftAlertState extends State<ShiftAlert> {
         hub: widget.hub,
         builder: (context, f) {
           final s = widget.settings;
-          final thr = s.shiftFullRpm;
+          final thr = s.shiftFullAt;
           final live = f.link == LinkState.connected;
           if (!s.shiftFullOn || !live) {
             _on = false;

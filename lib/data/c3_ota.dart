@@ -42,7 +42,7 @@ class C3Ota extends ChangeNotifier {
       freeSpace = size;
       notifyListeners();
     }
-    if (_st == 3 && running) AppLog.e('C3 OTA error: $_stMsg');
+    if (_st == 3 && running) AppLog.e('Superlink OTA error: $_stMsg');
     final w = _stWait;
     if (w != null && !w.isCompleted) w.complete();
   }
@@ -103,7 +103,7 @@ class C3Ota extends ChangeNotifier {
       return 'ไฟล์นี้สำหรับ ${names[chip] ?? 'ชิปอื่น ($chip)'} แต่ตัวที่ต่ออยู่เป็น ${names[want]} — เลือกไฟล์ ${sl ? 'didi_sl_esp32.bin' : 'didi_c3_gateway.bin'}';
     }
     if (freeSpace > 0 && f.length > freeSpace) {
-      return 'ไฟล์ใหญ่ ${(f.length / 1024).round()} KB เกินพื้นที่ใน C3 (${(freeSpace / 1024).round()} KB) — ตั้ง Partition Scheme ให้มี OTA';
+      return 'ไฟล์ใหญ่ ${(f.length / 1024).round()} KB เกินพื้นที่ใน Superlink (${(freeSpace / 1024).round()} KB) — ตั้ง Partition Scheme ให้มี OTA';
     }
     return null;
   }
@@ -136,13 +136,13 @@ class C3Ota extends ChangeNotifier {
     etaS = 0;
     _st = -1;
     try {
-      if (!linked) throw 'ยังไม่ได้ต่อ C3';
+      if (!linked) throw 'ยังไม่ได้ต่อ Superlink';
       final md5hex = md5.convert(f).toString();
-      AppLog.i('C3 OTA start ${f.length} B md5 $md5hex');
+      AppLog.i('Superlink OTA start ${f.length} B md5 $md5hex');
       _set('เริ่ม…');
       if (!await _w(_pkt(1, f.length, md5hex.codeUnits))) throw 'ส่งคำสั่งเริ่มไม่ได้';
-      if (!await _waitSt({1, 3}, const Duration(seconds: 6))) throw 'C3 ไม่ตอบ — เฟิร์มแวร์ใน C3 ยังไม่รองรับ (ต้องแฟลชผ่าน USB ครั้งแรก)';
-      if (_st == 3) throw 'C3: $_stMsg';
+      if (!await _waitSt({1, 3}, const Duration(seconds: 6))) throw 'Superlink ไม่ตอบ — เฟิร์มแวร์ใน Superlink ยังไม่รองรับ (ต้องแฟลชผ่าน USB ครั้งแรก)';
+      if (_st == 3) throw 'Superlink: $_stMsg';
       final sw = Stopwatch()..start();
       var lastUi = 0;
       // ตำแหน่งที่ส่งไป = ค่า Update.progress() ของ C3 (นับเฉพาะที่เขียนลงแฟลชครบ 4 KB)
@@ -153,7 +153,7 @@ class C3Ota extends ChangeNotifier {
       var off = 0;
       while (off < f.length) {
         if (_cancel) throw 'ยกเลิกแล้ว';
-        if (_st == 3) throw 'C3: $_stMsg';
+        if (_st == 3) throw 'Superlink: $_stMsg';
         final n = (f.length - off) < chunk ? f.length - off : chunk;
         final p = byteMode ? _pkt(5, off, Uint8List.sublistView(f, off, off + n)) : _pkt(2, prog, Uint8List.sublistView(f, off, off + n));
         var sent = false;
@@ -164,14 +164,14 @@ class C3Ota extends ChangeNotifier {
         if (!sent) {
           if (!byteMode || ++resync > 8) throw 'ส่งไม่ผ่านที่ ${(off / 1024).round()} KB (สัญญาณหลุด?)';
           // ถาม C3 ว่ารับถึงไหน แล้วส่งต่อจากตรงนั้น
-          _set('สัญญาณสะดุด — ต่อจาก C3...');
+          _set('สัญญาณสะดุด — ต่อจาก Superlink...');
           await Future<void>.delayed(const Duration(seconds: 1));
           _st = -1;
           await _w(_pkt(0, 0));
           if (!await _waitSt({1, 3}, const Duration(seconds: 5))) continue;
-          if (_st == 3) throw 'C3: $_stMsg';
+          if (_st == 3) throw 'Superlink: $_stMsg';
           off = _off.clamp(0, f.length);
-          AppLog.i('C3 OTA resume at $off');
+          AppLog.i('Superlink OTA resume at $off');
           continue;
         }
         if (!byteMode) {
@@ -200,16 +200,16 @@ class C3Ota extends ChangeNotifier {
       }
       _set('ตรวจไฟล์ (MD5)…', p: 1);
       if (!await _w(_pkt(3, f.length))) throw 'ส่งคำสั่งจบไม่ได้';
-      if (!await _waitSt({2, 3}, const Duration(seconds: 15))) throw 'C3 ไม่ตอบหลังส่งครบ';
-      if (_st == 3) throw 'C3: $_stMsg';
+      if (!await _waitSt({2, 3}, const Duration(seconds: 15))) throw 'Superlink ไม่ตอบหลังส่งครบ';
+      if (_st == 3) throw 'Superlink: $_stMsg';
       ok = true;
       fwVer = '';
-      AppLog.i('C3 OTA ok in ${(sw.elapsedMilliseconds / 1000).toStringAsFixed(0)} s');
-      _set('สำเร็จ — C3 กำลังรีบูตเข้าเฟิร์มแวร์ใหม่ (ต่อกลับเองใน ~10 วิ)');
+      AppLog.i('Superlink OTA ok in ${(sw.elapsedMilliseconds / 1000).toStringAsFixed(0)} s');
+      _set('สำเร็จ — Superlink กำลังรีบูตเข้าเฟิร์มแวร์ใหม่ (ต่อกลับเองใน ~10 วิ)');
     } catch (e) {
       if (_st == 1) await _w(_pkt(4, 0)); // ยกเลิกฝั่ง C3 (เฟิร์มแวร์เดิมยังอยู่ ใช้ต่อได้)
-      AppLog.e('C3 OTA fail: $e');
-      _set('ไม่สำเร็จ: $e\nเฟิร์มแวร์เดิมใน C3 ยังอยู่ ใช้งานต่อได้');
+      AppLog.e('Superlink OTA fail: $e');
+      _set('ไม่สำเร็จ: $e\nเฟิร์มแวร์เดิมใน Superlink ยังอยู่ ใช้งานต่อได้');
     } finally {
       running = false;
       notifyListeners();

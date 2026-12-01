@@ -91,7 +91,7 @@ class _CvtScanPageState extends State<CvtScanPage> {
       return;
     }
     if (!hub.canRawHdr) {
-      _toast('ใช้ได้เมื่อเชื่อมต่อแบบ C3 เท่านั้น');
+      _toast('ใช้ได้เมื่อเชื่อมต่อแบบ Superlink เท่านั้น');
       return;
     }
     final a = int.tryParse(CustomPid.cleanHex(_from.text), radix: 16);
@@ -122,7 +122,7 @@ class _CvtScanPageState extends State<CvtScanPage> {
         _none++;
         silentRun++;
         if (silentRun >= 8 && _hits.isEmpty && _neg == 0) {
-          _msg = 'กล่องนี้ไม่ตอบเลย — ลอง header อื่น (หรือรถยังไม่ติด / ยังไม่ต่อ C3)';
+          _msg = 'กล่องนี้ไม่ตอบเลย — ลอง header อื่น (หรือรถยังไม่ติด / ยังไม่ต่อ Superlink)';
           break;
         }
       } else {
@@ -388,7 +388,7 @@ class _CvtScanPageState extends State<CvtScanPage> {
             padding: EdgeInsets.only(top: 8),
             child: Text(
                 'ตัวเลขแต่ละช่อง = ไบต์ (ฐาน 10) · บรรทัดล่าง = ถ้าใช้สูตร A−40 (°C) · สีส้ม = ค่าเคยเปลี่ยน (ต่ำสุด–สูงสุด)\n'
-                'ระหว่างสแกน/เฝ้าดู ค่าหลักบนหน้าปัดจะช้าลงชั่วคราว (C3 ถามรถได้ทีละคำถาม)',
+                'ระหว่างสแกน/เฝ้าดู ค่าหลักบนหน้าปัดจะช้าลงชั่วคราว (Superlink ถามรถได้ทีละคำถาม)',
                 style: TextStyle(fontSize: 11, color: Colors.white38)),
           ),
       ]),

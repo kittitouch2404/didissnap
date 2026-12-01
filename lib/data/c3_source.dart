@@ -64,7 +64,7 @@ class C3Source implements CarSource {
     _sub = _tr.events.listen(_onEvent);
     await _tr.start(hub.settings.c3PairAddr);
     _pairAddr = hub.settings.c3PairAddr;
-    hub.setLink(this, LinkState.connecting, 'กำลังหา C3...');
+    hub.setLink(this, LinkState.connecting, 'กำลังหา Superlink...');
     _watch = Timer.periodic(const Duration(milliseconds: 500), (_) => _status());
     _pidT = Timer.periodic(const Duration(milliseconds: 250), (_) => _pidTick());
     // ส่งค่าตั้ง Custom PID / CVT TEMP ให้ C3 (C3 ถามรถเองแล้วส่งค่าให้ทุกจอ) — ส่งซ้ำทุก 15 วิ กัน C3 รีบูต
@@ -78,7 +78,7 @@ class C3Source implements CarSource {
         _curAddr = e.substring(5);
         return;
       }
-      if (e != _bleState) AppLog.i('C3 BLE: $e');
+      if (e != _bleState) AppLog.i('Superlink BLE: $e');
       if (e == 'connected' && _bleState != 'connected') {
         // ยืนยันตัวกับ C3 ก่อน (จับคู่) — C3 เฟิร์มแวร์เก่าไม่ตอบใน 3 วิ = ใช้ได้ตามเดิม
         _authed = false;
@@ -94,7 +94,7 @@ class C3Source implements CarSource {
         _authT?.cancel();
         _authT = Timer(const Duration(milliseconds: 5200), () {
           if (_bleState == 'connected' && !_authed) {
-            AppLog.i('C3: no pairing reply (old firmware)');
+            AppLog.i('Superlink: no pairing reply (old firmware)');
             _hub?.c3pair.setLegacy();
             _linkUp();
           }
@@ -123,7 +123,7 @@ class C3Source implements CarSource {
         if (e.length >= 10) _complete(b.getUint16(8, Endian.little), e);
       case 6: // DN_GWINFO
         final info = String.fromCharCodes(e.sublist(5).takeWhile((c) => c != 0));
-        if (info != _info) AppLog.i('C3: $info'); // เก็บทุกข้อความตรวจสาย (ดูย้อนหลังใน "ส่ง log ปัญหา")
+        if (info != _info) AppLog.i('Superlink: $info'); // เก็บทุกข้อความตรวจสาย (ดูย้อนหลังใน "ส่ง log ปัญหา")
         _info = info;
       case 8: // DN_RAWRES
         if (e.length >= 8) _complete(b.getUint16(6, Endian.little), e);
@@ -150,12 +150,12 @@ class C3Source implements CarSource {
     final r = hub.c3pair.onStatus(e, _curAddr);
     if (r == 0) {
       // C3 ตัวนี้จับคู่กับจออื่น (คันอื่น) → ตัดแล้วหาตัวอื่น
-      AppLog.i('C3 $_curAddr denied (paired with another car)');
+      AppLog.i('Superlink $_curAddr denied (paired with another car)');
       _tr.reject();
       return;
     }
     if (r > 0 && !_authed) {
-      AppLog.i('C3 ${hub.c3pair.c3}: ${r == 2 ? 'paired NEW' : 'paired ok'} (${hub.c3pair.screens.join(', ')})');
+      AppLog.i('Superlink ${hub.c3pair.c3}: ${r == 2 ? 'paired NEW' : 'paired ok'} (${hub.c3pair.screens.join(', ')})');
       _pairAddr = hub.settings.c3PairAddr;
       _linkUp();
     }
@@ -243,7 +243,7 @@ class C3Source implements CarSource {
       final since = _anyRx.isAfter(_connAt) ? _anyRx : _connAt;
       if (DateTime.now().difference(since).inSeconds >= 10) {
         _kicked = true;
-        AppLog.i('C3: connected but silent 10 s -> reconnect');
+        AppLog.i('Superlink: connected but silent 10 s -> reconnect');
         hub.restart();
         return;
       }
@@ -257,14 +257,14 @@ class C3Source implements CarSource {
       }
     }
     if (hub.c3ota.running) {
-      hub.setLink(this, LinkState.connecting, 'กำลังอัปเดตเฟิร์มแวร์ C3 ${(hub.c3ota.progress * 100).round()}%');
+      hub.setLink(this, LinkState.connecting, 'กำลังอัปเดตเฟิร์มแวร์ Superlink ${(hub.c3ota.progress * 100).round()}%');
     } else if (fresh && (_link == 2 || _link == 0)) {
       final p = _proto0 < _proto.length ? _proto[_proto0] : '?';
-      hub.setLink(this, LinkState.connected, _link == 0 ? 'C3 DEMO (จำลอง)' : 'C3 · $p · $_rate/s');
+      hub.setLink(this, LinkState.connected, _link == 0 ? 'Superlink DEMO (จำลอง)' : 'Superlink · $p · $_rate/s');
     } else if (fresh) {
-      hub.setLink(this, LinkState.connecting, _info.isEmpty ? 'C3 ต่อแล้ว — กำลังหารถ' : 'C3: $_info');
+      hub.setLink(this, LinkState.connecting, _info.isEmpty ? 'Superlink ต่อแล้ว — กำลังหารถ' : 'Superlink: $_info');
     } else if (_bleState == 'connected') {
-      hub.setLink(this, LinkState.connecting, _authed ? 'C3 ต่อแล้ว — รอค่า' : 'C3 ต่อแล้ว — กำลังยืนยันการจับคู่');
+      hub.setLink(this, LinkState.connecting, _authed ? 'Superlink ต่อแล้ว — รอค่า' : 'Superlink ต่อแล้ว — กำลังยืนยันการจับคู่');
     } else {
       final denied = DateTime.now().difference(hub.c3pair.deniedAt).inSeconds < 20;
       hub.setLink(
@@ -274,29 +274,29 @@ class C3Source implements CarSource {
               ? 'เปิด Bluetooth ของเครื่องก่อน'
               : _bleState == 'searching C3 (wifi)'
               ? (hub.settings.c3PairAddr.isEmpty
-                  ? 'กำลังหา C3 ทาง WiFi... (จอกับ C3 ต้องต่อฮอตสปอตเดียวกัน · C3 ต้องรอจับคู่)'
-                  : 'กำลังหา C3 ทาง WiFi... (จอกับ C3 ต้องต่อฮอตสปอตเดียวกัน)')
+                  ? 'กำลังหา Superlink ทาง WiFi... (จอกับ Superlink ต้องต่อฮอตสปอตเดียวกัน · Superlink ต้องรอจับคู่)'
+                  : 'กำลังหา Superlink ทาง WiFi... (จอกับ Superlink ต้องต่อฮอตสปอตเดียวกัน)')
               : _bleState == 'wifi error'
               ? 'เปิดช่อง WiFi ไม่ได้ — ปิดแล้วเปิดแอปใหม่'
               : _bleState == 'location off'
-              ? 'จอนี้เป็น Android 11 หรือต่ำกว่า: ต้องเปิด "ตำแหน่ง (Location)" ในตั้งค่าเครื่อง ถึงจะหา C3 เจอ'
+              ? 'จอนี้เป็น Android 11 หรือต่ำกว่า: ต้องเปิด "ตำแหน่ง (Location)" ในตั้งค่าเครื่อง ถึงจะหา Superlink เจอ'
               : _bleState == 'no location permission'
               ? 'อนุญาต "ตำแหน่ง" ให้แอปนี้ก่อน (Android 11 หรือต่ำกว่าต้องใช้หา Bluetooth BLE) แล้วกด เชื่อมต่อใหม่'
               : _bleState == 'spp no device'
-              ? 'ยังไม่ได้เลือกตัว Superlink — จับคู่ "DIDI-SL-..." ในตั้งค่า Bluetooth ของเครื่อง แล้วกด "เลือกอุปกรณ์" ในหน้าการเชื่อมต่อ'
+              ? 'ยังไม่ได้เลือกตัว Superlink — เมนู การเชื่อมต่อ → เลือกอุปกรณ์ → ค้นหาอุปกรณ์ใกล้ ๆ หรือใส่ที่อยู่ (MAC) เอง'
               : _bleState == 'spp connecting'
               ? 'กำลังต่อ Bluetooth ${hub.settings.c3SppName.isEmpty ? hub.settings.c3SppAddr : hub.settings.c3SppName}...'
               : _bleState.startsWith('spp failed')
-              ? 'ต่อ Bluetooth ไม่ได้ — เสียบ Superlink อยู่ไหม? (ESP32 รุ่นแรกเท่านั้น · C3 ใช้ Bluetooth ธรรมดาไม่ได้) จะลองใหม่เรื่อยๆ'
+              ? 'ต่อ Bluetooth ไม่ได้ — เสียบ Superlink อยู่ไหม? (บอร์ด 30 ขาเท่านั้น · รุ่น ESP32-C3 ใช้ Bluetooth ธรรมดาไม่ได้) จะลองใหม่เรื่อยๆ'
               : _bleState == 'no BLE'
-              ? 'จอนี้ไม่มี Bluetooth BLE ให้แอปใช้ — ใช้ OBD2 ELM327 WiFi หรือ ESP32-Superlink WiFi แทน'
+              ? 'จอนี้ไม่มี Bluetooth BLE ให้แอปใช้ — เลือกช่องทาง "Bluetooth ธรรมดา" (Superlink บอร์ด 30 ขา) หรือ WiFi แทน'
               : denied
-                  ? 'C3 ที่เจอเป็นของคันอื่น — กำลังหาตัวของเรา'
+                  ? 'Superlink ที่เจอเป็นของคันอื่น — กำลังหาตัวของเรา'
                   : _bleState == 'no C3 in pairing mode'
-                      ? 'ไม่เจอ C3 ที่รอจับคู่ — ถอดเสียบ C3 ใหม่ หรือกด "เพิ่มจอใหม่" จากจอที่จับคู่แล้ว'
+                      ? 'ไม่เจอ Superlink ที่รอจับคู่ — ถอดเสียบ Superlink ใหม่ หรือกด "เพิ่มจอใหม่" จากจอที่จับคู่แล้ว'
                       : hub.settings.c3PairAddr.isEmpty
-                          ? 'กำลังหา C3 เพื่อจับคู่...'
-                          : 'กำลังหา C3 (${hub.settings.c3PairName.isEmpty ? hub.settings.c3PairAddr : hub.settings.c3PairName})...');
+                          ? 'กำลังหา Superlink เพื่อจับคู่...'
+                          : 'กำลังหา Superlink (${hub.settings.c3PairName.isEmpty ? hub.settings.c3PairAddr : hub.settings.c3PairName})...');
     }
   }
 
@@ -551,7 +551,7 @@ class C3Source implements CarSource {
   @override
   Future<List<String>> readDtc() async {
     final r = await _dtc(1);
-    if (r == null) throw Exception('C3 ไม่ตอบ');
+    if (r == null) throw Exception('Superlink ไม่ตอบ');
     if (r[5] != 1) throw Exception('อ่านโค้ดไม่สำเร็จ');
     final n = r[6].clamp(0, 16);
     return [
