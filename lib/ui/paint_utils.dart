@@ -32,11 +32,13 @@ Size drawText(
   double outlineWidth = 0,
   double letterSpacing = 0,
   bool italic = false,
+  String? family,
 }) {
   TextPainter mk(Paint? fg) => TextPainter(
         text: TextSpan(
           text: tr(text),
           style: TextStyle(
+            fontFamily: family,
             fontSize: size,
             fontWeight: weight,
             height: 1.0,

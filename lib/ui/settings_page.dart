@@ -31,6 +31,7 @@ import '../settings.dart';
 import 'esp32_pics_ui.dart';
 import 'cvt_scan_page.dart';
 import 'paint_utils.dart';
+import '../data/pic_dash_cfg.dart';
 import 'shift_alert.dart';
 
 part 'settings_more.dart';
@@ -925,12 +926,13 @@ class _PicturesTabState extends State<PicturesTab> {
               ),
             ]),
           ),
-          SwitchListTile(
+          ListTile(
             dense: true,
-            title: const Text('ฟอนต์พิกเซลแบบเกม 16-bit'),
-            subtitle: const Text('ตัวเลข/ตัวหนังสือ และแถบรอบบนหน้ารูปพื้นหลัง'),
-            value: s.pixelFont,
-            onChanged: (v) => s.pixelFont = v,
+            leading: const Icon(Icons.text_fields),
+            title: const Text('ปรับตัวเลข / ข้อความ / สี / ฟอนต์ บนหน้านี้'),
+            subtitle: Text('ฟอนต์: ${PicDashCfg.fonts[s.picDash.font] ?? s.picDash.font}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _picDashEditor(context, s),
           ),
           SwitchListTile(
             dense: true,
@@ -3016,4 +3018,155 @@ class _C3OtaSection extends StatelessWidget {
       },
     );
   }
+}
+
+
+/// แก้หน้า "รูปพื้นหลัง": 4 ช่อง (ค่าไหน / ข้อความ / สีข้อความ / สีตัวเลข) + เกียร์ + แถบรอบ + ฟอนต์
+Future<void> _picDashEditor(BuildContext context, AppSettings s) {
+  final cfg = PicDashCfg.decode(s.picDash.encode(), s.pixelFont);
+  final ctrls = [for (final sl in cfg.slots) TextEditingController(text: sl.label)];
+  void save() => s.picDash = cfg;
+
+  Widget colors(int sel, ValueChanged<int> pick) => Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final c in PicDashCfg.colors)
+          GestureDetector(
+            onTap: () => pick(c),
+            child: Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: Color(c),
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(color: c == sel ? Colors.white : const Color(0xFF555555), width: c == sel ? 3 : 1),
+              ),
+            ),
+          ),
+      ]);
+
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: const Color(0xFF14101C),
+    builder: (ctx) => StatefulBuilder(builder: (ctx, setSt) {
+      void upd(VoidCallback f) {
+        f();
+        save();
+        setSt(() {});
+      }
+
+      return SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(ctx).size.height * 0.9,
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
+            const Text('หน้ารูปพื้นหลัง — ปรับตัวเลข / ข้อความ / สี / ฟอนต์',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
+            Row(children: [
+              const Text('ฟอนต์'),
+              const SizedBox(width: 16),
+              Expanded(
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  value: PicDashCfg.fonts.containsKey(cfg.font) ? cfg.font : 'default',
+                  items: [
+                    for (final e in PicDashCfg.fonts.entries)
+                      DropdownMenuItem(
+                        value: e.key,
+                        child: Text(e.value,
+                            style: TextStyle(
+                                fontFamily: e.key == 'pixel' || e.key == 'default' ? null : e.key, fontSize: 18)),
+                      ),
+                  ],
+                  onChanged: (v) => upd(() => cfg.font = v ?? 'default'),
+                ),
+              ),
+            ]),
+            for (int i = 0; i < 4; i++) ...[
+              const Divider(height: 28),
+              Row(children: [
+                Text('ช่องที่ ${i + 1}${i == 0 ? ' (ใหญ่สุด)' : ''}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                const Spacer(),
+                Switch(value: cfg.slots[i].on, onChanged: (v) => upd(() => cfg.slots[i].on = v)),
+              ]),
+              if (cfg.slots[i].on) ...[
+                Row(children: [
+                  const SizedBox(width: 90, child: Text('ค่า')),
+                  Expanded(
+                    child: DropdownButton<String>(
+                      isExpanded: true,
+                      value: PicDashCfg.keys.containsKey(cfg.slots[i].key) ? cfg.slots[i].key : 'rpm',
+                      items: [
+                        for (final e in PicDashCfg.keys.entries)
+                          DropdownMenuItem(value: e.key, child: Text(e.value.$1)),
+                      ],
+                      onChanged: (v) => upd(() {
+                        final k = v ?? 'rpm';
+                        final oldDef = PicDashCfg.keys[cfg.slots[i].key]?.$2;
+                        cfg.slots[i].key = k;
+                        // ข้อความยังเป็นค่าเดิมของค่าเก่า → เปลี่ยนตามให้
+                        if (cfg.slots[i].label == oldDef || cfg.slots[i].label.isEmpty) {
+                          cfg.slots[i].label = PicDashCfg.keys[k]!.$2;
+                          ctrls[i].text = cfg.slots[i].label;
+                        }
+                      }),
+                    ),
+                  ),
+                ]),
+                Row(children: [
+                  const SizedBox(width: 90, child: Text('ข้อความ')),
+                  Expanded(
+                    child: TextField(
+                      controller: ctrls[i],
+                      decoration: const InputDecoration(isDense: true, hintText: 'ว่าง = ไม่แสดงข้อความ'),
+                      onChanged: (v) {
+                        cfg.slots[i].label = v;
+                        save();
+                      },
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                const Text('สีข้อความ', style: TextStyle(fontSize: 13, color: Colors.white70)),
+                const SizedBox(height: 4),
+                colors(cfg.slots[i].labelColor, (c) => upd(() => cfg.slots[i].labelColor = c)),
+                const SizedBox(height: 8),
+                const Text('สีตัวเลข', style: TextStyle(fontSize: 13, color: Colors.white70)),
+                const SizedBox(height: 4),
+                colors(cfg.slots[i].valueColor, (c) => upd(() => cfg.slots[i].valueColor = c)),
+              ],
+            ],
+            const Divider(height: 28),
+            Row(children: [
+              const Text('เกียร์มุมขวาล่าง', style: TextStyle(fontWeight: FontWeight.w700)),
+              const Spacer(),
+              Switch(value: cfg.gear, onChanged: (v) => upd(() => cfg.gear = v)),
+            ]),
+            if (cfg.gear) colors(cfg.gearColor, (c) => upd(() => cfg.gearColor = c)),
+            const Divider(height: 28),
+            Row(children: [
+              const Text('แถบรอบด้านล่าง', style: TextStyle(fontWeight: FontWeight.w700)),
+              const Spacer(),
+              Switch(value: cfg.bar, onChanged: (v) => upd(() => cfg.bar = v)),
+            ]),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.restart_alt),
+              label: const Text('กลับค่าเริ่มต้น'),
+              onPressed: () => upd(() {
+                final d = PicDashCfg.def(true);
+                cfg.font = d.font;
+                cfg.slots = d.slots;
+                cfg.gear = true;
+                cfg.gearColor = d.gearColor;
+                cfg.bar = true;
+                for (int i = 0; i < 4; i++) {
+                  ctrls[i].text = cfg.slots[i].label;
+                }
+              }),
+            ),
+          ]),
+        ),
+      );
+    }),
+  );
 }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'data/pic_dash_cfg.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -443,6 +444,21 @@ class AppSettings extends ChangeNotifier {
   }
 
   /// หน้ารูปพื้นหลังใช้ฟอนต์พิกเซลแบบ 16-bit
+  /// หน้ารูปพื้นหลัง: ช่องค่า / ข้อความ / สี / ฟอนต์
+  String? _picDashTxt;
+  PicDashCfg? _picDash;
+  PicDashCfg get picDash {
+    final t = _p.getString('picDash');
+    if (_picDash == null || t != _picDashTxt) {
+      _picDashTxt = t;
+      _picDash = PicDashCfg.decode(t, pixelFont);
+    }
+    return _picDash!;
+  }
+  set picDash(PicDashCfg v) {
+    _p.setString('picDash', v.encode());
+    notifyListeners();
+  }
   bool get pixelFont => _b('pixelFont', true);
   set pixelFont(bool v) => _setB('pixelFont', v);
 

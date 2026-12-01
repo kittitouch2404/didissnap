@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
 
+import '../data/pic_dash_cfg.dart';
 import 'live.dart';
 import 'paint_utils.dart';
 import 'pixel_font.dart';
@@ -55,27 +56,48 @@ class _OverlayPainter extends CustomPainter {
     return v < 1 ? 1 : v;
   }
 
-  void _val(Canvas c, String label, String value, Offset at, double size,
-      Color col) {
-    if (f.s.pixelFont) {
+  late final PicDashCfg cfg = f.s.picDash;
+  bool get _pixel => cfg.font == 'pixel';
+  String? get _family => cfg.font == 'pixel' || cfg.font == 'default' ? null : cfg.font;
+
+  double? _value(String k) => switch (k) {
+        'rpm' => f.rpm,
+        'speed' => f.speed,
+        'ect' => f.ect,
+        'iat' => f.iat,
+        'volt' => f.volt,
+        'load' => f.load,
+        'tps' => f.tps,
+        'map' => f.map,
+        'boost' => f.boost,
+        'maf' => f.maf,
+        'afr' => f.afr,
+        'fuel' => f.fuel,
+        'oil' => f.oil,
+        'cvt' => f.cvtTemp,
+        'timing' => f.timing,
+        _ => null,
+      };
+
+  void _val(Canvas c, String label, String value, Offset at, double size, Color col, Color labelCol) {
+    if (_pixel) {
       final lp = _px(size * 0.3);
-      drawPixelText(c, label, at,
-          px: lp, color: const Color(0xFFFFE08A));
-      drawPixelText(c, value, at + Offset(0, lp * 7 + lp * 3),
+      if (label.isNotEmpty) drawPixelText(c, label, at, px: lp, color: labelCol);
+      drawPixelText(c, value, at + Offset(0, label.isEmpty ? 0 : lp * 7 + lp * 3),
           px: _px(size * 0.875), color: col);
       return;
     }
-    drawText(c, label, at,
-        size: size * 0.32,
-        color: Colors.white70,
-        outline: Colors.black,
-        outlineWidth: 3);
-    drawText(c, value, at + Offset(0, size * 0.36),
+    if (label.isNotEmpty) {
+      drawText(c, label, at,
+          size: size * 0.32, color: labelCol, outline: Colors.black, outlineWidth: 3, family: _family);
+    }
+    drawText(c, value, at + Offset(0, label.isEmpty ? 0 : size * 0.36),
         size: size,
         weight: FontWeight.w900,
         color: col,
         outline: Colors.black,
-        outlineWidth: size * 0.12);
+        outlineWidth: size * 0.12,
+        family: _family);
   }
 
   @override
@@ -84,31 +106,51 @@ class _OverlayPainter extends CustomPainter {
     final blink = (f.time * 8).floor().isEven;
     final x = w * 0.04;
 
-    _val(c, 'RPM', fmt(f.rpm), Offset(x, h * 0.11), h * 0.15,
-        f.atRedline && blink ? kRed : Colors.white);
-    _val(c, 'KM/H', fmt(f.speed), Offset(x, h * 0.34), h * 0.12, Colors.white);
-    _val(c, 'COOLANT °C', fmt(f.ect), Offset(x, h * 0.54), h * 0.09,
-        f.ectHot ? (blink ? kRed : const Color(0xFFFF8A3A)) : Colors.white);
-    _val(c, 'IAT °C', fmt(f.iat), Offset(x, h * 0.70), h * 0.09, Colors.white);
-
-    // เกียร์มุมขวาล่าง
-    if (f.s.pixelFont) {
-      drawPixelText(c, f.gear, Offset(w * 0.96, h * 0.9),
-          px: _px(h * 0.2), color: kAccent, anchor: Alignment.bottomRight);
-    } else {
-    drawText(c, f.gear, Offset(w * 0.96, h * 0.9),
-        size: h * 0.2,
-        weight: FontWeight.w900,
-        color: kAccent,
-        outline: Colors.black,
-        outlineWidth: h * 0.02,
-        anchor: Alignment.bottomRight);
+    // 4 ช่อง: ขนาด / ตำแหน่งเดิม · ค่า ข้อความ สี ตามที่ตั้ง
+    const ys = [0.11, 0.34, 0.54, 0.70];
+    const sz = [0.15, 0.12, 0.09, 0.09];
+    for (int i = 0; i < 4; i++) {
+      final sl = cfg.slots[i];
+      if (!sl.on) continue;
+      final dec = PicDashCfg.keys[sl.key]?.$3 ?? 0;
+      final v = _value(sl.key);
+      Color col = Color(sl.valueColor);
+      if (sl.key == 'rpm' && f.atRedline && blink) col = kRed;
+      if (sl.key == 'ect' && f.ectHot) col = blink ? kRed : const Color(0xFFFF8A3A);
+      _val(c, sl.label, fmt(v, dec), Offset(x, h * ys[i]), h * sz[i], col, Color(sl.labelColor));
     }
 
+    // เกียร์มุมขวาล่าง
+    if (cfg.gear) {
+      if (_pixel) {
+        drawPixelText(c, f.gear, Offset(w * 0.96, h * 0.9),
+            px: _px(h * 0.2), color: Color(cfg.gearColor), anchor: Alignment.bottomRight);
+      } else {
+        drawText(c, f.gear, Offset(w * 0.96, h * 0.9),
+            size: h * 0.2,
+            weight: FontWeight.w900,
+            color: Color(cfg.gearColor),
+            outline: Colors.black,
+            outlineWidth: h * 0.02,
+            anchor: Alignment.bottomRight,
+            family: _family);
+      }
+    }
+
+    if (cfg.bar) _bar(c, w, h, blink);
+
+    if (!hasPics) {
+      drawText(c, 'MENU → รูปพื้นหลัง เพื่อเพิ่มรูปของคุณ (JPG/PNG/GIF)',
+          Offset(w * 0.62, h * 0.45),
+          size: h * 0.04, color: Colors.white60, anchor: Alignment.center);
+    }
+  }
+
+  void _bar(Canvas c, double w, double h, bool blink) {
     // แถบรอบด้านล่าง
     final y = h * 0.955, x0 = w * 0.03, x1 = w * 0.97;
     final t = clampD(f.rpm / f.maxRpm, 0, 1);
-    if (f.s.pixelFont) {
+    if (_pixel) {
       _pixelBar(c, x0, x1, y, h, t, blink);
     } else {
     c.drawLine(Offset(x0, y), Offset(x1, y),
@@ -135,11 +177,6 @@ class _OverlayPainter extends CustomPainter {
     }
     }
 
-    if (!hasPics) {
-      drawText(c, 'MENU → รูปพื้นหลัง เพื่อเพิ่มรูปของคุณ (JPG/PNG/GIF)',
-          Offset(w * 0.62, h * 0.45),
-          size: h * 0.04, color: Colors.white60, anchor: Alignment.center);
-    }
   }
 
   /// แถบรอบแบบบล็อก (เขียว → เหลือง → แดง) สไตล์เกม 16-bit
