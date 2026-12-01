@@ -50,6 +50,15 @@ class Text extends StatelessWidget {
 }
 
 const Map<String, String> _en = {
+  'ความเร็ว: OBD (ค่าจากรถ)': 'Speed: OBD (from the car)',
+  'ความเร็ว: GPS (ไม่มีสัญญาณ → OBD)': 'Speed: GPS (no signal → OBD)',
+  'ความเร็ว: AUTO (OBD + GPS ปรับให้ตรง / OBD หลุด → GPS)': 'Speed: AUTO (OBD corrected by GPS / OBD lost → GPS)',
+  'ความเร็วที่โชว์ ใช้ค่าจาก': 'Speed shown comes from',
+  'GPS: โชว์ความเร็วจริงจากดาวเทียม (ไม่สนขนาดล้อ) แต่ตอบสนองช้ากว่า ~0.5-1 วิ\nไม่มีสัญญาณ (อุโมงค์ / ใต้หลังคา / เพิ่งสตาร์ท) → ใช้ OBD แทนชั่วคราว': 'GPS: true speed from satellites (ignores tyre size) but ~0.5-1 s slower to react\nNo signal (tunnel / under a roof / just started) → OBD is used until GPS is back',
+  'AUTO: โชว์ OBD (ลื่น ไว) แล้วให้ GPS เรียนรู้ตัวคูณให้ตรงเอง\nถ้า OBD หลุดเกิน 2 วิ → สลับไปใช้ GPS จนกว่า OBD จะกลับมา': 'AUTO: shows OBD (smooth, fast) while GPS learns the correction by itself\nIf OBD drops for more than 2 s → GPS until OBD comes back',
+  'OBD: ค่าจากรถ (ไวสุด) ชดเชยได้ด้านล่าง': 'OBD: from the car (fastest), correct it below',
+  'ตอนนี้ใช้': 'Using now',
+  'ชดเชยความเร็ว OBD: อัตโนมัติด้วย GPS (โหมด AUTO)': 'OBD speed correction: automatic with GPS (AUTO mode)',
   'ที่ช่อง': 'at the',
   'Superlink อ่าน': 'Superlink reads',
   'เอง แล้วส่งให้แอป': 'itself and sends to the app',

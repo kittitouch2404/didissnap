@@ -319,6 +319,17 @@ class _HudMenuPageState extends State<HudMenuPage> {
                       ..hideCurrentSnackBar()
                       ..showSnackBar(SnackBar(content: Text(hub.message.isEmpty ? '-' : hub.message)));
                   }),
+                  _hdr('SPEED', const ['OBD', 'GPS', 'AUTO'][s.speedSrc.clamp(0, 2)],
+                      s.speedSrc == 0 ? Colors.white : kGreen, () async {
+                    final n = (s.speedSrc + 1) % 3;
+                    if (n != 0) await Native.gpsPermission();
+                    s.speedSrc = n;
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(SnackBar(
+                          content: Text(const ['ความเร็ว: OBD (ค่าจากรถ)', 'ความเร็ว: GPS (ไม่มีสัญญาณ → OBD)', 'ความเร็ว: AUTO (OBD + GPS ปรับให้ตรง / OBD หลุด → GPS)'][n])));
+                  }),
                   _hdr('LOG', rec ? '● REC' : (s.logOn ? 'รอต่อรถ' : 'OFF'), rec ? const Color(0xFFFF4A55) : const Color(0xFF8A8A8A),
                       () => s.logOn = !s.logOn),
                   _hdr('ภาษา', langEn.value ? 'EN' : 'ไทย', Colors.white, () {

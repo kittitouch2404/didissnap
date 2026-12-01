@@ -456,7 +456,45 @@ class _SpeedCalSectionState extends State<_SpeedCalSection> {
       builder: (context, _) {
         final est = g.est;
         final gk = g.gpsKmh;
+        final d = widget.hub.data;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 2),
+            child: Text('ความเร็วที่โชว์ ใช้ค่าจาก', style: TextStyle(color: Colors.white70)),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: SegmentedButton<int>(
+              segments: const [
+                ButtonSegment(value: 0, label: Text('OBD'), icon: Icon(Icons.directions_car)),
+                ButtonSegment(value: 1, label: Text('GPS'), icon: Icon(Icons.satellite_alt)),
+                ButtonSegment(value: 2, label: Text('AUTO'), icon: Icon(Icons.auto_mode)),
+              ],
+              selected: {s.speedSrc.clamp(0, 2)},
+              onSelectionChanged: (v) async {
+                if (v.first != 0) await Native.gpsPermission();
+                s.speedSrc = v.first;
+              },
+            ),
+          ),
+          _Hint(switch (s.speedSrc) {
+            1 => 'GPS: โชว์ความเร็วจริงจากดาวเทียม (ไม่สนขนาดล้อ) แต่ตอบสนองช้ากว่า ~0.5-1 วิ\n'
+                'ไม่มีสัญญาณ (อุโมงค์ / ใต้หลังคา / เพิ่งสตาร์ท) → ใช้ OBD แทนชั่วคราว',
+            2 => 'AUTO: โชว์ OBD (ลื่น ไว) แล้วให้ GPS เรียนรู้ตัวคูณให้ตรงเอง\n'
+                'ถ้า OBD หลุดเกิน 2 วิ → สลับไปใช้ GPS จนกว่า OBD จะกลับมา',
+            _ => 'OBD: ค่าจากรถ (ไวสุด) ชดเชยได้ด้านล่าง',
+          }),
+          if (s.speedSrc != 0)
+            ListTile(
+              dense: true,
+              leading: Icon(d.speedFromGps ? Icons.satellite_alt : Icons.directions_car,
+                  color: d.speedFromGps ? kGreen : Colors.white54),
+              title: Text('ตอนนี้ใช้: ${d.speedFromGps ? 'GPS' : 'OBD'}   ·   ${d.speed.toStringAsFixed(0)} km/h'),
+            ),
+          const Divider(height: 12),
+          if (s.speedSrc == 2)
+            const _Hint('ชดเชยความเร็ว OBD: อัตโนมัติด้วย GPS (โหมด AUTO)')
+          else
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: SegmentedButton<int>(
@@ -471,7 +509,7 @@ class _SpeedCalSectionState extends State<_SpeedCalSection> {
               },
             ),
           ),
-          if (s.speedCalMode == 0)
+          if (!s.speedCalAutoOn)
             _StepRow('ชดเชยความเร็ว', s.speedCal1000, 850, 1150, 5, (v) => s.speedCal1000 = v, fmt: _pct),
           ListTile(
             dense: true,
@@ -482,12 +520,12 @@ class _SpeedCalSectionState extends State<_SpeedCalSection> {
                 ? g.err
                 : (est == null
                     ? 'ยังไม่มีข้อมูล — ขับนิ่ง ๆ 40 km/h ขึ้นไปสักพัก (ทางตรง ฟ้าเปิด)'
-                    : 'GPS วัดได้ ${_pct((est * 1000).round())}  จาก ${g.n} ครั้ง${s.speedCalMode == 1 && g.n < 20 ? ' (ใช้จริงเมื่อครบ 20 ครั้ง)' : ''}')),
+                    : 'GPS วัดได้ ${_pct((est * 1000).round())}  จาก ${g.n} ครั้ง${s.speedCalAutoOn && g.n < 20 ? ' (ใช้จริงเมื่อครบ 20 ครั้ง)' : ''}')),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Wrap(spacing: 8, children: [
-              if (est != null && s.speedCalMode == 0)
+              if (est != null && !s.speedCalAutoOn)
                 FilledButton.tonal(
                   onPressed: () => s.speedCal1000 = (est * 1000).round(),
                   child: Text('ใช้ค่าที่ GPS วัดได้ (${_pct((est * 1000).round())})'),

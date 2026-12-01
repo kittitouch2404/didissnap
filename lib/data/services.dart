@@ -310,7 +310,8 @@ class GpsCal extends ChangeNotifier {
   int n = 0;
   DateTime last = DateTime.fromMillisecondsSinceEpoch(0);
 
-  bool get on => s.speedCalMode == 1 || _views > 0;
+  bool get on => s.speedCalAutoOn || s.speedSrc != 0 || _views > 0;
+  DateTime _calAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   void view(bool open) {
     _views += open ? 1 : -1;
@@ -319,6 +320,7 @@ class GpsCal extends ChangeNotifier {
   }
 
   void _sync() {
+    d.speedSrc = s.speedSrc;
     if (on && _sub == null) {
       est = s.speedCalAutoN > 0 ? s.speedCalAuto1000 / 1000 : null;
       n = s.speedCalAutoN;
@@ -330,6 +332,7 @@ class GpsCal extends ChangeNotifier {
       _sub?.cancel();
       _sub = null;
       gpsKmh = null;
+      d.gpsFix(null);
     }
   }
 
@@ -346,6 +349,7 @@ class GpsCal extends ChangeNotifier {
       err = e['err'] == 'perm' ? 'ยังไม่ได้อนุญาตตำแหน่ง (GPS)' : '${e['err']}';
       _sub?.cancel();
       _sub = null;
+      d.gpsFix(null);
       notifyListeners();
       return;
     }
@@ -354,13 +358,22 @@ class GpsCal extends ChangeNotifier {
     final spd = (e['spd'] as num?)?.toDouble() ?? -1;
     final sa = (e['sacc'] as num?)?.toDouble() ?? -1;
     sacc = sa;
-    if (spd < 0) {
+    if (spd < 0 || (sa > 0 && sa > 3)) {   // ไม่มีความเร็ว / คลาดเคลื่อนเกิน ±3 m/s
       gpsKmh = null;
+      d.gpsFix(null);
       notifyListeners();
       return;
     }
     final g = spd * 3.6;
     gpsKmh = g;
+    d.gpsFix(g < 2 ? 0 : g);   // จอดนิ่ง GPS ชอบแกว่ง 0-2 km/h
+    // เรียนรู้ตัวคูณ: ใช้ตัวอย่างห่างกัน ≥ 0.9 วิ (GPS บางเครื่องส่งถี่ 5-10 ครั้ง/วิ)
+    final now = DateTime.now();
+    if (now.difference(_calAt).inMilliseconds < 900) {
+      notifyListeners();
+      return;
+    }
+    _calAt = now;
     final obd = d.speedRaw;
     final steady = _prev != null && (g - _prev!).abs() < 1.5;
     _prev = g;

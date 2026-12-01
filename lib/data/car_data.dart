@@ -4,17 +4,48 @@ class CarData {
   static final Stopwatch clock = Stopwatch()..start();
 
   double rpm = 0;
-  double _speed = 0;
+  double _speed = 0; // ความเร็วจากรถ (OBD หลังชดเชย)
+  double? _gps; // ความเร็ว GPS ล่าสุด km/h
+  int _gpsT = 0, _obdT = 0;
 
-  /// เวลา (µs) และลำดับ ของค่าความเร็วล่าสุดที่ได้จากรถ
+  /// แหล่งความเร็วที่โชว์: 0 = OBD · 1 = GPS (ไม่มีสัญญาณ → OBD) · 2 = AUTO (OBD หาย → GPS)
+  int speedSrc = 0;
+
+  /// เวลา (µs) และลำดับ ของค่าความเร็วล่าสุด
   int speedT = 0;
   int speedSeq = 0;
 
-  double get speed => _speed;
+  /// ตอนนี้โชว์ความเร็วจาก GPS อยู่ไหม
+  bool get speedFromGps {
+    if (speedSrc == 0 || _gps == null) return false;
+    final now = clock.elapsedMicroseconds;
+    if (now - _gpsT > 2500000) return false; // GPS ไม่อัปเดตเกิน 2.5 วิ = หลุด
+    return speedSrc == 1 || now - _obdT > 2000000; // AUTO: ใช้ GPS เมื่อ OBD เงียบเกิน 2 วิ
+  }
+
+  double get speed => speedFromGps ? _gps! : _speed;
   set speed(double v) {
     _speed = v;
-    speedT = clock.elapsedMicroseconds;
-    speedSeq++;
+    _obdT = clock.elapsedMicroseconds;
+    if (!speedFromGps) {
+      speedT = _obdT;
+      speedSeq++;
+    }
+  }
+
+  /// ความเร็วจากรถ (ไม่สนโหมด GPS)
+  double get obdSpeed => _speed;
+  double? get gpsSpeed => _gps;
+
+  /// ค่าจาก GPS (null = ไม่มีสัญญาณ)
+  void gpsFix(double? kmh) {
+    _gps = kmh;
+    if (kmh == null) return;
+    _gpsT = clock.elapsedMicroseconds;
+    if (speedFromGps) {
+      speedT = _gpsT;
+      speedSeq++;
+    }
   }
 
   /// PID ที่รถรองรับ (Mode 01) และไบต์ดิบล่าสุดของแต่ละ PID

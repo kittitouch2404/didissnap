@@ -428,7 +428,7 @@ class MainActivity : FlutterActivity() {
             ))
         }
         try {
-            lm.requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 1000L, 0f, l, Looper.getMainLooper())
+            lm.requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 0L, 0f, l, Looper.getMainLooper())   // ถี่สุดที่ GPS ให้ได้ (โหมดความเร็ว GPS)
             gpsListener = l
         } catch (e: Exception) {
             gpsSink?.success(mapOf("err" to (e.message ?: "gps")))

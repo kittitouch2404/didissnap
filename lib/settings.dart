@@ -596,9 +596,16 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// แหล่งความเร็วที่โชว์: 0 = OBD · 1 = GPS · 2 = AUTO (OBD + GPS ปรับตัวคูณให้เอง + OBD หาย → GPS)
+  int get speedSrc => _i('speedSrc', 0);
+  set speedSrc(int v) => _setI('speedSrc', v);
+
+  /// เรียนรู้ตัวคูณจาก GPS อยู่ไหม (เลือกอัตโนมัติ หรือแหล่งความเร็ว = AUTO)
+  bool get speedCalAutoOn => speedCalMode == 1 || speedSrc == 2;
+
   /// ค่าที่ใช้จริง: โหมด GPS ใช้ค่าที่เรียนรู้ได้ (เมื่อมีตัวอย่างพอ) ไม่งั้นใช้ค่าตั้งเอง
   double get speedCal =>
-      (speedCalMode == 1 && speedCalAutoN >= 20 ? speedCalAuto1000 : speedCal1000) / 1000.0;
+      (speedCalAutoOn && speedCalAutoN >= 20 ? speedCalAuto1000 : speedCal1000) / 1000.0;
 
   // ---------- ทริป A / B + น้ำมัน (เก็บถาวร ไม่หายตอนปิดแอป) ----------
   double _d(String k) => _p.getDouble(k) ?? 0;

@@ -207,8 +207,9 @@ class C3Source implements CarSource {
     final cal = hub.c3cal;
     final gs = cal.have && cal.g[C3Cal.iSpd] > 0.2 ? cal.g[C3Cal.iSpd] : 1.0;
     d.rpm = f(16);
-    d.speed = f(20);
-    d.speedRaw = d.speed / gs;
+    final sp = f(20);
+    d.speed = sp;
+    d.speedRaw = sp / gs;
     d.ect = f(24);
     d.iat = f(28);
     final v = f(32);
@@ -418,7 +419,7 @@ class C3Source implements CarSource {
     final s = hub.settings;
     final gs = cal.g[C3Cal.iSpd];
     if ((s.speedCal - gs).abs() < 0.0005) return;
-    final auto = s.speedCalMode == 1 && s.speedCalAutoN >= 20;
+    final auto = s.speedCalAutoOn && s.speedCalAutoN >= 20;
     // C3 ยังไม่เคยตั้ง แต่แอปตั้งไว้ → ย้ายค่าของแอปไป C3 · โหมด GPS อัตโนมัติ → แอปเป็นคนกำหนด
     if (auto || (first && cal.ver == 0 && (s.speedCal - 1).abs() > 0.0005)) {
       _speedPush();
