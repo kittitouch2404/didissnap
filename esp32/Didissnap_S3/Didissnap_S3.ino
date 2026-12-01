@@ -331,8 +331,9 @@ void setup() {
   stripBuf = (uint16_t*)heap_caps_malloc(LCD_W * STRIP_H * 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   if (!stripBuf) { Serial.println("strip buffer: no internal RAM -> PSRAM"); stripBuf = (uint16_t*)ps_malloc(LCD_W * STRIP_H * 2); }
   wantCore2 = !safeDraw && DIDI_2CORE;
-  // ไม่ใช้ Bluetooth (OBD SOURCE = C3 / ปิด) → จองบัฟเฟอร์วาดชุดที่สองเลยตอนนี้ ก่อน WiFi แบ่ง RAM ภายในเป็นชิ้นเล็ก ๆ
-  if ((prefs.getInt("obdBle", 2) & 3) != 1) { core2Early = true; tryCore2(); core2Early = false; }
+  // ไม่ใช้ Bluetooth (OBD SOURCE = ปิด) → จองบัฟเฟอร์วาดชุดที่สองเลยตอนนี้ ก่อน WiFi แบ่ง RAM ภายในเป็นชิ้นเล็ก ๆ
+  //  ELM BLE / Superlink ใช้ Bluetooth → ให้ Bluetooth จอง RAM ภายในก่อน แล้วค่อยลองวาด 2 คอร์ใน loop()
+  if ((prefs.getInt("obdBle", 2) & 3) == 0) { core2Early = true; tryCore2(); core2Early = false; }
 
   step(4, "wifi");                                  // ต้องเปิด WiFi ก่อนเว็บเซิร์ฟเวอร์ (ไม่งั้น crash)
   if (skip(4)) { Serial.println("SAFE MODE: skip WiFi"); wifiOn = false; }

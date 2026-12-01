@@ -76,7 +76,11 @@ inline bool send(const void* p, size_t n) {
 
 inline void begin(void (*onData)(const uint8_t*, int)) {
   feed = onData;
-  NimBLEDevice::init("Didissnap-S3");
+  if (!NimBLEDevice::init("Didissnap-S3")) {          // RAM ภายในไม่พอ → อย่าเริ่มงาน BLE (กัน crash)
+    c3pair::msg = "Bluetooth failed: low RAM (set DRAW CORES 1)";
+    Serial.println("[c3] NimBLE init FAILED");
+    return;
+  }
   c3pair::begin("S3");
   NimBLEDevice::setMTU(DIDIBLE_MTU);
   xTaskCreatePinnedToCore(task, "c3link", 6144, nullptr, 1, nullptr, 0);
