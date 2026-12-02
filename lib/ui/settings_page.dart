@@ -257,8 +257,8 @@ class _ConnectionTabState extends State<ConnectionTab> {
                   const SizedBox(width: 12),
                   DropdownButton<int>(
                     value: const [9600, 38400, 115200, 230400, 500000].contains(s.elmBaud) ? s.elmBaud : 38400,
-                    items: const [
-                      for (final b in [9600, 38400, 115200, 230400, 500000]) DropdownMenuItem(value: b, child: Text('$b')),
+                    items: [
+                      for (final b in const [9600, 38400, 115200, 230400, 500000]) DropdownMenuItem(value: b, child: Text('$b')),
                     ],
                     onChanged: (v) {
                       if (v != null) setState(() => s.elmBaud = v);
