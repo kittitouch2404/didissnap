@@ -110,7 +110,8 @@ class TripAlertTab extends StatelessWidget {
           title: const Text('ดูตัวอย่าง'),
           trailing: FilledButton.tonal(onPressed: () => showShiftPreview(context, s), child: const Text('ทดสอบ')),
         ),
-        const _Header('เสียงของแต่ละเรื่อง'),
+        if (!kDesktop) const _Header('เสียงของแต่ละเรื่อง'),
+        if (!kDesktop)
         for (final k in AlertEngine.kinds)
           ListTile(
             dense: true,
@@ -148,6 +149,7 @@ class TripAlertTab extends StatelessWidget {
             onChanged: (x) => s.alertStyle = x ?? 2,
           ),
         const _Hint('หน้าเตือนเต็มจอ: แตะจอ = ปิด และเงียบเรื่องนั้น 2 นาที (ยังมีแถบเล็กค้างจนกว่าจะหาย)'),
+        if (!kDesktop) ...[
         const _Header('โหมดกลางคืน (หรี่จอ)'),
         SwitchListTile(dense: true, title: const Text('หรี่จอตามเวลา'), value: s.nightOn, onChanged: (v) => s.nightOn = v),
         if (s.nightOn) ...[
@@ -157,6 +159,7 @@ class TripAlertTab extends StatelessWidget {
         ],
         _StepRow('ความสว่างกลางวัน', s.dayLevel, 0, 100, 10, (v) => s.dayLevel = v, fmt: (v) => v == 0 ? 'ตามระบบ' : '$v%'),
         const _Hint('ปรับเฉพาะตอนแอปนี้อยู่ด้านหน้า — ออกไปแอปอื่นจะกลับเป็นความสว่างของระบบ'),
+        ],
       ]),
     );
   }

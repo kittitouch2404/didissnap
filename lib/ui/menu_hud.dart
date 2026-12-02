@@ -284,7 +284,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
         ];
         final small = <(String, VoidCallback)>[
           ('โค้ดเครื่องยนต์', () => _open('โค้ดเครื่องยนต์ (DTC)', () => DtcTab(hub: hub))),
-          ('จอ ESP32', () => _open('จอ ESP32', () => Esp32Tab(settings: s, hub: hub))),
+          if (!kDesktop) ('จอ ESP32', () => _open('จอ ESP32', () => Esp32Tab(settings: s, hub: hub))),
           ('คู่มือ', () => Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) => Theme(data: _menuTheme(Color(s.menuColor)), child: const HelpPage())))),
         ];

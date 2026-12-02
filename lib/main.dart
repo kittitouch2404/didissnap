@@ -5,6 +5,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/material.dart' hide Text;
 import 'i18n.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'data/app_log.dart';
@@ -101,6 +102,9 @@ class _DashAppState extends State<DashApp> {
     return MaterialApp(
       title: 'OBD2_Didissnap',
       debugShowCheckedModeBanner: false,
+      // คอม: ลากด้วยเมาส์เลื่อนหน้าปัด / รายการได้เหมือนปัดนิ้ว
+      scrollBehavior: const MaterialScrollBehavior().copyWith(
+          dragDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.trackpad, PointerDeviceKind.stylus}),
       builder: (context, child) => LangScope(child: child ?? const SizedBox()),
       theme: ThemeData(
         useMaterial3: true,

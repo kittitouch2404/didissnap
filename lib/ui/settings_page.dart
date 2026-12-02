@@ -228,8 +228,33 @@ class _ConnectionTabState extends State<ConnectionTab> {
                 ]),
               ),
             const _Header('แหล่งข้อมูล'),
+            if (kDesktop)
+              for (final o in const [
+                (0, 'จำลอง (Demo)', 'ทดสอบหน้าจอโดยไม่ต้องต่อรถ'),
+                (3, 'Superlink · สาย USB  ★', 'เสียบสาย USB จาก Superlink เข้าคอม — หา CAN ก่อน ไม่เจอค่อยหา K-Line เอง (Honda / Toyota / ฯลฯ)'),
+                (1, 'Superlink · WiFi', 'Superlink กับคอมต่อฮอตสปอต/WiFi เดียวกัน (ตั้ง WiFi ให้ Superlink ผ่านสาย USB ก่อนครั้งแรก)'),
+              ])
+                RadioListTile<int>(
+                  dense: true,
+                  value: o.$1,
+                  groupValue: s.source == SourceType.demo ? 0 : s.c3Link,
+                  onChanged: (v) {
+                    if (v == null) return;
+                    if (v == 0) {
+                      s.source = SourceType.demo;
+                      return;
+                    }
+                    final was = s.source == SourceType.c3;
+                    s.c3Link = v;
+                    s.source = SourceType.c3;
+                    if (was) hub.restart();
+                  },
+                  title: Text(o.$2),
+                  subtitle: Text(o.$3),
+                )
+            else
             for (final t in SourceType.values)
-              if (kDesktop ? t != SourceType.btElm : t != SourceType.comElm)
+              if (t != SourceType.comElm)
               RadioListTile<SourceType>(
                 dense: true,
                 value: t,
@@ -241,7 +266,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
                 subtitle: Text(_sub(t)),
               ),
             if (s.source == SourceType.c3) _C3WifiSection(hub: hub),
-            if (s.source == SourceType.c3) _C3PairSection(hub: hub),
+            if (s.source == SourceType.c3 && (!kDesktop || s.c3Link == 1)) _C3PairSection(hub: hub),
             if (s.source == SourceType.c3) _C3OtaSection(hub: hub),
             if (s.source == SourceType.comElm) ...[
               const _Header('ELM327 (พอร์ต COM)'),
@@ -296,7 +321,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
                   'ให้มือถือต่อ WiFi "Didissnap" (รหัส 12345678) ที่ ESP32 ปล่อยออกมา\n'
                   'ถ้ามือถือถามว่า "WiFi นี้ไม่มีอินเทอร์เน็ต" ให้กด "ใช้ต่อ/คงการเชื่อมต่อ"'),
             ],
-            if (s.source == SourceType.btElm || s.source == SourceType.wifiElm || s.cydLink) ...[
+            if (!kDesktop && (s.source == SourceType.btElm || s.source == SourceType.wifiElm || s.cydLink)) ...[
               const _Header('ส่งค่าให้จอ ESP32 CYD (WiFi)'),
               SwitchListTile(
                 dense: true,
@@ -421,6 +446,7 @@ class _DisplayTabState extends State<DisplayTab> {
             value: s.keepScreenOn,
             onChanged: (v) => s.keepScreenOn = v,
           ),
+          if (!kDesktop)
           SwitchListTile(
             dense: true,
             title: const Text('กลับจอ 180° (FLIP)'),
@@ -434,6 +460,7 @@ class _DisplayTabState extends State<DisplayTab> {
             (1, 'คลิปวิดีโอ', 'เล่นจนจบ → จอดำ → เข้าหน้าปัด (แตะจอเพื่อข้าม)'),
             (0, 'ไม่มี (เข้าหน้าปัดทันที)', ''),
           ])
+            if (!kDesktop || v != 1)
             RadioListTile<int>(
               dense: true,
               title: Text(t),
@@ -494,6 +521,7 @@ class _DisplayTabState extends State<DisplayTab> {
                 ),
             ],
           ],
+          if (!kDesktop) ...[
           const _Header('เสียงตอนบิดกุญแจ'),
           ListTile(
             dense: true,
@@ -554,6 +582,7 @@ class _DisplayTabState extends State<DisplayTab> {
             value: s.bootSound,
             onChanged: s.bootMode == 1 ? (v) => s.bootSound = v : null,
           ),
+          ],
           ListTile(
             dense: true,
             title: const Text('TRIP (ระยะทางที่คำนวณจากความเร็ว)'),
@@ -624,6 +653,7 @@ class _DisplayTabState extends State<DisplayTab> {
                     .toList();
               },
             ),
+          if (!kDesktop)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Align(
@@ -2766,8 +2796,8 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
                 _ => 'Superlink ยังไม่ได้ตั้ง WiFi',
               };
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const _Header('ช่องทางต่อ Superlink'),
-          Padding(
+          if (!kDesktop) const _Header('ช่องทางต่อ Superlink'),
+          if (!kDesktop) Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
             child: Align(
               alignment: Alignment.centerLeft,

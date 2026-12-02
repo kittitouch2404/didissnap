@@ -108,6 +108,8 @@ class ComPort {
     return device.split('\\').last;
   }
 
+  bool get isBluetooth => device.toLowerCase().contains('bth');
+
   int get num => int.tryParse(name.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 }
 

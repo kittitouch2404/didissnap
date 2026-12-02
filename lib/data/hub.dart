@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../settings.dart';
 import 'c3_cal.dart';
+import 'peaks.dart';
 import 'c3_ota.dart';
 import 'c3_pair.dart';
 import 'c3_wifi.dart';
@@ -61,6 +62,7 @@ class DataHub extends ChangeNotifier {
   final C3Ota c3ota = C3Ota();
   late final Updater updater = Updater(settings);
   late final DataLogger logger = DataLogger(settings);
+  final PeakTracker peaks = PeakTracker();
   final History history = History();
   DateTime _lastTick = DateTime.now(), _lastFlush = DateTime.now();
 
@@ -84,6 +86,7 @@ class DataHub extends ChangeNotifier {
     }
     alerts.tick(data, conn);
     logger.tick(data, conn);
+    if (conn) peaks.tick(data, settings);
   }
 
   /// ส่งค่าต่อให้จอ ESP32 CYD ทาง WiFi

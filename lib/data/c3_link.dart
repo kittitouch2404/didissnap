@@ -354,7 +354,8 @@ class C3SerialLink implements C3Link {
   String? _nextPort() {
     if (port.isNotEmpty) return port;
     final now = DateTime.now();
-    final all = WinSerial.list().where((p) => !(_bad[p.name]?.isAfter(now) ?? false)).toList();
+    // หาเอง: ข้ามพอร์ต Bluetooth ของ Windows (เปิดพอร์ตแล้วค้างได้หลายวินาที) — เลือกเองในรายการได้
+    final all = WinSerial.list().where((p) => !p.isBluetooth && !(_bad[p.name]?.isAfter(now) ?? false)).toList();
     if (all.isEmpty) return null;
     _scanIx = (_scanIx + 1) % all.length;
     return all[_scanIx].name;

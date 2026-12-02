@@ -22,6 +22,12 @@ import 'race_dash.dart';
 import 'round_gauge.dart';
 import 'settings_page.dart';
 import 'shift_alert.dart';
+import 'dart:io';
+import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
+import '../data/services.dart' show kGMetrics, gInfo;
+import '../data/winwindow.dart';
+import '../platform_info.dart';
+import 'run_compare_page.dart';
 
 /// หน้าหลัก: ปัดซ้าย/ขวาสลับหน้าปัด + ปุ่ม MENU มุมขวาบน
 class DashShell extends StatefulWidget {
@@ -49,6 +55,82 @@ class _DashShellState extends State<DashShell> {
     _updateMode();
     _night();
     _nightT = Timer.periodic(const Duration(seconds: 30), (_) => _night());
+    if (kDesktop) HardwareKeyboard.instance.addHandler(_key);
+  }
+
+  // ---- คอม: คีย์ลัด ← → เลื่อนหน้า · F11 เต็มจอ · Esc ออกจากเต็มจอ · R บันทึก · P peak ----
+  bool _key(KeyEvent e) {
+    if (e is! KeyDownEvent) return false;
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.f11) {
+      WinWindow.toggle();
+      return true;
+    }
+    if (k == LogicalKeyboardKey.escape && WinWindow.full.value) {
+      WinWindow.set(false);
+      return true;
+    }
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return false;   // อยู่ในเมนู = ไม่แย่งคีย์
+    if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.pageUp) {
+      _go(-1);
+      return true;
+    }
+    if (k == LogicalKeyboardKey.arrowRight || k == LogicalKeyboardKey.pageDown) {
+      _go(1);
+      return true;
+    }
+    if (k == LogicalKeyboardKey.keyR) {
+      _rec();
+      return true;
+    }
+    if (k == LogicalKeyboardKey.keyP) {
+      setState(() => _peakOn = !_peakOn);
+      return true;
+    }
+    return false;
+  }
+
+  void _go(int d) {
+    if (_ids.isEmpty) return;
+    final n = (_page + d) % _ids.length;
+    _pc.animateToPage(n < 0 ? n + _ids.length : n, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+  }
+
+  bool _peakOn = false;
+
+  /// เริ่ม/หยุดบันทึก CSV · หยุดแล้วตั้งชื่อรอบได้ (ไว้เลือกมาเทียบทีหลัง)
+  Future<void> _rec() async {
+    final s = widget.settings;
+    if (!s.logOn) {
+      s.logOn = true;
+      return;
+    }
+    final path = widget.hub.logger.file;
+    s.logOn = false;
+    await Future<void>.delayed(const Duration(milliseconds: 400));   // รอปิดไฟล์
+    if (!mounted || path == null || !File(path).existsSync()) return;
+    final c = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('ตั้งชื่อรอบวิ่งนี้'),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'เช่น ก่อนจูน / หัวฉีด 440 / ไฟ +2°'),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ไม่ตั้งชื่อ')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('บันทึก')),
+        ],
+      ),
+    );
+    final n = (name ?? '').trim().replaceAll(RegExp(r'[\\/:*?"<>|,]'), '_');
+    if (n.isEmpty) return;
+    try {
+      await File(path).rename(path.replaceFirst(RegExp(r'\.csv$'), '_$n.csv'));
+    } catch (_) {}
   }
 
   // ---- โหมดกลางคืน: หรี่จอตามเวลา ----
@@ -95,6 +177,7 @@ class _DashShellState extends State<DashShell> {
 
   @override
   void dispose() {
+    if (kDesktop) HardwareKeyboard.instance.removeHandler(_key);
     widget.settings.removeListener(_onSettings);
     _nightT?.cancel();
     _pc.dispose();
@@ -139,9 +222,7 @@ class _DashShellState extends State<DashShell> {
   @override
   Widget build(BuildContext context) {
     final hub = widget.hub;
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
+    final stack = Stack(
         children: [
           PageView(
             controller: _pc,
@@ -201,10 +282,159 @@ class _DashShellState extends State<DashShell> {
             right: 0,
             child: _Dots(count: _ids.length, index: _page, color: Color(widget.settings.menuColor)),
           ),
+          if (kDesktop && _peakOn)
+            Positioned(top: 40, left: 0, right: 0, child: Center(child: _PeakPanel(hub: hub))),
           // หน้าเตือน SHIFT เต็มจอ (ถึงรอบที่ตั้ง) — ทับทุกอย่าง แต่ไม่กินการแตะ
           Positioned.fill(child: ShiftAlert(hub: hub, settings: widget.settings)),
         ],
+      );
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: !kDesktop
+          ? stack
+          : Column(children: [
+              Expanded(child: stack),
+              _DeskBar(
+                hub: hub,
+                peakOn: _peakOn,
+                color: Color(widget.settings.menuColor),
+                onPrev: () => _go(-1),
+                onNext: () => _go(1),
+                onRec: _rec,
+                onPeak: () => setState(() => _peakOn = !_peakOn),
+                onPeakReset: hub.peaks.reset,
+                onCompare: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RunComparePage(hub: hub))),
+              ),
+            ]),
+    );
+  }
+}
+
+/// คอม: แถบปุ่มใต้หน้าปัด (แทนการปัดจอ)
+class _DeskBar extends StatelessWidget {
+  const _DeskBar({
+    required this.hub,
+    required this.peakOn,
+    required this.color,
+    required this.onPrev,
+    required this.onNext,
+    required this.onRec,
+    required this.onPeak,
+    required this.onPeakReset,
+    required this.onCompare,
+  });
+  final DataHub hub;
+  final bool peakOn;
+  final Color color;
+  final VoidCallback onPrev, onNext, onRec, onPeak, onPeakReset, onCompare;
+
+  Widget _b(String t, IconData ic, VoidCallback on, {Color? c, bool active = false, VoidCallback? onLong, String? tip}) {
+    final col = c ?? Colors.white;
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Tooltip(
+          message: tip ?? t,
+          waitDuration: const Duration(milliseconds: 600),
+          child: GestureDetector(
+            onSecondaryTap: onLong,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: col,
+                backgroundColor: active ? col.withValues(alpha: 0.18) : Colors.transparent,
+                side: BorderSide(color: active ? col : Colors.white24),
+                minimumSize: const Size(0, 38),
+              ),
+              onPressed: on,
+              onLongPress: onLong,
+              icon: Icon(ic, size: 20),
+              label: Text(t, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            ),
+          ),
+        ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = hub.settings;
+    return Container(
+      color: const Color(0xFF0B0B0B),
+      padding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
+      child: ListenableBuilder(
+        listenable: Listenable.merge([s, WinWindow.full]),
+        builder: (context, _) {
+          final rec = s.logOn;
+          return Row(children: [
+            _b('Prev', Icons.chevron_left, onPrev, tip: '← / Page Up'),
+            _b(rec ? 'REC ●' : 'REC', rec ? Icons.stop_circle_outlined : Icons.fiber_manual_record, onRec,
+                c: rec ? const Color(0xFFFF3B3B) : null, active: rec, tip: 'R · หยุดแล้วตั้งชื่อรอบได้'),
+            _b('PEAK Hi/Lo', Icons.unfold_more, onPeak,
+                c: peakOn ? color : null, active: peakOn, onLong: onPeakReset, tip: 'P · คลิกขวา / กดค้าง = ล้างค่า'),
+            _b('Next', Icons.chevron_right, onNext, tip: '→ / Page Down'),
+            const SizedBox(width: 6),
+            IconButton(
+              tooltip: 'เทียบรอบวิ่ง',
+              icon: const Icon(Icons.stacked_line_chart, color: Colors.white70),
+              onPressed: onCompare,
+            ),
+            IconButton(
+              tooltip: WinWindow.full.value ? 'ออกจากเต็มจอ (F11 / Esc)' : 'เต็มจอ (F11)',
+              icon: Icon(WinWindow.full.value ? Icons.fullscreen_exit : Icons.fullscreen, color: Colors.white70),
+              onPressed: WinWindow.toggle,
+            ),
+          ]);
+        },
+      ),
+    );
+  }
+}
+
+/// คอม: ค่าสูงสุด / ต่ำสุด ตั้งแต่ล้างล่าสุด
+class _PeakPanel extends StatelessWidget {
+  const _PeakPanel({required this.hub});
+  final DataHub hub;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: hub.peaks,
+      builder: (context, _) {
+        final p = hub.peaks;
+        final s = hub.settings;
+        final rows = <Widget>[];
+        for (var i = 0; i < kGMetrics.length; i++) {
+          final hl = p.hl[i];
+          if (hl == null) continue;
+          final m = kGMetrics[i];
+          final info = gInfo(m, s);
+          String f(double v) => v.toStringAsFixed(m.dec);
+          rows.add(Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(info.$1, style: const TextStyle(fontSize: 11, color: Colors.white54, fontWeight: FontWeight.w700)),
+              Text(f(hl.$2), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFFFF6B4A))),
+              Text(f(hl.$1), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF4FC3F7))),
+            ]),
+          ));
+        }
+        final mins = DateTime.now().difference(p.since).inMinutes;
+        return Container(
+          padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+          decoration: BoxDecoration(
+            color: const Color(0xE0101010),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.white24),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(rows.isEmpty ? 'PEAK · ยังไม่มีค่า (ต่อรถก่อน)' : 'PEAK  สูงสุด / ต่ำสุด · ตั้งแต่ $mins นาทีที่แล้ว (คลิกขวาที่ปุ่ม = ล้าง)',
+                style: const TextStyle(fontSize: 11, color: Colors.white60)),
+            const SizedBox(height: 4),
+            Wrap(alignment: WrapAlignment.center, children: rows),
+          ]),
+        );
+      },
     );
   }
 }

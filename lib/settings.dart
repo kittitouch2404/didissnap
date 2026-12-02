@@ -60,6 +60,7 @@ class AppSettings extends ChangeNotifier {
   // ---------- การเชื่อมต่อ ----------
   SourceType get source {
     final i = _i('source', 0);
+    if (kDesktop) return i == SourceType.c3.index ? SourceType.c3 : SourceType.demo;   // คอม: Demo / Superlink เท่านั้น
     return (i >= 0 && i < SourceType.values.length)
         ? SourceType.values[i]
         : SourceType.demo;
@@ -366,6 +367,7 @@ class AppSettings extends ChangeNotifier {
     final out = <(String, String)>[];
     var done = false;
     for (final p in kPages) {
+      if (p.$1.startsWith('gif') && kDesktop) continue;   // คอม: ไม่มีหน้า GIF / Anime
       if (p.$1.startsWith('gif')) {
         if (done) continue;
         done = true;

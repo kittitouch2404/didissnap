@@ -1,6 +1,28 @@
 import 'dart:typed_data';
 import 'dart:io';
 import 'package:flutter/services.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:path_provider/path_provider.dart';
+
+/// คอม (Windows): ไม่มีโค้ด Kotlin → ใช้ตัวเลือกไฟล์ของ Windows แทน
+bool get _desk => Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
+Future<String?> _deskPick(List<String> ext) async {
+  try {
+    final f = await openFile(acceptedTypeGroups: [
+      if (ext.isEmpty) const XTypeGroup(label: 'ทุกไฟล์') else XTypeGroup(label: ext.join(', '), extensions: ext),
+    ]);
+    if (f == null) return null;
+    // คัดลอกไปโฟลเดอร์ชั่วคราว (โค้ดเดิมลบไฟล์ที่เลือกหลังใช้ — ห้ามลบไฟล์ต้นฉบับของผู้ใช้)
+    final tmp = await getTemporaryDirectory();
+    final name = f.path.split(RegExp(r'[\\/]')).last;
+    final out = File('${tmp.path}${Platform.pathSeparator}pick_${DateTime.now().millisecondsSinceEpoch}_$name');
+    await File(f.path).copy(out.path);
+    return out.path;
+  } catch (_) {
+    return null;
+  }
+}
 
 /// ช่องทางคุยกับโค้ด Kotlin (MainActivity.kt)
 class Native {
@@ -61,6 +83,7 @@ class Native {
 
   /// เลือกไฟล์เสียงจากเครื่อง -> path ของไฟล์ที่ก๊อปไว้ในแอป (null = ยกเลิก)
   static Future<String?> pickAudio() async {
+    if (_desk) return _deskPick(const ['mp3', 'm4a', 'wav', 'ogg', 'aac']);
     try {
       return await m.invokeMethod<String>('pickAudio');
     } catch (_) {
@@ -111,6 +134,10 @@ class Native {
   }
 
   static Future<String?> pickText() async {
+    if (_desk) {
+      final p = await _deskPick(const ['txt', 'csv', 'json']);
+      return p == null ? null : File(p).readAsString();
+    }
     try {
       return await m.invokeMethod<String>('pickText');
     } catch (_) {
@@ -122,6 +149,7 @@ class Native {
   static const EventChannel gpsFast = EventChannel('didissnap/gpsfast');
 
   static Future<String> deviceInfo() async {
+    if (_desk) return 'PC ${Platform.operatingSystem} ${Platform.operatingSystemVersion} · CPU ${Platform.numberOfProcessors}';
     try {
       return (await m.invokeMethod<String>('deviceInfo')) ?? '?';
     } catch (_) {
@@ -138,6 +166,14 @@ class Native {
   }
 
   static Future<bool> openUrl(String url) async {
+    if (Platform.isWindows) {
+      try {
+        await Process.run('rundll32', ['url.dll,FileProtocolHandler', url]);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
     try {
       return (await m.invokeMethod<bool>('openUrl', {'url': url})) ?? false;
     } catch (_) {
@@ -181,6 +217,15 @@ class Native {
 
   /// เลือกไฟล์ใดก็ได้ -> path ไฟล์ที่ก๊อปไว้ใน cache
   static Future<String?> pickFile({String mime = '*/*'}) async {
+    if (_desk) {
+      return _deskPick(switch (mime) {
+        'image/*' => const ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'],
+        'application/zip' => const ['zip'],
+        'application/octet-stream' => const ['bin'],
+        _ when mime.startsWith('audio') => const ['mp3', 'm4a', 'wav', 'ogg'],
+        _ => const <String>[],
+      });
+    }
     try {
       return await m.invokeMethod<String>('pickFile', {'mime': mime});
     } catch (_) {

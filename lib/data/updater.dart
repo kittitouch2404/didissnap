@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:archive/archive.dart';
 
 import '../settings.dart';
 import 'app_log.dart';
@@ -18,10 +19,10 @@ const int kBuild = int.fromEnvironment('BUILD');
 const int kVerBase = 160;
 
 /// เลข build (ภายใน ใช้เทียบอัปเดต) -> ชื่อเวอร์ชันที่โชว์ เช่น 161 -> "v1.0.1"
-String verName(int b) => b <= 0 ? '?' : (b <= kVerBase ? 'build-$b' : 'v1.0.${b - kVerBase}');
+String verName(int b) => b <= 0 ? '?' : (kDesktop ? 'Win 1.0.$b' : (b <= kVerBase ? 'build-$b' : 'v1.0.${b - kVerBase}'));
 
 /// เวอร์ชันของแอปนี้
-String get kVersion => kDesktop ? 'Win 1.0.$kBuild' : verName(kBuild);
+String get kVersion => verName(kBuild);
 
 /// เช็ก/โหลดเวอร์ชันใหม่จาก Releases ของ GitHub
 ///  repo เป็น private ได้: ใส่ token (อ่านอย่างเดียว) ในแอป -> เก็บไว้ในเครื่องนี้เท่านั้น ไม่ได้อยู่ในไฟล์ APK
@@ -42,6 +43,8 @@ class Updater extends ChangeNotifier {
   }
 
   static const _api = 'https://api.github.com/repos/kittitouch2404/didissnap/releases/latest';
+  /// คอม: release ของโปรแกรม Windows เป็น prerelease ชื่อ win-N (ไม่ใช่ "latest") → ดูจากรายการ
+  static const _apiList = 'https://api.github.com/repos/kittitouch2404/didissnap/releases?per_page=40';
 
   int latest = 0;
   String assetApi = ''; // URL ของไฟล์ผ่าน API (ใช้ token โหลด)
@@ -75,11 +78,6 @@ class Updater extends ChangeNotifier {
   /// auto = เช็กเองตอนเปิดแอป (ไม่เกินทุก 6 ชม.)
   Future<void> check({bool auto = false}) async {
     if (busy) return;
-    if (kDesktop) {   // โปรแกรมบนคอม: ไม่มีไฟล์ APK ให้ติดตั้ง (อัปเดตเฟิร์มแวร์ Superlink ยังทำได้)
-      status = 'โปรแกรมบนคอม: อัปเดตโดยดาวน์โหลดไฟล์ Windows ตัวใหม่';
-      notifyListeners();
-      return;
-    }
     if (auto) {
       if (!s.updateAuto) return;
       final last = DateTime.fromMillisecondsSinceEpoch(s.updateLast);
@@ -96,7 +94,7 @@ class Updater extends ChangeNotifier {
     final c = _client();
     await _netOpen();
     try {
-      final rq = await c.getUrl(Uri.parse(_api));
+      final rq = await c.getUrl(Uri.parse(kDesktop ? _apiList : _api));
       rq.headers.set('Accept', 'application/vnd.github+json');
       _auth(rq);
       final rs = await rq.close().timeout(const Duration(seconds: 12));
@@ -115,10 +113,25 @@ class Updater extends ChangeNotifier {
         return;
       }
       if (rs.statusCode != 200) throw Exception('HTTP ${rs.statusCode}');
+      if (kDesktop) {
+        latest = 0;
+        assetApi = '';
+        for (final r in (jsonDecode(body) as List)) {
+          final tag = '${(r as Map)['tag_name'] ?? ''}';
+          if (!tag.startsWith('win-')) continue;
+          final n = int.tryParse(tag.substring(4)) ?? 0;
+          if (n <= latest) continue;
+          final a = ((r['assets'] as List?) ?? []).cast<Map>().where((a) => '${a['name']}'.endsWith('.zip'));
+          if (a.isEmpty) continue;
+          latest = n;
+          assetApi = '${a.first['url']}';
+        }
+      } else {
       final j = jsonDecode(body) as Map<String, dynamic>;
       latest = int.tryParse('${j['tag_name'] ?? ''}'.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
       final assets = (j['assets'] as List?) ?? [];
       assetApi = assets.isNotEmpty ? '${assets.first['url']}' : '';
+      }
       s.setUpdateSeen(latest, assetApi);
       status = hasNew ? 'มีเวอร์ชันใหม่ ${verName(latest)}' : 'ล่าสุดแล้ว ($kVersion)';
       AppLog.i('เช็กอัปเดต: $status');
@@ -246,7 +259,7 @@ class Updater extends ChangeNotifier {
       final d = await getTemporaryDirectory();
       final dir = Directory('${d.path}/updates');
       await dir.create(recursive: true);
-      final f = File('${dir.path}/Didissnap.apk');
+      final f = File('${dir.path}/${kDesktop ? 'Didissnap_Windows.zip' : 'Didissnap.apk'}');
       final sink = f.openWrite();
       var got = 0;
       await for (final ch in rs) {
@@ -258,6 +271,13 @@ class Updater extends ChangeNotifier {
         }
       }
       await sink.close();
+      if (kDesktop) {
+        status = 'โหลดเสร็จ — กำลังติดตั้ง โปรแกรมจะปิดแล้วเปิดใหม่เอง';
+        progress = -1;
+        notifyListeners();
+        await _installWin(f);
+        return;
+      }
       status = 'โหลดเสร็จ — กด "ติดตั้ง" ในหน้าต่างที่ขึ้นมา';
       progress = -1;
       notifyListeners();
@@ -273,5 +293,46 @@ class Updater extends ChangeNotifier {
       progress = -1;
       notifyListeners();
     }
+  }
+
+  /// คอม: แตกไฟล์ zip ไว้ข้าง ๆ → สคริปต์ PowerShell รอโปรแกรมปิด → คัดลอกทับโฟลเดอร์เดิม → เปิดใหม่
+  Future<void> _installWin(File zip) async {
+    final sep = Platform.pathSeparator;
+    final tmp = Directory('${zip.parent.path}${sep}win_new');
+    if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+    tmp.createSync(recursive: true);
+    final arc = ZipDecoder().decodeBytes(await zip.readAsBytes());
+    for (final e in arc) {
+      final p = '${tmp.path}$sep${e.name.replaceAll('/', sep)}';
+      if (e.isFile) {
+        final o = File(p);
+        o.parent.createSync(recursive: true);
+        o.writeAsBytesSync(e.content as List<int>);
+      } else {
+        Directory(p).createSync(recursive: true);
+      }
+    }
+    final inner = Directory('${tmp.path}${sep}Didissnap');
+    final src = inner.existsSync() ? inner.path : tmp.path;
+    final exe = Platform.resolvedExecutable;
+    final dst = File(exe).parent.path;
+    String q(String x) => "'${x.replaceAll("'", "''")}'";
+    final ps = File('${zip.parent.path}${sep}didissnap_update.ps1');
+    final script = [
+      r"$ErrorActionPreference = 'SilentlyContinue'",
+      '\$p = $pid',
+      r'for ($i = 0; $i -lt 150 -and (Get-Process -Id $p); $i++) { Start-Sleep -Milliseconds 200 }',
+      'Copy-Item -Path (Join-Path ${q(src)} "*") -Destination ${q(dst)} -Recurse -Force',
+      'Start-Process -FilePath ${q(exe)}',
+      'Remove-Item -Recurse -Force ${q(tmp.path)}',
+      'Remove-Item -Force ${q(zip.path)}',
+    ].join('\r\n');
+    await ps.writeAsBytes([0xEF, 0xBB, 0xBF, ...utf8.encode(script)]);   // BOM: PowerShell อ่านชื่อโฟลเดอร์ภาษาไทยถูก
+    AppLog.i('อัปเดตโปรแกรม Windows: $src -> $dst');
+    await Process.start('powershell.exe',
+        ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ps.path],
+        mode: ProcessStartMode.detached);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    exit(0);
   }
 }
