@@ -176,7 +176,15 @@ class HelpPage extends StatelessWidget {
       'แต่ละช่อง = ค่าเฉลี่ยที่วัดได้จริง: AFR (น้ำมัน) / องศาไฟ / Fuel trim / Lambda · สีฟ้า = ต่ำ → แดง = สูง',
       'เลือกหลายไฟล์ได้ (รวมข้อมูล) · "ขั้นต่ำ" = ช่องที่มีจุดน้อยกว่านี้ไม่โชว์ค่า · เอาเมาส์ชี้ = เฉลี่ย/ต่ำสุด/สูงสุด/จำนวนจุด',
       '"ตัดช่วงถอนคันเร่ง" = ไม่นับตอน ECU ตัดน้ำมัน · ส่งออก CSV = ไปไว้ Downloads',
+      'เปิดไฟล์ Hondata ได้ (ปุ่ม เปิดไฟล์อื่น) · มีค่า Knock retard / หัวฉีด % / AFR − เป้า / กรอง Fuel Status',
       'ดูอย่างเดียว ใช้หาช่องที่หนา/บาง/ถูกดึงไฟ แล้วไปแก้ในโปรแกรมจูนของกล่อง',
+    ]),
+    (Icons.scatter_plot_outlined, 'XY plot', [
+      'ปุ่มจุดท้ายแถบ = แต่ละแถวใน log เป็น 1 จุด · เลือกแกน X / แกน Y / สีจุด เองได้ทุกค่า',
+      'ชุดสำเร็จ: RPM × AFR สี MAP · MAP × ไฟ สี knock · RPM × หัวฉีด% สี MAP',
+      'หลายไฟล์ = รูปจุดต่างกัน (● ■ ▲ ◆ ✚ ✖) · ตัวกรอง: คันเร่ง / รอบ / Fuel Status',
+      'ลากกรอบ = ซูม · ดับเบิลคลิก = กลับ · ชี้จุด = ดูค่าทั้งแถวและเวลาในไฟล์',
+      'เปิดไฟล์ Hondata ได้ (ปุ่ม เปิดไฟล์อื่น)',
     ]),
     (Icons.tune, 'Custom PID / CVT', [
       'MENU → Custom PID: ใส่ header / คำสั่ง / สูตร แบบ Torque แล้วกด "บันทึก + ทดสอบ" ดูคำตอบดิบ',
@@ -256,6 +264,13 @@ class HelpPage extends StatelessWidget {
       'Select several files (combined) · "Min" = cells with fewer points stay blank · hover = avg/min/max/points',
       '"Skip throttle-off" = ignore fuel-cut samples · Export CSV = into Downloads',
       'View only — find rich/lean/knock-retarded cells, then fix them in your ECU tuning software',
+    ]),
+    (Icons.scatter_plot_outlined, 'XY plot', [
+      'Dot button in the bar = every log row is one dot · pick X / Y / colour from any value',
+      'Presets: RPM × AFR coloured by MAP · MAP × timing by knock · RPM × injector % by MAP',
+      'Several files = different dot shapes (● ■ ▲ ◆ ✚ ✖) · filters: throttle / RPM / Fuel Status',
+      'Drag a box = zoom · double-click = reset · hover a dot = the whole row and its time',
+      'Hondata logs open too (Open other file)',
     ]),
     (Icons.tune, 'Custom PID / CVT', [
       'MENU → Custom PID: header / command / formula like Torque, then "Save + test" for the raw reply',
