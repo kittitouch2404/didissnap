@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
+import '../platform_info.dart';
 
 /// คู่มือสั้น ๆ: ของที่ซ่อนอยู่ / กดตรงไหนทำอะไร
 class HelpPage extends StatelessWidget {
@@ -121,11 +122,155 @@ class HelpPage extends StatelessWidget {
     ]),
   ];
 
+
+  /// คู่มือโปรแกรมบนคอม (Windows)
+  static const List<(IconData, String, List<String>)> _win = [
+    (Icons.download_for_offline_outlined, 'ติดตั้ง / เปิดครั้งแรก', [
+      'ติดตั้งด้วย Didissnap_Setup.exe (ไม่ต้องใช้สิทธิ์ admin) หรือแตก zip แล้วเปิด Didissnap.exe',
+      'ครั้งแรก Windows อาจขึ้น "Windows protected your PC" → More info → Run anyway',
+      'ค่าตั้งและไฟล์บันทึกเก็บแยกจากตัวโปรแกรม อัปเดต/ติดตั้งใหม่แล้วไม่หาย',
+    ]),
+    (Icons.usb, 'ต่อ Superlink', [
+      'MENU → การเชื่อมต่อ → เลือก "Superlink · สาย USB" (แนะนำ) / "Superlink · WiFi" / "จำลอง (Demo)"',
+      'สาย USB: เสียบสายเส้นเดียวกับที่ใช้อัปโค้ด เข้าพอร์ต USB ของบอร์ด ESP32 · พอร์ต "หาเอง" จะลองทุกพอร์ต COM จนเจอ',
+      'Superlink หา CAN ก่อน ไม่เจอค่อยหา K-Line เอง (Honda / Toyota / รถที่มี OBD2)',
+      'ต้องใช้เฟิร์มแวร์ Superlink 2026.12.02 ขึ้นไป · ปิด Serial Monitor ของ Arduino ก่อน (ใช้พอร์ตเดียวกัน)',
+      'ไม่เจอพอร์ต: ลงไดรเวอร์ CP210x หรือ CH340 · ใช้สายที่รับส่งข้อมูลได้ (ไม่ใช่สายชาร์จอย่างเดียว)',
+      'หาเองจะข้ามพอร์ต Bluetooth · ถ้าใช้ Bluetooth ของตัว 30 ขา ให้จับคู่ใน Windows (PIN 1234) แล้วเลือกพอร์ตเอง',
+      'WiFi: ตั้ง WiFi ให้ Superlink ผ่านสาย USB ก่อน แล้วให้คอมกับ Superlink ต่อฮอตสปอตเดียวกัน',
+      'มุมซ้ายบนของหน้าปัด (จุดสี + ชื่อ) คลิก = ดูสถานะการเชื่อมต่อ',
+    ]),
+    (Icons.keyboard_outlined, 'แถบปุ่ม / คีย์ลัด', [
+      'Prev / Next = เปลี่ยนหน้า (หรือ ← → / Page Up-Down / ลากเมาส์)',
+      'REC (หรือกด R) = เริ่ม/หยุดบันทึก · หยุดแล้วตั้งชื่อรอบได้ เช่น "ก่อนจูน" "ไฟ +2°"',
+      'PEAK Hi/Lo (หรือกด P) = โชว์ค่าสูงสุด/ต่ำสุด · คลิกขวาหรือกดค้างที่ปุ่ม = ล้างค่า',
+      'ปุ่มกราฟท้ายแถบ = เทียบรอบวิ่ง · ปุ่มสี่เหลี่ยม = เต็มจอ',
+      'F11 = เต็มจอ / หน้าต่าง · Esc = ออกจากเต็มจอ',
+      'ปุ่ม MENU มุมขวาบน = เมนูตั้งค่า',
+    ]),
+    (Icons.table_rows_outlined, 'หน้าตารางค่า OBD2', [
+      'แสดงทุกค่าที่รถรองรับ อัปเดตต่อเนื่อง',
+      'อยู่หน้านี้ โปรแกรมจะถามทุกค่าวนไป (แต่ละค่าช้าลง) · ถ้าต้องการรอบ/TPS เร็ว ๆ ให้ใช้หน้ากราฟ',
+    ]),
+    (Icons.show_chart, 'หน้ากราฟสด', [
+      'คลิกชื่อค่า = เปลี่ยนค่า · + / − = จำนวนเส้น (1-6) · "30s" = ช่วงเวลา',
+      '❚❚ หยุด = ค้างภาพไว้ดู',
+      'เทียบไฟล์เก่า = เปิดรอบที่บันทึกไว้เป็นเส้นประทับกราฟสด',
+      'ไดโน (แรงม้า) = คิดแรงม้า/แรงบิดจากความเร่ง (ค่าประมาณ ตั้งน้ำหนักรถก่อน)',
+    ]),
+    (Icons.fiber_manual_record, 'บันทึกรอบวิ่ง (CSV)', [
+      'กด REC ตอนเริ่มลากรอบ กดอีกครั้งตอนจบ แล้วตั้งชื่อรอบ',
+      'ไฟล์อยู่ที่ Documents\\logs (เปิดด้วย Excel ได้) · MENU → บันทึก CSV = ตั้งความถี่ / ลบไฟล์เก่า',
+      'บันทึกเฉพาะตอนต่อรถอยู่ (Demo ไม่บันทึก)',
+    ]),
+    (Icons.stacked_line_chart, 'เทียบรอบวิ่ง', [
+      'ติ๊กเลือกรอบทางซ้าย (สูงสุด 6 รอบ คนละสี) · เลือกค่าที่จะดูได้ไม่จำกัด',
+      'แกน X = รอบเครื่อง (เฉลี่ยทุก 100 rpm ไว้เทียบก่อน/หลังจูน) หรือ เวลา',
+      '"เฉพาะคันเร่ง ≥ 80%" = ใช้เฉพาะช่วงเหยียบสุด และให้ทุกรอบเริ่มนับเวลาพร้อมกัน',
+      'เลื่อนเมาส์บนกราฟ = ดูค่าของทุกรอบตรงจุดนั้น · ตารางล่าง = สูงสุด/ต่ำสุดของแต่ละรอบ',
+      'จอกว้างเรียง 2 คอลัมน์ · เลือกค่าเยอะเลื่อนลงด้วยลูกกลิ้งเมาส์',
+    ]),
+    (Icons.tune, 'Custom PID / CVT', [
+      'MENU → Custom PID: ใส่ header / คำสั่ง / สูตร แบบ Torque แล้วกด "บันทึก + ทดสอบ" ดูคำตอบดิบ',
+      'สูตร: A B C D = ไบต์ข้อมูล · ใช้ + - * / ( ) ได้ · {A:7} = บิต',
+      'ค่า CUSTOM 1-4 ดูในกราฟสด บันทึกลง CSV และเลือกในหน้าเทียบรอบวิ่งได้',
+    ]),
+    (Icons.build_outlined, 'โค้ดเครื่องยนต์ (DTC)', [
+      'MENU → โค้ดเครื่องยนต์ = อ่าน / ลบโค้ด พร้อมคำอธิบายภาษาไทย',
+    ]),
+    (Icons.speed, 'ปรับค่าให้ตรง', [
+      'MENU → หน้าปัด → ปรับค่า = ชดเชยความเร็ว / ค่าเซนเซอร์ ของ Superlink',
+      'AFR stoich (เบนซิน 14.7 / E20 13.8 / E85 9.8) ตั้งที่ MENU → หน้าปัด',
+    ]),
+    (Icons.directions_car, 'รถหลายคัน / สำรอง', [
+      'MENU → รถ/สำรอง: แต่ละคันจำค่าตั้งของตัวเอง · คลิก CAR ที่แถบบน = สลับคัน',
+      'สำรองทั้งหมด = ไฟล์ .zip ไปไว้ในโฟลเดอร์ Downloads',
+    ]),
+    (Icons.system_update, 'อัปเดต / ปัญหา', [
+      'MENU → อัปเดต / log → เช็ก → โหลด: โปรแกรมปิดเอง คัดลอกตัวใหม่ทับ แล้วเปิดใหม่เอง',
+      'แตก zip ไว้ใน Program Files จะอัปเดตเองไม่ได้ → ใช้ตัวติดตั้ง หรือวางไว้ Desktop / D:\\',
+      'อัปเดตเฟิร์มแวร์ Superlink: MENU → การเชื่อมต่อ (ต่อสาย USB อยู่)',
+      'มีปัญหา: MENU → อัปเดต / log → ส่ง log ปัญหา (ไฟล์ไปอยู่ใน Downloads)',
+      'สีเมนู: คลิก "สี" มุมขวาบนของ MENU · ภาษา: คลิก LANG',
+    ]),
+  ];
+
+  static const List<(IconData, String, List<String>)> _winEn = [
+    (Icons.download_for_offline_outlined, 'Install / first start', [
+      'Install with Didissnap_Setup.exe (no admin needed) or unzip and run Didissnap.exe',
+      'First start: Windows may show "Windows protected your PC" → More info → Run anyway',
+      'Settings and logs are stored separately — updating/reinstalling keeps them',
+    ]),
+    (Icons.usb, 'Connect Superlink', [
+      'MENU → Connection → "Superlink · USB cable" (recommended) / "Superlink · WiFi" / "Demo"',
+      'USB: same cable you upload code with, into the ESP32 board · port "Auto" tries every COM port',
+      'Superlink tries CAN first, then K-Line (Honda / Toyota / any OBD2 car)',
+      'Needs Superlink firmware 2026.12.02 or newer · close the Arduino Serial Monitor first (same port)',
+      'No port: install the CP210x or CH340 driver · use a data cable (not charge-only)',
+      'Auto skips Bluetooth ports · for the 30-pin board over Bluetooth, pair in Windows (PIN 1234) and pick the port',
+      'WiFi: set Superlink WiFi over USB first, then put the PC and Superlink on the same hotspot',
+      'Top-left of the dashboard (dot + name) click = connection status',
+    ]),
+    (Icons.keyboard_outlined, 'Button bar / shortcuts', [
+      'Prev / Next = change page (or ← → / Page Up-Down / drag with the mouse)',
+      'REC (or R) = start/stop logging · after stopping, name the run e.g. "before tune"',
+      'PEAK Hi/Lo (or P) = show max/min · right-click or long-press the button = reset',
+      'Chart button at the end = compare runs · square button = full screen',
+      'F11 = full screen / window · Esc = leave full screen',
+      'MENU button top-right = settings',
+    ]),
+    (Icons.table_rows_outlined, 'OBD2 table page', [
+      'Shows every value the car supports, continuously updated',
+      'On this page all values are polled in turn (each one slower) · use the graph page for fast RPM/TPS',
+    ]),
+    (Icons.show_chart, 'Live graph page', [
+      'Click a value name = change it · + / − = number of lines (1-6) · "30s" = time span',
+      '❚❚ Pause = freeze the view',
+      'Compare old file = overlay a logged run as dashed lines',
+      'Dyno (HP) = power/torque from acceleration (estimate, set the car weight first)',
+    ]),
+    (Icons.fiber_manual_record, 'Logging runs (CSV)', [
+      'Press REC when the pull starts, again when it ends, then name the run',
+      'Files are in Documents\\logs (open with Excel) · MENU → CSV log = rate / delete old files',
+      'Logs only while connected to a car (not in Demo)',
+    ]),
+    (Icons.stacked_line_chart, 'Compare runs', [
+      'Tick runs on the left (up to 6, one color each) · pick any number of values',
+      'X axis = RPM (averaged per 100 rpm, for before/after tuning) or time',
+      '"Throttle ≥ 80% only" = wide-open sections only, all runs start at the same moment',
+      'Hover over a chart = values of every run at that point · table below = max/min per run',
+      'Wide screens use 2 columns · scroll with the mouse wheel when there are many',
+    ]),
+    (Icons.tune, 'Custom PID / CVT', [
+      'MENU → Custom PID: header / command / formula like Torque, then "Save + test" for the raw reply',
+      'Formula: A B C D = data bytes · + - * / ( ) allowed · {A:7} = bit',
+      'CUSTOM 1-4 appear in the live graph, CSV logs and run comparison',
+    ]),
+    (Icons.build_outlined, 'Engine codes (DTC)', [
+      'MENU → Engine codes = read / clear codes with descriptions',
+    ]),
+    (Icons.speed, 'Calibration', [
+      'MENU → Dashboard → Calibrate = speed / sensor correction in Superlink',
+      'AFR stoich (petrol 14.7 / E20 13.8 / E85 9.8) in MENU → Dashboard',
+    ]),
+    (Icons.directions_car, 'Multiple cars / backup', [
+      'MENU → Car/Backup: each car keeps its own settings · click CAR on the top bar = switch',
+      'Back up everything = .zip into the Downloads folder',
+    ]),
+    (Icons.system_update, 'Update / problems', [
+      'MENU → Update / log → check → download: the program closes, copies the new version and reopens',
+      'Unzipped into Program Files = cannot self-update → use the installer or put it on Desktop / D:\\',
+      'Superlink firmware update: MENU → Connection (while connected over USB)',
+      'Problems: MENU → Update / log → send problem log (file goes to Downloads)',
+      'Menu color: click "Color" at the top-right of MENU · Language: click LANG',
+    ]),
+  ];
+
   @override
   Widget build(BuildContext context) {
     LangScope.watch(context);
     final a = Theme.of(context).colorScheme.primary;
-    final secs = langEn.value ? _secEn : _sec;
+    final secs = kDesktop ? (langEn.value ? _winEn : _win) : (langEn.value ? _secEn : _sec);
     return Scaffold(
       appBar: AppBar(
         title: const Text('คู่มือ', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic)),
