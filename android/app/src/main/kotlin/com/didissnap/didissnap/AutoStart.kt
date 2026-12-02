@@ -23,6 +23,7 @@ import android.provider.Settings
  *  - autoBoot   : มือถือเปิดเครื่องเสร็จ
  *  - autoPower  : เริ่มชาร์จไฟ (ที่ชาร์จในรถจ่ายไฟตอนบิดกุญแจ) — ต้องมี service เฝ้าไว้
  *  - autoBt     : มือถือต่อ Bluetooth กับอุปกรณ์ที่เลือก (เช่น เครื่องเสียงรถ)
+ *  - autoBle    : เจอ Superlink ทาง BLE (ดู BleAutoStart.kt)
  * ค่าตั้งอ่านจาก SharedPreferences ของ Flutter (คีย์ขึ้นต้นด้วย "flutter.")
  */
 object AutoStart {
@@ -86,10 +87,11 @@ object AutoStart {
     }
 
     fun needService(ctx: Context): Boolean =
-        prefBool(ctx, "autoPower") || prefBool(ctx, "autoWake") || cydLink(ctx)
+        prefBool(ctx, "autoPower") || prefBool(ctx, "autoWake") || prefBool(ctx, "autoBle") || cydLink(ctx)
 
     /** เริ่ม/หยุด service เฝ้าการชาร์จ / ทำงานเบื้องหลัง ตามค่าตั้ง */
     fun syncService(ctx: Context) {
+        BleAutoStart.sync(ctx)   // สแกนหา Superlink (BLE) ตามค่าตั้ง
         val i = Intent(ctx, PowerWatchService::class.java)
         if (needService(ctx)) {
             try {
@@ -161,8 +163,12 @@ class PowerWatchService : Service() {
                     Intent.ACTION_POWER_CONNECTED ->
                         if (AutoStart.prefBool(ctx, "autoPower")) AutoStart.launchCar(ctx, "power")
                     // จอรถตื่นจากโหมดหลับ (บิดกุญแจ) = จอติด
-                    Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT ->
+                    Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
                         if (AutoStart.prefBool(ctx, "autoWake")) AutoStart.launchCar(ctx, "wake")
+                        BleAutoStart.sync(ctx)   // จอตื่น: สแกน BLE อาจถูกระบบหยุดไปตอนหลับ
+                    }
+                    android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED ->
+                        if (intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, 0) == android.bluetooth.BluetoothAdapter.STATE_ON) BleAutoStart.sync(ctx)
                 }
             }
         }
@@ -171,6 +177,7 @@ class PowerWatchService : Service() {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
         })
     }
 

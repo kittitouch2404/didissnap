@@ -293,6 +293,22 @@ class MainActivity : FlutterActivity() {
                     }
                     result.success(true)
                 }
+                "bleAutoPerm" -> {
+                    // ขอสิทธิ์สแกน BLE เบื้องหลัง (Android 10-11: ต้องขอตำแหน่งปกติก่อน แล้วค่อยขอ "ตลอดเวลา")
+                    val miss = BleAutoStart.missing(this)
+                    if (miss.isNotEmpty()) requestPermissions(miss.toTypedArray(), REQ_BLEAUTO)
+                    result.success(miss.isEmpty())
+                }
+                "bleAutoStatus" -> {
+                    result.success(mapOf(
+                        "supported" to BleAutoStart.supported(this),
+                        "missing" to BleAutoStart.missing(this).joinToString(",") { it.substringAfterLast('.') },
+                        "armed" to BleAutoStart.armed,
+                        "err" to BleAutoStart.lastErr,
+                        "seen" to BleAutoStart.lastSeenAgoS(this),
+                        "btOn" to ((adapter()?.isEnabled) == true)
+                    ))
+                }
                 "syncAutoStart" -> {
                     AutoStart.syncService(this)
                     applyLockScreen()
@@ -621,6 +637,7 @@ class MainActivity : FlutterActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_BLEAUTO) AutoStart.syncService(this)
         if (requestCode == REQ_BT) {
             val ok = grantResults.isNotEmpty() &&
                 grantResults.all { it == PackageManager.PERMISSION_GRANTED }
@@ -846,6 +863,7 @@ class MainActivity : FlutterActivity() {
         private const val REQ_TEXT = 4714
         private const val REQ_FILE = 4715
         private const val REQ_GPS = 4716
+        private const val REQ_BLEAUTO = 4717
     }
 
     // ---------------- แผนที่แบ่งจอ

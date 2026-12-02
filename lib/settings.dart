@@ -276,6 +276,9 @@ class AppSettings extends ChangeNotifier {
   set autoWake(bool v) => _setB('autoWake', v);
   bool get autoPower => _b('autoPower', false);
   set autoPower(bool v) => _setB('autoPower', v);
+  /// เปิดแอปเมื่อเจอ Superlink ทาง BLE (รถติด)
+  bool get autoBle => _b('autoBle', false);
+  set autoBle(bool v) => _setB('autoBle', v);
   bool get autoBt => _b('autoBt', false);
   set autoBt(bool v) => _setB('autoBt', v);
   String get autoBtName => _s('autoBtName', '');

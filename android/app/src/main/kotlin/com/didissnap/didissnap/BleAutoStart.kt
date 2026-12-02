@@ -1,0 +1,113 @@
+package com.didissnap.didissnap
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.bluetooth.BluetoothManager
+import android.bluetooth.le.BluetoothLeScanner
+import android.bluetooth.le.ScanFilter
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.ParcelUuid
+import android.os.SystemClock
+
+/**
+ * เปิดแอปเมื่อเจอ Superlink ทาง BLE (รถติด → Superlink ตื่นแล้วปล่อยสัญญาณ)
+ *  - ใช้การสแกนแบบ PendingIntent ของ Android 8+: ระบบสแกนให้แม้แอปปิดอยู่ แล้วปลุก BleScanReceiver
+ *  - กรองด้วย service UUID ของ Superlink · ถ้าจับคู่ไว้แล้ว ต้องเป็นตัวเดิม (ที่อยู่ / ชื่อ)
+ *  - เปิดแอปเฉพาะตอน "เพิ่งเจอ" หลังหายไป ≥ 90 วิ (ปิดแอปตอนรถยังติด แอปจะไม่เด้งกลับมาเอง)
+ */
+object BleAutoStart {
+    const val SVC = "d1d15500-6f0b-4e8b-9c4e-0b5d1d150000"
+    private const val GAP_MS = 90_000L
+    private const val P = "didissnap_ble_auto"
+
+    private fun pi(ctx: Context): PendingIntent {
+        val i = Intent(ctx, BleScanReceiver::class.java).setAction("com.didissnap.BLE_SEEN")
+        val fl = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+        return PendingIntent.getBroadcast(ctx, 77, i, fl)
+    }
+
+    fun supported(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT >= 26 && ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
+
+    private fun has(ctx: Context, p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+
+    /** สิทธิ์ที่ต้องมี: Android 12+ = สแกน Bluetooth · 10-11 = ตำแหน่ง "ตลอดเวลา" · 8-9 = ตำแหน่ง */
+    fun missing(ctx: Context): List<String> = when {
+        Build.VERSION.SDK_INT >= 31 -> listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT).filter { !has(ctx, it) }
+        Build.VERSION.SDK_INT >= 29 -> if (!has(ctx, Manifest.permission.ACCESS_FINE_LOCATION)) listOf(Manifest.permission.ACCESS_FINE_LOCATION)
+            else if (!has(ctx, Manifest.permission.ACCESS_BACKGROUND_LOCATION)) listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION) else emptyList()
+        else -> if (!has(ctx, Manifest.permission.ACCESS_FINE_LOCATION)) listOf(Manifest.permission.ACCESS_FINE_LOCATION) else emptyList()
+    }
+
+    private fun scanner(ctx: Context): BluetoothLeScanner? = try {
+        (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter?.let { if (it.isEnabled) it.bluetoothLeScanner else null }
+    } catch (e: Exception) { null }
+
+    @Volatile var lastErr = 0
+    @Volatile var armed = false
+
+    /** เริ่ม/หยุดสแกนตามค่าตั้ง (เรียกซ้ำได้ · เรียกตอนเปิดแอป / บูต / ACC / Bluetooth เปิด) */
+    @SuppressLint("MissingPermission")
+    fun sync(ctx: Context) {
+        if (!supported(ctx)) return
+        val app = ctx.applicationContext
+        val sc = scanner(app)
+        if (sc == null) { armed = false; return }
+        try { sc.stopScan(pi(app)) } catch (e: Exception) {}
+        armed = false
+        val p0 = Build.VERSION.SDK_INT >= 31 && !has(app, Manifest.permission.BLUETOOTH_SCAN)
+        val p1 = Build.VERSION.SDK_INT < 31 && !has(app, Manifest.permission.ACCESS_FINE_LOCATION)
+        if (!AutoStart.prefBool(app, "autoBle") || p0 || p1) return
+        val f = ScanFilter.Builder().setServiceUuid(ParcelUuid.fromString(SVC)).build()
+        val st = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_POWER).build()
+        try {
+            val r = sc.startScan(listOf(f), st, pi(app))
+            lastErr = r
+            armed = r == 0
+        } catch (e: Exception) {
+            lastErr = -1
+        }
+    }
+
+    fun lastSeenAgoS(ctx: Context): Long {
+        val t = ctx.getSharedPreferences(P, Context.MODE_PRIVATE).getLong("seen", 0)
+        val now = SystemClock.elapsedRealtime()
+        return if (t == 0L || t > now) -1 else (now - t) / 1000
+    }
+
+    private fun mine(ctx: Context, r: ScanResult): Boolean {
+        val addr = AutoStart.prefString(ctx, "c3PairAddr")
+        val name = AutoStart.prefString(ctx, "c3PairName")
+        if (addr.isEmpty() && name.isEmpty()) return true            // ยังไม่จับคู่ = Superlink ตัวไหนก็ได้
+        val a = try { r.device.address } catch (e: Exception) { "" }
+        val n = r.scanRecord?.deviceName ?: ""
+        return (addr.isNotEmpty() && a.equals(addr, true)) || (name.isNotEmpty() && n == name)
+    }
+
+    fun onResults(ctx: Context, list: List<ScanResult>) {
+        if (list.none { mine(ctx, it) }) return
+        val p = ctx.getSharedPreferences(P, Context.MODE_PRIVATE)
+        val now = SystemClock.elapsedRealtime()
+        val last = p.getLong("seen", 0)
+        p.edit().putLong("seen", now).apply()
+        val gap = last == 0L || last > now || now - last > GAP_MS
+        if (gap && !AutoStart.inFront && AutoStart.prefBool(ctx, "autoBle")) AutoStart.launch(ctx, "ble")
+    }
+}
+
+class BleScanReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.getIntExtra(BluetoothLeScanner.EXTRA_ERROR_CODE, 0) != 0) return
+        val list: List<ScanResult> = (if (Build.VERSION.SDK_INT >= 33)
+            intent.getParcelableArrayListExtra(BluetoothLeScanner.EXTRA_LIST_SCAN_RESULT, ScanResult::class.java)
+        else @Suppress("DEPRECATION") intent.getParcelableArrayListExtra(BluetoothLeScanner.EXTRA_LIST_SCAN_RESULT)) ?: return
+        BleAutoStart.onResults(ctx, list)
+    }
+}

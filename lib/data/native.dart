@@ -28,6 +28,25 @@ class Native {
   static Future<void> batterySettings() => _call('batterySettings');
   static Future<void> requestNotif() => _call('requestNotif');
 
+  /// ขอสิทธิ์สแกน BLE เบื้องหลัง (เปิดแอปเมื่อเจอ Superlink) · true = ครบแล้ว
+  static Future<bool> bleAutoPerm() async {
+    try {
+      return await m.invokeMethod<bool>('bleAutoPerm') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// สถานะสแกน BLE เบื้องหลัง: supported / missing / armed / err / seen (วินาที, -1 = ยังไม่เคยเจอ) / btOn
+  static Future<Map<String, dynamic>> bleAutoStatus() async {
+    try {
+      final r = await m.invokeMethod<Map<dynamic, dynamic>>('bleAutoStatus');
+      return {for (final e in (r ?? const {}).entries) '${e.key}': e.value};
+    } catch (_) {
+      return const {};
+    }
+  }
+
   /// ให้ฝั่ง Android เริ่ม/หยุด service และอัปเดตการแสดงบนหน้าล็อก
   static Future<void> syncAutoStart() => _call('syncAutoStart');
 

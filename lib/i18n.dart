@@ -50,6 +50,18 @@ class Text extends StatelessWidget {
 }
 
 const Map<String, String> _en = {
+  'เจอ Superlink (BLE) — รถติดแล้วเด้งเข้าแอป': 'Superlink found (BLE) — opens when the car starts',
+  'รถติด → Superlink ตื่น → แอปเด้งขึ้นเอง (ใช้ได้ทั้งตัว C3 และ 30 ขา)': 'Car on → Superlink wakes → the app opens by itself (C3 and 30-pin)',
+  "จอนี้ไม่รองรับสแกน BLE เบื้องหลัง (ต้อง Android 8+ ที่มี BLE)": "This screen can't scan BLE in the background (needs Android 8+ with BLE)",
+  'ต้องอนุญาตตำแหน่งแบบ "ตลอดเวลา" (Android 10-11 สแกน BLE ตอนแอปปิดอยู่) — กดสวิตช์อีกครั้ง': 'Allow location "all the time" (Android 10-11 needs it to scan BLE while the app is closed) — tap the switch again',
+  'ยังไม่ได้อนุญาตสิทธิ์สแกน Bluetooth — กดสวิตช์อีกครั้ง': 'Bluetooth scan permission not granted — tap the switch again',
+  'Bluetooth ปิดอยู่ — เปิด Bluetooth แล้วจะเริ่มสแกนเอง': 'Bluetooth is off — scanning starts when Bluetooth is on',
+  'Superlink ตัวไหนก็ได้ (ยังไม่จับคู่)': 'any Superlink (not paired yet)',
+  'ยังไม่เคยเจอ': 'not seen yet',
+  'สแกนอยู่': 'Scanning',
+  'เจอล่าสุด': 'last seen',
+  'วิที่แล้ว': 's ago',
+  'นาทีที่แล้ว': 'min ago',
   'ความเร็ว: OBD (ค่าจากรถ)': 'Speed: OBD (from the car)',
   'ความเร็ว: GPS (ไม่มีสัญญาณ → OBD)': 'Speed: GPS (no signal → OBD)',
   'ความเร็ว: AUTO (OBD + GPS ปรับให้ตรง / OBD หลุด → GPS)': 'Speed: AUTO (OBD corrected by GPS / OBD lost → GPS)',

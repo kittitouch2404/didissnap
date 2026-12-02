@@ -1380,6 +1380,7 @@ class _AutoStartTabState extends State<AutoStartTab>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _check();
+    _bleCheck();
   }
 
   @override
@@ -1391,7 +1392,34 @@ class _AutoStartTabState extends State<AutoStartTab>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // กลับมาจากหน้าตั้งค่าของ Android → เช็กสิทธิ์ใหม่
-    if (state == AppLifecycleState.resumed) _check();
+    if (state == AppLifecycleState.resumed) {
+      _check();
+      Native.syncAutoStart().then((_) => _bleCheck());   // เพิ่งอนุญาตสิทธิ์ในหน้าตั้งค่า Android → เริ่มสแกนใหม่
+    }
+  }
+
+  Map<String, dynamic> _ble = const {};
+  Future<void> _bleCheck() async {
+    final r = await Native.bleAutoStatus();
+    if (mounted) setState(() => _ble = r);
+  }
+
+  String _bleText(AppSettings s) {
+    final b = _ble;
+    if (b.isEmpty) return 'รถติด → Superlink ตื่น → แอปเด้งขึ้นเอง (ใช้ได้ทั้งตัว C3 และ 30 ขา)';
+    if (b['supported'] == false) return 'จอนี้ไม่รองรับสแกน BLE เบื้องหลัง (ต้อง Android 8+ ที่มี BLE)';
+    final miss = '${b['missing'] ?? ''}';
+    if (s.autoBle && miss.isNotEmpty) {
+      return miss.contains('BACKGROUND')
+          ? 'ต้องอนุญาตตำแหน่งแบบ "ตลอดเวลา" (Android 10-11 สแกน BLE ตอนแอปปิดอยู่) — กดสวิตช์อีกครั้ง'
+          : 'ยังไม่ได้อนุญาตสิทธิ์สแกน Bluetooth — กดสวิตช์อีกครั้ง';
+    }
+    if (s.autoBle && b['btOn'] == false) return 'Bluetooth ปิดอยู่ — เปิด Bluetooth แล้วจะเริ่มสแกนเอง';
+    if (s.autoBle && b['armed'] != true) return 'เริ่มสแกนไม่สำเร็จ (รหัส ${b['err']}) — ลองปิด-เปิดสวิตช์';
+    final seen = (b['seen'] as num?)?.toInt() ?? -1;
+    final who = s.c3PairName.isNotEmpty ? s.c3PairName : 'Superlink ตัวไหนก็ได้ (ยังไม่จับคู่)';
+    final last = seen < 0 ? 'ยังไม่เคยเจอ' : (seen < 120 ? 'เจอล่าสุด $seen วิที่แล้ว' : 'เจอล่าสุด ${seen ~/ 60} นาทีที่แล้ว');
+    return s.autoBle ? 'สแกนอยู่ · $who · $last' : 'รถติด → Superlink ตื่น → แอปเด้งขึ้นเอง (ใช้ได้ทั้งตัว C3 และ 30 ขา)';
   }
 
   Future<void> _check() async {
@@ -1403,6 +1431,7 @@ class _AutoStartTabState extends State<AutoStartTab>
       widget.settings.autoBoot ||
       widget.settings.autoWake ||
       widget.settings.autoPower ||
+      widget.settings.autoBle ||
       widget.settings.autoBt;
 
   Future<void> _toggle(void Function() apply, bool turningOn) async {
@@ -1471,6 +1500,21 @@ class _AutoStartTabState extends State<AutoStartTab>
             onChanged: (v) async {
               if (v) await Native.requestNotif();
               await _toggle(() => s.autoPower = v, v);
+            },
+          ),
+          SwitchListTile(
+            dense: true,
+            title: const Text('เจอ Superlink (BLE) — รถติดแล้วเด้งเข้าแอป'),
+            subtitle: Text(_bleText(s)),
+            value: s.autoBle,
+            onChanged: (v) async {
+              if (v) {
+                await Native.requestNotif();
+                await Native.bleAutoPerm();
+              }
+              await _toggle(() => s.autoBle = v, v);
+              await Future<void>.delayed(const Duration(milliseconds: 600));
+              await _bleCheck();
             },
           ),
           SwitchListTile(

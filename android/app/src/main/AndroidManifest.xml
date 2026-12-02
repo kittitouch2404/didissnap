@@ -24,6 +24,8 @@
     <!-- GPS: ปรับความเร็วอัตโนมัติ -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Android 10-11: สแกน BLE หา Superlink ตอนแอปปิดอยู่ (เปิดแอปอัตโนมัติ) -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" android:maxSdkVersion="30" />
     <!-- Android 9 ลงไป: บันทึกไฟล์ลงโฟลเดอร์ Download -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
@@ -80,6 +82,7 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".BleScanReceiver" android:exported="false" />
         <receiver android:name=".BtReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
