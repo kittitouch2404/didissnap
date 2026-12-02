@@ -63,10 +63,20 @@ jobs:
           Compress-Archive -Path pkg/Didissnap -DestinationPath Didissnap_Windows.zip -Force
           Get-ChildItem pkg/Didissnap
 
+      # ตัวติดตั้ง (Setup.exe): ทางลัดบน Desktop / Start menu + ถอนการติดตั้งได้
+      - name: Installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyVer=${{ env.VER }}" installer.iss
+          Get-Item Didissnap_Setup.exe
+
       - uses: actions/upload-artifact@v4
         with:
           name: Didissnap_Windows
-          path: Didissnap_Windows.zip
+          path: |
+            Didissnap_Windows.zip
+            Didissnap_Setup.exe
 
       # prerelease = ไม่กลายเป็น "ล่าสุด" (แอปแอนดรอยด์เช็กอัปเดตจาก release ของ APK)
       - name: Publish to Releases
@@ -75,5 +85,9 @@ jobs:
           tag_name: win-${{ github.run_number }}
           name: Didissnap Windows ${{ env.VER }}
           prerelease: true
-          body: แตกไฟล์ Didissnap_Windows.zip แล้วเปิด Didissnap.exe (Windows 10/11 64-bit)
-          files: Didissnap_Windows.zip
+          body: |
+            Didissnap_Setup.exe = ตัวติดตั้ง (แนะนำ) · Didissnap_Windows.zip = แบบพกพา แตกไฟล์แล้วเปิด Didissnap.exe
+            Windows 10/11 64-bit · โปรแกรมอัปเดตตัวเองจาก release นี้ (ใช้ไฟล์ .zip)
+          files: |
+            Didissnap_Windows.zip
+            Didissnap_Setup.exe

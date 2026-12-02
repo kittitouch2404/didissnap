@@ -1,0 +1,44 @@
+; ตัวติดตั้ง Didissnap บน Windows (Inno Setup) — CI สร้างให้ (.github/workflows/build-windows.yml)
+; ติดตั้งแบบผู้ใช้คนเดียว (ไม่ต้องสิทธิ์ admin) ที่ %LOCALAPPDATA%\Programs\Didissnap
+;  → โปรแกรมอัปเดตตัวเอง (คัดลอกทับโฟลเดอร์) ได้โดยไม่ติดสิทธิ์ Program Files
+#ifndef MyVer
+  #define MyVer "1.0.0"
+#endif
+
+[Setup]
+AppId={{8E4C2B71-5D3A-4F0E-9B6C-2A7D1E5F3C90}
+AppName=Didissnap
+AppVersion={#MyVer}
+AppVerName=Didissnap {#MyVer}
+AppPublisher=OYT
+DefaultDirName={localappdata}\Programs\Didissnap
+DefaultGroupName=Didissnap
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+OutputDir=.
+OutputBaseFilename=Didissnap_Setup
+SetupIconFile=assets\icon\didissnap.ico
+UninstallDisplayIcon={app}\Didissnap.exe
+UninstallDisplayName=Didissnap
+Compression=lzma2
+SolidCompression=yes
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+CloseApplications=yes
+WizardStyle=modern
+
+[Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
+[Files]
+Source: "pkg\Didissnap\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{autoprograms}\Didissnap"; Filename: "{app}\Didissnap.exe"
+Name: "{autodesktop}\Didissnap"; Filename: "{app}\Didissnap.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\Didissnap.exe"; Description: "{cm:LaunchProgram,Didissnap}"; Flags: nowait postinstall skipifsilent
