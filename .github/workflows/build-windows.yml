@@ -4,6 +4,9 @@ name: Build Windows
 
 on:
   workflow_dispatch:
+  push:
+    branches: [cyd-wifi-link]
+    paths: ['lib/**', 'pubspec.yaml', '.github/workflows/build-windows.yml']
 
 permissions:
   contents: write
