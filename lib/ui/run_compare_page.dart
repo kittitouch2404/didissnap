@@ -19,8 +19,8 @@ class RunComparePage extends StatefulWidget {
   State<RunComparePage> createState() => _RunComparePageState();
 }
 
-class _Run {
-  _Run(this.file, this.name, this.t, this.cols);
+class LogRun {
+  LogRun(this.file, this.name, this.t, this.cols);
   final File file;
   final String name;
   final List<double> t;
@@ -28,7 +28,7 @@ class _Run {
 
   static String base(String p) => p.split(RegExp(r'[\\/]')).last;
 
-  static Future<_Run?> load(File f) async {
+  static Future<LogRun?> load(File f) async {
     try {
       final lines = await f.readAsLines();
       if (lines.length < 3) return null;
@@ -50,7 +50,7 @@ class _Run {
       }
       var n = base(f.path).replaceFirst(RegExp(r'\.csv$'), '');
       n = n.replaceFirst(RegExp(r'^log_'), '');
-      return _Run(f, n, t, cols);
+      return LogRun(f, n, t, cols);
     } catch (_) {
       return null;
     }
@@ -68,7 +68,7 @@ class _RunComparePageState extends State<RunComparePage> {
     Color(0xFFFF3D8B), Color(0xFFFFD200), Color(0xFFB05CFF),
   ];
   List<File> _files = const [];
-  final List<_Run> _runs = [];
+  final List<LogRun> _runs = [];
   bool _rpmX = true, _wot = true;
   int _wotTps = 80;
   List<int> _metrics = [];
@@ -99,13 +99,13 @@ class _RunComparePageState extends State<RunComparePage> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('เทียบได้สูงสุด ${colors.length} รอบ')));
       return;
     }
-    final r = await _Run.load(f);
+    final r = await LogRun.load(f);
     if (r == null || !mounted) return;
     setState(() => _runs.add(r));
   }
 
   /// จุด (x, y) ของรอบ r สำหรับค่า m
-  List<Offset> _series(_Run r, int m) {
+  List<Offset> _series(LogRun r, int m) {
     final v = r.cols[m];
     if (v == null) return const [];
     final rpm = r.col('RPM'), tps = r.col('TPS');
@@ -199,7 +199,7 @@ class _RunComparePageState extends State<RunComparePage> {
                             value: k >= 0,
                             activeColor: k >= 0 ? colors[k] : null,
                             onChanged: (_) => _toggle(f),
-                            title: Text(_Run.base(f.path).replaceFirst(RegExp(r'^log_'), ''),
+                            title: Text(LogRun.base(f.path).replaceFirst(RegExp(r'^log_'), ''),
                                 style: TextStyle(color: k >= 0 ? colors[k] : null, fontWeight: k >= 0 ? FontWeight.w800 : null)),
                             subtitle: Text('$kb KB'),
                           );

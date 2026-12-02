@@ -28,6 +28,7 @@ import '../data/services.dart' show kGMetrics, gInfo;
 import '../data/winwindow.dart';
 import '../platform_info.dart';
 import 'run_compare_page.dart';
+import 'map_table_page.dart';
 
 /// หน้าหลัก: ปัดซ้าย/ขวาสลับหน้าปัด + ปุ่ม MENU มุมขวาบน
 class DashShell extends StatefulWidget {
@@ -377,6 +378,11 @@ class _DeskBar extends StatelessWidget {
                 c: peakOn ? color : null, active: peakOn, onLong: onPeakReset, tip: 'P · คลิกขวา / กดค้าง = ล้างค่า'),
             _b('Next', Icons.chevron_right, onNext, tip: '→ / Page Down'),
             const SizedBox(width: 6),
+            IconButton(
+              tooltip: 'ตารางน้ำมัน / ไฟ',
+              icon: const Icon(Icons.grid_on, color: Colors.white70),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MapTablePage(hub: hub))),
+            ),
             IconButton(
               tooltip: 'เทียบรอบวิ่ง',
               icon: const Icon(Icons.stacked_line_chart, color: Colors.white70),

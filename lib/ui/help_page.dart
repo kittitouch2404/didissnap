@@ -170,6 +170,13 @@ class HelpPage extends StatelessWidget {
       'เลื่อนเมาส์บนกราฟ = ดูค่าของทุกรอบตรงจุดนั้น · ตารางล่าง = สูงสุด/ต่ำสุดของแต่ละรอบ',
       'จอกว้างเรียง 2 คอลัมน์ · เลือกค่าเยอะเลื่อนลงด้วยลูกกลิ้งเมาส์',
     ]),
+    (Icons.grid_on, 'ตารางน้ำมัน / ไฟ', [
+      'ปุ่มตารางท้ายแถบ = เอารอบวิ่งที่บันทึกไว้มาเรียงเป็นตาราง รอบเครื่อง × MAP (หรือ LOAD / TPS)',
+      'แต่ละช่อง = ค่าเฉลี่ยที่วัดได้จริง: AFR (น้ำมัน) / องศาไฟ / Fuel trim / Lambda · สีฟ้า = ต่ำ → แดง = สูง',
+      'เลือกหลายไฟล์ได้ (รวมข้อมูล) · "ขั้นต่ำ" = ช่องที่มีจุดน้อยกว่านี้ไม่โชว์ค่า · เอาเมาส์ชี้ = เฉลี่ย/ต่ำสุด/สูงสุด/จำนวนจุด',
+      '"ตัดช่วงถอนคันเร่ง" = ไม่นับตอน ECU ตัดน้ำมัน · ส่งออก CSV = ไปไว้ Downloads',
+      'ดูอย่างเดียว ใช้หาช่องที่หนา/บาง/ถูกดึงไฟ แล้วไปแก้ในโปรแกรมจูนของกล่อง',
+    ]),
     (Icons.tune, 'Custom PID / CVT', [
       'MENU → Custom PID: ใส่ header / คำสั่ง / สูตร แบบ Torque แล้วกด "บันทึก + ทดสอบ" ดูคำตอบดิบ',
       'สูตร: A B C D = ไบต์ข้อมูล · ใช้ + - * / ( ) ได้ · {A:7} = บิต',
@@ -240,6 +247,13 @@ class HelpPage extends StatelessWidget {
       '"Throttle ≥ 80% only" = wide-open sections only, all runs start at the same moment',
       'Hover over a chart = values of every run at that point · table below = max/min per run',
       'Wide screens use 2 columns · scroll with the mouse wheel when there are many',
+    ]),
+    (Icons.grid_on, 'Fuel / timing table', [
+      'Table button in the bar = logged runs arranged as RPM × MAP (or LOAD / TPS)',
+      'Each cell = measured average: AFR (fuel) / timing / fuel trim / lambda · blue = low → red = high',
+      'Select several files (combined) · "Min" = cells with fewer points stay blank · hover = avg/min/max/points',
+      '"Skip throttle-off" = ignore fuel-cut samples · Export CSV = into Downloads',
+      'View only — find rich/lean/knock-retarded cells, then fix them in your ECU tuning software',
     ]),
     (Icons.tune, 'Custom PID / CVT', [
       'MENU → Custom PID: header / command / formula like Torque, then "Save + test" for the raw reply',
