@@ -230,7 +230,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
             const _Header('แหล่งข้อมูล'),
             if (kDesktop)
               for (final o in const [
-                (0, 'จำลอง (Demo)', 'ทดสอบหน้าจอโดยไม่ต้องต่อรถ'),
+                (-1, 'จำลอง (Demo)', 'ทดสอบหน้าจอโดยไม่ต้องต่อรถ'),
                 (3, 'Superlink · สาย USB  ★', 'เสียบสาย USB จาก Superlink เข้าคอม — หา CAN ก่อน ไม่เจอค่อยหา K-Line เอง (Honda / Toyota / ฯลฯ)'),
                 (0, 'Superlink · Bluetooth BLE', 'ใช้ Bluetooth ในโน้ตบุ๊ก ไม่ต้องเสียบสาย · ครั้งแรกกด BOOT ที่ Superlink ค้าง 6 วิ (เปิดโหมดจับคู่) · นับเป็น 1 ใน 3 จอ BLE'),
                 (1, 'Superlink · WiFi', 'Superlink กับคอมต่อฮอตสปอต/WiFi เดียวกัน (ตั้ง WiFi ให้ Superlink ผ่านสาย USB ก่อนครั้งแรก)'),
@@ -238,10 +238,10 @@ class _ConnectionTabState extends State<ConnectionTab> {
                 RadioListTile<int>(
                   dense: true,
                   value: o.$1,
-                  groupValue: s.source == SourceType.demo ? 0 : s.c3Link,
+                  groupValue: s.source == SourceType.demo ? -1 : s.c3Link,   // -1 = Demo (0 = BLE ห้ามชนกัน)
                   onChanged: (v) {
                     if (v == null) return;
-                    if (v == 0) {
+                    if (v < 0) {
                       s.source = SourceType.demo;
                       return;
                     }
