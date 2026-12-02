@@ -1,3 +1,4 @@
+// ไฟล์ log ภายนอกที่รองรับ: Hondata FlashPro / KManager (Tab) · ไฟล์ CSV ทั่วไปที่ชื่อคอลัมน์ตรงกับ _alias
 // log_run.dart — อ่านไฟล์ log รอบวิ่ง (ของ Didissnap เอง หรือของ Hondata FlashPro / KManager ฯลฯ)
 //  ตัวคั่นหาเอง: Tab / , / ;  · ชื่อคอลัมน์จับคู่ตามตาราง _alias
 //  ค่าเพิ่ม (ไม่มีใน kGMetrics): MAP kPa, Knock retard, หัวฉีด ms / %, AFR เป้าหมาย, AFR − เป้า
