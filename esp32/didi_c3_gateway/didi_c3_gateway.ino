@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.11.30a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.02a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.11.30a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.02a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -38,7 +38,8 @@
 #else
 #include "c3ble.h"      // BLE (NimBLE)
 #endif
-#include "c3wifi.h"     // ส่งค่าทาง WiFi (ฮอตสปอตมือถือ) ให้จอแอนดรอยด์ที่ไม่มี BLE
+#include "c3wifi.h"
+#include "usblink.h"    // สาย USB ต่อคอม (โปรแกรม Didissnap บน Windows)     // ส่งค่าทาง WiFi (ฮอตสปอตมือถือ) ให้จอแอนดรอยด์ที่ไม่มี BLE
 #endif
 #include "custeval.h"
 #include "canobd.h"
@@ -100,6 +101,7 @@ static float readVbat() {
 // เสียบสาย USB กับคอมอยู่ (มีโฮสต์ USB) → ห้ามหลับ: อัปโหลด/ดู Serial ได้ ไม่หลุดวนเสียงเด้ง
 // ในรถใช้ไฟ 5V จาก step-down (ไม่มีโฮสต์ USB) → หลับประหยัดแบตตามปกติ
 static bool usbHost() {
+  if (c3ble::usbActive()) return true;   // โปรแกรมบนคอมต่ออยู่ (เช่น จูนบนไดโน่) → ห้ามหลับ
 #if ARDUINO_USB_MODE && ARDUINO_USB_CDC_ON_BOOT
   return HWCDC::isPlugged();
 #else
@@ -876,6 +878,9 @@ static void obdTask(void*) {
 
 void setup() {
   wakeCheck();
+#if CONFIG_IDF_TARGET_ESP32
+  Serial.setTxBufferSize(2048);   // สาย USB ต่อคอม: ส่งค่ารถ ~30 ครั้ง/วิ ไม่ให้ loop ค้างรอ UART
+#endif
   Serial.begin(115200);
   delay(300);
   pinMode(PIN_LED, OUTPUT);
@@ -903,6 +908,7 @@ void setup() {
   }
 #if USE_BLE
   c3ble::onCmd = gotCmd;
+  c3ble::usbBegin();
   c3ble::fwVer = FW_VER;
   bool ok = c3ble::begin(esp_reset_reason() == ESP_RST_POWERON);
   c3wifi::begin();
@@ -953,6 +959,7 @@ void loop() {
 #if CONFIG_IDF_TARGET_ESP32
   c3ble::sppTick();   // Bluetooth ธรรมดา: รับคำสั่งจากจอ
 #endif
+  c3ble::usbTick();   // สาย USB: รับแพ็กเก็ตจากโปรแกรมบนคอม
   c3ble::tick();   // จับคู่จอ: ตอบผล / ตัดจอที่ไม่จับคู่ / โฆษณา
   c3wifi::pause = otaOn;   // อัปเดตเฟิร์มแวร์: ปิด WiFi ชั่วคราว (ให้ Bluetooth ใช้คลื่นเต็มที่ ส่งไฟล์ไม่สะดุด)
   c3wifi::tick();  // จอทาง WiFi: รับคำสั่ง / ประกาศตัว

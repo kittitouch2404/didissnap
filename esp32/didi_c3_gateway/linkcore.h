@@ -16,6 +16,8 @@ static void (*bleDrop)(uint16_t h) = nullptr;
 static void (*advUpdate)(bool open) = nullptr;
 // Bluetooth ธรรมดา (SPP) ส่งออก (c3bt.h ตั้งให้)
 static void (*sppSend)(const uint8_t* d, int n) = nullptr;
+// สาย USB ต่อคอม ส่งออก (usblink.h ตั้งให้)
+static void (*usbSend)(const uint8_t* d, int n) = nullptr;
 static char devName[16] = "DIDI-C3";
 static const char* fwVer = "";          // ตั้งจากไฟล์หลักก่อน begin()
 static uint8_t pairProto[DN_PAIR_MAX];  // รุ่นโปรโตคอลของจอแต่ละช่อง (ไม่เก็บลงแฟลช)
@@ -26,7 +28,7 @@ static volatile bool stChanged = false; // แจ้งสถานะใหม�
 static void (*onCmd)(const uint8_t* d, int n) = nullptr;
 
 // ---------------------------------------------------------------- จอที่ต่ออยู่
-enum : uint8_t { K_BLE = 0, K_UDP = 1, K_SPP = 2 };
+enum : uint8_t { K_BLE = 0, K_UDP = 1, K_SPP = 2, K_USB = 3 };
 struct Conn {
   bool used, auth, kill, reply, gone;
   bool udp;          // จอที่ต่อทาง WiFi (UDP) — ไม่ใช่ BLE
@@ -43,6 +45,7 @@ static void (*udpSend)(uint32_t ip, uint16_t port, const uint8_t* d, int n) = nu
 static void sendTo(Conn& c, const uint8_t* d, int n) {
   if (c.kind == K_UDP) { if (udpSend) udpSend(c.ip, c.h, d, n); }
   else if (c.kind == K_SPP) { if (sppSend) sppSend(d, n); }
+  else if (c.kind == K_USB) { if (usbSend) usbSend(d, n); }
   else if (bleNotify) bleNotify(c.h, d, n);
 }
 static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
@@ -124,6 +127,10 @@ static void doAuth(int ci, const DidiNowAuth* a) {
         memcpy(pairs[i].name, a->name, 7); pairs[i].name[7] = 0;
         pairProto[i] = a->proto ? a->proto : 1;
         stChanged = true;
+      } else if (c.kind == K_USB) {   // สาย USB (คอม): ไม่ต้องจับคู่ ไม่จำลงแฟลช
+        c.auth = true; c.res = DN_AUTHR_OK;
+        stChanged = true;
+        Serial.println("[usb] PC connected");
       } else if (pairOpen()) {
         int slot = -1;
         uint32_t old = UINT32_MAX;
@@ -238,6 +245,22 @@ inline void sppIn(const uint8_t* d, int n) {
   if (k < 0) { sppOpen(); for (int i = 0; i < C3_NCONN; i++) if (conns[i].used && conns[i].kind == K_SPP) k = i; }
   if (k >= 0 && !conns[k].gone) onPacket(k, d, n);
 }
+// สาย USB ต่อคอม (ทีละ 1 เครื่อง): ช่องเปิดเองเมื่อได้แพ็กเก็ตแรก · เงียบเกิน 6 วิ = ปิด (ใน tick)
+inline void usbIn(const uint8_t* d, int n) {
+  int k = -1;
+  for (int i = 0; i < C3_NCONN; i++) if (conns[i].used && conns[i].kind == K_USB) k = i;
+  if (k < 0) {
+    portENTER_CRITICAL(&mux);
+    for (int i = 0; i < C3_NCONN; i++)
+      if (!conns[i].used) { conns[i] = {}; conns[i].used = true; conns[i].kind = K_USB; conns[i].t0 = conns[i].lastRx = millis(); k = i; break; }
+    portEXIT_CRITICAL(&mux);
+  }
+  if (k >= 0 && !conns[k].gone) onPacket(k, d, n);
+}
+inline bool usbActive() {
+  for (auto& c : conns) if (c.used && c.kind == K_USB && c.auth) return true;
+  return false;
+}
 // ตั้งชื่อ (DIDI-C3-xxxx / DIDI-SL-xxxx) + โหลดจอที่จับคู่ · coldBoot = เพิ่งเสียบ → เปิดโหมดจับคู่ 2 นาที
 inline void coreBegin(const char* prefix, bool coldBoot) {
   uint64_t mac = ESP.getEfuseMac();
@@ -264,7 +287,11 @@ inline void tick() {
       sendTo(c, (const uint8_t*)&m, sizeof(m));
     }
     // จอทาง WiFi: เงียบเกิน 6 วิ (แอปส่ง ping ทุก 1.5 วิ) = ไปแล้ว
-    if (c.kind == K_UDP && now - c.lastRx > 6000) { c.used = false; continue; }
+    if ((c.kind == K_UDP || c.kind == K_USB) && now - c.lastRx > 6000) {
+      if (c.kind == K_USB && c.auth) Serial.println("[usb] PC gone");
+      c.used = false;
+      continue;
+    }
     // ไม่ยืนยันตัวใน 5 วิ / ถูกปฏิเสธ (รอ 0.4 วิ ให้ได้รับคำตอบก่อน) → ตัด
     if (!c.gone && ((!c.auth && now - c.t0 > 5000) || (c.kill && now - c.t0 > 400))) {
       if (!c.kill) {        // ไม่ยืนยันตัวเลย = จอรุ่นเก่า (ไม่มีระบบจับคู่)
@@ -275,7 +302,7 @@ inline void tick() {
       }
       c.gone = true;        // กันสั่งตัดซ้ำ
       if (c.kind == K_UDP) { c.used = false; continue; }
-      if (c.kind == K_SPP) { c.used = false; continue; }   // SPP: ไม่ตอบ = ไม่ส่งค่าให้ (ตัวต่อจะตัดเอง)
+      if (c.kind == K_SPP || c.kind == K_USB) { c.used = false; continue; }   // SPP: ไม่ตอบ = ไม่ส่งค่าให้ (ตัวต่อจะตัดเอง)
       if (bleDrop) bleDrop(c.h);
     }
   }
