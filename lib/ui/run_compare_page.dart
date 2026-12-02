@@ -240,7 +240,7 @@ class _RunComparePageState extends State<RunComparePage> {
                     label: Text(gInfo(kGMetrics[i], s).$1),
                     selected: _metrics.contains(i),
                     onSelected: (v) => setState(() {
-                      if (v && _metrics.length < 4) {
+                      if (v) {
                         _metrics = [..._metrics, i];
                       } else if (!v) {
                         _metrics = _metrics.where((x) => x != i).toList();
@@ -251,16 +251,22 @@ class _RunComparePageState extends State<RunComparePage> {
               const SizedBox(height: 8),
               Expanded(
                 child: _runs.isEmpty || _metrics.isEmpty
-                    ? const Center(child: Text('เลือกไฟล์ทางซ้าย และค่าที่จะดู (สูงสุด 4)', style: TextStyle(color: Colors.white54)))
+                    ? const Center(child: Text('เลือกไฟล์ทางซ้าย และค่าที่จะดู (เลือกได้ไม่จำกัด)', style: TextStyle(color: Colors.white54)))
                     : LayoutBuilder(builder: (context, box) {
-                        return MouseRegion(
-                          onHover: (e) => setState(() => _hoverX = ((e.localPosition.dx - 56) / (box.maxWidth - 64)).clamp(0.0, 1.0)),
-                          onExit: (_) => setState(() => _hoverX = null),
-                          child: Column(children: [
+                        // จอกว้าง = 2 คอลัมน์ · กราฟสูงอย่างน้อย 200 px · เกินจอ = เลื่อนลง (ลูกกลิ้งเมาส์)
+                        final per = box.maxWidth >= 1000 && _metrics.length > 1 ? 2 : 1;
+                        final rows = (_metrics.length / per).ceil();
+                        final cw = (box.maxWidth - (per - 1) * 8) / per;
+                        final ch = math.max(200.0, (box.maxHeight - (rows - 1) * 8) / rows);
+                        return SingleChildScrollView(
+                          child: Wrap(spacing: 8, runSpacing: 8, children: [
                             for (final m in _metrics)
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.only(bottom: 6),
+                              SizedBox(
+                                width: cw,
+                                height: ch,
+                                child: MouseRegion(
+                                  onHover: (e) => setState(() => _hoverX = ((e.localPosition.dx - 56) / (cw - 64)).clamp(0.0, 1.0)),
+                                  onExit: (_) => setState(() => _hoverX = null),
                                   child: CustomPaint(
                                     painter: _ChartPainter(
                                       title: '${gInfo(kGMetrics[m], s).$1}${gInfo(kGMetrics[m], s).$2.isEmpty ? '' : ' (${gInfo(kGMetrics[m], s).$2})'}',

@@ -366,8 +366,8 @@ class AppSettings extends ChangeNotifier {
     const cydNo = [9, 10, 11, 12, 13];
     final out = <(String, String)>[];
     var done = false;
+    if (kDesktop) return const [('pids', 'ตารางค่า OBD2 ทั้งหมด'), ('graph', 'กราฟสด (ย้อนหลัง)')];   // คอม: เหลือ 2 หน้า
     for (final p in kPages) {
-      if (p.$1.startsWith('gif') && kDesktop) continue;   // คอม: ไม่มีหน้า GIF / Anime
       if (p.$1.startsWith('gif')) {
         if (done) continue;
         done = true;

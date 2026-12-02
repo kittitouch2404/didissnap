@@ -267,6 +267,7 @@ class _DashShellState extends State<DashShell> {
             ),
           ),
           // แถบเตือน (น้ำร้อน / แบตต่ำ / เร็วเกิน / เปลี่ยนน้ำมันเครื่อง)
+          if (!kDesktop)
           Positioned(
             top: 6,
             left: 0,
@@ -274,6 +275,7 @@ class _DashShellState extends State<DashShell> {
             child: IgnorePointer(child: Center(child: _AlertBanner(hub: hub))),
           ),
           // หน้าเตือนเต็มจอ (แดงกะพริบ) แตะ = ปิด + เงียบ 2 นาที
+          if (!kDesktop)
           Positioned.fill(child: _AlertFull(hub: hub)),
           Positioned(top: 6, right: 8, child: _MenuButton(onTap: _openMenu, color: Color(widget.settings.menuColor))),
           Positioned(
@@ -285,6 +287,7 @@ class _DashShellState extends State<DashShell> {
           if (kDesktop && _peakOn)
             Positioned(top: 40, left: 0, right: 0, child: Center(child: _PeakPanel(hub: hub))),
           // หน้าเตือน SHIFT เต็มจอ (ถึงรอบที่ตั้ง) — ทับทุกอย่าง แต่ไม่กินการแตะ
+          if (!kDesktop)
           Positioned.fill(child: ShiftAlert(hub: hub, settings: widget.settings)),
         ],
       );

@@ -670,6 +670,7 @@ class _DisplayTabState extends State<DisplayTab> {
               ),
             ),
           ),
+          if (!kDesktop) ...[
           const _Header('สกินหน้าปัด (ออกแบบเอง)'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -693,6 +694,7 @@ class _DisplayTabState extends State<DisplayTab> {
           ),
           const _Hint('ออกแบบในเว็บ "Didissnap Skin Designer" (เปิดบนคอม/มือถือ) → Export ได้ไฟล์ .zip → ส่งไฟล์มาที่จอนี้ → กดนำเข้า\n'
               'สกินชื่อเดิม = เขียนทับของเดิม (แก้แล้วนำเข้าใหม่ได้เลย) · ลบได้จากปุ่มถังขยะในรายการหน้าด้านบน'),
+          ],
         ],
       ),
     );
