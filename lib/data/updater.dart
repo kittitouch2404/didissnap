@@ -50,6 +50,7 @@ class Updater extends ChangeNotifier {
 
   int latest = 0;
   String assetApi = ''; // URL ของไฟล์ผ่าน API (ใช้ token โหลด)
+  bool _assetIsSetup = false;
   String status = '';
   bool busy = false;
   bool dismissed = false;
@@ -96,7 +97,7 @@ class Updater extends ChangeNotifier {
     if (auto) {
       if (!s.updateAuto) return;
       final last = DateTime.fromMillisecondsSinceEpoch(s.updateLast);
-      if (DateTime.now().difference(last).inHours < 6 && s.updateSeen > 0) {
+      if (!kDesktop && DateTime.now().difference(last).inHours < 6 && s.updateSeen > 0) {   // คอม: เช็กจริงทุกครั้ง (ต้องรู้ว่าไฟล์เป็น Setup หรือ zip)
         latest = s.updateSeen;
         assetApi = s.updateUrl;
         notifyListeners();
@@ -145,8 +146,16 @@ class Updater extends ChangeNotifier {
           final rs2 = await rq2.close().timeout(const Duration(seconds: 12));
           final b2 = await rs2.transform(utf8.decoder).join();
           if (rs2.statusCode == 200) {
-            final a = (((jsonDecode(b2) as Map)['assets'] as List?) ?? []).cast<Map>().where((a) => '${a['name']}'.endsWith('.zip'));
-            if (a.isNotEmpty) assetApi = '${a.first['url']}';
+            // ใช้ตัวติดตั้ง (Setup.exe) ก่อน — Windows ยอมให้ติดตั้งทับแบบเงียบ · ไม่มีค่อยใช้ zip
+            final all = (((jsonDecode(b2) as Map)['assets'] as List?) ?? []).cast<Map>();
+            final setup = all.where((a) => '${a['name']}'.toLowerCase().endsWith('setup.exe'));
+            final zip = all.where((a) => '${a['name']}'.endsWith('.zip'));
+            _assetIsSetup = setup.isNotEmpty;
+            if (setup.isNotEmpty) {
+              assetApi = '${setup.first['url']}';
+            } else if (zip.isNotEmpty) {
+              assetApi = '${zip.first['url']}';
+            }
           }
           if (assetApi.isEmpty) latest = kBuild;   // ยังสร้างไฟล์ไม่เสร็จ → ถือว่ายังไม่มีตัวใหม่
         }
@@ -286,7 +295,8 @@ class Updater extends ChangeNotifier {
       final d = await getTemporaryDirectory();
       final dir = Directory('${d.path}/updates');
       await dir.create(recursive: true);
-      final f = File('${dir.path}/${kDesktop ? 'Didissnap_Windows.zip' : 'Didissnap.apk'}');
+      final winSetup = kDesktop && _assetIsSetup;
+      final f = File('${dir.path}/${!kDesktop ? 'Didissnap.apk' : (winSetup ? 'Didissnap_Setup.exe' : 'Didissnap_Windows.zip')}');
       final sink = f.openWrite();
       var got = 0;
       await for (final ch in rs) {
@@ -302,7 +312,11 @@ class Updater extends ChangeNotifier {
         status = 'โหลดเสร็จ — กำลังติดตั้ง โปรแกรมจะปิดแล้วเปิดใหม่เอง';
         progress = -1;
         notifyListeners();
-        await _installWin(f);
+        if (winSetup) {
+          await _runSetup(f);
+        } else {
+          await _installWin(f);
+        }
         return;
       }
       status = 'โหลดเสร็จ — กด "ติดตั้ง" ในหน้าต่างที่ขึ้นมา';
@@ -320,6 +334,23 @@ class Updater extends ChangeNotifier {
       progress = -1;
       notifyListeners();
     }
+  }
+
+  /// คอม: รันตัวติดตั้งแบบเงียบ (ไม่มีหน้าต่าง ไม่ต้องกดอะไร) → Setup ปิดโปรแกรมเก่า ติดตั้งทับ แล้วเปิดตัวใหม่ให้เอง
+  Future<void> _runSetup(File setup) async {
+    final log = '${setup.parent.path}${Platform.pathSeparator}didissnap_setup.log';
+    AppLog.i('อัปเดตโปรแกรม Windows ด้วยตัวติดตั้ง: ${setup.path} (log: $log)');
+    try {
+      await Process.start(setup.path, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/LOG=$log'],
+          mode: ProcessStartMode.detached);
+    } catch (e) {
+      status = 'เปิดตัวติดตั้งไม่ได้ ($e) — เปิดไฟล์ ${setup.path} เองได้';
+      AppLog.e('เปิดตัวติดตั้งไม่ได้', e);
+      notifyListeners();
+      return;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    exit(0);
   }
 
   /// คอม: แตกไฟล์ zip ไว้ข้าง ๆ → สคริปต์ PowerShell รอโปรแกรมปิด → คัดลอกทับโฟลเดอร์เดิม → เปิดใหม่
@@ -347,6 +378,7 @@ class Updater extends ChangeNotifier {
     final ps = File('${zip.parent.path}${sep}didissnap_update.ps1');
     final script = [
       r"$ErrorActionPreference = 'SilentlyContinue'",
+      'Start-Transcript -Path ${q('${zip.parent.path}${sep}didissnap_update.log')} -Force',
       '\$p = $pid',
       r'for ($i = 0; $i -lt 150 -and (Get-Process -Id $p); $i++) { Start-Sleep -Milliseconds 200 }',
       'Copy-Item -Path (Join-Path ${q(src)} "*") -Destination ${q(dst)} -Recurse -Force',

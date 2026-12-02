@@ -42,3 +42,5 @@ Name: "{autodesktop}\Didissnap"; Filename: "{app}\Didissnap.exe"; Tasks: desktop
 
 [Run]
 Filename: "{app}\Didissnap.exe"; Description: "{cm:LaunchProgram,Didissnap}"; Flags: nowait postinstall skipifsilent
+; อัปเดตจากในโปรแกรม (ติดตั้งแบบเงียบ) → เปิดโปรแกรมตัวใหม่ให้เอง
+Filename: "{app}\Didissnap.exe"; Flags: nowait skipifnotsilent
