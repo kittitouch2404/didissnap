@@ -7,7 +7,7 @@ import '../i18n.dart';
 import '../data/hub.dart';
 import '../data/native.dart';
 import '../data/services.dart';
-import 'run_compare_page.dart' show LogRun;
+import '../data/log_run.dart';
 
 /// ตารางน้ำมัน / ไฟ จากรอบวิ่งที่บันทึกไว้ (ดูอย่างเดียว ไม่ได้แก้กล่อง ECU)
 ///  แถว = รอบเครื่อง · คอลัมน์ = MAP (kPa) / LOAD / TPS · ช่อง = ค่าเฉลี่ยที่วัดได้จริงตอนเครื่องอยู่ในช่องนั้น
@@ -40,7 +40,18 @@ class _MapTablePageState extends State<MapTablePage> {
   int _rpmStep = 500, _minN = 3;
   bool _noDecel = true, _showN = false;
 
-  static const _vals = [('AFR', 'น้ำมัน (AFR)'), ('TIMING', 'ไฟ (องศา)'), ('F.TRIM', 'Fuel trim %'), ('LAMBDA', 'Lambda')];
+  String _st = ''; // กรอง Fuel Status (ไฟล์ Hondata) · '' = ทั้งหมด
+
+  static const _vals = [
+    ('AFR', 'น้ำมัน (AFR)'),
+    ('TIMING', 'ไฟ (องศา)'),
+    ('KNOCK', 'Knock retard'),
+    ('AFRERR', 'AFR − เป้า'),
+    ('DUTY', 'หัวฉีด %'),
+    ('INJ', 'หัวฉีด ms'),
+    ('F.TRIM', 'Fuel trim %'),
+    ('LAMBDA', 'Lambda'),
+  ];
 
   @override
   void initState() {
@@ -52,7 +63,11 @@ class _MapTablePageState extends State<MapTablePage> {
     final d = await DataLogger.dir();
     final f = d.listSync().whereType<File>().where((f) => f.path.toLowerCase().endsWith('.csv')).toList()
       ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
-    if (mounted) setState(() => _files = f);
+    if (mounted) setState(() => _files = [...LogRun.extraFiles, ...f]);
+  }
+
+  Future<void> _more() async {
+    if (await LogRun.pickMore() > 0) await _scan();
   }
 
   Future<void> _toggle(File f) async {
@@ -67,20 +82,19 @@ class _MapTablePageState extends State<MapTablePage> {
 
   /// แกนนอนของแต่ละจุด
   List<double> _xCol(LogRun r) {
-    if (_x == 'MAP') return [for (final b in r.col('BOOST')) b.isNaN ? double.nan : b * 100 + 101.3];
-    return r.col(_x);
+    return r.col(_x); // MAP = kPa (ไฟล์เรา: แปลงจาก BOOST · Hondata: Manifold Pressure)
   }
 
   ({List<int> rows, List<int> cols, Map<(int, int), _Cell> cells, int dec}) _build() {
     final cells = <(int, int), _Cell>{};
     final xStep = _x == 'MAP' ? 10 : 10;
     var maxX = _x == 'MAP' ? 110 : 100, maxR = 3000;
-    final m = kGMetrics.firstWhere((m) => m.name == _val, orElse: () => kGMetrics.first);
     for (final r in _runs) {
-      final v = r.col(_val), rpm = r.col('RPM'), xs = _xCol(r), tps = r.col('TPS');
+      final v = r.col(_val), rpm = r.col('RPM'), xs = _xCol(r), tps = r.col('TPS'), st = r.status;
       for (var k = 0; k < v.length && k < rpm.length && k < xs.length; k++) {
         final y = v[k], rp = rpm[k], x = xs[k];
         if (y.isNaN || rp.isNaN || x.isNaN || rp < 400) continue;
+        if (_st.isNotEmpty && st.length > k && st[k] != _st) continue;
         // ถอนคันเร่ง (ECU ตัดน้ำมัน → AFR พุ่ง) ไม่นับ
         if (_noDecel && tps.length > k && !tps[k].isNaN && tps[k] < 2 && rp > 1500) continue;
         if ((_val == 'AFR' && (y < 8 || y > 22)) || (_val == 'LAMBDA' && (y < 0.55 || y > 1.5))) continue;
@@ -96,8 +110,16 @@ class _MapTablePageState extends State<MapTablePage> {
       rows: [for (var r = _rpmStep; r <= maxR; r += _rpmStep) r],
       cols: [for (var c = x0; c <= maxX; c += xStep) c],
       cells: cells,
-      dec: _val == 'TIMING' ? 1 : m.dec,
+      dec: _val == 'TIMING' ? 1 : mDec(metricIx(_val)),
     );
+  }
+
+  List<String> _statuses() {
+    final o = <String>{};
+    for (final r in _runs) {
+      o.addAll(r.status.where((x) => x.isNotEmpty));
+    }
+    return o.toList()..sort();
   }
 
   /// สีช่อง: ต่ำ = ฟ้า → เขียว → เหลือง → สูง = แดง (แบบโปรแกรมจูน)
@@ -152,6 +174,14 @@ class _MapTablePageState extends State<MapTablePage> {
               padding: EdgeInsets.fromLTRB(12, 10, 12, 4),
               child: Text('เลือกรอบวิ่ง (รวมกันได้หลายไฟล์)', style: TextStyle(color: Colors.white70)),
             ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.folder_open, size: 18),
+                label: const Text('เปิดไฟล์อื่น (Hondata ฯลฯ)'),
+                onPressed: _more,
+              ),
+            ),
             Expanded(
               child: _files.isEmpty
                   ? const Padding(
@@ -177,11 +207,9 @@ class _MapTablePageState extends State<MapTablePage> {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                SegmentedButton<String>(
-                  segments: [for (final (k, l) in _vals) ButtonSegment(value: k, label: Text(l))],
-                  selected: {_val},
-                  onSelectionChanged: (v) => setState(() => _val = v.first),
-                ),
+                for (final (k, l) in _vals)
+                  if (k == 'AFR' || k == 'TIMING' || _runs.isEmpty || _runs.any((r) => r.has(k)))
+                    ChoiceChip(label: Text(l), selected: _val == k, onSelected: (_) => setState(() => _val = k)),
                 const Text('แกนนอน', style: TextStyle(color: Colors.white60)),
                 DropdownButton<String>(
                   value: _x,
@@ -204,6 +232,17 @@ class _MapTablePageState extends State<MapTablePage> {
                   items: [for (final s in const [1, 3, 5, 10, 20]) DropdownMenuItem(value: s, child: Text('$s จุด'))],
                   onChanged: (v) => setState(() => _minN = v ?? 3),
                 ),
+                if (_statuses().isNotEmpty) ...[
+                  const Text('Fuel Status', style: TextStyle(color: Colors.white60)),
+                  DropdownButton<String>(
+                    value: _statuses().contains(_st) ? _st : '',
+                    items: [
+                      const DropdownMenuItem(value: '', child: Text('ทั้งหมด')),
+                      for (final x in _statuses()) DropdownMenuItem(value: x, child: Text(x)),
+                    ],
+                    onChanged: (v) => setState(() => _st = v ?? ''),
+                  ),
+                ],
                 FilterChip(
                   label: const Text('ตัดช่วงถอนคันเร่ง'),
                   selected: _noDecel,
@@ -225,7 +264,13 @@ class _MapTablePageState extends State<MapTablePage> {
               ),
               const SizedBox(height: 6),
               Text(
-                _val == 'TIMING'
+                _val == 'KNOCK'
+                    ? 'Knock retard = องศาที่ ECU ดึงไฟออกเพราะได้ยินน็อค · ช่องที่มีค่า = ควรลดไฟ / เพิ่มน้ำมัน / ลดบูสต์ในช่องนั้น'
+                    : _val == 'AFRERR'
+                    ? 'AFR จริง − AFR ที่กล่องตั้งเป้า · บวก = บางกว่าเป้า · ลบ = หนากว่าเป้า'
+                    : _val == 'DUTY' || _val == 'INJ'
+                    ? 'หัวฉีด % = เวลาเปิดหัวฉีดเทียบกับเวลา 1 รอบการทำงาน · เกิน ~85-90% = หัวฉีดใกล้เต็ม'
+                    : _val == 'TIMING'
                     ? 'องศาไฟที่ ECU จ่ายจริง (ก่อน TDC) · ช่องที่ต่ำกว่าข้าง ๆ ผิดปกติ = อาจถูกดึงไฟ (น็อค)'
                     : _val == 'F.TRIM'
                         ? 'Fuel trim: + = ECU เติมน้ำมันเพิ่ม (ตารางบาง) · − = ECU ตัดน้ำมัน (ตารางหนา)'

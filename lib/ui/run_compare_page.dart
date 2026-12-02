@@ -6,6 +6,8 @@ import '../i18n.dart';
 
 import '../data/hub.dart';
 import '../data/services.dart';
+import '../data/log_run.dart';
+export '../data/log_run.dart' show LogRun;
 import '../settings.dart';
 
 /// เทียบรอบวิ่ง: เลือกไฟล์ CSV หลายรอบ ซ้อนกราฟกัน (แกน X = รอบเครื่อง หรือ เวลา)
@@ -17,49 +19,6 @@ class RunComparePage extends StatefulWidget {
 
   @override
   State<RunComparePage> createState() => _RunComparePageState();
-}
-
-class LogRun {
-  LogRun(this.file, this.name, this.t, this.cols);
-  final File file;
-  final String name;
-  final List<double> t;
-  final Map<int, List<double>> cols; // index ใน kGMetrics -> ค่า
-
-  static String base(String p) => p.split(RegExp(r'[\\/]')).last;
-
-  static Future<LogRun?> load(File f) async {
-    try {
-      final lines = await f.readAsLines();
-      if (lines.length < 3) return null;
-      final head = lines.first.split(',');
-      final map = <int, int>{};
-      for (var c = 0; c < head.length; c++) {
-        final h = head[c].split(' (').first.trim().toUpperCase();
-        for (var i = 0; i < kGMetrics.length; i++) {
-          if (kGMetrics[i].name.toUpperCase() == h) map[c] = i;
-        }
-      }
-      final cols = <int, List<double>>{for (final i in map.values) i: <double>[]};
-      final t = <double>[];
-      for (final l in lines.skip(1)) {
-        final p = l.split(',');
-        if (p.length < 2) continue;
-        t.add(double.tryParse(p[0]) ?? double.nan);
-        map.forEach((c, i) => cols[i]!.add(c < p.length ? (double.tryParse(p[c]) ?? double.nan) : double.nan));
-      }
-      var n = base(f.path).replaceFirst(RegExp(r'\.csv$'), '');
-      n = n.replaceFirst(RegExp(r'^log_'), '');
-      return LogRun(f, n, t, cols);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  List<double> col(String name) {
-    final i = kGMetrics.indexWhere((m) => m.name == name);
-    return i < 0 ? const [] : (cols[i] ?? const []);
-  }
 }
 
 class _RunComparePageState extends State<RunComparePage> {
@@ -86,7 +45,11 @@ class _RunComparePageState extends State<RunComparePage> {
     final d = await DataLogger.dir();
     final f = d.listSync().whereType<File>().where((f) => f.path.toLowerCase().endsWith('.csv')).toList()
       ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
-    if (mounted) setState(() => _files = f);
+    if (mounted) setState(() => _files = [...LogRun.extraFiles, ...f]);
+  }
+
+  Future<void> _more() async {
+    if (await LogRun.pickMore() > 0) await _scan();
   }
 
   Future<void> _toggle(File f) async {
@@ -140,6 +103,9 @@ class _RunComparePageState extends State<RunComparePage> {
     final pickable = [
       for (var i = 0; i < kGMetrics.length; i++)
         if (kGMetrics[i].custom == null || s.customPid(kGMetrics[i].custom!).valid) i,
+      // ค่าเพิ่มจากไฟล์ Hondata (knock / หัวฉีด / AFR เป้า) — โชว์เมื่อไฟล์ที่เลือกมีค่านั้น
+      for (var e = 0; e < kExtra.length; e++)
+        if (_runs.any((r) => r.cols.containsKey(-1 - e))) -1 - e,
     ];
     // ช่วงแกน X รวมทุกรอบ
     var x0 = double.infinity, x1 = -double.infinity;
@@ -181,6 +147,14 @@ class _RunComparePageState extends State<RunComparePage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
               child: Text('เลือกรอบที่จะเทียบ (สูงสุด ${colors.length})', style: const TextStyle(color: Colors.white70)),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.folder_open, size: 18),
+                label: const Text('เปิดไฟล์อื่น (Hondata ฯลฯ)'),
+                onPressed: _more,
+              ),
             ),
             Expanded(
               child: _files.isEmpty
@@ -237,7 +211,7 @@ class _RunComparePageState extends State<RunComparePage> {
                 const Text('ค่า:', style: TextStyle(color: Colors.white60)),
                 for (final i in pickable)
                   FilterChip(
-                    label: Text(gInfo(kGMetrics[i], s).$1),
+                    label: Text(mLabel(i, s)),
                     selected: _metrics.contains(i),
                     onSelected: (v) => setState(() {
                       if (v) {
@@ -269,8 +243,8 @@ class _RunComparePageState extends State<RunComparePage> {
                                   onExit: (_) => setState(() => _hoverX = null),
                                   child: CustomPaint(
                                     painter: _ChartPainter(
-                                      title: '${gInfo(kGMetrics[m], s).$1}${gInfo(kGMetrics[m], s).$2.isEmpty ? '' : ' (${gInfo(kGMetrics[m], s).$2})'}',
-                                      dec: kGMetrics[m].dec,
+                                      title: '${mLabel(m, s)}${mUnit(m, s).isEmpty ? '' : ' (${mUnit(m, s)})'}',
+                                      dec: mDec(m),
                                       series: data[m]!,
                                       colors: colors,
                                       x0: x0,
@@ -305,7 +279,7 @@ class _RunComparePageState extends State<RunComparePage> {
         dataRowMaxHeight: 30,
         columns: [
           const DataColumn(label: Text('รอบวิ่ง')),
-          for (final m in _metrics) DataColumn(label: Text('${gInfo(kGMetrics[m], s).$1} สูงสุด / ต่ำสุด')),
+          for (final m in _metrics) DataColumn(label: Text('${mLabel(m, s)} สูงสุด / ต่ำสุด')),
         ],
         rows: [
           for (var r = 0; r < _runs.length; r++)
@@ -316,7 +290,7 @@ class _RunComparePageState extends State<RunComparePage> {
                   final l = data[m]![r];
                   if (l.isEmpty) return const Text('-');
                   final hi = l.reduce((a, b) => b.dy > a.dy ? b : a), lo = l.reduce((a, b) => b.dy < a.dy ? b : a);
-                  final d = kGMetrics[m].dec;
+                  final d = mDec(m);
                   return Text('${hi.dy.toStringAsFixed(d)} ${at(hi)}  /  ${lo.dy.toStringAsFixed(d)} ${at(lo)}');
                 })),
             ]),
