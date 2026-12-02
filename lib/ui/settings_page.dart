@@ -232,6 +232,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
               for (final o in const [
                 (0, 'จำลอง (Demo)', 'ทดสอบหน้าจอโดยไม่ต้องต่อรถ'),
                 (3, 'Superlink · สาย USB  ★', 'เสียบสาย USB จาก Superlink เข้าคอม — หา CAN ก่อน ไม่เจอค่อยหา K-Line เอง (Honda / Toyota / ฯลฯ)'),
+                (0, 'Superlink · Bluetooth BLE', 'ใช้ Bluetooth ในโน้ตบุ๊ก ไม่ต้องเสียบสาย · ครั้งแรกกด BOOT ที่ Superlink ค้าง 6 วิ (เปิดโหมดจับคู่) · นับเป็น 1 ใน 3 จอ BLE'),
                 (1, 'Superlink · WiFi', 'Superlink กับคอมต่อฮอตสปอต/WiFi เดียวกัน (ตั้ง WiFi ให้ Superlink ผ่านสาย USB ก่อนครั้งแรก)'),
               ])
                 RadioListTile<int>(
@@ -266,7 +267,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
                 subtitle: Text(_sub(t)),
               ),
             if (s.source == SourceType.c3) _C3WifiSection(hub: hub),
-            if (s.source == SourceType.c3 && (!kDesktop || s.c3Link == 1)) _C3PairSection(hub: hub),
+            if (s.source == SourceType.c3 && (!kDesktop || s.c3Link != 3)) _C3PairSection(hub: hub),
             if (s.source == SourceType.c3) _C3OtaSection(hub: hub),
             if (s.source == SourceType.comElm) ...[
               const _Header('ELM327 (พอร์ต COM)'),

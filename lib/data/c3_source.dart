@@ -8,6 +8,8 @@ import 'app_log.dart';
 import 'car_data.dart';
 import 'c3_cal.dart';
 import 'custom_pid.dart';
+import 'c3_winble.dart';
+import '../platform_info.dart';
 import 'c3_link.dart';
 import 'elm_source.dart';
 import 'hub.dart';
@@ -45,9 +47,9 @@ class C3Source implements CarSource {
       1 => C3UdpLink(),
       2 => C3SppLink(hub.settings.c3SppAddr),
       3 => C3SerialLink(hub.settings.c3ComPort),
-      _ => C3BleLink(),
+      _ => kDesktop ? C3WinBleLink() : C3BleLink(),
     };
-    hub.c3ota.writer = (_tr is C3SppLink || _tr is C3SerialLink) ? _tr.write : null; // OTA ทาง Bluetooth ธรรมดา ส่งผ่านช่องเดียวกัน
+    hub.c3ota.writer = (_tr is C3SppLink || _tr is C3SerialLink || _tr is C3WinBleLink) ? _tr.write : null; // OTA ทาง Bluetooth ธรรมดา ส่งผ่านช่องเดียวกัน
     _running = true;
     _run();
   }
