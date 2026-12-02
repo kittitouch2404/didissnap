@@ -411,6 +411,51 @@ class _DisplayTabState extends State<DisplayTab> {
     }
   }
 
+  /// คอม: หัวข้อแต่ละกลุ่มเป็นแถบกดเปิด/ปิด (ExpansionTile) · มือถือ: เรียงยาวตามเดิม
+  final Set<String> _open = {};
+  List<Widget> _groups(BuildContext context, List<Widget> l) {
+    if (!kDesktop) return l;
+    final a = Theme.of(context).colorScheme.primary;
+    final out = <Widget>[];
+    String? title;
+    var kids = <Widget>[];
+    void flush() {
+      if (title == null) {
+        out.addAll(kids);
+      } else if (kids.isNotEmpty) {
+        final t = title!;
+        final open = _open.contains(t) || (widget.logoFirst && t == 'ตอนเปิดแอป');
+        out.add(Card(
+          color: const Color(0xFF141414),
+          margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          child: ExpansionTile(
+            key: PageStorageKey('disp_$t'),
+            initiallyExpanded: open,
+            onExpansionChanged: (v) => v ? _open.add(t) : _open.remove(t),
+            iconColor: a,
+            collapsedIconColor: Colors.white54,
+            title: Text(t, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: open ? a : null)),
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            children: kids,
+          ),
+        ));
+      }
+      kids = <Widget>[];
+    }
+
+    for (final w in l) {
+      final h = w is _Header ? w : (w is KeyedSubtree && w.child is _Header ? w.child as _Header : null);
+      if (h != null) {
+        flush();
+        title = h.text.replaceAll(' (ปัดซ้าย/ขวา)', '');
+      } else {
+        kids.add(w);
+      }
+    }
+    flush();
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = settings;
@@ -419,7 +464,7 @@ class _DisplayTabState extends State<DisplayTab> {
       builder: (context, _) => ListView(
         cacheExtent: 4000,
         padding: const EdgeInsets.only(bottom: 24),
-        children: [
+        children: _groups(context, [
           const _Header('รอบเครื่อง'),
           _StepRow('รอบสูงสุดของหน้าปัด', s.maxRpm, 3000, 12000, 500, (v) {
             s.maxRpm = v;
@@ -428,12 +473,14 @@ class _DisplayTabState extends State<DisplayTab> {
           }),
           _StepRow('Redline (กะพริบเตือน)', s.redline, s.shiftStart + 100,
               s.maxRpm, 100, (v) => s.redline = v),
+          if (!kDesktop)
           _StepRow('รอบเปลี่ยนเกียร์ (ไฟ Shift / บี๊บ / หน้า SHIFT)', s.shiftStart, 1000, s.redline - 100,
               100, (v) => s.shiftStart = v),
           const _Header('อื่น ๆ'),
           _StepRow('ความเร็วสูงสุด', s.maxSpeed, 120, 360, 20,
               (v) => s.maxSpeed = v,
               unit: ' km/h'),
+          if (!kDesktop)
           _StepRow('เตือนความร้อนน้ำที่', s.ectWarn, 85, 125, 1,
               (v) => s.ectWarn = v,
               unit: ' °C'),
@@ -583,6 +630,7 @@ class _DisplayTabState extends State<DisplayTab> {
             onChanged: s.bootMode == 1 ? (v) => s.bootSound = v : null,
           ),
           ],
+          if (!kDesktop)
           ListTile(
             dense: true,
             title: const Text('TRIP (ระยะทางที่คำนวณจากความเร็ว)'),
@@ -695,7 +743,7 @@ class _DisplayTabState extends State<DisplayTab> {
           const _Hint('ออกแบบในเว็บ "Didissnap Skin Designer" (เปิดบนคอม/มือถือ) → Export ได้ไฟล์ .zip → ส่งไฟล์มาที่จอนี้ → กดนำเข้า\n'
               'สกินชื่อเดิม = เขียนทับของเดิม (แก้แล้วนำเข้าใหม่ได้เลย) · ลบได้จากปุ่มถังขยะในรายการหน้าด้านบน'),
           ],
-        ],
+        ]),
       ),
     );
   }
