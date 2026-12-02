@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 import 'package:archive/archive.dart';
 
@@ -33,7 +34,7 @@ class Updater extends ChangeNotifier {
   /// บอกสาเหตุให้ตรง (เดิมขึ้น "ไม่มีเน็ต?" ทุกกรณี)
   static String _why(Object e) {
     if (e is HandshakeException || e is TlsException) {
-      return 'เช็กไม่ได้: เชื่อมต่อปลอดภัยไม่ผ่าน — วันที่/เวลาในเครื่องตรงไหม?';
+      return 'เช็กไม่ได้: เชื่อมต่อปลอดภัยไม่ผ่าน — วันที่/เวลาในเครื่องตรงไหม? (${'$e'.split('\n').first})';
     }
     if (e is TimeoutException) return 'เช็กไม่ได้: GitHub ตอบช้าเกิน (เน็ตช้า/สัญญาณอ่อน)';
     if (e is SocketException) return 'เช็กไม่ได้: ไม่มีเน็ต / หา GitHub ไม่เจอ';
@@ -67,7 +68,20 @@ class Updater extends ChangeNotifier {
     if (s.source == SourceType.esp32 || s.source == SourceType.wifiElm) await Native.bindWifi();
   }
 
-  HttpClient _client() => HttpClient()..connectionTimeout = const Duration(seconds: 10);
+  /// คอม (Windows): เครื่องที่ไม่ค่อยเปิดเว็บมักยังไม่มีใบรับรองหลักของ GitHub ในเครื่อง
+  ///  (Windows โหลดเพิ่มให้เฉพาะ Edge/Chrome) → ใช้ชุดใบรับรองมาตรฐานที่แนบมากับโปรแกรมด้วย
+  static SecurityContext? _ctx;
+  static Future<void> _ensureCtx() async {
+    if (_ctx != null || !kDesktop) return;
+    try {
+      final pem = await rootBundle.load('assets/certs/cacert.pem');
+      _ctx = SecurityContext(withTrustedRoots: true)..setTrustedCertificatesBytes(pem.buffer.asUint8List());
+    } catch (e) {
+      AppLog.e('โหลดชุดใบรับรองไม่ได้', e);
+    }
+  }
+
+  HttpClient _client() => HttpClient(context: _ctx)..connectionTimeout = const Duration(seconds: 10);
 
   void _auth(HttpClientRequest rq) {
     rq.headers.set('User-Agent', 'didissnap-app');
@@ -91,6 +105,7 @@ class Updater extends ChangeNotifier {
     busy = true;
     status = 'กำลังเช็ก...';
     notifyListeners();
+    await _ensureCtx();
     final c = _client();
     await _netOpen();
     try {
@@ -167,6 +182,7 @@ class Updater extends ChangeNotifier {
   Future<void> checkC3({bool force = false}) async {
     if (_c3Busy || (!force && DateTime.now().difference(_c3At).inMinutes < 60)) return;
     _c3Busy = true;
+    await _ensureCtx();
     final c = _client();
     await _netOpen();
     try {
@@ -199,6 +215,7 @@ class Updater extends ChangeNotifier {
   Future<Uint8List?> downloadC3() async {
     if (c3Asset.isEmpty) await checkC3(force: true);
     if (c3Asset.isEmpty) return null;
+    await _ensureCtx();
     final c = _client()..autoUncompress = false;
     await _netOpen();
     try {
@@ -237,6 +254,7 @@ class Updater extends ChangeNotifier {
     progress = 0;
     status = 'กำลังโหลด...';
     notifyListeners();
+    await _ensureCtx();
     final c = _client()..autoUncompress = false;
     await _netOpen();
     try {

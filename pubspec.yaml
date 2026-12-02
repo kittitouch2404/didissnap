@@ -32,6 +32,7 @@ flutter:
     - assets/boot_8bit.m4a
     - assets/boot_whoosh.m4a
     - assets/boot_engine.m4a
+    - assets/certs/cacert.pem   # Windows: ใบรับรอง HTTPS (เช็กอัปเดตจาก GitHub)
   # ฟอนต์หน้า GIF (OFL / DSEG ใช้ฟรี ดู assets/fonts/*.txt)
   fonts:
     - family: RussoOne
