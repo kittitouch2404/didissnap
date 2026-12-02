@@ -90,6 +90,19 @@ class Native {
   }
 
   static Future<bool> saveToDownloads(String path, String name, String mime) async {
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      // คอม: คัดลอกไปโฟลเดอร์ Downloads ของผู้ใช้
+      try {
+        final home = Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'] ?? '';
+        if (home.isEmpty) return false;
+        final dir = Directory('$home${Platform.pathSeparator}Downloads');
+        if (!dir.existsSync()) dir.createSync(recursive: true);
+        await File(path).copy('${dir.path}${Platform.pathSeparator}$name');
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
     try {
       return (await m.invokeMethod<bool>('saveToDownloads', {'path': path, 'name': name, 'mime': mime})) ?? false;
     } catch (_) {

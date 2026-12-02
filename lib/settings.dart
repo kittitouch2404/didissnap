@@ -6,9 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/custom_pid.dart';
 import 'data/gif_cfg.dart';
+import 'platform_info.dart';
 
 /// แหล่งข้อมูลรถ
-enum SourceType { demo, btElm, wifiElm, esp32, c3 }
+enum SourceType { demo, btElm, wifiElm, esp32, c3, comElm }
 
 /// หน้าปัดทั้งหมดตามลำดับ (id, ชื่อที่แสดงในเมนู)
 const List<(String, String)> kPages = [
@@ -109,8 +110,29 @@ class AppSettings extends ChangeNotifier {
   set c3Wifi(bool v) => c3Link = v ? 1 : 0;
 
   /// ช่องทางต่อ Superlink: 0 = Bluetooth BLE · 1 = WiFi (ฮอตสปอต) · 2 = Bluetooth ธรรมดา (ESP32 รุ่นแรกเท่านั้น)
-  int get c3Link => _p.getInt('c3Link') ?? ((_p.getBool('c3Wifi') ?? false) ? 1 : 0);
+  ///   3 = สาย USB / พอร์ต COM (โปรแกรมบน Windows)
+  int get c3Link {
+    final v = _p.getInt('c3Link') ?? ((_p.getBool('c3Wifi') ?? false) ? 1 : 0);
+    if (kDesktop) return v == 1 ? 1 : 3; // คอม: ไม่มี BLE / SPP ของแอนดรอยด์
+    return v == 3 ? 0 : v;
+  }
   set c3Link(int v) => _setI('c3Link', v);
+
+  /// Windows: พอร์ต COM ของ Superlink ('' = หาเอง) / ของ ELM327 USB + ความเร็วพอร์ต ELM327
+  String get c3ComPort => _s('c3ComPort', '');
+  set c3ComPort(String v) {
+    _p.setString('c3ComPort', v);
+    notifyListeners();
+  }
+
+  String get elmComPort => _s('elmComPort', '');
+  set elmComPort(String v) {
+    _p.setString('elmComPort', v);
+    notifyListeners();
+  }
+
+  int get elmBaud => _i('elmBaud', 38400);
+  set elmBaud(int v) => _setI('elmBaud', v);
 
   /// ตัว Superlink (ESP32) ที่จับคู่บลูทูธไว้ในเครื่อง — ใช้กับ Bluetooth ธรรมดา
   String get c3SppAddr => _s('c3SppAddr', '');

@@ -254,6 +254,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
           SourceType.wifiElm => 'WIFI',
           SourceType.esp32 => 'ESP32',
           SourceType.c3 => 'Superlink',
+          SourceType.comElm => 'USB',
         };
         final fa = s.live('fuelA'), fk = s.live('fuelKmA');
         final avg = fa > 0.02 && fk > 0.2 ? ' · ${(fk / fa).toStringAsFixed(1)} km/L' : '';
@@ -274,7 +275,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
               () => _open('รถ / สำรอง', () => ProfileTab(settings: s))),
           ('Custom PID', '${nCust == 0 ? 'ยังไม่ได้ตั้ง' : '$nCust ช่องใช้งาน'}${s.cvtTempOn ? ' · CVT' : ''}', Icons.tune,
               () => _open('Custom PID / CVT', () => CustomPidTab(settings: s, hub: hub))),
-          ('เปิดอัตโนมัติ', s.autoWake ? 'จอรถตื่น · เปิด' : (s.autoBoot || s.autoPower || s.autoBt || s.autoBle ? 'เปิดอยู่' : 'ปิด'), Icons.power_settings_new,
+          if (!kDesktop) ('เปิดอัตโนมัติ', s.autoWake ? 'จอรถตื่น · เปิด' : (s.autoBoot || s.autoPower || s.autoBt || s.autoBle ? 'เปิดอยู่' : 'ปิด'), Icons.power_settings_new,
               () => _open('เปิดอัตโนมัติ', () => AutoStartTab(settings: s))),
           ('โลโก้ / เสียง', '${switch (s.bootMode) { 2 => 'OYT สุ่ม', 1 => 'คลิป', _ => 'ไม่มีโลโก้' }} · ${KeySound.builtIn[s.keySound.clamp(0, KeySound.builtIn.length - 1)].$1}',
               Icons.auto_awesome, () => _open('โลโก้ / เสียง', () => DisplayTab(settings: s, hub: hub, logoFirst: true))),
@@ -319,7 +320,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
                       ..hideCurrentSnackBar()
                       ..showSnackBar(SnackBar(content: Text(hub.message.isEmpty ? '-' : hub.message)));
                   }),
-                  _hdr('SPEED', const ['OBD', 'GPS', 'AUTO'][s.speedSrc.clamp(0, 2)],
+                  if (!kDesktop) _hdr('SPEED', const ['OBD', 'GPS', 'AUTO'][s.speedSrc.clamp(0, 2)],
                       s.speedSrc == 0 ? Colors.white : kGreen, () async {
                     final n = (s.speedSrc + 1) % 3;
                     if (n != 0) await Native.gpsPermission();

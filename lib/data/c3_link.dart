@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart';
 
 import 'native.dart';
+import 'winserial.dart';
 
 /// ทางเชื่อมแอป ↔ C3: Bluetooth BLE (ปกติ) หรือ WiFi (ฮอตสปอตเดียวกัน — จอรถที่ไม่มี BLE)
 /// events: String = สถานะ ('connected' / 'disconnected' / 'addr:XX' / ...) · Uint8List = แพ็กเก็ตจาก C3
@@ -312,5 +313,162 @@ class C3SppLink implements C3Link {
     try {
       await Native.m.invokeMethod('disconnect');
     } catch (_) {}
+  }
+}
+
+
+/// Windows: สาย USB ต่อ Superlink (หรือ Bluetooth ที่จับคู่ใน Windows = พอร์ต COM)
+/// บรรทัด "~" + base64 แบบเดียวกับ Bluetooth ธรรมดา · บรรทัดอื่น (log ของเฟิร์มแวร์) ทิ้ง
+/// port ว่าง = หาเอง: ลองทีละพอร์ต ต่อแล้วไม่มีแพ็กเก็ตใน 4 วิ → ข้ามไปพอร์ตถัดไป
+class C3SerialLink implements C3Link {
+  C3SerialLink(this.port, {this.baud = 115200});
+  final String port;
+  final int baud;
+  static const _magic = 0x31444944;
+  final _ctrl = StreamController<dynamic>.broadcast();
+  WinSerial? _sp;
+  String _cur = '', _buf = '';
+  bool _run = false, _up = false, _gotPkt = false;
+  DateTime _openAt = DateTime.now(), _lastPkt = DateTime.now(), _retryAt = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _lastPing = DateTime.fromMillisecondsSinceEpoch(0);
+  Timer? _t, _poll;
+  int _scanIx = 0;
+  final _bad = <String, DateTime>{};
+
+  /// พอร์ตที่ต่ออยู่ตอนนี้ (โชว์ในหน้าตั้งค่า)
+  static String current = '';
+
+  @override
+  bool get isWifi => false;
+  @override
+  Stream<dynamic> get events => _ctrl.stream;
+
+  @override
+  Future<void> start(String pairAddr) async {
+    _run = true;
+    _t = Timer.periodic(const Duration(milliseconds: 500), (_) => _tick());
+    _poll = Timer.periodic(const Duration(milliseconds: 15), (_) => _read());
+    _tick();
+  }
+
+  String? _nextPort() {
+    if (port.isNotEmpty) return port;
+    final now = DateTime.now();
+    final all = WinSerial.list().where((p) => !(_bad[p.name]?.isAfter(now) ?? false)).toList();
+    if (all.isEmpty) return null;
+    _scanIx = (_scanIx + 1) % all.length;
+    return all[_scanIx].name;
+  }
+
+  void _tick() {
+    if (!_run) return;
+    final now = DateTime.now();
+    if (_up) {
+      if (_sp?.ok != true) {
+        _lost('สายหลุด', 2);
+        return;
+      }
+      if (!_gotPkt && now.difference(_openAt).inMilliseconds > 4000) {
+        // ไม่ใช่ Superlink (หรือเฟิร์มแวร์เก่าที่ยังไม่มีโหมดสาย USB)
+        if (port.isEmpty) _bad[_cur] = now.add(const Duration(seconds: 20));
+        _lost('ไม่มีข้อมูลจาก $_cur', port.isEmpty ? 0 : 3);
+        return;
+      }
+      if (_gotPkt && now.difference(_lastPkt).inSeconds > 6) {
+        _lost('$_cur เงียบ', 1);
+        return;
+      }
+      if (now.difference(_lastPing).inMilliseconds >= 1500) {
+        _lastPing = now;
+        final p = ByteData(8)
+          ..setUint32(0, _magic, Endian.little)
+          ..setUint8(4, 18); // ping (DN_WIFI แบบสั้น) ให้ Superlink รู้ว่าคอมยังต่ออยู่
+        write(p.buffer.asUint8List());
+      }
+      return;
+    }
+    if (now.isBefore(_retryAt)) return;
+    final p = _nextPort();
+    if (p == null) {
+      _ctrl.add('usb no port');
+      _retryAt = now.add(const Duration(seconds: 2));
+      return;
+    }
+    _ctrl.add('usb opening $p');
+    final sp = WinSerial.open(p, baud);
+    if (sp == null) {
+      if (port.isEmpty) _bad[p] = now.add(const Duration(seconds: 10));
+      _ctrl.add('usb busy $p');
+      _retryAt = now.add(Duration(seconds: port.isEmpty ? 0 : 2));
+      return;
+    }
+    _sp = sp;
+    _cur = p;
+    _buf = '';
+    _up = true;
+    _gotPkt = false;
+    _openAt = now;
+    _lastPing = DateTime.fromMillisecondsSinceEpoch(0);
+    current = p;
+    _ctrl.add('connected');
+  }
+
+  void _read() {
+    final sp = _sp;
+    if (!_run || sp == null || !sp.ok) return;
+    final d = sp.read();
+    if (d.isEmpty) return;
+    _buf += latin1.decode(d, allowInvalid: true);
+    var i = _buf.indexOf('\n');
+    while (i >= 0) {
+      final line = _buf.substring(0, i).trim();
+      _buf = _buf.substring(i + 1);
+      if (line.length > 1 && line.codeUnitAt(0) == 0x7E) {
+        try {
+          final b = Uint8List.fromList(base64.decode(line.substring(1)));
+          _gotPkt = true;
+          _lastPkt = DateTime.now();
+          _ctrl.add(b);
+        } catch (_) {}
+      }
+      i = _buf.indexOf('\n');
+    }
+    if (_buf.length > 4000) _buf = '';
+  }
+
+  void _lost(String why, int waitS) {
+    _sp?.close();
+    _sp = null;
+    current = '';
+    _retryAt = DateTime.now().add(Duration(seconds: waitS));
+    if (_up) {
+      _up = false;
+      _ctrl.add('disconnected');
+    }
+    _ctrl.add('usb $why');
+  }
+
+  @override
+  Future<bool> write(Uint8List p) async {
+    final sp = _sp;
+    if (!_up || sp == null) return false;
+    return sp.write(latin1.encode('~${base64.encode(p)}\n'));
+  }
+
+  @override
+  void reject() => _lost('ถูกปฏิเสธ', 10);
+
+  @override
+  void setPair(String addr) {}
+
+  @override
+  Future<void> stop() async {
+    _run = false;
+    _t?.cancel();
+    _poll?.cancel();
+    _sp?.close();
+    _sp = null;
+    _up = false;
+    current = '';
   }
 }

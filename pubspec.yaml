@@ -17,6 +17,7 @@ dependencies:
   image: ^4.2.0
   archive: '>=3.6.1 <5.0.0'
   crypto: ^3.0.3
+  ffi: ^2.1.0          # Windows: พอร์ต COM (lib/data/winserial.dart)
 
 dev_dependencies:
   flutter_test:

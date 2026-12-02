@@ -119,7 +119,7 @@ class DataHub extends ChangeNotifier {
   int _gen = 0;
   bool _disposed = false;
 
-  String _signature() => '${settings.source.index}|${settings.btAddress}|'
+  String _signature() => '${settings.source.index}|${settings.btAddress}|${settings.elmComPort}@${settings.elmBaud}|${settings.c3ComPort}|'
       '${settings.elmHost}:${settings.elmPort}|'
       '${settings.espHost}:${settings.espPort}';
 
@@ -139,6 +139,7 @@ class DataHub extends ChangeNotifier {
           'WiFi', () => TcpTransport(settings.elmHost, settings.elmPort)),
       SourceType.esp32 => Esp32Source(settings.espHost, settings.espPort),
       SourceType.c3 => C3Source(),
+      SourceType.comElm => ElmSource('USB', () => SerialTransport(settings.elmComPort, settings.elmBaud)),
     };
     _src = s;
     s.start(this);

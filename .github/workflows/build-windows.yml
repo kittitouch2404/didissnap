@@ -1,0 +1,76 @@
+# โปรแกรม Didissnap บน Windows 10/11 (โน้ตบุ๊กตอนจูนบนไดโน่) — สร้างจากโค้ดแอปเดียวกับแอนดรอยด์
+# ผลลัพธ์: Didissnap_Windows.zip (แตกไฟล์แล้วเปิด didissnap.exe ได้เลย ไม่ต้องติดตั้ง)
+name: Build Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # เติมโครงโปรเจกต์ Windows (ไม่ได้เก็บใน repo · ไฟล์ที่มีอยู่แล้วไม่ถูกทับ)
+      - name: Create Windows project files
+        run: flutter create --org com.didissnap --platforms windows --project-name didissnap .
+
+      - name: Window title / size
+        shell: pwsh
+        run: |
+          $f = "windows/runner/main.cpp"
+          (Get-Content $f -Raw) -replace 'L"didissnap"', 'L"Didissnap"' -replace 'Win32Window::Size size\(\d+, \d+\)', 'Win32Window::Size size(1280, 760)' | Set-Content $f
+          Select-String -Path $f -Pattern 'Didissnap|Size size'
+          $r = "windows/runner/Runner.rc"
+          (Get-Content $r -Raw) -replace '"didissnap"', '"Didissnap"' | Set-Content $r
+
+      - name: App icon
+        shell: pwsh
+        run: |
+          if (Test-Path assets/icon/didissnap.ico) { Copy-Item assets/icon/didissnap.ico windows/runner/resources/app_icon.ico -Force }
+
+      - run: flutter pub get
+
+      - name: Version
+        shell: pwsh
+        run: echo "VER=1.0.$(${{ github.run_number }})" >> $env:GITHUB_ENV
+
+      - name: Build
+        run: flutter build windows --release --build-name=${{ env.VER }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+
+      # ใส่ไฟล์ Visual C++ runtime ไปด้วย (เครื่องที่ไม่เคยลงจะเปิดไม่ขึ้น)
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "build/windows/x64/runner/Release"
+          foreach ($d in "msvcp140.dll","vcruntime140.dll","vcruntime140_1.dll") {
+            if (Test-Path "C:/Windows/System32/$d") { Copy-Item "C:/Windows/System32/$d" $out -Force }
+          }
+          Rename-Item "$out/didissnap.exe" "Didissnap.exe" -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path pkg/Didissnap | Out-Null
+          Copy-Item "$out/*" pkg/Didissnap -Recurse -Force
+          Compress-Archive -Path pkg/Didissnap -DestinationPath Didissnap_Windows.zip -Force
+          Get-ChildItem pkg/Didissnap
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Didissnap_Windows
+          path: Didissnap_Windows.zip
+
+      # prerelease = ไม่กลายเป็น "ล่าสุด" (แอปแอนดรอยด์เช็กอัปเดตจาก release ของ APK)
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: win-${{ github.run_number }}
+          name: Didissnap Windows ${{ env.VER }}
+          prerelease: true
+          body: แตกไฟล์ Didissnap_Windows.zip แล้วเปิด Didissnap.exe (Windows 10/11 64-bit)
+          files: Didissnap_Windows.zip

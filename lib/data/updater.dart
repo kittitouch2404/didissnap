@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../settings.dart';
 import 'app_log.dart';
 import 'native.dart';
+import '../platform_info.dart';
 
 /// เลข build ของแอปนี้ (ใส่ตอน build บน GitHub: --dart-define=BUILD=<run_number>)
 const int kBuild = int.fromEnvironment('BUILD');
@@ -20,7 +21,7 @@ const int kVerBase = 160;
 String verName(int b) => b <= 0 ? '?' : (b <= kVerBase ? 'build-$b' : 'v1.0.${b - kVerBase}');
 
 /// เวอร์ชันของแอปนี้
-String get kVersion => verName(kBuild);
+String get kVersion => kDesktop ? 'Win 1.0.$kBuild' : verName(kBuild);
 
 /// เช็ก/โหลดเวอร์ชันใหม่จาก Releases ของ GitHub
 ///  repo เป็น private ได้: ใส่ token (อ่านอย่างเดียว) ในแอป -> เก็บไว้ในเครื่องนี้เท่านั้น ไม่ได้อยู่ในไฟล์ APK
@@ -74,6 +75,11 @@ class Updater extends ChangeNotifier {
   /// auto = เช็กเองตอนเปิดแอป (ไม่เกินทุก 6 ชม.)
   Future<void> check({bool auto = false}) async {
     if (busy) return;
+    if (kDesktop) {   // โปรแกรมบนคอม: ไม่มีไฟล์ APK ให้ติดตั้ง (อัปเดตเฟิร์มแวร์ Superlink ยังทำได้)
+      status = 'โปรแกรมบนคอม: อัปเดตโดยดาวน์โหลดไฟล์ Windows ตัวใหม่';
+      notifyListeners();
+      return;
+    }
     if (auto) {
       if (!s.updateAuto) return;
       final last = DateTime.fromMillisecondsSinceEpoch(s.updateLast);

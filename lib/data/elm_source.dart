@@ -9,6 +9,7 @@ import 'custom_pid.dart';
 import 'hub.dart';
 import 'native.dart';
 import 'pids.dart';
+import 'winserial.dart';
 
 // ======================================================================
 //  Transport: ท่อส่งข้อความไป/กลับ ELM327 (Bluetooth หรือ WiFi)
@@ -107,6 +108,51 @@ class BtTransport implements ElmTransport {
     try {
       await Native.m.invokeMethod('disconnect');
     } catch (_) {}
+  }
+}
+
+/// Windows: ELM327 แบบสาย USB / Bluetooth ที่จับคู่ใน Windows (พอร์ต COM)
+class SerialTransport implements ElmTransport {
+  SerialTransport(this.port, this.baud);
+  final String port;
+  final int baud;
+  WinSerial? _sp;
+  Timer? _t;
+  final _ctrl = StreamController<String>.broadcast();
+
+  @override
+  Stream<String> get incoming => _ctrl.stream;
+
+  @override
+  Future<void> open() async {
+    if (port.isEmpty) throw Exception('ยังไม่ได้เลือกพอร์ต COM (MENU → การเชื่อมต่อ)');
+    final sp = WinSerial.open(port, baud);
+    if (sp == null) throw Exception('เปิด $port ไม่ได้ (ไม่มีพอร์ตนี้ หรือโปรแกรมอื่นใช้อยู่)');
+    _sp = sp;
+    _t = Timer.periodic(const Duration(milliseconds: 10), (_) {
+      final s = _sp;
+      if (s == null) return;
+      if (!s.ok) {
+        _ctrl.addError(Exception('$port หลุดการเชื่อมต่อ'));
+        _t?.cancel();
+        return;
+      }
+      final d = s.read();
+      if (d.isNotEmpty) _ctrl.add(latin1.decode(d, allowInvalid: true));
+    });
+  }
+
+  @override
+  Future<void> write(String s) async {
+    final sp = _sp;
+    if (sp == null || !sp.write(latin1.encode(s))) throw Exception('ส่งข้อมูลไป $port ไม่ได้');
+  }
+
+  @override
+  Future<void> close() async {
+    _t?.cancel();
+    _sp?.close();
+    _sp = null;
   }
 }
 

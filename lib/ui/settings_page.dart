@@ -33,6 +33,9 @@ import 'cvt_scan_page.dart';
 import 'paint_utils.dart';
 import '../data/pic_dash_cfg.dart';
 import 'shift_alert.dart';
+import '../data/winserial.dart';
+import '../data/c3_link.dart' show C3SerialLink;
+import '../platform_info.dart';
 
 part 'settings_more.dart';
 part 'menu_hud.dart';
@@ -100,7 +103,8 @@ class _ConnectionTabState extends State<ConnectionTab> {
         SourceType.btElm => 'OBD2 ELM327 Bluetooth',
         SourceType.wifiElm => 'OBD2 ELM327 WiFi',
         SourceType.esp32 => 'Superlink WiFi รุ่นเก่า (บอร์ดจอ ESP32)',
-        SourceType.c3 => 'Superlink (Bluetooth / WiFi)  ★',
+        SourceType.c3 => kDesktop ? 'Superlink (สาย USB / WiFi)  ★' : 'Superlink (Bluetooth / WiFi)  ★',
+        SourceType.comElm => 'OBD2 ELM327 สาย USB / พอร์ต COM',
       };
 
   static String _sub(SourceType t) => switch (t) {
@@ -108,7 +112,10 @@ class _ConnectionTabState extends State<ConnectionTab> {
         SourceType.btElm => 'ต่อตรงจากมือถือ ไม่ต้องมีกล่องเสริม (รองรับ Vgate และ ELM327 ทั่วไป)',
         SourceType.wifiElm => 'ตัวเสียบ OBD2 ที่ปล่อย WiFi เอง — ต่อ WiFi ของตัวนั้นแล้วเปิดแอป',
         SourceType.esp32 => 'ระบบเดิมที่บอร์ดจอปล่อย WiFi — ใช้เมื่อยังไม่มีตัวเสียบ Superlink',
-        SourceType.c3 => 'ตัวเสียบ Superlink (C3 หรือบอร์ด 30 ขา) อ่าน CAN / K-line เอง ส่งให้แอป + จอ 2.8" / 4.3" / 7" พร้อมกัน',
+        SourceType.c3 => kDesktop
+            ? 'ตัวเสียบ Superlink ต่อสาย USB เข้าคอม — หา CAN ก่อน ไม่เจอค่อยหา K-Line เอง (Honda / Toyota / ฯลฯ)'
+            : 'ตัวเสียบ Superlink (C3 หรือบอร์ด 30 ขา) อ่าน CAN / K-line เอง ส่งให้แอป + จอ 2.8" / 4.3" / 7" พร้อมกัน',
+        SourceType.comElm => 'ตัว ELM327 / vLinker / OBDLink แบบสาย USB หรือ Bluetooth ที่จับคู่ใน Windows (ขึ้นเป็น COM) — เลือกโปรโตคอลอัตโนมัติ CAN → K-Line',
       };
 
   Future<void> _pickBt() async {
@@ -222,6 +229,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
               ),
             const _Header('แหล่งข้อมูล'),
             for (final t in SourceType.values)
+              if (kDesktop ? t != SourceType.btElm : t != SourceType.comElm)
               RadioListTile<SourceType>(
                 dense: true,
                 value: t,
@@ -235,6 +243,32 @@ class _ConnectionTabState extends State<ConnectionTab> {
             if (s.source == SourceType.c3) _C3WifiSection(hub: hub),
             if (s.source == SourceType.c3) _C3PairSection(hub: hub),
             if (s.source == SourceType.c3) _C3OtaSection(hub: hub),
+            if (s.source == SourceType.comElm) ...[
+              const _Header('ELM327 (พอร์ต COM)'),
+              ComPortPicker(
+                value: s.elmComPort,
+                auto: false,
+                onChanged: (v) => s.elmComPort = v,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(children: [
+                  const Text('ความเร็วพอร์ต (baud)'),
+                  const SizedBox(width: 12),
+                  DropdownButton<int>(
+                    value: const [9600, 38400, 115200, 230400, 500000].contains(s.elmBaud) ? s.elmBaud : 38400,
+                    items: const [
+                      for (final b in [9600, 38400, 115200, 230400, 500000]) DropdownMenuItem(value: b, child: Text('$b')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => s.elmBaud = v);
+                    },
+                  ),
+                ]),
+              ),
+              const _Hint('ELM327 สาย USB ส่วนใหญ่ใช้ 38400 · vLinker / OBDLink / ตัวแท้บางรุ่นใช้ 115200 — ถ้าขึ้น "ไม่ตอบ" ลองเปลี่ยน\n'
+                  'Bluetooth ELM327: จับคู่ใน Windows ก่อน (PIN 1234) แล้วเลือกพอร์ต COM ขาออกที่ Windows สร้างให้'),
+            ],
             if (s.source == SourceType.btElm) ...[
               const _Header('อุปกรณ์ Bluetooth'),
               ListTile(
@@ -2738,11 +2772,16 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(value: 0, icon: Icon(Icons.bluetooth), label: Text('Bluetooth BLE')),
-                  ButtonSegment(value: 2, icon: Icon(Icons.bluetooth_connected), label: Text('Bluetooth ธรรมดา')),
-                  ButtonSegment(value: 1, icon: Icon(Icons.wifi), label: Text('WiFi (ฮอตสปอต)')),
-                ],
+                segments: kDesktop
+                    ? const [
+                        ButtonSegment(value: 3, icon: Icon(Icons.usb), label: Text('สาย USB / COM')),
+                        ButtonSegment(value: 1, icon: Icon(Icons.wifi), label: Text('WiFi (ฮอตสปอต)')),
+                      ]
+                    : const [
+                        ButtonSegment(value: 0, icon: Icon(Icons.bluetooth), label: Text('Bluetooth BLE')),
+                        ButtonSegment(value: 2, icon: Icon(Icons.bluetooth_connected), label: Text('Bluetooth ธรรมดา')),
+                        ButtonSegment(value: 1, icon: Icon(Icons.wifi), label: Text('WiFi (ฮอตสปอต)')),
+                      ],
                 selected: {s.c3Link},
                 onSelectionChanged: (v) {
                   setState(() => s.c3Link = v.first);
@@ -2751,6 +2790,25 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
               ),
             ),
           ),
+          if (s.c3Link == 3) ...[
+            ComPortPicker(
+              value: s.c3ComPort,
+              auto: true,
+              onChanged: (v) {
+                s.c3ComPort = v;
+                hub.restart();
+              },
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Text(
+                'เสียบสาย USB จาก Superlink เข้าโน้ตบุ๊ก (ไม่ต้องจับคู่) · "หาเอง" = ลองทุกพอร์ตจนเจอ\n'
+                'ต้องใช้เฟิร์มแวร์ Superlink 2026.12.02 ขึ้นไป · ปิด Serial Monitor ของ Arduino ก่อน (ใช้พอร์ตเดียวกัน)\n'
+                'Bluetooth ธรรมดา (บอร์ด 30 ขา): จับคู่ DIDI-SL-... ใน Windows (PIN 1234) แล้วเลือกพอร์ต COM ขาออกได้เหมือนกัน',
+                style: TextStyle(color: kGrey, fontSize: 12),
+              ),
+            ),
+          ],
           if (s.c3Link == 2) ...[
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -3239,4 +3297,68 @@ Future<void> _picDashEditor(BuildContext context, AppSettings s) {
       );
     }),
   );
+}
+
+
+/// Windows: เลือกพอร์ต COM (auto = มีตัวเลือก "หาเอง")
+class ComPortPicker extends StatefulWidget {
+  const ComPortPicker({super.key, required this.value, required this.onChanged, this.auto = false});
+  final String value;
+  final bool auto;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<ComPortPicker> createState() => _ComPortPickerState();
+}
+
+class _ComPortPickerState extends State<ComPortPicker> {
+  List<ComPort> _ports = const [];
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _scan();
+    _t = Timer.periodic(const Duration(seconds: 2), (_) => _scan());   // เสียบ/ถอดสาย → รายการอัปเดตเอง
+  }
+
+  void _scan() {
+    final p = WinSerial.list();
+    if (!mounted) return;
+    if (p.map((e) => e.name).join(',') != _ports.map((e) => e.name).join(',')) setState(() => _ports = p);
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = widget.value;
+    final items = <DropdownMenuItem<String>>[
+      if (widget.auto) const DropdownMenuItem(value: '', child: Text('หาเอง (ลองทุกพอร์ต)')),
+      if (!widget.auto && v.isEmpty) const DropdownMenuItem(value: '', child: Text('— เลือกพอร์ต —')),
+      for (final p in _ports) DropdownMenuItem(value: p.name, child: Text('${p.name} · ${p.kind}')),
+      if (v.isNotEmpty && !_ports.any((p) => p.name == v)) DropdownMenuItem(value: v, child: Text('$v (ไม่ได้เสียบอยู่)')),
+    ];
+    final cur = C3SerialLink.current;
+    return ListTile(
+      dense: true,
+      leading: const Icon(Icons.usb),
+      title: DropdownButton<String>(
+        isExpanded: true,
+        value: v,
+        items: items,
+        onChanged: (x) {
+          if (x != null) widget.onChanged(x);
+        },
+      ),
+      subtitle: Text(_ports.isEmpty
+          ? 'ไม่เจอพอร์ต COM — เสียบสาย / ติดตั้งไดรเวอร์ (CP210x / CH340)'
+          : (widget.auto && cur.isNotEmpty ? 'ต่ออยู่ที่ $cur' : 'เจอ ${_ports.length} พอร์ต')),
+      trailing: IconButton(icon: const Icon(Icons.refresh), tooltip: 'ค้นหาใหม่', onPressed: _scan),
+    );
+  }
 }

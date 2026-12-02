@@ -44,16 +44,17 @@ class C3Source implements CarSource {
     _tr = switch (hub.settings.c3Link) {
       1 => C3UdpLink(),
       2 => C3SppLink(hub.settings.c3SppAddr),
+      3 => C3SerialLink(hub.settings.c3ComPort),
       _ => C3BleLink(),
     };
-    hub.c3ota.writer = _tr is C3SppLink ? _tr.write : null; // OTA ทาง Bluetooth ธรรมดา ส่งผ่านช่องเดียวกัน
+    hub.c3ota.writer = (_tr is C3SppLink || _tr is C3SerialLink) ? _tr.write : null; // OTA ทาง Bluetooth ธรรมดา ส่งผ่านช่องเดียวกัน
     _running = true;
     _run();
   }
 
   Future<void> _run() async {
     final hub = _hub!;
-    if (!_tr.isWifi) {
+    if (_tr is C3BleLink || _tr is C3SppLink) {
       hub.setLink(this, LinkState.connecting, 'ขอสิทธิ์ Bluetooth...');
       if (!await BtTransport.ensurePermission()) {
         hub.setLink(this, LinkState.error, 'ไม่ได้รับสิทธิ์ Bluetooth (อนุญาต "อุปกรณ์ใกล้เคียง" ให้แอป)');
@@ -289,6 +290,16 @@ class C3Source implements CarSource {
               ? 'กำลังต่อ Bluetooth ${hub.settings.c3SppName.isEmpty ? hub.settings.c3SppAddr : hub.settings.c3SppName}...'
               : _bleState.startsWith('spp failed')
               ? 'ต่อ Bluetooth ไม่ได้ — เสียบ Superlink อยู่ไหม? (บอร์ด 30 ขาเท่านั้น · รุ่น ESP32-C3 ใช้ Bluetooth ธรรมดาไม่ได้) จะลองใหม่เรื่อยๆ'
+              : _bleState == 'usb no port'
+              ? 'ไม่เจอพอร์ต COM — เสียบสาย USB ของ Superlink (ติดตั้งไดรเวอร์ CP210x / CH340 ถ้าไม่ขึ้นใน Device Manager)'
+              : _bleState.startsWith('usb opening')
+              ? 'กำลังลอง ${_bleState.substring(12)}...'
+              : _bleState.startsWith('usb busy')
+              ? 'เปิด ${_bleState.substring(9)} ไม่ได้ — ปิด Serial Monitor / โปรแกรมอื่นที่ใช้พอร์ตนี้อยู่'
+              : _bleState.startsWith('usb ไม่มีข้อมูล')
+              ? 'พอร์ตนี้ไม่ตอบ (${_bleState.substring(4)}) — ไม่ใช่ Superlink หรือเฟิร์มแวร์เก่า (ต้อง 2026.12.02 ขึ้นไป) กำลังหาต่อ'
+              : _bleState.startsWith('usb ')
+              ? 'สาย USB: ${_bleState.substring(4)} — กำลังต่อใหม่'
               : _bleState == 'no BLE'
               ? 'จอนี้ไม่มี Bluetooth BLE ให้แอปใช้ — เลือกช่องทาง "Bluetooth ธรรมดา" (Superlink บอร์ด 30 ขา) หรือ WiFi แทน'
               : denied
