@@ -44,8 +44,9 @@ class Updater extends ChangeNotifier {
   }
 
   static const _api = 'https://api.github.com/repos/kittitouch2404/didissnap/releases/latest';
-  /// คอม: release ของโปรแกรม Windows เป็น prerelease ชื่อ win-N (ไม่ใช่ "latest") → ดูจากรายการ
-  static const _apiList = 'https://api.github.com/repos/kittitouch2404/didissnap/releases?per_page=40';
+  /// คอม: release ของโปรแกรม Windows เป็น prerelease ชื่อ win-N (ไม่ใช่ "latest")
+  ///  รายการ release ของ GitHub ไม่ได้เรียงตามวันที่ → ถามรายชื่อ tag win-* ตรง ๆ แล้วเปิด release ของเลขสูงสุด
+  static const _apiList = 'https://api.github.com/repos/kittitouch2404/didissnap/git/matching-refs/tags/win-';
 
   int latest = 0;
   String assetApi = ''; // URL ของไฟล์ผ่าน API (ใช้ token โหลด)
@@ -129,17 +130,25 @@ class Updater extends ChangeNotifier {
       }
       if (rs.statusCode != 200) throw Exception('HTTP ${rs.statusCode}');
       if (kDesktop) {
-        latest = 0;
-        assetApi = '';
+        var n = 0;
         for (final r in (jsonDecode(body) as List)) {
-          final tag = '${(r as Map)['tag_name'] ?? ''}';
-          if (!tag.startsWith('win-')) continue;
-          final n = int.tryParse(tag.substring(4)) ?? 0;
-          if (n <= latest) continue;
-          final a = ((r['assets'] as List?) ?? []).cast<Map>().where((a) => '${a['name']}'.endsWith('.zip'));
-          if (a.isEmpty) continue;
-          latest = n;
-          assetApi = '${a.first['url']}';
+          final ref = '${(r as Map)['ref'] ?? ''}';
+          final k = int.tryParse(ref.split('win-').last) ?? 0;
+          if (k > n) n = k;
+        }
+        latest = n;
+        assetApi = '';
+        if (n > 0) {
+          final rq2 = await c.getUrl(Uri.parse('$_apiRel' 'win-$n'));
+          rq2.headers.set('Accept', 'application/vnd.github+json');
+          _auth(rq2);
+          final rs2 = await rq2.close().timeout(const Duration(seconds: 12));
+          final b2 = await rs2.transform(utf8.decoder).join();
+          if (rs2.statusCode == 200) {
+            final a = (((jsonDecode(b2) as Map)['assets'] as List?) ?? []).cast<Map>().where((a) => '${a['name']}'.endsWith('.zip'));
+            if (a.isNotEmpty) assetApi = '${a.first['url']}';
+          }
+          if (assetApi.isEmpty) latest = kBuild;   // ยังสร้างไฟล์ไม่เสร็จ → ถือว่ายังไม่มีตัวใหม่
         }
       } else {
       final j = jsonDecode(body) as Map<String, dynamic>;
