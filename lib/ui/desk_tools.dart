@@ -120,7 +120,7 @@ Future<void> showDeskSettings(BuildContext context, AppSettings s) async {
                   fmt: (v) => off(v, (x) => (x / 10).toStringAsFixed(1))),
               row('AFR บาง ≥ (ตอนคันเร่งสุด)', s.dAlertLean10, const [0, 125, 128, 130, 132, 135, 140], (v) => s.dAlertLean10 = v,
                   fmt: (v) => off(v, (x) => (x / 10).toStringAsFixed(1))),
-              row('น้ำ ≥ (°C)', s.dAlertEct, const [0, 98, 100, 103, 105, 108, 110], (v) => s.dAlertEct = v, fmt: (v) => off(v, (x) => '$x')),
+              row('น้ำร้อน ≥ (°C)', s.dAlertEct, const [0, 80, 85, 90, 95, 98, 100, 102, 105, 108, 110, 115, 120, 125, 130, 135, 140, 145, 150], (v) => s.dAlertEct = v, fmt: (v) => off(v, (x) => '$x')),
               row('แบตต่ำกว่า (V)', s.dAlertVolt10, const [0, 115, 118, 120, 123, 125, 128], (v) => s.dAlertVolt10 = v,
                   fmt: (v) => off(v, (x) => (x / 10).toStringAsFixed(1))),
               row('Injector Duty ≥ (%)', s.dAlertDuty, const [0, 70, 75, 80, 85, 90, 95], (v) => s.dAlertDuty = v, fmt: (v) => off(v, (x) => '$x')),
