@@ -86,7 +86,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
       for (final n in s.liveGraph)
         if (kGMetrics.indexWhere((m) => m.name == n) case final i when i >= 0) i,
     ];
-    return _LiveGraph(
+    return LiveGraph(
       hub: widget.hub,
       ix: ix,
       lineColor: (i) => _lc(i, s),
@@ -315,8 +315,9 @@ class _LiveDataPageState extends State<LiveDataPage> {
 
 
 /// กราฟหน้า Live data: สดตามเวลา · หยุดได้ · ลากเลื่อนย้อนหลัง · ลูกกลิ้ง/ปุ่ม ซูม · ชี้ = ดูค่า · คลิก = ปักเคอร์เซอร์
-class _LiveGraph extends StatefulWidget {
-  const _LiveGraph({required this.hub, required this.ix, required this.lineColor, required this.textColor, required this.name, required this.fmt});
+class LiveGraph extends StatefulWidget {
+  const LiveGraph({super.key, required this.hub, required this.ix, required this.lineColor, required this.textColor, required this.name, required this.fmt, this.height = 170});
+  final double height;
   final DataHub hub;
   final List<int> ix;
   final Color Function(int) lineColor, textColor;
@@ -324,10 +325,10 @@ class _LiveGraph extends StatefulWidget {
   final String Function(double?, int) fmt;
 
   @override
-  State<_LiveGraph> createState() => _LiveGraphState();
+  State<LiveGraph> createState() => LiveGraphState();
 }
 
-class _LiveGraphState extends State<_LiveGraph> {
+class LiveGraphState extends State<LiveGraph> {
   bool _pause = false;
   List<List<double>>? _snap; // ข้อมูลตอนกดหยุด
   double _end = 0; // ดัชนี (จุด) ปลายขวาของช่วงที่ดู ตอนหยุด
@@ -429,7 +430,7 @@ class _LiveGraphState extends State<_LiveGraph> {
           Text('${_s.liveGraphSec} วิ', style: const TextStyle(fontSize: 12, color: Colors.white54)),
         ]),
         SizedBox(
-          height: 170,
+          height: widget.height,
           child: LayoutBuilder(builder: (context, box) {
             final w = box.maxWidth;
             double ptAt(double x) => _e - _n + x / w * _n;

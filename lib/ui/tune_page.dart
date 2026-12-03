@@ -1,0 +1,386 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart' hide Text;
+import '../i18n.dart';
+
+import '../data/hub.dart';
+import '../data/services.dart';
+import '../settings.dart';
+import 'desk_tools.dart' show knockNow;
+import 'live_data_page.dart' show LiveGraph;
+import 'live_table_page.dart' show LiveTableStore;
+import 'metric_colors.dart';
+
+/// หน้าที่ 5 (คอม): แดชบอร์ดจูน — ตาราง AFR สด (MAP × รอบ) · ข้อมูลช่อง · รายการค่า · Engine Protection · TPS · กราฟ · ค่าตัวใหญ่
+class TunePage extends StatefulWidget {
+  const TunePage({super.key, required this.hub});
+  final DataHub hub;
+  @override
+  State<TunePage> createState() => _TunePageState();
+}
+
+class _TunePageState extends State<TunePage> {
+  late final LiveTableStore st = LiveTableStore.of(widget.hub);
+  Timer? _t;
+  bool _err = false; // โชว์ AFR − เป้า แทน AFR
+  static const _minN = 3;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(milliseconds: 150), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  AppSettings get s => widget.hub.settings;
+  int _ix(String n) => kGMetrics.indexWhere((m) => m.name == n);
+  double? _g(String n) {
+    final i = _ix(n);
+    final h = widget.hub;
+    if (i < 0 || h.state != LinkState.connected) return null;
+    final v = kGMetrics[i].get(h.data, s);
+    return v == null || v.isNaN ? null : v;
+  }
+
+  double? get _map => widget.hub.state == LinkState.connected ? widget.hub.data.map : null;
+
+  /// เป้า AFR ตาม MAP (ใช้ค่าเดียวกับตาราง Live data หน้า 3)
+  double _tgt(int c) {
+    final m = s.afrTargets('MAP')[c];
+    if (m != null) return m;
+    return c < 70 ? 14.7 : (c < 90 ? 13.8 : (c <= 105 ? 12.8 : 11.8));
+  }
+
+  Color _afrCol(double afr, double tgt) {
+    final e = afr - tgt;
+    if (e.abs() <= 0.3) return const Color(0xFF34C759);
+    if (e < 0) return Color.lerp(const Color(0xFF7FD0FF), const Color(0xFF1E5BFF), ((-e - 0.3) / 1.5).clamp(0.0, 1.0))!;
+    return Color.lerp(const Color(0xFFFFE14D), const Color(0xFFE5383B), ((e - 0.3) / 1.5).clamp(0.0, 1.0))!;
+  }
+
+  String _f(double? v, int d) => v == null || !v.isFinite ? '-' : v.toStringAsFixed(d);
+
+  Widget _panel(String title, Widget child, {Widget? action}) => Container(
+        decoration: BoxDecoration(color: const Color(0xFF10141A), border: Border.all(color: const Color(0xFF263040))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            color: const Color(0xFF1A2230),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            child: Row(children: [
+              Expanded(child: Text(title, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Colors.white70))),
+              if (action != null) action,
+            ]),
+          ),
+          Expanded(child: child),
+        ]),
+      );
+
+  // ---------------- ตาราง AFR สด (แถว MAP · คอลัมน์ รอบ)
+  Widget _table() {
+    final cells = st.cells[LiveTableStore.key('MAP', LiveTableStore.iAfr)] ?? {};
+    var top = ((s.redline + 499) ~/ 500) * 500;
+    var hiMap = 110;
+    for (final k in cells.keys) {
+      top = math.max(top, k.$1);
+      hiMap = math.max(hiMap, k.$2);
+    }
+    if (st.curM != null) hiMap = math.max(hiMap, st.curM!);
+    final rpms = [for (var r = 500; r <= top; r += 500) r];
+    final maps = [for (var m = hiMap; m >= 20; m -= 10) m];
+    return LayoutBuilder(builder: (context, box) {
+      const hw = 40.0, hh = 20.0;
+      final cw = (box.maxWidth - hw) / rpms.length, ch = math.max(14.0, (box.maxHeight - hh) / maps.length);
+      Widget head(String t, double w, double h, {bool on = false}) => Container(
+            width: w,
+            height: h,
+            alignment: Alignment.center,
+            color: on ? const Color(0xFF2D3A50) : const Color(0xFF161C26),
+            child: Text(t, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Colors.white70)),
+          );
+      return SingleChildScrollView(
+        child: Column(children: [
+          Row(children: [head('kPa', hw, hh), for (final r in rpms) head('$r', cw, hh, on: r == st.curR)]),
+          for (final m in maps)
+            Row(children: [
+              head('$m', hw, ch, on: m == st.curM),
+              for (final r in rpms)
+                Builder(builder: (_) {
+                  final c = cells[(r, m)];
+                  final ok = c != null && c.n >= _minN;
+                  final here = r == st.curR && m == st.curM;
+                  final v = ok ? (_err ? c.avg - _tgt(m) : c.avg) : 0.0;
+                  return Tooltip(
+                    message: c == null
+                        ? '$r rpm · $m kPa'
+                        : '$r rpm · $m kPa\nAFR ${c.avg.toStringAsFixed(2)} · เป้า ${_tgt(m).toStringAsFixed(1)} · ${c.n} จุด',
+                    waitDuration: const Duration(milliseconds: 300),
+                    child: Container(
+                      width: cw,
+                      height: ch,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: ok ? _afrCol(c.avg, _tgt(m)) : (c == null ? const Color(0xFF0B0E13) : const Color(0xFF1A1F28)),
+                        border: Border.all(color: here ? Colors.white : Colors.black, width: here ? 2.5 : 0.5),
+                      ),
+                      child: ok
+                          ? FittedBox(
+                              child: Text(_err ? '${v > 0 ? '+' : ''}${v.toStringAsFixed(1)}' : v.toStringAsFixed(1),
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.black)),
+                            )
+                          : null,
+                    ),
+                  );
+                }),
+            ]),
+        ]),
+      );
+    });
+  }
+
+  // ---------------- ข้อมูลช่องปัจจุบัน + สรุปตาราง
+  Widget _cellInfo() {
+    final cells = st.cells[LiveTableStore.key('MAP', LiveTableStore.iAfr)] ?? {};
+    final c = st.curR == null || st.curM == null ? null : cells[(st.curR!, st.curM!)];
+    final tgt = st.curM == null ? null : _tgt(st.curM!);
+    double lean = -1, rich = 99;
+    var ok = 0;
+    for (final e in cells.entries) {
+      if (e.value.n < _minN) continue;
+      ok++;
+      if (e.key.$2 >= 95) {
+        lean = math.max(lean, e.value.avg);
+        rich = math.min(rich, e.value.avg);
+      }
+    }
+    final total = (((s.redline + 499) ~/ 500)) * 10;
+    Widget l(String a, String b, {Color? c}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(children: [
+            Expanded(child: Text(a, style: const TextStyle(fontSize: 13, color: Colors.white60))),
+            Text(b, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: c ?? Colors.white)),
+          ]),
+        );
+    final afrNow = _g('AFR');
+    return Padding(
+      padding: const EdgeInsets.all(10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        l('MAP (kPa)', _f(_map, 0), c: const Color(0xFFFFD200)),
+        l('รอบ (rpm)', _f(_g('RPM'), 0), c: const Color(0xFF5AB0FF)),
+        l('AFR ตอนนี้', _f(afrNow, 2), c: afrNow == null || tgt == null ? null : _afrCol(afrNow, tgt)),
+        const Divider(height: 14),
+        l('ช่อง / เป้า', c == null || c.n < _minN || tgt == null ? '- / ${_f(tgt, 1)}' : '${c.avg.toStringAsFixed(2)} / ${tgt.toStringAsFixed(1)}'),
+        l('Δ (บวก = บาง)', c == null || c.n < _minN || tgt == null ? '-' : (c.avg - tgt).toStringAsFixed(2),
+            c: c == null || c.n < _minN || tgt == null ? null : _afrCol(c.avg, tgt)),
+        l('จุดในช่อง', c == null ? '0' : '${c.n}'),
+        const Divider(height: 14),
+        l('AFR บางสุด @โหลด', lean < 0 ? '-' : lean.toStringAsFixed(1), c: lean > 13.2 ? const Color(0xFFFF5A5A) : null),
+        l('AFR หนาสุด @โหลด', rich > 50 ? '-' : rich.toStringAsFixed(1)),
+        l('ครอบคลุมตาราง', '${total == 0 ? 0 : (ok / total * 100).clamp(0, 100).toStringAsFixed(0)}%', c: const Color(0xFF34C759)),
+        const Spacer(),
+        Row(children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: st.recNow ? const Color(0xFFE5383B) : Colors.white24),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(st.recNow ? 'กำลังเก็บลงตาราง' : (st.manual ? 'กดอัดเอง' : 'รอเงื่อนไข (รอบ ≥ ${st.aRpm})'),
+                style: const TextStyle(fontSize: 12, color: Colors.white54)),
+          ),
+          TextButton(onPressed: () => st.set(() => st.manual = !st.manual), child: Text(st.manual ? 'หยุดอัด' : 'กดอัดเอง')),
+          TextButton(onPressed: st.clear, child: const Text('ล้าง')),
+        ]),
+      ]),
+    );
+  }
+
+  // ---------------- รายการค่า
+  Widget _tuning() {
+    final rows = <(String, double?, int)>[
+      ('Engine Speed (RPM)', _g('RPM'), 0),
+      ('MAP (kPa)', _map, 0),
+      ('Boost (bar)', _g('BOOST'), 2),
+      ('AFR', _g('AFR'), 2),
+      ('Lambda (λ)', _g('LAMBDA'), 3),
+      ('STFT (%)', _g('F.TRIM'), 1),
+      ('Ignition (°BTDC)', _g('TIMING'), 1),
+      ('Throttle (%)', _g('TPS'), 1),
+      ('Engine Load (%)', _g('LOAD'), 1),
+      ('MAF (g/s)', _g('AIRFLOW'), 1),
+      ('Battery (V)', _g('VOLT'), 2),
+    ];
+    return ListView(padding: const EdgeInsets.symmetric(vertical: 2), children: [
+      for (final (k, (n, v, d)) in rows.indexed)
+        Container(
+          color: k.isEven ? const Color(0xFF142034) : Colors.transparent,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+          child: Row(children: [
+            Expanded(child: Text(n, style: const TextStyle(fontSize: 12.5, color: Color(0xFF7FC4FF)))),
+            Text(_f(v, d), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+          ]),
+        ),
+    ]);
+  }
+
+  // ---------------- Engine Protection (เกณฑ์เดียวกับแจ้งเตือนบนจอ)
+  Widget _protect() {
+    final kn = knockNow(widget.hub);
+    final rpm = _g('RPM') ?? 0, tps = _g('TPS') ?? 0, map = _map ?? 0, afr = _g('AFR');
+    final wot = rpm >= 2500 && (tps >= 90 || map >= 95);
+    final ect = _g('COOLANT'), iat = _g('IAT'), trim = _g('F.TRIM');
+    final items = <(String, String, bool)>[
+      ('Knock Retard (°)', kn == null ? 'ไม่มีค่า' : kn.toStringAsFixed(1), kn != null && s.dAlertKnock10 > 0 && kn >= s.dAlertKnock10 / 10),
+      ('Lean @ Load', wot && afr != null ? 'AFR ${afr.toStringAsFixed(1)}' : '-',
+          wot && afr != null && s.dAlertLean10 > 0 && afr >= s.dAlertLean10 / 10 && afr < 22),
+      ('Fuel Trim High', trim == null ? '-' : '${trim.toStringAsFixed(1)}%', trim != null && trim.abs() >= 15),
+      ('ECT Overheat', ect == null ? '-' : '${ect.toStringAsFixed(0)}°C', ect != null && s.dAlertEct > 0 && ect >= s.dAlertEct),
+      ('IAT High', iat == null ? '-' : '${iat.toStringAsFixed(0)}°C', iat != null && s.dAlertIat > 0 && iat >= s.dAlertIat),
+      ('Over Rev', '${rpm.toStringAsFixed(0)} rpm', s.dAlertRpm > 0 && rpm >= s.dAlertRpm),
+    ];
+    return ListView(padding: const EdgeInsets.symmetric(vertical: 2), children: [
+      for (final (n, v, on) in items)
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          color: on ? const Color(0xFF7A1010) : const Color(0xFF142034),
+          child: Row(children: [
+            Expanded(
+              child: Text(n,
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? const Color(0xFFFF8A8A) : const Color(0xFFFF6B6B))),
+            ),
+            Text(v, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+            const SizedBox(width: 8),
+            Text(on ? 'Active' : 'Inactive',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: on ? const Color(0xFFFFD200) : const Color(0xFFE0B000))),
+          ]),
+        ),
+    ]);
+  }
+
+  // ---------------- แถบ TPS
+  Widget _tps() {
+    final v = (_g('TPS') ?? 0).clamp(0.0, 100.0);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+      child: Column(children: [
+        Text('${v.toStringAsFixed(1)} %', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFFFF5A5A))),
+        const SizedBox(height: 6),
+        Expanded(
+          child: Container(
+            width: 26,
+            decoration: BoxDecoration(border: Border.all(color: Colors.white24), color: const Color(0xFF0B0E13)),
+            alignment: Alignment.bottomCenter,
+            child: FractionallySizedBox(heightFactor: v / 100, child: Container(color: const Color(0xFFE8E8E8))),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  // ---------------- ค่าตัวใหญ่ด้านล่าง
+  Widget _runtime() {
+    final afr = _g('AFR');
+    final tgt = st.curM == null ? 14.7 : _tgt(st.curM!);
+    final tiles = <(String, String, Color?, Color)>[
+      ('Engine Speed (RPM)', _f(_g('RPM'), 0), null, const Color(0xFF34C759)),
+      ('MAP (kPa)', _f(_map, 0), null, Colors.white70),
+      ('TP (%)', _f(_g('TPS'), 1), null, Colors.white70),
+      ('ECT (°C)', _f(_g('COOLANT'), 0), null, const Color(0xFFFF5A5A)),
+      ('IAT (°C)', _f(_g('IAT'), 0), null, Colors.white70),
+      ('IG (°BTDC)', _g('TIMING') == null ? '-' : '${_g('TIMING')! >= 0 ? '+' : ''}${_g('TIMING')!.toStringAsFixed(1)}', null, const Color(0xFFFF7AE0)),
+      ('STFT (%)', _f(_g('F.TRIM'), 1), null, const Color(0xFF20D4FF)),
+      ('AFR', _f(afr, 2), afr == null ? null : _afrCol(afr, tgt), Colors.white),
+    ];
+    return Row(children: [
+      for (final (n, v, bg, lc) in tiles)
+        Expanded(
+          child: Container(
+            margin: const EdgeInsets.all(2),
+            decoration: BoxDecoration(color: bg ?? const Color(0xFF10141A), border: Border.all(color: const Color(0xFF263040))),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(n, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: bg == null ? lc : Colors.black87)),
+              FittedBox(
+                child: Text(v,
+                    style: TextStyle(fontSize: 36, fontWeight: FontWeight.w900, color: bg == null ? Colors.white : Colors.black)),
+              ),
+            ]),
+          ),
+        ),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gix = [
+      for (final n in s.liveGraph)
+        if (_ix(n) case final i when i >= 0) i,
+    ];
+    final name = (int i) => gInfo(kGMetrics[i], s).$1;
+    return Container(
+      color: Colors.black,
+      padding: const EdgeInsets.fromLTRB(6, 36, 6, 14),
+      child: Column(children: [
+        Expanded(
+          flex: 11,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              flex: 13,
+              child: _panel(
+                _err ? 'ตาราง AFR − เป้า (MAP × รอบ) · สด' : 'ตาราง AFR (MAP × รอบ) · สด',
+                _table(),
+                action: TextButton(
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 6)),
+                  onPressed: () => setState(() => _err = !_err),
+                  child: Text(_err ? 'โชว์ AFR' : 'โชว์ AFR − เป้า', style: const TextStyle(fontSize: 12)),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(flex: 5, child: _panel('ช่องปัจจุบัน / สรุปตาราง', _cellInfo())),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        Expanded(
+          flex: 9,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(width: 240, child: _panel('Tuning', _tuning())),
+            const SizedBox(width: 6),
+            SizedBox(width: 300, child: _panel('Engine Protection', _protect())),
+            const SizedBox(width: 6),
+            SizedBox(width: 80, child: _panel('TPS', _tps())),
+            const SizedBox(width: 6),
+            Expanded(
+              child: _panel(
+                'Live Time Plot',
+                LayoutBuilder(
+                  builder: (context, box) => SingleChildScrollView(
+                    child: LiveGraph(
+                      hub: widget.hub,
+                      ix: gix,
+                      lineColor: (i) => metricColor(i, s),
+                      textColor: (i) => metricColor(i, s),
+                      name: name,
+                      fmt: (v, i) => v == null || !v.isFinite ? '-' : v.toStringAsFixed(kGMetrics[i].dec),
+                      height: math.max(80, box.maxHeight - 60),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        SizedBox(height: 84, child: _runtime()),
+      ]),
+    );
+  }
+}

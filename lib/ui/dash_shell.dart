@@ -33,6 +33,7 @@ import 'xy_plot_page.dart';
 import 'log_viewer_page.dart';
 import 'live_table_page.dart';
 import 'live_data_page.dart';
+import 'tune_page.dart';
 import 'desk_tools.dart';
 import '../data/runs.dart';
 import '../data/run_report.dart';
@@ -314,6 +315,7 @@ class _DashShellState extends State<DashShell> {
       'pids' => PidsPage(key: ValueKey(id), hub: hub),
       'graph' => GraphPage(key: ValueKey(id), hub: hub),
       'ltable' => LiveTablePage(key: ValueKey(id), hub: hub, embedded: true),
+      'tune' => TunePage(key: ValueKey(id), hub: hub),
       'live' => ListenableBuilder(listenable: hub.settings, builder: (_, __) => LiveDataPage(key: ValueKey(id), hub: hub)),
       _ when id.startsWith('skin:') => SkinPage(key: ValueKey(id), id: id.substring(5), hub: hub),
       _ when id.startsWith('gif') =>

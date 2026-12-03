@@ -573,6 +573,7 @@ class AppSettings extends ChangeNotifier {
         ('graph', 'กราฟสด (ย้อนหลัง)'),
         ('ltable', 'ตาราง Live data (RPM × MAP / TPS)'),
         ('live', 'Live data (ช่องใหญ่ + Min / Avg / Max)'),
+        ('tune', 'แดชบอร์ดจูน (ตาราง AFR สด + กราฟ + Engine Protection)'),
       ];
     }
     for (final p in kPages) {
