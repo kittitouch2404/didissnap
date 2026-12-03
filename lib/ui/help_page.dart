@@ -141,7 +141,7 @@ class HelpPage extends StatelessWidget {
       '1) ต่อ Superlink กับรถ + สาย USB เข้าโน้ตบุ๊ก → MENU → การเชื่อมต่อ → "Superlink · สาย USB" · มุมซ้ายบนขึ้นจุดเขียว = ต่อแล้ว',
       '2) กดปุ่มรถซ้ายสุดของแถบล่าง → ใส่รุ่น (เช่น Jazz GK) / ทะเบียน (เช่น ชธ 6666) / ลูกค้า / ของที่แต่ง → เริ่มงาน',
       '3) Honda: MENU → Custom PID → "รุ่นรถ Honda" เลือกรุ่น + ติ๊กค่า (KNOCK RTD · INJ MS · INJ DUTY · VTEC) → ใส่ลง Custom PID 1-4',
-      '4) ปุ่มกระดิ่ง → เปิดอัดอัตโนมัติ + ตั้งเกณฑ์แจ้งเตือน',
+      '4) ปุ่มกระดิ่ง → ตั้งค่าเตือน / อัดอัตโนมัติ → เปิดอัดอัตโนมัติ + ตั้งเกณฑ์แจ้งเตือน',
       '5) วิ่ง / ลากรอบบนไดโน → โปรแกรมอัดเองเป็นรอบที่ 1 2 3 … · ดูหน้า 3 / 5 ว่าช่องไหนหนา/บาง',
       '6) จบรอบกด "ดูรายงาน" หรือเปิดหน้าดู log เทียบรอบ · แก้ตารางในโปรแกรมจูนของกล่อง แล้ววิ่งรอบถัดไป',
     ]),
@@ -206,7 +206,8 @@ class HelpPage extends StatelessWidget {
       'ไฟล์อยู่ที่ Documents\\logs (เปิดด้วย Excel ได้) · MENU → บันทึก CSV = ตั้งความถี่ / ลบไฟล์เก่า · Demo ไม่บันทึก',
     ]),
     (Icons.notifications_active_outlined, 'แจ้งเตือนบนจอ (ปุ่มกระดิ่ง)', [
-      'แถบแดงกะพริบด้านบน + เสียง (ปิดเสียงได้) · ข้อความค้างอย่างน้อย 2 วิ',
+      'เด้งเป็นการ์ดมุมขวาล่าง (แบบแจ้งเตือน Windows) ซ้อนกันได้หลายข้อ + เสียง · ยังเกิดอยู่ = ค้างไว้ · พ้นแล้ว 10 วิ หายเอง · กด ✕ ปิดได้',
+      'ปุ่มกระดิ่ง: ตัวเลขแดง = จำนวนแจ้งเตือนที่ยังไม่ได้ดู · คลิก = รายการย้อนหลังพร้อมเวลา · ล้าง · ตั้งค่าเตือน / อัดอัตโนมัติ',
       'รอบเครื่อง ≥ · Knock retard ≥ · AFR บาง ≥ (ตอนคันเร่งสุด) · แบตต่ำกว่า · Injector Duty ≥ · Injector PW ≥ · น้ำ ≥ · IAT ≥',
       'แต่ละข้อเลือก "ปิด" ได้ · Knock / Injector Duty / PW ต้องมี Custom PID ชื่อ KNOCK RTD / INJ DUTY / INJ MS (จากรุ่นรถ Honda)',
     ]),
@@ -348,7 +349,8 @@ class HelpPage extends StatelessWidget {
       'Files live in Documents\\logs (open with Excel) · MENU → CSV log = rate / delete old files · Demo is not logged',
     ]),
     (Icons.notifications_active_outlined, 'On-screen alerts (bell)', [
-      'Flashing red banner at the top + sound (can mute) · each message stays at least 2 s',
+      'Pops up as cards at the bottom right (like Windows notifications), stacked + sound · stays while active · disappears 10 s after · ✕ to close',
+      'Bell button: red number = unread alerts · click = history with times · clear · alert / auto record settings',
       'RPM ≥ · knock retard ≥ · lean AFR ≥ (at WOT) · battery below · injector duty ≥ · injector PW ≥ · coolant ≥ · IAT ≥',
       'Each can be "off" · knock / injector duty / PW need Custom PIDs named KNOCK RTD / INJ DUTY / INJ MS (from the Honda model picker)',
     ]),

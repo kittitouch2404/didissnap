@@ -392,7 +392,7 @@ class _DashShellState extends State<DashShell> {
             right: 0,
             child: _Dots(count: _ids.length, index: _page, color: Color(widget.settings.menuColor)),
           ),
-          if (kDesktop) Positioned(top: 0, left: 0, right: 0, child: Center(child: DeskAlert(hub: hub))),
+          if (kDesktop) Positioned(bottom: 18, right: 12, child: DeskAlert(hub: hub)),
           if (kDesktop && _peakOn)
             Positioned(top: 40, left: 0, right: 0, child: Center(child: _PeakPanel(hub: hub))),
           // หน้าเตือน SHIFT เต็มจอ (ถึงรอบที่ตั้ง) — ทับทุกอย่าง แต่ไม่กินการแตะ
@@ -421,7 +421,7 @@ class _DashShellState extends State<DashShell> {
                   await showSessionDialog(context, widget.settings);
                   await _refreshNext();
                 },
-                onDeskSettings: () => showDeskSettings(context, widget.settings),
+                onDeskSettings: () => showAlertLog(context, widget.settings),
               ),
             ]),
     );
@@ -524,8 +524,15 @@ class _DeskBar extends StatelessWidget {
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MapTablePage(hub: hub))),
             ),
             IconButton(
-              tooltip: 'อัดอัตโนมัติ / แจ้งเตือน',
-              icon: Icon(Icons.notifications_active_outlined, color: autoOn ? color : Colors.white70),
+              tooltip: 'แจ้งเตือน (ตัวเลข = ยังไม่ได้ดู) · ตั้งค่าเตือน / อัดอัตโนมัติ',
+              icon: ValueListenableBuilder<int>(
+                valueListenable: DeskAlertLog.unread,
+                builder: (_, n, __) => Badge(
+                  isLabelVisible: n > 0,
+                  label: Text(n > 99 ? '99+' : '$n'),
+                  child: Icon(Icons.notifications_active_outlined, color: n > 0 ? const Color(0xFFFF5A5A) : (autoOn ? color : Colors.white70)),
+                ),
+              ),
               onPressed: onDeskSettings,
             ),
             IconButton(

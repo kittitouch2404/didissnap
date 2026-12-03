@@ -157,7 +157,32 @@ double? customNamed(DataHub h, String key) {
   return null;
 }
 
-/// แถบเตือนบนจอคอม (แดงกะพริบ) · เงื่อนไขจาก showDeskSettings
+/// รายการแจ้งเตือนที่เกิดขึ้น (ไว้ดูย้อนหลัง + ตัวเลขบนปุ่มกระดิ่ง)
+class DeskAlertLog {
+  static final ValueNotifier<List<(DateTime, String)>> items = ValueNotifier(const []);
+  static final ValueNotifier<int> unread = ValueNotifier(0);
+  static void add(String m) {
+    final l = [(DateTime.now(), m), ...items.value];
+    items.value = l.length > 200 ? l.sublist(0, 200) : l;
+    unread.value++;
+  }
+
+  static void clear() {
+    items.value = const [];
+    unread.value = 0;
+  }
+}
+
+class _Toast {
+  _Toast(this.key, this.msg, this.at);
+  final String key;
+  String msg;
+  DateTime at; // ครั้งล่าสุดที่ยังเข้าเงื่อนไข
+  final DateTime born = DateTime.now();
+}
+
+/// แจ้งเตือนบนจอคอม: เด้งเป็นการ์ดมุมขวาล่าง (แบบแจ้งเตือนของ Windows) ซ้อนกันได้
+///  ยังเข้าเงื่อนไขอยู่ = ค้างไว้ · พ้นแล้ว 10 วิ = หายไปเอง · เงื่อนไขจาก showDeskSettings
 class DeskAlert extends StatefulWidget {
   const DeskAlert({super.key, required this.hub});
   final DataHub hub;
@@ -167,10 +192,7 @@ class DeskAlert extends StatefulWidget {
 
 class _DeskAlertState extends State<DeskAlert> {
   Timer? _t;
-  List<String> _msg = const [];
-  bool _blink = false;
-  int _n = 0;
-  final Map<String, DateTime> _hold = {}; // ข้อความค้างไว้อย่างน้อย 2 วิ (knock สั้น ๆ จะได้ทันเห็น)
+  final List<_Toast> _toasts = [];
 
   @override
   void initState() {
@@ -187,6 +209,7 @@ class _DeskAlertState extends State<DeskAlert> {
   void _tick() {
     final h = widget.hub, s = h.settings, d = h.data;
     final now = DateTime.now();
+    final hits = <String, String>{}; // ประเภท → ข้อความ
     if (s.dAlertOn && h.state == LinkState.connected) {
       double? g(String n) {
         final i = kGMetrics.indexWhere((m) => m.name == n);
@@ -196,50 +219,127 @@ class _DeskAlertState extends State<DeskAlert> {
       final tps = g('TPS'), map = d.map, afr = g('AFR'), rpm = g('RPM');
       final wot = (rpm ?? 0) >= 2500 && ((tps ?? 0) >= 90 || (map ?? 0) >= 95);
       final kn = knockNow(h);
-      void hit(String m) => _hold[m] = now.add(const Duration(seconds: 2));
-      if (s.dAlertRpm > 0 && (rpm ?? 0) >= s.dAlertRpm) hit('รอบ ${rpm!.toStringAsFixed(0)}');
-      if (s.dAlertKnock10 > 0 && kn != null && kn >= s.dAlertKnock10 / 10) hit('KNOCK ${kn.toStringAsFixed(1)}°');
-      if (s.dAlertLean10 > 0 && wot && afr != null && afr >= s.dAlertLean10 / 10 && afr < 22) hit('AFR บาง ${afr.toStringAsFixed(1)}');
+      if (s.dAlertRpm > 0 && (rpm ?? 0) >= s.dAlertRpm) hits['rpm'] = 'รอบสูง ${rpm!.toStringAsFixed(0)} rpm';
+      if (s.dAlertKnock10 > 0 && kn != null && kn >= s.dAlertKnock10 / 10) hits['knock'] = 'KNOCK ${kn.toStringAsFixed(1)}°';
+      if (s.dAlertLean10 > 0 && wot && afr != null && afr >= s.dAlertLean10 / 10 && afr < 22) hits['lean'] = 'AFR บาง ${afr.toStringAsFixed(2)} (คันเร่งสุด)';
       final volt = d.volt, duty = customNamed(h, 'INJ DUTY'), pw = customNamed(h, 'INJ MS');
-      if (s.dAlertVolt10 > 0 && volt != null && volt > 5 && volt < s.dAlertVolt10 / 10) hit('แบตต่ำ ${volt.toStringAsFixed(1)} V');
-      if (s.dAlertDuty > 0 && duty != null && duty >= s.dAlertDuty) hit('Injector Duty ${duty.toStringAsFixed(2)}%');
-      if (s.dAlertInjMs10 > 0 && pw != null && pw >= s.dAlertInjMs10 / 10) hit('Injector PW ${pw.toStringAsFixed(2)} ms');
-      if (s.dAlertEct > 0 && (d.ect ?? 0) >= s.dAlertEct) hit('น้ำร้อน ${d.ect!.toStringAsFixed(0)}°C');
-      if (s.dAlertIat > 0 && (d.iat ?? 0) >= s.dAlertIat) hit('IAT ${d.iat!.toStringAsFixed(0)}°C');
+      if (s.dAlertVolt10 > 0 && volt != null && volt > 5 && volt < s.dAlertVolt10 / 10) hits['volt'] = 'แบตต่ำ ${volt.toStringAsFixed(1)} V';
+      if (s.dAlertDuty > 0 && duty != null && duty >= s.dAlertDuty) hits['duty'] = 'Injector Duty ${duty.toStringAsFixed(2)}%';
+      if (s.dAlertInjMs10 > 0 && pw != null && pw >= s.dAlertInjMs10 / 10) hits['pw'] = 'Injector PW ${pw.toStringAsFixed(2)} ms';
+      if (s.dAlertEct > 0 && (d.ect ?? 0) >= s.dAlertEct) hits['ect'] = 'น้ำร้อน ${d.ect!.toStringAsFixed(0)}°C';
+      if (s.dAlertIat > 0 && (d.iat ?? 0) >= s.dAlertIat) hits['iat'] = 'IAT สูง ${d.iat!.toStringAsFixed(0)}°C';
     }
-    _hold.removeWhere((_, until) => until.isBefore(now));
-    final msg = _hold.keys.toList();
-    final changed = msg.join() != _msg.join();
-    _n++;
-    if (msg.isNotEmpty && s.dAlertSound && _n % 5 == 0) SystemSound.play(SystemSoundType.alert);
-    if (changed || msg.isNotEmpty) {
-      if (mounted) {
-        setState(() {
-          _msg = msg;
-          _blink = !_blink;
-        });
+    var fresh = false;
+    for (final e in hits.entries) {
+      final i = _toasts.indexWhere((t) => t.key == e.key);
+      if (i >= 0) {
+        _toasts[i]
+          ..msg = e.value
+          ..at = now;
+      } else {
+        _toasts.add(_Toast(e.key, e.value, now));
+        DeskAlertLog.add(e.value);
+        fresh = true;
       }
     }
+    final before = _toasts.length;
+    _toasts.removeWhere((t) => now.difference(t.at).inMilliseconds > 10000);
+    if (fresh && s.dAlertSound) SystemSound.play(SystemSoundType.alert);
+    if (mounted && (hits.isNotEmpty || before != _toasts.length || fresh)) setState(() {});
   }
+
+  IconData _icon(String k) => switch (k) {
+        'ect' || 'iat' => Icons.thermostat,
+        'volt' => Icons.battery_alert,
+        'knock' => Icons.flash_on,
+        'rpm' => Icons.speed,
+        _ => Icons.warning_amber_rounded,
+      };
 
   @override
   Widget build(BuildContext context) {
-    if (_msg.isEmpty) return const SizedBox.shrink();
-    return IgnorePointer(
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        margin: const EdgeInsets.only(top: 44),
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-        decoration: BoxDecoration(
-          color: _blink ? const Color(0xEEE5383B) : const Color(0xEE8A1010),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.warning_amber_rounded, color: Colors.white, size: 28),
-          const SizedBox(width: 10),
-          Text(_msg.join('   ·   '), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Colors.white)),
-        ]),
-      ),
-    );
+    if (_toasts.isEmpty) return const SizedBox.shrink();
+    final now = DateTime.now();
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+      for (final t in _toasts)
+        Builder(builder: (_) {
+          final active = now.difference(t.at).inMilliseconds < 600;
+          final left = (10 - now.difference(t.at).inMilliseconds / 1000).clamp(0.0, 10.0);
+          return Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Material(
+              color: const Color(0xF21E1E22),
+              elevation: 10,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 340,
+                padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border(left: BorderSide(color: active ? const Color(0xFFE5383B) : const Color(0xFF8A6A00), width: 5)),
+                ),
+                child: Row(children: [
+                  Icon(_icon(t.key), color: active ? const Color(0xFFFF5A5A) : const Color(0xFFFFB000), size: 30),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text('Didissnap · แจ้งเตือน', style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                      Text(t.msg, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white)),
+                      Text(active ? 'กำลังเกิดอยู่' : 'หายใน ${left.toStringAsFixed(0)} วิ',
+                          style: TextStyle(fontSize: 11, color: active ? const Color(0xFFFF8A8A) : Colors.white38)),
+                    ]),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.close, size: 18, color: Colors.white54),
+                    onPressed: () => setState(() => _toasts.remove(t)),
+                  ),
+                ]),
+              ),
+            ),
+          );
+        }),
+    ]);
   }
+}
+
+/// ปุ่มกระดิ่ง: ตัวเลข = แจ้งเตือนที่ยังไม่ได้ดู · คลิก = รายการย้อนหลัง + ตั้งค่า
+Future<void> showAlertLog(BuildContext context, AppSettings s) async {
+  DeskAlertLog.unread.value = 0;
+  String two(int x) => x.toString().padLeft(2, '0');
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => ValueListenableBuilder<List<(DateTime, String)>>(
+      valueListenable: DeskAlertLog.items,
+      builder: (ctx, l, _) => AlertDialog(
+        title: Text('แจ้งเตือน (${l.length})'),
+        content: SizedBox(
+          width: 420,
+          height: 380,
+          child: l.isEmpty
+              ? const Center(child: Text('ยังไม่มีแจ้งเตือน', style: TextStyle(color: Colors.white54)))
+              : ListView(children: [
+                  for (final (t, m) in l)
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.warning_amber_rounded, color: Color(0xFFFFB000)),
+                      title: Text(m),
+                      trailing: Text('${two(t.hour)}:${two(t.minute)}:${two(t.second)}', style: const TextStyle(color: Colors.white54)),
+                    ),
+                ]),
+        ),
+        actions: [
+          TextButton(onPressed: DeskAlertLog.clear, child: const Text('ล้าง')),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              showDeskSettings(context, s);
+            },
+            child: const Text('ตั้งค่าเตือน / อัดอัตโนมัติ'),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('ปิด')),
+        ],
+      ),
+    ),
+  );
 }
