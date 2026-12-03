@@ -51,37 +51,39 @@ const _swatches = [
   0xFFFF6B4A, 0xFFFF3D3D, 0xFFFF3D8B, 0xFFFF7AE0, 0xFFB05CFF, 0xFF7A7AFF, 0xFFFFFFFF, 0xFFA0A0A0,
 ];
 
-/// เลือกสีของค่า (ใช้ร่วมทุกหน้า) · "สีอัตโนมัติ" = กลับเป็นสีประจำค่า
-Future<void> pickMetricColor(BuildContext context, int m, AppSettings s, String label) async {
-  final cur = metricColor(m, s).toARGB32();
-  final v = await showDialog<int>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text('สีเส้น $label'),
-      content: SizedBox(
-        width: 300,
-        child: Wrap(spacing: 10, runSpacing: 10, children: [
-          for (final c in _swatches)
-            InkWell(
-              onTap: () => Navigator.pop(ctx, c),
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: Color(c),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: cur == c ? Colors.white : Colors.black26, width: 3),
+/// หน้าต่างเลือกสี · คืน ARGB · -1 = ปุ่มรีเซ็ต · null = ยกเลิก
+Future<int?> pickColorDialog(BuildContext context, String title, int cur, String resetLabel) => showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: SizedBox(
+          width: 300,
+          child: Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final c in _swatches)
+              InkWell(
+                onTap: () => Navigator.pop(ctx, c),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: Color(c),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: cur == c ? const Color(0xFFFFA53D) : Colors.black26, width: 3),
+                  ),
                 ),
               ),
-            ),
-        ]),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, -1), child: Text(resetLabel)),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ยกเลิก')),
+        ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, -1), child: const Text('สีอัตโนมัติ')),
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ยกเลิก')),
-      ],
-    ),
-  );
+    );
+
+/// เลือกสีของค่า (ใช้ร่วมทุกหน้า) · "สีอัตโนมัติ" = กลับเป็นสีประจำค่า
+Future<void> pickMetricColor(BuildContext context, int m, AppSettings s, String label) async {
+  final v = await pickColorDialog(context, 'สีเส้น $label', metricColor(m, s).toARGB32(), 'สีอัตโนมัติ');
   if (v == null) return;
   s.setLogColor(m, v == -1 ? null : v);
 }

@@ -70,7 +70,7 @@ final List<GMetric> kGMetrics = [
 //  ประวัติค่าย้อนหลัง (หน้ากราฟ) 10 ครั้ง/วินาที เก็บ 120 วินาที
 // ======================================================================
 class History {
-  static const int hz = 10, keep = 120 * hz;
+  static const int hz = 10, keep = 600 * hz; // 10 นาที (หน้า Live data เลื่อนย้อนดูได้)
   final List<List<double>> v = [for (final _ in kGMetrics) <double>[]];
   int n = 0; // จำนวนตัวอย่างทั้งหมดที่เคยเก็บ (ใช้เลื่อนกราฟ)
 

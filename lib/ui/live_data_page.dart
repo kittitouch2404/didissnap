@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
 
@@ -60,49 +61,38 @@ class _LiveDataPageState extends State<LiveDataPage> {
     if (mounted) setState(() {});
   }
 
-  /// สีตัวหนังสือ/ตัวเลข: ขาวล้วน หรือสีประจำค่า
-  Color _tc(int i, AppSettings s) => s.liveWhite ? Colors.white : metricColor(i, s);
+  /// สีตัวหนังสือ/ตัวเลขหน้านี้: เริ่มต้นสีขาว · คลิกขวาตั้งเองได้
+  Color _tc(int i, AppSettings s) {
+    final c = s.liveColors[kGMetrics[i].name];
+    return c == null ? Colors.white : Color(c);
+  }
 
-  /// กราฟย่อ: ค่าที่ติ๊ก "กราฟ" · แต่ละเส้นสเกลของตัวเอง · ย้อนหลังตามวินาทีที่เลือก
+  /// สีเส้นกราฟ: สีที่ตั้งเองในหน้านี้ ไม่งั้นใช้สีประจำค่า (เส้นแยกกันออก)
+  Color _lc(int i, AppSettings s) {
+    final c = s.liveColors[kGMetrics[i].name];
+    return c == null ? metricColor(i, s) : Color(c);
+  }
+
+  Future<void> _pick(int i) async {
+    final s = widget.hub.settings;
+    final v = await pickColorDialog(context, 'สี ${_name(i)}', _tc(i, s).toARGB32(), 'สีขาว (เริ่มต้น)');
+    if (v == null) return;
+    s.setLiveColor(kGMetrics[i].name, v == -1 ? null : v);
+  }
+
+  /// กราฟ: ค่าที่ติ๊ก "กราฟ" · ใช้งานแบบหน้าดู log (หยุด · เลื่อน · ซูม · เคอร์เซอร์)
   Widget _graph(AppSettings s) {
     final ix = [
       for (final n in s.liveGraph)
         if (kGMetrics.indexWhere((m) => m.name == n) case final i when i >= 0) i,
     ];
-    return Container(
-      decoration: BoxDecoration(color: const Color(0xFF151515), border: Border.all(color: const Color(0xFF2A2A2A))),
-      padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-            child: Wrap(spacing: 14, runSpacing: 2, children: [
-              for (final i in ix)
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  Container(width: 10, height: 3, color: metricColor(i, s)),
-                  const SizedBox(width: 5),
-                  Text('${_name(i)} ${_f(_v(i), i)}', style: TextStyle(fontSize: 12, color: _tc(i, s))),
-                ]),
-            ]),
-          ),
-          DropdownButton<int>(
-            value: const [10, 30, 60, 120].contains(s.liveGraphSec) ? s.liveGraphSec : 30,
-            isDense: true,
-            underline: const SizedBox(),
-            items: [for (final x in const [10, 30, 60, 120]) DropdownMenuItem(value: x, child: Text('$x วิ'))],
-            onChanged: (v) => s.liveGraphSec = v ?? 30,
-          ),
-        ]),
-        const SizedBox(height: 4),
-        SizedBox(
-          height: 150,
-          child: CustomPaint(
-            painter: _MiniGraph(
-              lines: [for (final i in ix) (widget.hub.history.v[i], metricColor(i, s))],
-              n: s.liveGraphSec * History.hz,
-            ),
-          ),
-        ),
-      ]),
+    return _LiveGraph(
+      hub: widget.hub,
+      ix: ix,
+      lineColor: (i) => _lc(i, s),
+      textColor: (i) => _tc(i, s),
+      name: _name,
+      fmt: _f,
     );
   }
 
@@ -169,15 +159,15 @@ class _LiveDataPageState extends State<LiveDataPage> {
                       ),
                       Expanded(
                         child: GestureDetector(
-                          onSecondaryTap: () => pickMetricColor(context, i, s, _name(i)),
-                          onLongPress: () => pickMetricColor(context, i, s, _name(i)),
+                          onSecondaryTap: () => _pick(i),
+                          onLongPress: () => _pick(i),
                           child: Row(children: [
                             InkWell(
-                              onTap: () => pickMetricColor(context, i, s, _name(i)),
+                              onTap: () => _pick(i),
                               child: Container(
                                 width: 16,
                                 height: 16,
-                                decoration: BoxDecoration(color: metricColor(i, s), shape: BoxShape.circle, border: Border.all(color: Colors.white30)),
+                                decoration: BoxDecoration(color: _tc(i, s), shape: BoxShape.circle, border: Border.all(color: Colors.white30)),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -203,15 +193,10 @@ class _LiveDataPageState extends State<LiveDataPage> {
                 tooltip: tr('สีตัวเลข'),
                 icon: const Icon(Icons.palette_outlined, color: Colors.white70),
                 itemBuilder: (_) => [
-                  CheckedPopupMenuItem(value: 1, checked: s.liveWhite, child: const Text('ตัวเลขสีขาวล้วน')),
-                  const PopupMenuItem(value: 2, child: Text('คืนค่าสีเริ่มต้น (ทุกค่า)')),
+                  const PopupMenuItem(value: 2, child: Text('คืนค่าเป็นสีขาวทั้งหมด')),
                 ],
                 onSelected: (v) {
-                  if (v == 1) s.liveWhite = !s.liveWhite;
-                  if (v == 2) {
-                    s.liveWhite = false;
-                    s.resetLogColors();
-                  }
+                  if (v == 2) s.resetLiveColors();
                 },
               ),
               TextButton.icon(
@@ -230,8 +215,8 @@ class _LiveDataPageState extends State<LiveDataPage> {
                   for (final n in pins)
                     if (kGMetrics.indexWhere((m) => m.name == n) case final i when i >= 0)
                       GestureDetector(
-                        onSecondaryTap: () => pickMetricColor(context, i, s, _name(i)),
-                        onLongPress: () => pickMetricColor(context, i, s, _name(i)),
+                        onSecondaryTap: () => _pick(i),
+                        onLongPress: () => _pick(i),
                         child: Container(
                         width: w,
                         height: 140,
@@ -292,7 +277,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                                 child: Row(children: [
-                                  Container(width: 8, height: 8, decoration: BoxDecoration(color: metricColor(i, s), shape: BoxShape.circle)),
+                                  Container(width: 8, height: 8, decoration: BoxDecoration(color: _tc(i, s), shape: BoxShape.circle)),
                                   const SizedBox(width: 6),
                                   Flexible(
                                     child: Text('${_name(i)}${_unit(i).isEmpty ? '' : ' (${_unit(i)})'}',
@@ -328,10 +313,173 @@ class _LiveDataPageState extends State<LiveDataPage> {
   }
 }
 
-class _MiniGraph extends CustomPainter {
-  _MiniGraph({required this.lines, required this.n});
+
+/// กราฟหน้า Live data: สดตามเวลา · หยุดได้ · ลากเลื่อนย้อนหลัง · ลูกกลิ้ง/ปุ่ม ซูม · ชี้ = ดูค่า · คลิก = ปักเคอร์เซอร์
+class _LiveGraph extends StatefulWidget {
+  const _LiveGraph({required this.hub, required this.ix, required this.lineColor, required this.textColor, required this.name, required this.fmt});
+  final DataHub hub;
+  final List<int> ix;
+  final Color Function(int) lineColor, textColor;
+  final String Function(int) name;
+  final String Function(double?, int) fmt;
+
+  @override
+  State<_LiveGraph> createState() => _LiveGraphState();
+}
+
+class _LiveGraphState extends State<_LiveGraph> {
+  bool _pause = false;
+  List<List<double>>? _snap; // ข้อมูลตอนกดหยุด
+  double _end = 0; // ดัชนี (จุด) ปลายขวาของช่วงที่ดู ตอนหยุด
+  int? _cur; // ดัชนีเคอร์เซอร์
+  bool _pin = false;
+
+  AppSettings get _s => widget.hub.settings;
+  int get _n => (_s.liveGraphSec * History.hz).clamp(20, History.keep);
+  List<List<double>> get _data => _pause ? (_snap ?? widget.hub.history.v) : widget.hub.history.v;
+  int get _len => _data.isEmpty ? 0 : _data[0].length;
+
+  void _freeze() {
+    if (_pause) return;
+    _snap = [for (final l in widget.hub.history.v) List<double>.from(l)];
+    _end = _len.toDouble();
+    _pause = true;
+  }
+
+  void _resume() => setState(() {
+        _pause = false;
+        _snap = null;
+        _cur = null;
+        _pin = false;
+      });
+
+  double get _e => _pause ? _end : _len.toDouble();
+
+  void _zoom(double f, [double? at]) {
+    final n0 = _n.toDouble();
+    final n1 = (n0 * f).clamp(5.0 * History.hz, History.keep.toDouble());
+    if (_pause && at != null) {
+      // ซูมรอบจุดที่ชี้
+      final frac = (_e - at) / n0;
+      _end = (at + frac * n1).clamp(math.min(n1, _len.toDouble()), _len.toDouble());
+    }
+    _s.liveGraphSec = (n1 / History.hz).round();
+    setState(() {});
+  }
+
+  void _pan(double dPts) {
+    _freeze();
+    setState(() => _end = (_end - dPts).clamp(math.min(_n.toDouble(), _len.toDouble()), _len.toDouble()));
+  }
+
+  String _ago(double pts) {
+    final s = (_len - pts) / History.hz;
+    return s <= 0.05 ? 'ตอนนี้' : '-${s.toStringAsFixed(1)} วิ';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ix = widget.ix;
+    final data = _data;
+    final cur = _cur;
+    String val(int i) {
+      if (cur != null && cur >= 0 && cur < data[i].length) {
+        final v = data[i][cur];
+        return widget.fmt(v.isNaN ? null : v, i);
+      }
+      final l = data[i];
+      return widget.fmt(l.isEmpty || l.last.isNaN ? null : l.last, i);
+    }
+
+    Widget btn(IconData ic, String tip, VoidCallback on, {Color? c}) => IconButton(
+          tooltip: tr(tip),
+          visualDensity: VisualDensity.compact,
+          icon: Icon(ic, size: 20, color: c ?? Colors.white70),
+          onPressed: on,
+        );
+    return Container(
+      decoration: BoxDecoration(color: const Color(0xFF151515), border: Border.all(color: const Color(0xFF2A2A2A))),
+      padding: const EdgeInsets.fromLTRB(10, 4, 6, 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+            child: Wrap(spacing: 14, runSpacing: 2, children: [
+              for (final i in ix)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(width: 10, height: 3, color: widget.lineColor(i)),
+                  const SizedBox(width: 5),
+                  Text('${widget.name(i)} ${val(i)}', style: TextStyle(fontSize: 12.5, color: widget.textColor(i), fontWeight: FontWeight.w700)),
+                ]),
+            ]),
+          ),
+          Text(
+            cur != null ? _ago(cur.toDouble() + 1) : (_pause ? 'หยุดอยู่ · ${_ago(_e)}' : 'สด'),
+            style: TextStyle(fontSize: 12, color: _pause ? const Color(0xFFFFD200) : Colors.white54),
+          ),
+          const SizedBox(width: 6),
+          btn(_pause ? Icons.play_arrow : Icons.pause, _pause ? 'กลับไปดูสด' : 'หยุดกราฟ', () {
+            if (_pause) {
+              _resume();
+            } else {
+              setState(_freeze);
+            }
+          }, c: _pause ? const Color(0xFFFFD200) : null),
+          btn(Icons.zoom_in, 'ซูมเข้า', () => _zoom(0.5, _e - _n / 2)),
+          btn(Icons.zoom_out, 'ซูมออก', () => _zoom(2, _e - _n / 2)),
+          Text('${_s.liveGraphSec} วิ', style: const TextStyle(fontSize: 12, color: Colors.white54)),
+        ]),
+        SizedBox(
+          height: 170,
+          child: LayoutBuilder(builder: (context, box) {
+            final w = box.maxWidth;
+            double ptAt(double x) => _e - _n + x / w * _n;
+            return Listener(
+              onPointerSignal: (ev) {
+                if (ev is PointerScrollEvent) _zoom(ev.scrollDelta.dy > 0 ? 1.25 : 0.8, ptAt(ev.localPosition.dx));
+              },
+              child: GestureDetector(
+                onHorizontalDragUpdate: (d) => _pan(d.delta.dx / w * _n),
+                onTapUp: (d) => setState(() {
+                  _freeze();
+                  _pin = !_pin || _cur == null;
+                  _cur = ptAt(d.localPosition.dx).round().clamp(0, math.max(0, _len - 1));
+                }),
+                child: MouseRegion(
+                  onHover: (ev) {
+                    if (_pause && !_pin) setState(() => _cur = ptAt(ev.localPosition.dx).round().clamp(0, math.max(0, _len - 1)));
+                  },
+                  onExit: (_) {
+                    if (!_pin && _cur != null) setState(() => _cur = null);
+                  },
+                  child: CustomPaint(
+                    size: Size(w, 170),
+                    painter: _GraphPainter(
+                      lines: [for (final i in ix) (data[i], widget.lineColor(i))],
+                      end: _e,
+                      n: _n,
+                      cur: cur,
+                      pin: _pin,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+        const Text('ลากซ้าย-ขวา = เลื่อนย้อนดู · ลูกกลิ้ง = ซูม · คลิก = หยุด + ปักเส้น · ▶ = กลับไปดูสด',
+            style: TextStyle(fontSize: 11, color: Colors.white38)),
+      ]),
+    );
+  }
+}
+
+class _GraphPainter extends CustomPainter {
+  _GraphPainter({required this.lines, required this.end, required this.n, required this.cur, required this.pin});
   final List<(List<double>, Color)> lines;
+  final double end;
   final int n;
+  final int? cur;
+  final bool pin;
 
   @override
   void paint(Canvas c, Size size) {
@@ -344,11 +492,13 @@ class _MiniGraph extends CustomPainter {
       final x = size.width * k / 6;
       c.drawLine(Offset(x, 0), Offset(x, size.height), grid);
     }
+    final start = end - n;
+    double px(num i) => (i - start) / n * size.width;
     for (final (v, col) in lines) {
       if (v.isEmpty) continue;
-      final i0 = math.max(0, v.length - n);
+      final i0 = math.max(0, start.floor() - 1), i1 = math.min(v.length, end.ceil() + 1);
       var lo = double.infinity, hi = -double.infinity;
-      for (var i = i0; i < v.length; i++) {
+      for (var i = i0; i < i1; i++) {
         final x = v[i];
         if (x.isNaN) continue;
         lo = math.min(lo, x);
@@ -362,29 +512,50 @@ class _MiniGraph extends CustomPainter {
       final pad = (hi - lo) * 0.08;
       lo -= pad;
       hi += pad;
+      double py(double x) => size.height * (1 - (x - lo) / (hi - lo));
       final p = Path();
       var pen = false;
-      for (var i = i0; i < v.length; i++) {
+      for (var i = i0; i < i1; i++) {
         final x = v[i];
         if (x.isNaN) {
           pen = false;
           continue;
         }
-        // ขวาสุด = ตอนนี้ · ช่วงที่ยังไม่มีข้อมูลเว้นว่างทางซ้าย
-        final px = size.width * (1 - (v.length - 1 - i) / math.max(1, n - 1));
-        final py = size.height * (1 - (x - lo) / (hi - lo));
-        pen ? p.lineTo(px, py) : p.moveTo(px, py);
+        pen ? p.lineTo(px(i), py(x)) : p.moveTo(px(i), py(x));
         pen = true;
       }
+      c.save();
+      c.clipRect(Offset.zero & size);
       c.drawPath(
           p,
           Paint()
             ..color = col
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.6);
+      // จุด + ตรงเคอร์เซอร์
+      final k = cur;
+      if (k != null && k >= 0 && k < v.length && !v[k].isNaN) {
+        final o = Offset(px(k), py(v[k]));
+        final pp = Paint()
+          ..color = const Color(0xFFFFE000)
+          ..strokeWidth = 2;
+        c.drawLine(o - const Offset(5, 0), o + const Offset(5, 0), pp);
+        c.drawLine(o - const Offset(0, 5), o + const Offset(0, 5), pp);
+      }
+      c.restore();
+    }
+    final k = cur;
+    if (k != null) {
+      final x = px(k);
+      c.drawLine(
+          Offset(x, 0),
+          Offset(x, size.height),
+          Paint()
+            ..color = pin ? const Color(0xFFFFD200) : const Color(0xAAFFD200)
+            ..strokeWidth = pin ? 2 : 1.2);
     }
   }
 
   @override
-  bool shouldRepaint(_MiniGraph o) => true;
+  bool shouldRepaint(_GraphPainter o) => true;
 }

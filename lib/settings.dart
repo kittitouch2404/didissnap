@@ -113,6 +113,35 @@ class AppSettings extends ChangeNotifier {
   bool get liveWhite => _b('liveWhite', false);
   set liveWhite(bool v) => _setB('liveWhite', v);
 
+  /// สีที่ตั้งเองในหน้า Live data (ชื่อค่า → ARGB) · ไม่ตั้ง = สีขาว
+  Map<String, int> get liveColors {
+    final m = <String, int>{};
+    for (final x in _s('liveColors', '').split('|')) {
+      final i = x.lastIndexOf(':');
+      if (i > 0) {
+        final v = int.tryParse(x.substring(i + 1));
+        if (v != null) m[x.substring(0, i)] = v;
+      }
+    }
+    return m;
+  }
+
+  void setLiveColor(String name, int? argb) {
+    final m = liveColors;
+    if (argb == null) {
+      m.remove(name);
+    } else {
+      m[name] = argb;
+    }
+    _p.setString('liveColors', m.entries.map((e) => '${e.key}:${e.value}').join('|'));
+    notifyListeners();
+  }
+
+  void resetLiveColors() {
+    _p.remove('liveColors');
+    notifyListeners();
+  }
+
   void setLiveGraph(String name, bool on) {
     final l = List<String>.from(liveGraph)..remove(name);
     if (on) l.add(name);

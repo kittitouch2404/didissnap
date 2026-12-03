@@ -1123,4 +1123,11 @@ const Map<String, String> _en = {
   'ตัวเลขสีขาวล้วน': 'All-white numbers',
   'คืนค่าสีเริ่มต้น (ทุกค่า)': 'Reset all colors to default',
   'กราฟ': 'Graph',
+  'คืนค่าเป็นสีขาวทั้งหมด': 'Reset all to white',
+  'สีขาว (เริ่มต้น)': 'White (default)',
+  'กลับไปดูสด': 'Back to live',
+  'หยุดกราฟ': 'Pause graph',
+  'ซูมเข้า': 'Zoom in',
+  'ซูมออก': 'Zoom out',
+  'สด': 'Live',
 };
