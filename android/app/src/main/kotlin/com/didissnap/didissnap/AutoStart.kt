@@ -67,15 +67,16 @@ object AutoStart {
         return Settings.canDrawOverlays(ctx)
     }
 
-    fun launch(ctx: Context, reason: String) {
+    fun launch(ctx: Context, reason: String): Boolean {
         val i = Intent(ctx, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
             putExtra("autoStartReason", reason)
         }
-        try {
+        return try {
             ctx.startActivity(i)
+            true
         } catch (e: Exception) {
-            // ถูกระบบบล็อก (ยังไม่ได้ให้สิทธิ์แสดงทับแอปอื่น)
+            false // ถูกระบบบล็อก (ยังไม่ได้ให้สิทธิ์แสดงทับแอปอื่น)
         }
     }
 

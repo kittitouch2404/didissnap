@@ -1534,7 +1534,12 @@ class _AutoStartTabState extends State<AutoStartTab>
     final seen = (b['seen'] as num?)?.toInt() ?? -1;
     final who = s.c3PairName.isNotEmpty ? s.c3PairName : 'Superlink ตัวไหนก็ได้ (ยังไม่จับคู่)';
     final last = seen < 0 ? 'ยังไม่เคยเจอ' : (seen < 120 ? 'เจอล่าสุด $seen วิที่แล้ว' : 'เจอล่าสุด ${seen ~/ 60} นาทีที่แล้ว');
-    return s.autoBle ? 'สแกนอยู่ · $who · $last' : 'รถติด → Superlink ตื่น → แอปเด้งขึ้นเอง (ใช้ได้ทั้งตัว C3 และ 30 ขา)';
+    final run = (b['run'] as num?)?.toInt() ?? -1;
+    final eng = run == 1 ? ' · เครื่องติด' : run == 0 ? ' · เครื่องดับ' : '';
+    final why = '${b['why'] ?? ''}';
+    final wa = (b['whyAgo'] as num?)?.toInt() ?? -1;
+    final whyT = why.isEmpty || wa < 0 ? '' : '\nล่าสุด (${wa < 120 ? '$wa วิ' : wa < 7200 ? '${wa ~/ 60} นาที' : '${wa ~/ 3600} ชม.'}ที่แล้ว): $why';
+    return s.autoBle ? 'สแกนอยู่ · $who · $last$eng$whyT' : 'รถติด → Superlink ตื่น → แอปเด้งขึ้นเอง (ใช้ได้ทั้งตัว C3 และ 30 ขา)';
   }
 
   Future<void> _check() async {

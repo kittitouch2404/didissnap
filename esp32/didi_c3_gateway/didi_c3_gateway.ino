@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.02a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.03a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.02a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.03a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -942,6 +942,13 @@ void loop() {
   }
   if (!lastCar || carLink == DN_LINK_OK || demo) lastCar = now;
   bool engineOn = vbat >= RUN_V;
+  {
+    // เครื่องติด = ไฟชาร์จ ≥ RUN_V หรือ ECU ตอบรอบ ≥ 400 · ติด = บอกทันที · ดับ = รอ 10 วิ กันกระพริบ
+    static uint32_t offT = 0;
+    bool run = !demo && (engineOn || (carLink == DN_LINK_OK && R.rpm >= 400 && now - R.rpmT < 3000));
+    if (run) { offT = 0; c3ble::setRun(true); }
+    else if (c3ble::advRun) { if (!offT) offT = now; else if (now - offT > 10000) c3ble::setRun(false); }
+  }
   bool wantSleep = !demo && !engineOn && now - lastCar > (vbat && vbat < LOWBAT_V ? 30000UL : IDLE_SLEEP_S * 1000UL);
   if (wantSleep && usbHost()) {          // ต่อคอมอยู่ → ไม่หลับ (บอกใน Serial ทุก 30 วิ)
     static uint32_t tn = 0;

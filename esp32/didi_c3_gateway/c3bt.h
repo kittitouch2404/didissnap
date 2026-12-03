@@ -65,7 +65,7 @@ static void advSet(bool open) {
   ad.setFlags(0x06);
   ad.setCompleteServices(BLEUUID(DIDIBLE_SVC));
   String m;
-  m += (char)0xFF; m += (char)0xFF; m += 'D'; m += 'N'; m += (char)(open ? 1 : 0);
+  m += (char)0xFF; m += (char)0xFF; m += 'D'; m += 'N'; m += (char)advFlags(open);
   ad.setManufacturerData(m);
   sd.setName(devName);
   adv->stop();

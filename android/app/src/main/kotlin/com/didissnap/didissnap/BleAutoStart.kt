@@ -13,6 +13,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelUuid
 import android.os.SystemClock
 
@@ -20,7 +22,10 @@ import android.os.SystemClock
  * เปิดแอปเมื่อเจอ Superlink ทาง BLE (รถติด → Superlink ตื่นแล้วปล่อยสัญญาณ)
  *  - ใช้การสแกนแบบ PendingIntent ของ Android 8+: ระบบสแกนให้แม้แอปปิดอยู่ แล้วปลุก BleScanReceiver
  *  - กรองด้วย service UUID ของ Superlink · ถ้าจับคู่ไว้แล้ว ต้องเป็นตัวเดิม (ที่อยู่ / ชื่อ)
- *  - เปิดแอปเฉพาะตอน "เพิ่งเจอ" หลังหายไป ≥ 90 วิ (ปิดแอปตอนรถยังติด แอปจะไม่เด้งกลับมาเอง)
+ *  - เปิดแอปเมื่อ (1) "เพิ่งเจอ" หลังหายไป ≥ 90 วิ หรือ (2) Superlink บอกว่าเครื่องเพิ่งติด (flags bit1 0 → 1)
+ *    ข้อ 2 ใช้กรณี Superlink ยังไม่หลับ (ดับรถแล้วสตาร์ตใหม่ภายใน 3 นาที / จอรถสแกนต่อตอนดับเครื่อง)
+ *  - ปิดแอปตอนรถยังติด แอปจะไม่เด้งกลับมาเอง (จนกว่าจะดับ-สตาร์ตใหม่)
+ *  - เปิดแอปทันที แล้วลองซ้ำที่ 2.5 / 8 วิ (จอรถมักเปิดหน้า Home ทับตามหลังตอนตื่น)
  */
 object BleAutoStart {
     const val SVC = "d1d15500-6f0b-4e8b-9c4e-0b5d1d150000"
@@ -91,14 +96,62 @@ object BleAutoStart {
         return (addr.isNotEmpty() && a.equals(addr, true)) || (name.isNotEmpty() && n == name)
     }
 
+    /** flags ในโฆษณา: bit0 โหมดจับคู่ · bit1 เครื่องติด · -1 = เฟิร์มแวร์เก่า */
+    private fun flags(r: ScanResult): Int {
+        val m = try { r.scanRecord?.getManufacturerSpecificData(0xFFFF) } catch (e: Exception) { null } ?: return -1
+        return if (m.size >= 3 && m[0] == 'D'.code.toByte() && m[1] == 'N'.code.toByte()) m[2].toInt() and 0xFF else -1
+    }
+
+    private val h = Handler(Looper.getMainLooper())
+
+    private fun note(ctx: Context, why: String) {
+        ctx.getSharedPreferences(P, Context.MODE_PRIVATE).edit()
+            .putString("why", why).putLong("whyAt", SystemClock.elapsedRealtime()).apply()
+    }
+
+    /** เหตุผลล่าสุดที่เปิด/ไม่เปิดแอป (โชว์ใต้สวิตช์) */
+    fun why(ctx: Context): Pair<String, Long> {
+        val p = ctx.getSharedPreferences(P, Context.MODE_PRIVATE)
+        val t = p.getLong("whyAt", 0)
+        val now = SystemClock.elapsedRealtime()
+        return Pair(p.getString("why", "") ?: "", if (t == 0L || t > now) -1 else (now - t) / 1000)
+    }
+
+    fun runFlag(ctx: Context): Int = ctx.getSharedPreferences(P, Context.MODE_PRIVATE).getInt("run", -1)
+
+    private fun open(ctx: Context, reason: String) {
+        val app = ctx.applicationContext
+        if (AutoStart.inFront) { note(app, "$reason · แอปอยู่หน้าจออยู่แล้ว"); return }
+        val ok = AutoStart.launch(app, "ble-$reason")
+        note(app, if (ok) "$reason → สั่งเปิดแอปแล้ว" else "$reason → ระบบบล็อกการเปิดแอป (เช็กสิทธิ์แสดงทับแอปอื่น)")
+        h.postDelayed({ if (!AutoStart.inFront) AutoStart.launch(app, "ble-$reason-retry") }, 2500)
+        h.postDelayed({
+            if (!AutoStart.inFront) {
+                AutoStart.launch(app, "ble-$reason-retry2")
+                h.postDelayed({ if (!AutoStart.inFront) note(app, "$reason → สั่งเปิด 3 ครั้งแล้ว แต่แอปไม่ขึ้นหน้าจอ") }, 2000)
+            }
+        }, 8000)
+    }
+
     fun onResults(ctx: Context, list: List<ScanResult>) {
-        if (list.none { mine(ctx, it) }) return
+        val mineL = list.filter { mine(ctx, it) }
+        if (mineL.isEmpty()) return
+        val fl = mineL.map { flags(it) }.maxOrNull() ?: -1
+        val run = if (fl < 0) -1 else if ((fl and 2) != 0) 1 else 0
         val p = ctx.getSharedPreferences(P, Context.MODE_PRIVATE)
         val now = SystemClock.elapsedRealtime()
         val last = p.getLong("seen", 0)
-        p.edit().putLong("seen", now).apply()
         val gap = last == 0L || last > now || now - last > GAP_MS
-        if (gap && !AutoStart.inFront && AutoStart.prefBool(ctx, "autoBle")) AutoStart.launch(ctx, "ble")
+        val wasRun = if (gap) 0 else p.getInt("run", -1)
+        p.edit().putLong("seen", now).putInt("run", run).apply()
+        if (!AutoStart.prefBool(ctx, "autoBle")) return
+        when {
+            gap -> open(ctx, if (run == 1) "เจอ Superlink (เครื่องติด)" else "เจอ Superlink")
+            run == 1 && wasRun == 0 -> open(ctx, "สตาร์ตรถ")
+            !AutoStart.inFront && why(ctx).second !in 0L..20L ->
+                note(ctx, "ไม่เปิด: เห็น Superlink ต่อเนื่อง (ต้องหายไป 90 วิ หรือสตาร์ตรถใหม่)" +
+                    if (run < 0) " · เฟิร์มแวร์ Superlink ยังไม่บอกสถานะเครื่อง" else "")
+        }
     }
 }
 

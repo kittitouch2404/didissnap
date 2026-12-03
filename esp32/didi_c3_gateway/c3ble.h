@@ -42,7 +42,7 @@ static void advSet(bool open) {
   NimBLEAdvertisementData ad, sd;
   ad.setFlags(BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP);
   ad.addServiceUUID(DIDIBLE_SVC);
-  const uint8_t mfg[5] = {0xFF, 0xFF, 'D', 'N', (uint8_t)(open ? 1 : 0)};
+  const uint8_t mfg[5] = {0xFF, 0xFF, 'D', 'N', advFlags(open)};
   ad.setManufacturerData(mfg, sizeof(mfg));
   sd.setName(devName);
   bool was = adv->isAdvertising();

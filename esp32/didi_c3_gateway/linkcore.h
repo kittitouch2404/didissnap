@@ -62,6 +62,14 @@ static uint32_t pairSeq = 1;
 static volatile bool pairsDirty = false;
 static volatile uint32_t openUntil = 0;
 static bool advOpen = false;
+static bool advRun = false;             // เครื่องติดอยู่ (บอกในโฆษณา bit1 → จอแอนดรอยเด้งเข้าแอปตอนสตาร์ตรถ)
+// โฆษณา flags: bit0 = เปิดโหมดจับคู่ · bit1 = เครื่องติด
+inline uint8_t advFlags(bool open) { return (open ? 1 : 0) | (advRun ? 2 : 0); }
+inline void setRun(bool r) {
+  if (r == advRun) return;
+  advRun = r;
+  if (advUpdate) advUpdate(advOpen);
+}
 static Preferences pp;
 
 inline bool pairOpen() { return nPairs == 0 || (int32_t)(openUntil - millis()) > 0; }
