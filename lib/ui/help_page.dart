@@ -173,7 +173,7 @@ class HelpPage extends StatelessWidget {
     ]),
     (Icons.table_chart_outlined, 'ตาราง Live data', [
       'หน้าที่ 3 = เก็บค่าจากรถสด ๆ ลงตาราง RPM × MAP หรือ RPM × TPS (เก็บตลอด แม้อยู่หน้าอื่น)',
-      'หน้าที่ 4 Live data = ติ๊ก Pin โชว์ช่องตัวเลขใหญ่ · ติ๊ก ✓ โชว์ในตาราง Value / Min / Avg / Max',
+      'หน้าที่ 4 Live data = ติ๊ก Pin โชว์ช่องตัวเลขใหญ่ · ติ๊ก ✓ โชว์ในตาราง Value / Min / Avg / Max · กดจุดสี (หรือคลิกขวาที่ช่อง) = เลือกสีค่า',
       'ค่าในช่อง: Ignition timing (องศาไฟ) / AFR / Custom PID (เช่น VVT ที่ตั้งเองใน Custom PID)',
       'กดอัดเอง หรืออัดอัตโนมัติเมื่อ รอบ ≥ 3000 และ (คันเร่ง ≥ 95% หรือ MAP ≥ 95 kPa) — ปรับตัวเลขได้',
       'กรอบขาว = ตำแหน่งเครื่องตอนนี้ · Export CSV ได้',
@@ -276,7 +276,7 @@ class HelpPage extends StatelessWidget {
     ]),
     (Icons.table_chart_outlined, 'Live data table', [
       'Page 3 = collect live values into RPM × MAP or RPM × TPS (keeps collecting on other pages)',
-      'Page 4 Live data = Pin = big number tile · ✓ = row in the Value / Min / Avg / Max table',
+      'Page 4 Live data = Pin = big number tile · ✓ = row in the Value / Min / Avg / Max table · color dot (or right-click a tile) = value color',
       'Cell value: Ignition timing / AFR / Custom PID (e.g. VVT set up as a Custom PID)',
       'Record manually, or auto when RPM ≥ 3000 and (TPS ≥ 95% or MAP ≥ 95 kPa) — thresholds adjustable',
       'White frame = where the engine is now · Export CSV',
