@@ -104,6 +104,28 @@ class AppSettings extends ChangeNotifier {
   List<String> get livePins => _p.getStringList('livePins') ?? const ['RPM', 'SPEED', 'TPS', 'AFR', 'BOOST', 'TIMING', 'COOLANT', 'IAT'];
   List<String> get liveRows =>
       _p.getStringList('liveRows') ?? const ['RPM', 'SPEED', 'TPS', 'LOAD', 'AFR', 'BOOST', 'AIRFLOW', 'COOLANT', 'IAT', 'VOLT', 'TIMING', 'F.TRIM'];
+  /// ค่าที่โชว์ในกราฟย่อของหน้า Live data
+  List<String> get liveGraph => _p.getStringList('liveGraph') ?? const ['RPM', 'AFR', 'BOOST'];
+  /// ช่วงเวลากราฟย่อ (วินาที)
+  int get liveGraphSec => _i('liveGraphSec', 30);
+  set liveGraphSec(int v) => _setI('liveGraphSec', v);
+  /// หน้า Live data: ตัวหนังสือ/ตัวเลขสีขาวล้วน (ไม่ใช้สีประจำค่า)
+  bool get liveWhite => _b('liveWhite', false);
+  set liveWhite(bool v) => _setB('liveWhite', v);
+
+  void setLiveGraph(String name, bool on) {
+    final l = List<String>.from(liveGraph)..remove(name);
+    if (on) l.add(name);
+    _p.setStringList('liveGraph', l);
+    notifyListeners();
+  }
+
+  /// คืนสีประจำค่าทั้งหมดเป็นค่าเริ่มต้น
+  void resetLogColors() {
+    _p.remove('logColors');
+    notifyListeners();
+  }
+
   void setLive(String name, {bool? pin, bool? row}) {
     if (pin != null) {
       final l = List<String>.from(livePins)..remove(name);

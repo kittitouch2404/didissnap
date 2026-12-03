@@ -1120,4 +1120,7 @@ const Map<String, String> _en = {
   'อัด log อัตโนมัติ': 'Auto record log',
   'แจ้งเตือนบนจอ': 'On-screen alerts',
   'มีเสียงเตือน': 'Sound',
+  'ตัวเลขสีขาวล้วน': 'All-white numbers',
+  'คืนค่าสีเริ่มต้น (ทุกค่า)': 'Reset all colors to default',
+  'กราฟ': 'Graph',
 };
