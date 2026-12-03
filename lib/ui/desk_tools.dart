@@ -120,8 +120,6 @@ Future<void> showDeskSettings(BuildContext context, AppSettings s) async {
                   fmt: (v) => off(v, (x) => (x / 10).toStringAsFixed(1))),
               row('AFR บาง ≥ (ตอนคันเร่งสุด)', s.dAlertLean10, const [0, 125, 128, 130, 132, 135, 140], (v) => s.dAlertLean10 = v,
                   fmt: (v) => off(v, (x) => (x / 10).toStringAsFixed(1))),
-              row('รอบเครื่อง ≥ (rpm)', s.dAlertRpm, const [0, 5000, 5500, 6000, 6500, 6800, 7000, 7500, 8000, 8500, 9000], (v) => s.dAlertRpm = v,
-                  fmt: (v) => off(v, (x) => '$x')),
               row('น้ำ ≥ (°C)', s.dAlertEct, const [0, 98, 100, 103, 105, 108, 110], (v) => s.dAlertEct = v, fmt: (v) => off(v, (x) => '$x')),
               row('IAT ≥ (°C)', s.dAlertIat, const [0, 45, 50, 55, 60, 70], (v) => s.dAlertIat = v, fmt: (v) => off(v, (x) => '$x')),
               const Align(
@@ -194,7 +192,6 @@ class _DeskAlertState extends State<DeskAlert> {
       if (s.dAlertRpm > 0 && (rpm ?? 0) >= s.dAlertRpm) hit('รอบ ${rpm!.toStringAsFixed(0)}');
       if (s.dAlertKnock10 > 0 && kn != null && kn >= s.dAlertKnock10 / 10) hit('KNOCK ${kn.toStringAsFixed(1)}°');
       if (s.dAlertLean10 > 0 && wot && afr != null && afr >= s.dAlertLean10 / 10 && afr < 22) hit('AFR บาง ${afr.toStringAsFixed(1)}');
-      if (s.dAlertRpm > 0 && (rpm ?? 0) >= s.dAlertRpm) hit('รอบ ${rpm!.toStringAsFixed(0)}');
       if (s.dAlertEct > 0 && (d.ect ?? 0) >= s.dAlertEct) hit('น้ำร้อน ${d.ect!.toStringAsFixed(0)}°C');
       if (s.dAlertIat > 0 && (d.iat ?? 0) >= s.dAlertIat) hit('IAT ${d.iat!.toStringAsFixed(0)}°C');
     }
