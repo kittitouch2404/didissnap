@@ -6,6 +6,7 @@ import '../i18n.dart';
 
 import '../data/hub.dart';
 import '../data/services.dart';
+import 'metric_colors.dart';
 
 /// หน้า Live data (Windows) — รายการค่าทางซ้าย: Pin = โชว์เป็นช่องตัวเลขใหญ่ · ✓ = โชว์ในตาราง Value / Min / Avg / Max
 class LiveDataPage extends StatefulWidget {
@@ -110,7 +111,17 @@ class _LiveDataPageState extends State<LiveDataPage> {
                           onChanged: (v) => s.setLive(kGMetrics[i].name, row: v == true),
                         ),
                       ),
-                      Expanded(child: Text(_name(i), style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
+                      Expanded(
+                        child: GestureDetector(
+                          onSecondaryTap: () => pickMetricColor(context, i, s, _name(i)),
+                          onLongPress: () => pickMetricColor(context, i, s, _name(i)),
+                          child: Row(children: [
+                            Container(width: 10, height: 10, decoration: BoxDecoration(color: metricColor(i, s), shape: BoxShape.circle)),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(_name(i), style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
+                          ]),
+                        ),
+                      ),
                     ]),
                   ),
               ]),
@@ -143,14 +154,17 @@ class _LiveDataPageState extends State<LiveDataPage> {
                         width: w,
                         height: 140,
                         padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-                        color: const Color(0xFF242424),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF242424),
+                          border: Border(left: BorderSide(color: metricColor(i, s), width: 4)),
+                        ),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(_name(i), style: const TextStyle(fontSize: 13, color: Colors.white70)),
+                          Text(_name(i), style: TextStyle(fontSize: 13, color: metricColor(i, s), fontWeight: FontWeight.w700)),
                           Expanded(
                             child: Center(
                               child: FittedBox(
                                 child: Text(_f(_v(i), i),
-                                    style: const TextStyle(fontSize: 52, fontWeight: FontWeight.w900, fontFamily: 'monospace')),
+                                    style: TextStyle(fontSize: 52, fontWeight: FontWeight.w900, fontFamily: 'monospace', color: metricColor(i, s))),
                               ),
                             ),
                           ),
@@ -188,8 +202,18 @@ class _LiveDataPageState extends State<LiveDataPage> {
                           TableRow(
                             decoration: BoxDecoration(color: k.isEven ? const Color(0xFF1E1E1E) : const Color(0xFF222222)),
                             children: [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                child: Row(children: [
+                                  Container(width: 8, height: 8, decoration: BoxDecoration(color: metricColor(i, s), shape: BoxShape.circle)),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text('${_name(i)}${_unit(i).isEmpty ? '' : ' (${_unit(i)})'}',
+                                        style: TextStyle(fontSize: 13, color: metricColor(i, s))),
+                                  ),
+                                ]),
+                              ),
                               for (final t in [
-                                '${_name(i)}${_unit(i).isEmpty ? '' : ' (${_unit(i)})'}',
                                 _f(_v(i), i),
                                 _f(_st[i]?.lo, i),
                                 _st[i] == null ? '-' : _f(_st[i]!.sum / _st[i]!.n, i),

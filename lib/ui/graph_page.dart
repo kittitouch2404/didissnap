@@ -5,6 +5,7 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
+import 'metric_colors.dart';
 
 import '../data/hub.dart';
 import '../data/services.dart';
@@ -146,7 +147,7 @@ class _GraphPageState extends State<GraphPage> {
                     dec: kGMetrics[sel[i]].dec,
                     v: _last(live[sel[i]]),
                     old: old == null ? null : _oldAt(old, sel[i], _off + span),
-                    c: cols[i],
+                    c: metricColor(sel[i], s),
                     small: small,
                   ),
                 ),
@@ -331,7 +332,7 @@ class _GraphPainter extends CustomPainter {
       // เส้นเก่า (จาง + ประ)
       if (ol != null && o1 > o0) {
         final p = Paint()
-          ..color = cols[i].withValues(alpha: 0.45)
+          ..color = metricColor(sel[i], s).withValues(alpha: 0.45)
           ..strokeWidth = 2
           ..style = PaintingStyle.stroke;
         Offset? prev;
@@ -364,14 +365,14 @@ class _GraphPainter extends CustomPainter {
         }
       }
       c.drawPath(path, Paint()
-        ..color = cols[i]
+        ..color = metricColor(sel[i], s)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3
         ..strokeJoin = StrokeJoin.round);
       final tp = TextPainter(
         text: TextSpan(
             text: '${info.$1}  ${hi.toStringAsFixed(m.dec)} / ${lo.toStringAsFixed(m.dec)}',
-            style: TextStyle(color: cols[i].withValues(alpha: 0.7), fontSize: 11)),
+            style: TextStyle(color: metricColor(sel[i], s).withValues(alpha: 0.7), fontSize: 11)),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(c, Offset(4, 4 + i * 14.0));

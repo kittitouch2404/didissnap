@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyRepeatEvent, KeyEvent, LogicalKeyboardKey;
 import '../i18n.dart';
+import 'metric_colors.dart';
 
 import '../data/hub.dart';
 import '../data/log_run.dart';
@@ -141,50 +142,10 @@ class _LogViewerPageState extends State<LogViewerPage> {
   }
 
   // ---- สีเส้นกราฟ (ตั้งเองได้ จำไว้ทุกไฟล์) ----
-  Color _colOf(int m) {
-    final c = widget.hub.settings.logColors[m];
-    if (c != null) return Color(c);
-    final k = _chan.indexOf(m);
-    return _palette[(k < 0 ? 0 : k) % _palette.length];
-  }
-
-  static const _swatches = [
-    0xFF3D8BFF, 0xFF20D4FF, 0xFF9BE7FF, 0xFF3DFF6E, 0xFF9CFF3D, 0xFFE0E040, 0xFFFFD200, 0xFFFF7A00,
-    0xFFFF6B4A, 0xFFFF3D3D, 0xFFFF3D8B, 0xFFFF7AE0, 0xFFB05CFF, 0xFF7A7AFF, 0xFFFFFFFF, 0xFFA0A0A0,
-  ];
+  Color _colOf(int m) => metricColor(m, widget.hub.settings);
 
   Future<void> _pickColor(int m) async {
-    final s = widget.hub.settings;
-    final v = await showDialog<int>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('สีเส้น ${mLabel(m, s)}'),
-        content: SizedBox(
-          width: 300,
-          child: Wrap(spacing: 10, runSpacing: 10, children: [
-            for (final c in _swatches)
-              InkWell(
-                onTap: () => Navigator.pop(ctx, c),
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: Color(c),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: _colOf(m).toARGB32() == c ? Colors.white : Colors.black26, width: 3),
-                  ),
-                ),
-              ),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, -1), child: const Text('สีอัตโนมัติ')),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ยกเลิก')),
-        ],
-      ),
-    );
-    if (v == null) return;
-    s.setLogColor(m, v == -1 ? null : v);
+    await pickMetricColor(context, m, widget.hub.settings, mLabel(m, widget.hub.settings));
     if (mounted) setState(() {});
   }
 
