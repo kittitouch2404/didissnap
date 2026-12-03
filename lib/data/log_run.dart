@@ -5,6 +5,7 @@
 //  ดัชนีค่า: ≥ 0 = kGMetrics · ลบ = kExtra (-1 = ตัวแรก)
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:file_selector/file_selector.dart';
 
@@ -71,7 +72,10 @@ class LogRun {
     'RPM': 'RPM', 'ENGINE SPEED': 'RPM',
     'SPEED': 'SPEED', 'VEHICLE SPEED': 'SPEED', 'VSS': 'SPEED',
     'MANIFOLD PRESSURE': '@MAP', 'MAP': '@MAP',
-    'IGNITION': 'TIMING', 'IGNITION ADVANCE': 'TIMING', 'IGN': 'TIMING',
+    'IGNITION': 'TIMING', 'IGNITION ADVANCE': 'TIMING', 'IGN': 'TIMING', 'IGNITION TIMING': 'TIMING',
+    'MAF': 'AIRFLOW', 'AIR FLOW': 'AIRFLOW',
+    'AF LAMBDA': 'LAMBDA', 'LAMBDA': 'LAMBDA',
+    'CALCULATED LOAD VALUE': 'LOAD', 'ENGINE LOAD': 'LOAD',
     'PRIMARY O2': '@O2', 'O2': '@O2', 'A/F': '@O2',
     'AEM WIDEBAND': '@WB', 'WIDEBAND': '@WB', 'WB': '@WB', 'WIDEBAND AFR': '@WB',
     'SHORT TERM TRIM': 'F.TRIM', 'STFT': 'F.TRIM', 'S.TRIM': 'F.TRIM',
@@ -80,9 +84,10 @@ class LogRun {
     'IAT': 'IAT', 'INTAKE TEMP': 'IAT',
     'BATTERY VOLTAGE': 'VOLT', 'BATTERY': 'VOLT',
     'KNOCK RETARD': '#KNOCK', 'KNOCK': '#KNOCK',
-    'INJECTOR': '#INJ', 'INJ DURATION': '#INJ', 'INJECTOR DURATION': '#INJ',
+    'INJECTOR': '#INJ', 'INJ DURATION': '#INJ', 'INJECTOR DURATION': '#INJ', 'PULSEWIDTH': '#INJ', 'PULSE WIDTH': '#INJ',
+    'INJECTOR DUTY': '#DUTY', 'INJ DUTY': '#DUTY',
     'TARGET AIR FUEL': '#AFRT', 'TARGET AFR': '#AFRT', 'AF TARGET': '#AFRT',
-    'FUEL STATUS': '@ST',
+    'FUEL STATUS': '@ST', 'FUEL SYSTEM SUPPLY': '@ST',
   };
 
   static Future<LogRun?> load(File f) async {
@@ -93,37 +98,47 @@ class LogRun {
       final h0 = lines.first;
       final sep = h0.contains('\t') ? '\t' : (';'.allMatches(h0).length > ','.allMatches(h0).length ? ';' : ',');
       final head = h0.split(sep);
-      final met = <int, int>{}; // คอลัมน์ -> ดัชนีค่า
+      final met = <int, int>{}; // คอลัมน์ -> ดัชนีค่า (1 ค่า = 1 คอลัมน์ · ชื่อซ้ำใช้คอลัมน์แรก)
+      final unit = <int, String>{}; // คอลัมน์ -> หน่วยในหัวคอลัมน์ เช่น "(kPa)"
       int? tC, mapC, o2C, wbC, stC;
       var ours = false;
+      void put(int c, int k) {
+        if (!met.containsValue(k)) met[c] = k;
+      }
+
       for (var c = 0; c < head.length; c++) {
         final raw = head[c].trim().toUpperCase();
-        final h = raw.split(' (').first.trim();
+        final h = raw.split(RegExp(r' ?[\(\[]')).first.trim();
+        final u = RegExp(r'[\(\[]([^\)\]]*)[\)\]]').firstMatch(raw)?.group(1)?.trim() ?? '';
+        if (u.isNotEmpty) unit[c] = u;
         // ไฟล์ของเราเอง: ชื่อตรงกับ kGMetrics
-        final i = kGMetrics.indexWhere((m) => m.name.toUpperCase() == h);
+        final i = kGMetrics.indexWhere((m) {
+          final n = m.name.toUpperCase();
+          return n == h || n == raw || raw.startsWith('$n (');
+        });
         if (i >= 0 && !_alias.containsKey(h)) {
-          met[c] = i;
+          put(c, i);
           ours = true;
           continue;
         }
         final a = _alias[h] ?? _alias[raw];
         if (a == null) {
-          if (i >= 0) met[c] = i;
+          if (i >= 0) put(c, i);
           continue;
         }
         switch (a) {
           case '@T':
-            tC = c;
+            tC ??= c;
           case '@MAP':
-            mapC = c;
+            mapC ??= c;
           case '@O2':
-            o2C = c;
+            o2C ??= c;
           case '@WB':
-            wbC = c;
+            wbC ??= c;
           case '@ST':
-            stC = c;
+            stC ??= c;
           default:
-            met[c] = a.startsWith('#') ? extraIx(a.substring(1)) : metricIx(a);
+            put(c, a.startsWith('#') ? extraIx(a.substring(1)) : metricIx(a));
         }
       }
       if (h0.toLowerCase().startsWith('time_s')) ours = true;
@@ -136,6 +151,17 @@ class LogRun {
       final iAfr = metricIx('AFR'), iBoost = metricIx('BOOST'), iRpm = metricIx('RPM');
       final iMap = extraIx('MAP'), iInj = extraIx('INJ'), iDuty = extraIx('DUTY');
       final iAfrT = extraIx('AFRT'), iErr = extraIx('AFRERR');
+      // ค่าที่คำนวณเอง (AFR จาก O2/wideband · BOOST จาก MAP) → ไม่ใช้คอลัมน์ชื่อเดียวกันในไฟล์ซ้ำ ไม่งั้นค่าเติม 2 ครั้ง/แถว เลื่อนเวลา
+      if (o2C != null || wbC != null) {
+        // คอลัมน์ AFR ตรงๆ ในไฟล์ (เช่น HDS) → ใช้เป็นตัวสำรองแทน O2 ตอน wideband ไม่มีค่า
+        if (o2C == null) {
+          for (final e in met.entries) {
+            if (e.value == iAfr) o2C = e.key;
+          }
+        }
+        met.removeWhere((c, k) => k == iAfr);
+      }
+      if (mapC != null) met.removeWhere((c, k) => k == iBoost);
       final hasAfr = o2C != null || wbC != null || met.values.contains(iAfr);
       if (o2C != null || wbC != null) col(iAfr);
       if (mapC != null) {
@@ -144,7 +170,8 @@ class LogRun {
       } else if (met.values.contains(iBoost)) {
         col(iMap);
       }
-      if (met.values.contains(iInj) && met.values.contains(iRpm)) col(iDuty);
+      final calcDuty = !met.values.contains(iDuty) && met.values.contains(iInj) && met.values.contains(iRpm);
+      if (calcDuty) col(iDuty);
       if (hasAfr && met.values.contains(iAfrT)) col(iErr);
 
       final t = <double>[];
@@ -168,22 +195,27 @@ class LogRun {
           cols[iAfr]!.add(afr);
         }
         if (mapC != null) {
-          final kpa = num(p, mapC);
-          cols[iMap]!.add(kpa);
-          cols[iBoost]!.add(kpa.isNaN ? double.nan : (kpa - 101.3) / 100);
+          cols[iMap]!.add(num(p, mapC)); // ค่าดิบ แปลงหน่วยทีหลัง (_fixUnits)
+          cols[iBoost]!.add(double.nan);
         } else if (cols.containsKey(iMap)) {
           final b = row[iBoost] ?? double.nan;
           cols[iMap]!.add(b.isNaN ? double.nan : b * 100 + 101.3);
         }
-        if (cols.containsKey(iDuty)) {
+        if (calcDuty) {
           final inj = row[iInj] ?? double.nan, rpm = row[iRpm] ?? double.nan;
           cols[iDuty]!.add(inj.isNaN || rpm.isNaN || rpm < 100 ? double.nan : inj / (120000 / rpm) * 100);
         }
-        if (cols.containsKey(iErr)) {
-          final a = row[iAfr] ?? double.nan, tg = row[iAfrT] ?? double.nan;
-          cols[iErr]!.add(a.isNaN || tg.isNaN || a > 22 || tg > 22 ? double.nan : a - tg);
-        }
         if (stC != null) st.add(stC < p.length ? p[stC].trim() : '');
+      }
+      _fixUnits(cols, met, unit, mapC);
+      // AFR − เป้า (หลังแปลงหน่วยแล้ว) · ไม่นับช่วงตัดน้ำมัน (AFR เกิน 22) และเป้าที่ไม่มีค่า
+      if (cols.containsKey(iErr)) {
+        final a = cols[iAfr] ?? const <double>[], tg = cols[iAfrT] ?? const <double>[];
+        final e = cols[iErr]!;
+        for (var j = 0; j < t.length; j++) {
+          final x = j < a.length ? a[j] : double.nan, y = j < tg.length ? tg[j] : double.nan;
+          e.add(x.isNaN || y.isNaN || x > 22 || y > 22 ? double.nan : x - y);
+        }
       }
       // คอลัมน์ที่เป็น 0 ทั้งหมด (เช่น wideband ที่ไม่ได้ต่อ) = ไม่มีค่า
       cols.removeWhere((k, v) => v.every((x) => x.isNaN));
@@ -192,6 +224,84 @@ class LogRun {
       return LogRun(f, n, t, cols, st, ours ? 'Didissnap' : 'Hondata');
     } catch (_) {
       return null;
+    }
+  }
+
+  // ---- แปลงหน่วย: ดูหน่วยในหัวคอลัมน์ก่อน ไม่มีค่อยเดาจากช่วงค่าในไฟล์ ----
+  static double _max(List<double> v) => v.fold(-1e18, (a, x) => x.isNaN ? a : math.max(a, x));
+  static double _min(List<double> v) => v.fold(1e18, (a, x) => x.isNaN ? a : math.min(a, x));
+  static void _map(List<double> v, double Function(double) f) {
+    for (var j = 0; j < v.length; j++) {
+      if (!v[j].isNaN) v[j] = f(v[j]);
+    }
+  }
+
+  static String _unitOf(Map<int, int> met, Map<int, String> unit, int k) {
+    for (final e in met.entries) {
+      if (e.value == k) return unit[e.key]?.toUpperCase() ?? '';
+    }
+    return '';
+  }
+
+  static void _fixUnits(Map<int, List<double>> cols, Map<int, int> met, Map<int, String> unit, int? mapC) {
+    final iMap = extraIx('MAP'), iBoost = metricIx('BOOST');
+    // MAP → kPa (absolute)
+    final m = cols[iMap];
+    if (mapC != null && m != null) {
+      final u = (unit[mapC] ?? '').toUpperCase();
+      final hi = _max(m), lo = _min(m);
+      double Function(double)? f;
+      if (u.contains('HPA') || u.contains('MBAR')) {
+        f = (x) => x / 10;
+      } else if (u.contains('PSI')) {
+        f = (lo < 0 || u.contains('G')) ? (x) => x * 6.89476 + 101.3 : (x) => x * 6.89476;
+      } else if (u.contains('INHG')) {
+        f = (x) => x * 3.38639;
+      } else if (u == 'BAR' || u.contains('BAR')) {
+        f = lo < 0 ? (x) => x * 100 + 101.3 : (x) => x * 100;
+      } else if (u.contains('KPA')) {
+        f = null;
+      } else if (lo < 0) {
+        // ติดลบ = บูสต์เทียบบรรยากาศ: ช่วงกว้าง = psi · แคบ = bar
+        f = (lo < -1.2 || hi > 3.5) ? (x) => x * 6.89476 + 101.3 : (x) => x * 100 + 101.3;
+      } else if (hi > 450) {
+        f = (x) => x / 10; // hPa / mbar / kPa×10
+      } else if (hi > 0 && hi <= 5) {
+        f = (x) => x * 100; // bar absolute
+      }
+      if (f != null) _map(m, f);
+      final b = cols[iBoost];
+      if (b != null) {
+        for (var j = 0; j < m.length && j < b.length; j++) {
+          b[j] = m[j].isNaN ? double.nan : (m[j] - 101.3) / 100;
+        }
+      }
+    }
+    // อุณหภูมิ °F → °C (หัวคอลัมน์บอก F หรือค่าน้ำเกิน 130)
+    final iEct = metricIx('COOLANT'), iIat = metricIx('IAT');
+    final ect = cols[iEct];
+    final fByHead = _unitOf(met, unit, iEct).contains('F') || _unitOf(met, unit, iIat).contains('F');
+    final isF = fByHead || (ect != null && _max(ect) > 130);
+    if (isF) {
+      for (final k in [iEct, iIat]) {
+        final v = cols[k];
+        if (v != null) _map(v, (x) => (x - 32) / 1.8);
+      }
+    }
+    // ความเร็ว mph → km/h (ดูจากหัวคอลัมน์เท่านั้น)
+    final iSpd = metricIx('SPEED');
+    if (_unitOf(met, unit, iSpd).contains('MPH') && cols[iSpd] != null) _map(cols[iSpd]!, (x) => x * 1.60934);
+    // AFR ที่จริงเป็น lambda (ค่าไม่เกิน 2.5) → ×14.7
+    for (final k in [metricIx('AFR'), extraIx('AFRT')]) {
+      final v = cols[k];
+      if (v != null && _max(v) > 0 && _max(v) <= 2.5) _map(v, (x) => x * 14.7);
+    }
+    // AFR เป้าหมาย < 5 = ไม่มีค่า (Hondata / HDS เขียน 0 ตอนตัดน้ำมัน)
+    final tg = cols[extraIx('AFRT')];
+    if (tg != null) {
+      for (var j = 0; j < tg.length; j++) {
+        if (tg[j] < 5) tg[j] = double.nan;
+      }
     }
   }
 
