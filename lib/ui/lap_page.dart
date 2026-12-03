@@ -178,7 +178,7 @@ class TrackPainter extends CustomPainter {
       }
     }
 
-    // เส้นสตาร์ท + ลูกศรทิศวิ่ง
+    // เส้นสตาร์ต + ลูกศรทิศวิ่ง
     if (le != null) {
       final a = sp(le.$1), b = sp(le.$2);
       c.drawLine(a, b, Paint()
@@ -303,9 +303,9 @@ class _LapViewState extends State<LapView> {
             : !lt.active
                 ? ('กด START เพื่อเริ่มบันทึก', kGrey)
                 : lt.line == null
-                    ? ('ขับไปที่เส้นสตาร์ทแล้วกด "ตั้งเส้น"', kAmber)
+                    ? ('ขับไปที่เส้นสตาร์ตแล้วกด "ตั้งเส้น"', kAmber)
                     : cm == null
-                        ? ('ผ่านเส้นสตาร์ทเพื่อเริ่มรอบแรก', kBlue)
+                        ? ('ผ่านเส้นสตาร์ตเพื่อเริ่มรอบแรก', kBlue)
                         : ('รอบที่ ${lt.lapNo} · ${lt.line!.name}', kAccent);
 
     // 4 วินาทีแรกหลังผ่านเส้น: โชว์เวลารอบที่เพิ่งจบ
@@ -414,7 +414,7 @@ class _LapViewState extends State<LapView> {
                 label: const Text('ตั้งเส้น'),
                 onPressed: () {
                   final e = lt.setLineHere();
-                  _snack(e ?? 'ตั้งเส้นสตาร์ท "${lt.line!.name}" แล้ว');
+                  _snack(e ?? 'ตั้งเส้นสตาร์ต "${lt.line!.name}" แล้ว');
                 },
               ),
               OutlinedButton.icon(
@@ -585,7 +585,7 @@ class _LapViewState extends State<LapView> {
 }
 
 // ======================================================================
-//  จัดการสนามที่บันทึกไว้ (เส้นสตาร์ท)
+//  จัดการสนามที่บันทึกไว้ (เส้นสตาร์ต)
 // ======================================================================
 class _TracksDialog extends StatelessWidget {
   const _TracksDialog({required this.lt});
@@ -595,11 +595,11 @@ class _TracksDialog extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: lt,
         builder: (context, _) => AlertDialog(
-          title: const Text('สนาม (เส้นสตาร์ท)'),
+          title: const Text('สนาม (เส้นสตาร์ต)'),
           content: SizedBox(
             width: 460,
             child: lt.tracks.isEmpty
-                ? const Text('ยังไม่มีสนาม — ขับไปที่เส้นสตาร์ทแล้วกด "ตั้งเส้น"\n'
+                ? const Text('ยังไม่มีสนาม — ขับไปที่เส้นสตาร์ตแล้วกด "ตั้งเส้น"\n'
                     'แบ่งช่วง (sector): ระหว่างวิ่ง กด "แบ่งช่วง" ตอนผ่านจุดที่ต้องการ (สูงสุด 3 จุด)\n'
                     'ครั้งต่อไปมาสนามเดิม แอปจะเลือกเส้นให้เองอัตโนมัติ (ในระยะ 2 กม.)')
                 : ListView(shrinkWrap: true, children: [

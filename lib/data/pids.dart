@@ -20,7 +20,7 @@ const _fuelSys = {
   2: 'Closed loop',
   4: 'Open loop (โหลด/ลดความเร็ว)',
   8: 'Open loop (ระบบผิดปกติ)',
-  16: 'Closed loop (เซ็นเซอร์ผิดปกติ)',
+  16: 'Closed loop (เซนเซอร์ผิดปกติ)',
 };
 const _fuelType = {
   1: 'เบนซิน',
@@ -106,7 +106,7 @@ Map<int, PidDef> _build() {
   };
   const pos = ['B1S1', 'B1S2', 'B1S3', 'B1S4', 'B2S1', 'B2S2', 'B2S3', 'B2S4'];
   for (var i = 0; i < 8; i++) {
-    m[0x14 + i] = PidDef('ออกซิเจนเซ็นเซอร์ ${pos[i]}', 'V', (b) => _f(_a(b) / 200, 3));
+    m[0x14 + i] = PidDef('ออกซิเจนเซนเซอร์ ${pos[i]}', 'V', (b) => _f(_a(b) / 200, 3));
     m[0x24 + i] = PidDef('Wideband O2 ${pos[i]} (λ)', 'λ', _lambda);
     m[0x34 + i] = PidDef('Wideband O2 ${pos[i]} (λ, กระแส)', 'λ', _lambda);
   }

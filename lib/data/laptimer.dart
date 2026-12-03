@@ -13,7 +13,7 @@ import 'native.dart';
 
 // ======================================================================
 //  จับเวลาสนาม (GPS Lap Timer)
-//  - ตั้งเส้นสตาร์ท/เส้นชัยด้วย GPS (ตำแหน่ง + ทิศที่วิ่งผ่าน)
+//  - ตั้งเส้นสตาร์ต/เส้นชัยด้วย GPS (ตำแหน่ง + ทิศที่วิ่งผ่าน)
 //  - ตัดรอบด้วยการหาจุดตัดเส้น แล้วเฉลี่ยเวลาระหว่าง 2 จุด GPS (แม่นกว่าความถี่ GPS)
 //  - บันทึกเส้นทางทุกจุด (lat/lon/ความเร็ว/รอบ) → ไฟล์ session ในเครื่อง, ส่งออก GPX/CSV ได้
 // ======================================================================
@@ -26,7 +26,7 @@ class GeoProj {
   Offset xy(double lat, double lon) => Offset((lon - lon0) * kx, (lat - lat0) * ky);
 }
 
-/// เส้นสตาร์ท/เส้นชัย: จุดกลาง + ทิศที่วิ่งผ่าน (องศา จากทิศเหนือ ตามเข็ม) + ความกว้าง
+/// เส้นสตาร์ต/เส้นชัย: จุดกลาง + ทิศที่วิ่งผ่าน (องศา จากทิศเหนือ ตามเข็ม) + ความกว้าง
 class LapLine {
   LapLine(this.lat, this.lon, this.hdg, {this.w = 30, this.name = '', List<LapLine>? splits}) : splits = splits ?? [];
   final double lat, lon, hdg, w;
@@ -395,7 +395,7 @@ class LapTimer extends ChangeNotifier {
   }
 
   // ---------------- ค่าสด ----------------
-  /// เวลารอบปัจจุบัน (ms) — null = ยังไม่ผ่านเส้นสตาร์ท
+  /// เวลารอบปัจจุบัน (ms) — null = ยังไม่ผ่านเส้นสตาร์ต
   int? get curMs {
     if (!active || _curT0 == null || cur!.pts.isEmpty) return null;
     final nowGps = DateTime.now().millisecondsSinceEpoch - _wallOff - _gpsT0;
@@ -467,11 +467,11 @@ class LapTimer extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// ตั้งเส้นสตาร์ทตรงตำแหน่งปัจจุบัน — คืนข้อความผิดพลาด (null = สำเร็จ)
+  /// ตั้งเส้นสตาร์ตตรงตำแหน่งปัจจุบัน — คืนข้อความผิดพลาด (null = สำเร็จ)
   String? setLineHere() {
     if (!hasFix) return 'ยังไม่มีสัญญาณ GPS';
     if (heading == null || DateTime.now().difference(_lastHdgAt).inSeconds > 30) {
-      return 'ยังไม่รู้ทิศ — ขับผ่านเส้นสตาร์ทช้า ๆ แล้วกดตอนอยู่บนเส้น';
+      return 'ยังไม่รู้ทิศ — ขับผ่านเส้นสตาร์ตช้า ๆ แล้วกดตอนอยู่บนเส้น';
     }
     var n = 1;
     while (tracks.any((t) => t.name == 'สนาม $n')) {
@@ -493,16 +493,16 @@ class LapTimer extends ChangeNotifier {
     return null;
   }
 
-  /// เพิ่มจุดแบ่งช่วงตรงนี้ (ต้องมีเส้นสตาร์ทก่อน · สูงสุด 3 จุด)
+  /// เพิ่มจุดแบ่งช่วงตรงนี้ (ต้องมีเส้นสตาร์ตก่อน · สูงสุด 3 จุด)
   String? addSplitHere() {
     final ln = line;
-    if (ln == null) return 'ตั้งเส้นสตาร์ทก่อน';
+    if (ln == null) return 'ตั้งเส้นสตาร์ตก่อน';
     if (ln.splits.length >= 3) return 'จุดแบ่งครบ 3 จุดแล้ว (4 ช่วง)';
     if (!hasFix) return 'ยังไม่มีสัญญาณ GPS';
     if (heading == null || DateTime.now().difference(_lastHdgAt).inSeconds > 30) {
       return 'ยังไม่รู้ทิศ — กดตอนรถกำลังวิ่งผ่านจุดนั้น';
     }
-    if (GeoProj(ln.lat, ln.lon).xy(lat!, lon!).distance < 60) return 'ใกล้เส้นสตาร์ทเกินไป';
+    if (GeoProj(ln.lat, ln.lon).xy(lat!, lon!).distance < 60) return 'ใกล้เส้นสตาร์ตเกินไป';
     ln.splits.add(LapLine(lat!, lon!, heading!));
     _saveTracks();
     notifyListeners();

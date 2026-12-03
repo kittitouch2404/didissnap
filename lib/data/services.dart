@@ -178,7 +178,7 @@ class AlertEngine {
         play('ect', 'เตือน น้ำร้อน ${ect.round()} องศา', times: 3);
       }
     }
-    // แบตต่ำ: ต่ำติดกัน ~3 วินาที (กันวูบตอนสตาร์ท)
+    // แบตต่ำ: ต่ำติดกัน ~3 วินาที (กันวูบตอนสตาร์ต)
     final v = d.volt;
     if (s.alertVolt && settled && v != null && v < s.alertVolt10 / 10 && d.rpm > 400) {
       _voltLowN++;
