@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import '../data/c3_cal.dart';
 import '../data/car_data.dart';
 import '../data/custom_pid.dart';
+import '../data/honda_ext.dart';
 import '../data/skin.dart';
 import '../data/torque_import.dart';
 import '../data/dtc_th.dart';
@@ -2428,6 +2429,7 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
   Widget build(BuildContext context) {
     final s = widget.s;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _hondaCard(s),
       const _Header('Custom PID (ตั้งค่าเอง แบบ Torque)'),
       for (var k = 0; k < AppSettings.nCustom; k++)
         Builder(builder: (_) {
@@ -2459,6 +2461,99 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
           'ตัวอย่าง: น้ำมันเครื่อง 015C สูตร A-40 · องศาไฟ 010E สูตร A/2-64 · แรงดันเซนเซอร์ A/F 0134 สูตร (C*256+D)/256-128\n'
           'ไฟล์ Torque: หาได้จากเว็บ/กลุ่มรถรุ่นนั้น (ค้น "torque pid csv" + รุ่นรถ) → เลือกค่าที่อยากได้ใส่ช่อง 1-4'),
     ]);
+  }
+
+  // ---- รุ่นรถ Honda: เลือกรุ่น + ค่าเฉพาะ Honda (สูงสุด 4) → ใส่ลง Custom PID 1-4 ----
+  Widget _hondaCard(AppSettings s) {
+    final m = hondaModel(s.hondaModel);
+    final addr = s.hondaAddr.isEmpty ? m.addr : s.hondaAddr;
+    final sel = s.hondaParams;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const _Header('รุ่นรถ Honda (ค่าที่ OBD ทั่วไปไม่มี)'),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Wrap(spacing: 14, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          const Text('รุ่น', style: TextStyle(color: Colors.white60)),
+          DropdownButton<String>(
+            value: m.id,
+            items: [for (final x in kHondaModels) DropdownMenuItem(value: x.id, child: Text(x.name))],
+            onChanged: (v) => s.hondaModel = v ?? m.id,
+          ),
+          const Text('ECU', style: TextStyle(color: Colors.white60)),
+          DropdownButton<String>(
+            value: s.hondaAddr,
+            items: [
+              DropdownMenuItem(value: '', child: Text('ตามรุ่น (${m.addr})')),
+              for (final a in const ['10', '11', '0E']) DropdownMenuItem(value: a, child: Text('18DA${a}F1')),
+            ],
+            onChanged: (v) => s.hondaAddr = v ?? '',
+          ),
+        ]),
+      ),
+      if (!m.can)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: Text(m.note, style: const TextStyle(color: Colors.orangeAccent)),
+        ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+        child: Wrap(spacing: 6, runSpacing: 4, children: [
+          for (final p in kHondaParams)
+            FilterChip(
+              label: Text(p.name),
+              tooltip: p.desc,
+              selected: sel.contains(p.id),
+              onSelected: !m.can || (!sel.contains(p.id) && sel.length >= AppSettings.nCustom)
+                  ? null
+                  : (v) => s.hondaParams = v ? [...sel, p.id] : sel.where((x) => x != p.id).toList(),
+            ),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+        child: Row(children: [
+          FilledButton.icon(
+            icon: const Icon(Icons.download_done),
+            label: Text('ใส่ลง Custom PID 1-${sel.isEmpty ? 1 : sel.length}'),
+            onPressed: !m.can || sel.isEmpty ? null : () => _applyHonda(s, m, addr, sel),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text('เลือกได้สูงสุด ${AppSettings.nCustom} ค่า (${sel.length}/${AppSettings.nCustom}) · ECU 18DA${addr}F1',
+                style: const TextStyle(fontSize: 12, color: Colors.white54)),
+          ),
+        ]),
+      ),
+      const _Hint('Knock retard / หัวฉีด / Injector duty / VTEC / VTC อ่านด้วยคำสั่งเฉพาะ Honda (UDS 22) ผ่าน Superlink\n'
+          'ใช้ได้กับรุ่นที่กล่องคุยผ่าน CAN (ปี 2006 ขึ้นไป) · ถ้าขึ้น -- ตลอด ลองเปลี่ยน ECU เป็น 11 หรือ 0E\n'
+          'ค่าจะไปอยู่ใน Custom PID 1-4 ด้านล่าง → เลือกโชว์ในหน้า Live data / ตาราง Live data / กราฟได้'),
+    ]);
+  }
+
+  Future<void> _applyHonda(AppSettings s, HondaModel m, String addr, List<String> sel) async {
+    final ps = [for (final id in sel) kHondaParams.firstWhere((p) => p.id == id)];
+    final used = [
+      for (var k = 0; k < ps.length; k++)
+        if (s.customPid(k).valid && !kHondaParams.any((p) => p.name == s.customPid(k).label)) 'ช่อง ${k + 1} (${s.customPid(k).label})',
+    ];
+    if (used.isNotEmpty) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('แทนที่ Custom PID เดิม?'),
+          content: Text('จะเขียนทับ: ${used.join(', ')}'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ยกเลิก')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('แทนที่')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    for (var k = 0; k < ps.length; k++) {
+      s.setCustomPid(k, ps[k].toCustom(addr));
+    }
+    if (mounted) _snack(context, 'ใส่ค่า Honda (${m.name}) ลง Custom PID 1-${ps.length} แล้ว');
   }
 
   /// นำเข้า PID จากไฟล์ .csv ของแอป Torque แล้วเลือกใส่ช่อง 1-4

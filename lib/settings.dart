@@ -293,6 +293,26 @@ class AppSettings extends ChangeNotifier {
   String get dynoRuns => _s('dynoRuns', '[]');
   set dynoRuns(String v) => _p.setString('dynoRuns', v);
 
+  // ---------- รุ่นรถ Honda (ค่าเฉพาะ Honda ผ่าน Custom PID) ----------
+  String get hondaModel => _s('hondaModel', 'jazz_gk');
+  set hondaModel(String v) {
+    _p.setString('hondaModel', v);
+    notifyListeners();
+  }
+
+  /// address กล่องเครื่อง '' = ตามรุ่น
+  String get hondaAddr => _s('hondaAddr', '');
+  set hondaAddr(String v) {
+    _p.setString('hondaAddr', v);
+    notifyListeners();
+  }
+
+  List<String> get hondaParams => _p.getStringList('hondaParams') ?? const ['knrtd', 'tout', 'duty', 'vts'];
+  set hondaParams(List<String> v) {
+    _p.setStringList('hondaParams', v);
+    notifyListeners();
+  }
+
   // ---------- Custom PID 4 ช่อง (แบบ Torque) ----------
   static const int nCustom = 4;
   final Map<int, CustomPid> _cpCache = {};
