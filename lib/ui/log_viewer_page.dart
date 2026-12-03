@@ -56,10 +56,30 @@ class _LogViewerPageState extends State<LogViewerPage> {
     final big = HardwareKeyboard.instance.isShiftPressed;
     final span = _t1 - _t0;
     final mid = (_cur != null && _cur! >= _t0 && _cur! <= _t1) ? _cur! : (_t0 + _t1) / 2;
-    if (k == LogicalKeyboardKey.arrowLeft) {
-      _pan(-span * (big ? 0.5 : 0.1));
-    } else if (k == LogicalKeyboardKey.arrowRight) {
-      _pan(span * (big ? 0.5 : 0.1));
+    if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.arrowRight) {
+      final dir = k == LogicalKeyboardKey.arrowLeft ? -1.0 : 1.0;
+      final r = _run!;
+      if (HardwareKeyboard.instance.isControlPressed && _cur != null) {
+        // Ctrl + ← → = เลื่อนเส้นเหลืองทีละ 1 แถว (กราฟเลื่อนตามเมื่อเส้นชนขอบ)
+        final i = (_ix(_cur!) + dir.toInt()).clamp(0, r.t.length - 1);
+        final c = r.t[i];
+        if (c.isNaN) return true;
+        if (c < _t0) _pan(c - _t0);
+        if (c > _t1) _pan(c - _t1);
+        setState(() => _cur = c);
+        return true;
+      }
+      // เลื่อนกราฟ · เส้นเหลือง (ถ้ามี) ขยับตามไปด้วย อยู่ตำแหน่งเดิมบนจอ ค่าในตารางขวาเปลี่ยนตาม
+      final step = span * (big ? 0.5 : 0.1) * dir;
+      final old0 = _t0;
+      _pan(step);
+      final moved = _t0 - old0;
+      if (_cur != null) {
+        var c = _cur!;
+        if (c < old0 || c > old0 + span) c = (_t0 + _t1) / 2; // เส้นอยู่นอกจอ → ดึงมากลางจอ
+        c += moved.abs() > 1e-9 ? moved : step; // ชนหัว/ท้ายไฟล์ = กราฟไม่ขยับ แต่เส้นยังเดินต่อ
+        setState(() => _cur = c.clamp(_t0, _t1).clamp(_tMin, _tMax));
+      }
     } else if (k == LogicalKeyboardKey.arrowUp) {
       _zoom(big ? 0.5 : 0.8, mid);
     } else if (k == LogicalKeyboardKey.arrowDown) {
