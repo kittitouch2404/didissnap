@@ -118,6 +118,80 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------- ข้อมูลรถ / งานจูน (คอม) — ทะเบียนใช้ runCar ----------
+  String get sessModel => _s('sessModel', '');
+  set sessModel(String v) {
+    _p.setString('sessModel', v);
+    notifyListeners();
+  }
+
+  String get sessCustomer => _s('sessCustomer', '');
+  set sessCustomer(String v) {
+    _p.setString('sessCustomer', v);
+    notifyListeners();
+  }
+
+  String get sessNote => _s('sessNote', '');
+  set sessNote(String v) {
+    _p.setString('sessNote', v);
+    notifyListeners();
+  }
+
+  // ---------- อัด log อัตโนมัติ (คอม) ----------
+  bool get autoRecOn => _b('autoRecOn', false);
+  set autoRecOn(bool v) => _setB('autoRecOn', v);
+  int get autoRecRpm => _i('autoRecRpm', 3000);
+  set autoRecRpm(int v) => _setI('autoRecRpm', v);
+  int get autoRecTps => _i('autoRecTps', 90);
+  set autoRecTps(int v) => _setI('autoRecTps', v);
+  int get autoRecMap => _i('autoRecMap', 95);
+  set autoRecMap(int v) => _setI('autoRecMap', v);
+
+  /// หยุดเมื่อคันเร่ง < ค่านี้ ต่อเนื่อง autoRecHold วินาที
+  int get autoRecStopTps => _i('autoRecStopTps', 20);
+  set autoRecStopTps(int v) => _setI('autoRecStopTps', v);
+  int get autoRecHold => _i('autoRecHold', 2);
+  set autoRecHold(int v) => _setI('autoRecHold', v);
+
+  // ---------- แจ้งเตือนบนจอคอม ----------
+  bool get dAlertOn => _b('dAlertOn', true);
+  set dAlertOn(bool v) => _setB('dAlertOn', v);
+  bool get dAlertSound => _b('dAlertSound', true);
+  set dAlertSound(bool v) => _setB('dAlertSound', v);
+  /// knock retard ≥ ค่านี้ (องศา ×10) · AFR บาง ≥ (×10) ตอนคันเร่งสุด · น้ำ ≥ · IAT ≥ · 0 = ปิดข้อนั้น
+  int get dAlertKnock10 => _i('dAlertKnock10', 10);
+  set dAlertKnock10(int v) => _setI('dAlertKnock10', v);
+  int get dAlertLean10 => _i('dAlertLean10', 132);
+  set dAlertLean10(int v) => _setI('dAlertLean10', v);
+  int get dAlertEct => _i('dAlertEct', 105);
+  set dAlertEct(int v) => _setI('dAlertEct', v);
+  int get dAlertIat => _i('dAlertIat', 60);
+  set dAlertIat(int v) => _setI('dAlertIat', v);
+
+  // ---------- เป้า AFR ของตาราง Live data (ต่อคอลัมน์ MAP / TPS) ----------
+  Map<int, double> afrTargets(String axis) {
+    final m = <int, double>{};
+    for (final x in _s('afrTgt$axis', '').split(',')) {
+      final p = x.split(':');
+      if (p.length == 2) {
+        final k = int.tryParse(p[0]), v = double.tryParse(p[1]);
+        if (k != null && v != null) m[k] = v;
+      }
+    }
+    return m;
+  }
+
+  void setAfrTarget(String axis, int col, double? v) {
+    final m = afrTargets(axis);
+    if (v == null) {
+      m.remove(col);
+    } else {
+      m[col] = v;
+    }
+    _p.setString('afrTgt$axis', m.entries.map((e) => '${e.key}:${e.value}').join(','));
+    notifyListeners();
+  }
+
   /// ทะเบียน / ชื่อรถ ล่าสุดที่ใช้ตั้งชื่อรอบวิ่ง (โฟลเดอร์ log)
   String get runCar => _s('runCar', '');
   set runCar(String v) {

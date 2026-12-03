@@ -10,6 +10,7 @@ import 'metric_colors.dart';
 
 import '../data/hub.dart';
 import '../data/log_run.dart';
+import '../data/run_report.dart';
 import '../data/services.dart';
 
 class LogViewerPage extends StatefulWidget {
@@ -245,6 +246,15 @@ class _LogViewerPageState extends State<LogViewerPage> {
                 _t0 = _tMin;
                 _t1 = _tMax;
               }),
+            ),
+          if (r != null)
+            TextButton.icon(
+              icon: const Icon(Icons.description_outlined),
+              label: const Text('รายงาน'),
+              onPressed: () async {
+                final f = await RunReport.build(r.file, s);
+                if (f != null) await RunReport.open(f);
+              },
             ),
           if (r != null) ...[
             const Text('← → ก้าวละ', style: TextStyle(color: Colors.white60, fontSize: 13)),

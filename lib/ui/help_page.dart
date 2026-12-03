@@ -171,12 +171,18 @@ class HelpPage extends StatelessWidget {
       'เลื่อนเมาส์บนกราฟ = ดูค่าของทุกรอบตรงจุดนั้น · ตารางล่าง = สูงสุด/ต่ำสุดของแต่ละรอบ',
       'จอกว้างเรียง 2 คอลัมน์ · เลือกค่าเยอะเลื่อนลงด้วยลูกกลิ้งเมาส์',
     ]),
+    (Icons.directions_car, 'ข้อมูลรถ · อัดอัตโนมัติ · แจ้งเตือน · รายงาน', [
+      'ปุ่มรถซ้ายสุดของแถบล่าง = ใส่รุ่น / ทะเบียน / ลูกค้า / ของที่แต่ง ก่อนเริ่มงาน · รอบวิ่งเก็บในโฟลเดอร์ทะเบียน นับรอบที่ 1 2 3 ... เอง',
+      'ปุ่มกระดิ่ง = อัด log อัตโนมัติ (เริ่มเมื่อรอบ/คันเร่ง/MAP ถึง · หยุดหลังถอนคันเร่ง) + แจ้งเตือนบนจอ (Knock · AFR บางตอนคันเร่งสุด · น้ำร้อน · IAT)',
+      'บันทึกรอบแล้วกด "ดูรายงาน" หรือปุ่ม รายงาน ในหน้าดู log = สรุป 1 หน้า (ค่าสูงสุด · ช่วงคันเร่งสุด · ข้อสังเกต · กราฟ) เปิดในเบราว์เซอร์ พิมพ์ / บันทึก PDF ได้',
+    ]),
     (Icons.table_chart_outlined, 'ตาราง Live data', [
       'หน้าที่ 3 = เก็บค่าจากรถสด ๆ ลงตาราง RPM × MAP หรือ RPM × TPS (เก็บตลอด แม้อยู่หน้าอื่น)',
       'หน้าที่ 4 Live data = ติ๊ก Pin โชว์ช่องตัวเลขใหญ่ · ติ๊ก ✓ โชว์ในตาราง Value / Min / Avg / Max · กดจุดสี (หรือคลิกขวาที่ช่อง) = เลือกสีค่า',
       'ค่าในช่อง: Ignition timing (องศาไฟ) / AFR / Custom PID (เช่น VVT ที่ตั้งเองใน Custom PID)',
       'กดอัดเอง หรืออัดอัตโนมัติเมื่อ รอบ ≥ 3000 และ (คันเร่ง ≥ 95% หรือ MAP ≥ 95 kPa) — ปรับตัวเลขได้',
       'กรอบขาว = ตำแหน่งเครื่องตอนนี้ · Export CSV ได้',
+      'AFR − เป้า = ช่องโชว์ AFR จริง ลบ เป้า (แถวเป้า AFR กดแก้ได้ทีละช่อง) · ฟ้า = หนากว่าเป้า · เขียว = ตรง (±0.3) · ส้ม/แดง = บาง',
     ]),
     (Icons.grid_on, 'ตารางน้ำมัน / ไฟ', [
       'ปุ่มตารางท้ายแถบ = เอารอบวิ่งที่บันทึกไว้มาเรียงเป็นตาราง รอบเครื่อง × MAP (หรือ LOAD / TPS)',
@@ -275,12 +281,18 @@ class HelpPage extends StatelessWidget {
       'Hover over a chart = values of every run at that point · table below = max/min per run',
       'Wide screens use 2 columns · scroll with the mouse wheel when there are many',
     ]),
+    (Icons.directions_car, 'Car info · auto record · alerts · report', [
+      'Car button at the left of the bottom bar = model / plate / customer / mods before you start · runs go into the plate folder, numbered 1 2 3 ...',
+      'Bell button = auto record (starts on RPM/TPS/MAP, stops after lift-off) + on-screen alerts (knock · lean AFR at WOT · coolant · IAT)',
+      'After saving a run press "View report", or Report in the log viewer = one-page summary (peaks · WOT · notes · charts) in your browser, print / save PDF',
+    ]),
     (Icons.table_chart_outlined, 'Live data table', [
       'Page 3 = collect live values into RPM × MAP or RPM × TPS (keeps collecting on other pages)',
       'Page 4 Live data = Pin = big number tile · ✓ = row in the Value / Min / Avg / Max table · color dot (or right-click a tile) = value color',
       'Cell value: Ignition timing / AFR / Custom PID (e.g. VVT set up as a Custom PID)',
       'Record manually, or auto when RPM ≥ 3000 and (TPS ≥ 95% or MAP ≥ 95 kPa) — thresholds adjustable',
       'White frame = where the engine is now · Export CSV',
+      'AFR − target = actual AFR minus target (edit the target row per column) · blue = richer · green = on target (±0.3) · orange/red = leaner',
     ]),
     (Icons.grid_on, 'Fuel / timing table', [
       'Table button in the bar = logged runs arranged as RPM × MAP (or LOAD / TPS)',

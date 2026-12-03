@@ -123,6 +123,49 @@ class _LiveTablePageState extends State<LiveTablePage> {
   late final LiveTableStore st = LiveTableStore.of(widget.hub);
   String _x = 'MAP'; // แกนนอน: MAP / TPS
   int _val = LiveTableStore.iTiming; // ดัชนี kGMetrics ของค่าในช่อง
+  bool _err = false; // โหมด AFR − เป้า (ใช้ช่อง AFR + เป้าต่อคอลัมน์)
+
+  /// เป้า AFR ของคอลัมน์ (ตั้งเองได้ · ค่าเริ่มต้นตามภาระเครื่อง)
+  double _tgt(int c) {
+    final m = widget.hub.settings.afrTargets(_x)[c];
+    if (m != null) return m;
+    if (_x == 'TPS') return c < 30 ? 14.7 : (c < 60 ? 13.8 : (c < 90 ? 13.0 : 12.6));
+    return c < 70 ? 14.7 : (c < 90 ? 13.8 : (c <= 105 ? 12.8 : 11.8));
+  }
+
+  /// ค่าที่โชว์ในช่อง: ค่าเฉลี่ย หรือ AFR − เป้า
+  double _cv(_Cell cell, int c) => _err ? cell.avg - _tgt(c) : cell.avg;
+
+  /// สีโหมด AFR − เป้า: ฟ้า = หนากว่าเป้า · เขียว = ตรงเป้า (±0.3) · ส้ม/แดง = บางกว่าเป้า
+  Color _errCol(double e) {
+    if (e.abs() <= 0.3) return const Color(0xFF8BD346);
+    if (e < 0) return Color.lerp(const Color(0xFF8FC7FF), const Color(0xFF2F7DE1), ((-e - 0.3) / 1.2).clamp(0.0, 1.0))!;
+    return Color.lerp(const Color(0xFFF4D03F), const Color(0xFFE5383B), ((e - 0.3) / 1.2).clamp(0.0, 1.0))!;
+  }
+
+  Future<void> _editTgt(int c) async {
+    final t = TextEditingController(text: _tgt(c).toStringAsFixed(1));
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('เป้า AFR ช่อง $c ${_x == 'MAP' ? 'kPa' : '%'}'),
+        content: TextField(
+          controller: t,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onSubmitted: (x) => Navigator.pop(ctx, x),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('ค่าเริ่มต้น')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, t.text), child: const Text('ตกลง')),
+        ],
+      ),
+    );
+    if (v == null) return;
+    final d = double.tryParse(v.trim());
+    widget.hub.settings.setAfrTarget(_x, c, d == null || d < 8 || d > 20 ? null : d);
+    if (mounted) setState(() {});
+  }
   bool _showN = false;
   int _minN = 3;
 
@@ -186,13 +229,13 @@ class _LiveTablePageState extends State<LiveTablePage> {
       b.writeln([
         r,
         for (final c in a.cols)
-          (cells[(r, c)] != null && cells[(r, c)]!.n >= _minN) ? cells[(r, c)]!.avg.toStringAsFixed(_dec(_val)) : '',
+          (cells[(r, c)] != null && cells[(r, c)]!.n >= _minN) ? _cv(cells[(r, c)]!, c).toStringAsFixed(_err ? 2 : _dec(_val)) : '',
       ].join(','));
     }
     final dir = await DataLogger.dir();
     final n = DateTime.now();
     String two(int x) => x.toString().padLeft(2, '0');
-    final name = 'livetable_${DataLogger.safe(_vName(_val)).replaceAll(' ', '')}_${_x}_${n.year}${two(n.month)}${two(n.day)}_${two(n.hour)}${two(n.minute)}.csv';
+    final name = 'livetable_${_err ? 'AFRerr' : DataLogger.safe(_vName(_val)).replaceAll(' ', '')}_${_x}_${n.year}${two(n.month)}${two(n.day)}_${two(n.hour)}${two(n.minute)}.csv';
     final f = File('${dir.path}${Platform.pathSeparator}$name');
     await f.writeAsString(b.toString());
     final ok = await Native.saveToDownloads(f.path, name, 'text/csv');
@@ -217,12 +260,14 @@ class _LiveTablePageState extends State<LiveTablePage> {
     final conn = h.state == LinkState.connected;
     final vals = st.vals();
     if (!vals.contains(_val)) _val = vals.first;
+    if (_err) _val = LiveTableStore.iAfr;
     final cells = st.cells[LiveTableStore.key(_x, _val)] ?? {};
     var lo = double.infinity, hi = -double.infinity;
-    for (final c in cells.values) {
-      if (c.n < _minN) continue;
-      lo = math.min(lo, c.avg);
-      hi = math.max(hi, c.avg);
+    for (final e in cells.entries) {
+      if (e.value.n < _minN) continue;
+      final v = _cv(e.value, e.key.$2);
+      lo = math.min(lo, v);
+      hi = math.max(hi, v);
     }
     final a = _axes(cells);
     String f(double? v, int d) => v == null || v.isNaN ? '-' : v.toStringAsFixed(d);
@@ -246,8 +291,17 @@ class _LiveTablePageState extends State<LiveTablePage> {
             for (final v in vals)
               ChoiceChip(
                 label: Text(v == LiveTableStore.iTiming ? 'Ignition timing (องศาไฟ)' : v == LiveTableStore.iAfr ? 'AFR' : _vName(v)),
-                selected: _val == v,
-                onSelected: (_) => setState(() => _val = v),
+                selected: !_err && _val == v,
+                onSelected: (_) => setState(() {
+                  _val = v;
+                  _err = false;
+                }),
+              ),
+            if (vals.contains(LiveTableStore.iAfr))
+              ChoiceChip(
+                label: const Text('AFR − เป้า'),
+                selected: _err,
+                onSelected: (_) => setState(() => _err = true),
               ),
             const Text('แกนนอน', style: TextStyle(color: Colors.white60)),
             DropdownButton<String>(
@@ -331,6 +385,25 @@ class _LiveTablePageState extends State<LiveTablePage> {
           scrollDirection: Axis.horizontal,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [head('rpm \\ $_x', w: hw), for (final c in a.cols) head('$c', on: c == _curC)]),
+            if (_err)
+              Row(children: [
+                head('เป้า AFR', w: hw),
+                for (final c in a.cols)
+                  InkWell(
+                    onTap: () => _editTgt(c),
+                    child: Container(
+                      width: cw,
+                      height: ch,
+                      alignment: Alignment.center,
+                      color: const Color(0xFF16243A),
+                      child: Text(_tgt(c).toStringAsFixed(1),
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: widget.hub.settings.afrTargets(_x).containsKey(c) ? const Color(0xFF8FC7FF) : Colors.white60)),
+                    ),
+                  ),
+              ]),
             for (final r in a.rows.reversed)
               Row(children: [
                 head('$r', w: hw, on: r == st.curR),
@@ -341,8 +414,11 @@ class _LiveTablePageState extends State<LiveTablePage> {
                     final here = r == st.curR && c == _curC;
                     final bg = !ok
                         ? (cell == null ? const Color(0xFF0E0E0E) : const Color(0xFF1A1A1A))
-                        : _heat(hi > lo ? (cell.avg - lo) / (hi - lo) : 0.5);
-                    final txt = cell == null ? '' : (_showN ? '${cell.n}' : (ok ? cell.avg.toStringAsFixed(_dec(_val)) : '·'));
+                        : (_err ? _errCol(_cv(cell, c)) : _heat(hi > lo ? (cell.avg - lo) / (hi - lo) : 0.5));
+                    final cv = cell == null ? 0.0 : _cv(cell, c);
+                    final txt = cell == null
+                        ? ''
+                        : (_showN ? '${cell.n}' : (ok ? (_err ? '${cv > 0 ? '+' : ''}${cv.toStringAsFixed(2)}' : cv.toStringAsFixed(_dec(_val))) : '·'));
                     final box = Container(
                       width: cw,
                       height: ch,
@@ -359,6 +435,7 @@ class _LiveTablePageState extends State<LiveTablePage> {
                     return Tooltip(
                       message: '$r rpm · $c ${_x == 'MAP' ? 'kPa' : '%'}\n'
                           'เฉลี่ย ${cell.avg.toStringAsFixed(d)} · ต่ำสุด ${cell.lo.toStringAsFixed(d)} · สูงสุด ${cell.hi.toStringAsFixed(d)}\n'
+                          '${_err ? 'เป้า ${_tgt(c).toStringAsFixed(1)} · ต่าง ${_cv(cell, c).toStringAsFixed(2)} (บวก = บาง / ลบ = หนา)\n' : ''}'
                           '${cell.n} จุด',
                       waitDuration: const Duration(milliseconds: 300),
                       child: box,

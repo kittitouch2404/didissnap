@@ -34,6 +34,10 @@ import 'xy_plot_page.dart';
 import 'log_viewer_page.dart';
 import 'live_table_page.dart';
 import 'live_data_page.dart';
+import 'desk_tools.dart';
+import '../data/runs.dart';
+import '../data/run_report.dart';
+import '../data/log_run.dart' show LogRun;
 
 /// หน้าหลัก: ปัดซ้าย/ขวาสลับหน้าปัด + ปุ่ม MENU มุมขวาบน
 class DashShell extends StatefulWidget {
@@ -64,6 +68,8 @@ class _DashShellState extends State<DashShell> {
     if (kDesktop) {
       HardwareKeyboard.instance.addHandler(_key);
       LiveTableStore.of(widget.hub);   // ตาราง Live data เก็บค่าตลอด (แม้ไม่ได้เปิดหน้านั้น)
+      _autoT = Timer.periodic(const Duration(milliseconds: 100), (_) => _autoTick());
+      _refreshNext();
     }
   }
 
@@ -107,34 +113,41 @@ class _DashShellState extends State<DashShell> {
 
   bool _peakOn = false;
 
-  /// เริ่ม/หยุดบันทึก CSV · หยุดแล้วตั้งชื่อรอบได้ (ไว้เลือกมาเทียบทีหลัง)
+  /// เริ่ม/หยุดบันทึก CSV · หยุดแล้วบันทึกเป็นรอบถัดไปของรถ (ใส่หมายเหตุได้)
   Future<void> _rec() async {
     final s = widget.settings;
     if (!s.logOn) {
+      _autoRec = false;
       s.logOn = true;
       return;
     }
+    _autoRec = false;
     final path = widget.hub.logger.file;
     s.logOn = false;
     await Future<void>.delayed(const Duration(milliseconds: 400));   // รอปิดไฟล์
     if (!mounted || path == null || !File(path).existsSync()) return;
+    final hasCar = Runs.carFolder(s).isNotEmpty;
+    final n = await Runs.nextRun(s);
+    if (!mounted) return;
     final car = TextEditingController(text: s.runCar), note = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('บันทึกรอบวิ่ง'),
+        title: Text(hasCar ? 'บันทึกรอบที่ $n · ${Runs.carFolder(s)}' : 'บันทึกรอบวิ่ง'),
         content: SizedBox(
           width: 380,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(
-              controller: car,
-              autofocus: s.runCar.isEmpty,
-              decoration: const InputDecoration(labelText: 'ทะเบียน / ชื่อรถ', hintText: 'เช่น กข 1234 / Jazz GK'),
-            ),
-            const SizedBox(height: 8),
+            if (!hasCar) ...[
+              TextField(
+                controller: car,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'ทะเบียน / ชื่อรถ', hintText: 'เช่น ชธ 6666 / Jazz GK'),
+              ),
+              const SizedBox(height: 8),
+            ],
             TextField(
               controller: note,
-              autofocus: s.runCar.isNotEmpty,
+              autofocus: hasCar,
               decoration: const InputDecoration(labelText: 'หมายเหตุ (ไม่ใส่ก็ได้)', hintText: 'เช่น ก่อนจูน / หัวฉีด 440 / ไฟ +2°'),
               onSubmitted: (_) => Navigator.pop(ctx, true),
             ),
@@ -147,37 +160,74 @@ class _DashShellState extends State<DashShell> {
       ),
     );
     if (ok != true) return;
-    final cn = DataLogger.safe(car.text), nn = DataLogger.safe(note.text);
+    if (!hasCar && car.text.trim().isNotEmpty) s.runCar = car.text.trim();
+    await _saveRun(path, note.text, false);
+  }
+
+  Future<void> _saveRun(String path, String note, bool auto) async {
+    final s = widget.settings;
     try {
-      if (cn.isEmpty) {
-        if (nn.isNotEmpty) await File(path).rename(path.replaceFirst(RegExp(r'\.csv$'), '_$nn.csv'));
-        return;
-      }
-      s.runCar = car.text.trim();
-      // โฟลเดอร์ตามรถ · ชื่อไฟล์ = รถ_runN_วันที่_เวลา(_หมายเหตุ).csv
-      final root = await DataLogger.dir();
-      final d = Directory('${root.path}${Platform.pathSeparator}$cn');
-      await d.create(recursive: true);
-      var n = 0;
-      for (final f in d.listSync().whereType<File>()) {
-        final m = RegExp(r'_run(\d+)_').firstMatch(f.path.split(RegExp(r'[\\/]')).last);
-        if (m != null) n = math.max(n, int.parse(m[1]!));
-      }
-      final t = File(path).lastModifiedSync();
-      String two(int x) => x.toString().padLeft(2, '0');
-      final stamp = '${t.year}-${two(t.month)}-${two(t.day)}_${two(t.hour)}-${two(t.minute)}-${two(t.second)}';
-      final name = '${cn}_run${n + 1}_$stamp${nn.isEmpty ? '' : '_$nn'}.csv';
-      final dst = '${d.path}${Platform.pathSeparator}$name';
-      try {
-        await File(path).rename(dst);
-      } catch (_) {
-        await File(path).copy(dst);
-        await File(path).delete();
-      }
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('บันทึกแล้ว: $cn / $name')));
-      }
+      final f = await Runs.save(s, path, note: note, auto: auto);
+      await _refreshNext();
+      if (f == null || !mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        duration: const Duration(seconds: 6),
+        content: Text('${auto ? 'อัดอัตโนมัติ · ' : ''}บันทึกแล้ว: ${LogRun.base(f.path)}'),
+        action: SnackBarAction(
+          label: tr('ดูรายงาน'),
+          onPressed: () async {
+            final r = await RunReport.build(f, s);
+            if (r != null) await RunReport.open(r);
+          },
+        ),
+      ));
     } catch (_) {}
+  }
+
+  // ---- คอม: อัด log อัตโนมัติ (เริ่มเมื่อเข้าเงื่อนไข · หยุดหลังถอนคันเร่ง) ----
+  Timer? _autoT;
+  bool _autoRec = false; // กำลังอัดเพราะอัตโนมัติ (กด REC เอง = ไม่หยุดให้)
+  DateTime? _below;
+  int _next = 1;
+
+  Future<void> _refreshNext() async {
+    final n = await Runs.nextRun(widget.settings);
+    if (mounted && n != _next) setState(() => _next = n);
+  }
+
+  void _autoTick() {
+    final h = widget.hub, s = h.settings, d = h.data;
+    if (h.state != LinkState.connected) return;
+    double? g(String n) {
+      final i = kGMetrics.indexWhere((m) => m.name == n);
+      return i < 0 ? null : kGMetrics[i].get(d, s);
+    }
+
+    final rpm = g('RPM') ?? 0, tps = g('TPS') ?? 0, map = d.map ?? 0;
+    if (!s.logOn) {
+      if (!s.autoRecOn) return;
+      if (rpm >= s.autoRecRpm && (tps >= s.autoRecTps || (s.autoRecMap > 0 && map >= s.autoRecMap))) {
+        _autoRec = true;
+        _below = null;
+        s.logOn = true;
+      }
+      return;
+    }
+    if (!_autoRec) return;
+    if (tps < s.autoRecStopTps && (s.autoRecMap == 0 || map < s.autoRecMap)) {
+      _below ??= DateTime.now();
+      if (DateTime.now().difference(_below!).inMilliseconds >= s.autoRecHold * 1000) {
+        _autoRec = false;
+        _below = null;
+        final path = h.logger.file;
+        s.logOn = false;
+        Future<void>.delayed(const Duration(milliseconds: 400), () {
+          if (path != null && File(path).existsSync()) _saveRun(path, '', true);
+        });
+      }
+    } else {
+      _below = null;
+    }
   }
 
   // ---- โหมดกลางคืน: หรี่จอตามเวลา ----
@@ -207,8 +257,13 @@ class _DashShellState extends State<DashShell> {
   }
 
   int _col = 0;
+  String _carKey = '';
   void _onSettings() {
     _night();
+    if (kDesktop && _carKey != Runs.carFolder(widget.settings)) {
+      _carKey = Runs.carFolder(widget.settings);
+      _refreshNext();
+    }
     if (_col != widget.settings.menuColor) setState(() => _col = widget.settings.menuColor);
     final ids = widget.settings.pages;
     if (ids.join(',') == _ids.join(',')) return;
@@ -225,6 +280,7 @@ class _DashShellState extends State<DashShell> {
   @override
   void dispose() {
     if (kDesktop) HardwareKeyboard.instance.removeHandler(_key);
+    _autoT?.cancel();
     widget.settings.removeListener(_onSettings);
     _nightT?.cancel();
     _pc.dispose();
@@ -333,6 +389,7 @@ class _DashShellState extends State<DashShell> {
             right: 0,
             child: _Dots(count: _ids.length, index: _page, color: Color(widget.settings.menuColor)),
           ),
+          if (kDesktop) Positioned(top: 0, left: 0, right: 0, child: Center(child: DeskAlert(hub: hub))),
           if (kDesktop && _peakOn)
             Positioned(top: 40, left: 0, right: 0, child: Center(child: _PeakPanel(hub: hub))),
           // หน้าเตือน SHIFT เต็มจอ (ถึงรอบที่ตั้ง) — ทับทุกอย่าง แต่ไม่กินการแตะ
@@ -356,6 +413,13 @@ class _DashShellState extends State<DashShell> {
                 onPeak: () => setState(() => _peakOn = !_peakOn),
                 onPeakReset: hub.peaks.reset,
                 onCompare: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RunComparePage(hub: hub))),
+                next: _next,
+                autoOn: widget.settings.autoRecOn,
+                onSession: () async {
+                  await showSessionDialog(context, widget.settings);
+                  await _refreshNext();
+                },
+                onDeskSettings: () => showDeskSettings(context, widget.settings),
               ),
             ]),
     );
@@ -374,11 +438,16 @@ class _DeskBar extends StatelessWidget {
     required this.onPeak,
     required this.onPeakReset,
     required this.onCompare,
+    required this.next,
+    required this.autoOn,
+    required this.onSession,
+    required this.onDeskSettings,
   });
   final DataHub hub;
-  final bool peakOn;
+  final bool peakOn, autoOn;
   final Color color;
-  final VoidCallback onPrev, onNext, onRec, onPeak, onPeakReset, onCompare;
+  final int next;
+  final VoidCallback onPrev, onNext, onRec, onPeak, onPeakReset, onCompare, onSession, onDeskSettings;
 
   Widget _b(String t, IconData ic, VoidCallback on, {Color? c, bool active = false, VoidCallback? onLong, String? tip}) {
     final col = c ?? Colors.white;
@@ -418,10 +487,22 @@ class _DeskBar extends StatelessWidget {
         listenable: Listenable.merge([s, WinWindow.full]),
         builder: (context, _) {
           final rec = s.logOn;
+          final car = [s.sessModel, s.runCar].where((x) => x.trim().isNotEmpty).join(' · ');
           return Row(children: [
+            Tooltip(
+              message: tr('ข้อมูลรถ / เริ่มงาน (รุ่น · ทะเบียน · ลูกค้า)'),
+              child: TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: car.isEmpty ? Colors.white54 : color),
+                icon: const Icon(Icons.directions_car, size: 20),
+                label: Text(car.isEmpty ? 'ใส่ข้อมูลรถ' : '$car · รอบ $next',
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                onPressed: onSession,
+              ),
+            ),
+            const SizedBox(width: 4),
             _b('Prev', Icons.chevron_left, onPrev, tip: '← / Page Up'),
-            _b(rec ? 'REC ●' : 'REC', rec ? Icons.stop_circle_outlined : Icons.fiber_manual_record, onRec,
-                c: rec ? const Color(0xFFFF3B3B) : null, active: rec, tip: 'R · หยุดแล้วตั้งชื่อรอบได้'),
+            _b(rec ? 'REC ●' : (autoOn ? 'REC (AUTO)' : 'REC'), rec ? Icons.stop_circle_outlined : Icons.fiber_manual_record, onRec,
+                c: rec ? const Color(0xFFFF3B3B) : null, active: rec, tip: 'R · หยุดแล้วบันทึกเป็นรอบถัดไป · AUTO = อัดเองเมื่อเข้าเงื่อนไข'),
             _b('PEAK Hi/Lo', Icons.unfold_more, onPeak,
                 c: peakOn ? color : null, active: peakOn, onLong: onPeakReset, tip: 'P · คลิกขวา / กดค้าง = ล้างค่า'),
             _b('Next', Icons.chevron_right, onNext, tip: '→ / Page Down'),
@@ -445,6 +526,11 @@ class _DeskBar extends StatelessWidget {
               tooltip: 'เทียบรอบวิ่ง',
               icon: const Icon(Icons.stacked_line_chart, color: Colors.white70),
               onPressed: onCompare,
+            ),
+            IconButton(
+              tooltip: 'อัดอัตโนมัติ / แจ้งเตือน',
+              icon: Icon(Icons.notifications_active_outlined, color: autoOn ? color : Colors.white70),
+              onPressed: onDeskSettings,
             ),
             IconButton(
               tooltip: WinWindow.full.value ? 'ออกจากเต็มจอ (F11 / Esc)' : 'เต็มจอ (F11)',
