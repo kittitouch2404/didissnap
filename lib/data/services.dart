@@ -238,6 +238,29 @@ class DataLogger {
 
   bool get recording => _out != null;
 
+  /// ไฟล์ log ทั้งหมด (รวมโฟลเดอร์ย่อยตามทะเบียน/ชื่อรถ) ใหม่สุดก่อน · ไม่รวมไฟล์ตารางที่ export
+  static Future<List<File>> logs() async {
+    final d = await dir();
+    final l = d.listSync(recursive: true).whereType<File>().where((f) {
+      final n = f.path.split(RegExp(r'[\\/]')).last.toLowerCase();
+      return n.endsWith('.csv') && !n.startsWith('table_') && !n.startsWith('livetable_');
+    }).toList();
+    l.sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
+    return l;
+  }
+
+  /// ชื่อโฟลเดอร์รถของไฟล์ ('' = ไม่ได้อยู่ในโฟลเดอร์รถ)
+  static String carOf(File f, Directory root) {
+    final rp = root.path.replaceAll('\\', '/');
+    final fp = f.path.replaceAll('\\', '/');
+    if (!fp.startsWith('$rp/')) return '';
+    final rel = fp.substring(rp.length + 1).split('/');
+    return rel.length > 1 ? rel.first : '';
+  }
+
+  /// ชื่อไฟล์ที่ปลอดภัย (ตัดอักขระที่ Windows ใช้ไม่ได้)
+  static String safe(String s) => s.trim().replaceAll(RegExp(r'[\\/:*?"<>|,]'), '_');
+
   Future<void> _open() async {
     final d = await dir();
     final n = DateTime.now();

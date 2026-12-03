@@ -48,7 +48,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
     super.dispose();
   }
 
-  // ---- คีย์ลัด: ← → เลื่อนซ้าย/ขวา (10% ของช่วงที่ดู) · ↑ ซูมเข้า · ↓ ซูมออก · กด Shift = ก้าวใหญ่ · Home = ดูทั้งไฟล์
+  // ---- คีย์ลัด: ← → เส้นเหลืองทีละแถว (กราฟนิ่ง) · Ctrl + ← → เลื่อนกราฟ · ↑ ซูมเข้า · ↓ ซูมออก · Shift = ก้าวใหญ่ · Home = ดูทั้งไฟล์
   bool _key(KeyEvent e) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return false;
     if (_run == null || !mounted || ModalRoute.of(context)?.isCurrent != true) return false;
@@ -57,29 +57,35 @@ class _LogViewerPageState extends State<LogViewerPage> {
     final span = _t1 - _t0;
     final mid = (_cur != null && _cur! >= _t0 && _cur! <= _t1) ? _cur! : (_t0 + _t1) / 2;
     if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.arrowRight) {
-      final dir = k == LogicalKeyboardKey.arrowLeft ? -1.0 : 1.0;
+      final dir = k == LogicalKeyboardKey.arrowLeft ? -1 : 1;
       final r = _run!;
-      if (HardwareKeyboard.instance.isControlPressed && _cur != null) {
-        // Ctrl + ← → = เลื่อนเส้นเหลืองทีละ 1 แถว (กราฟเลื่อนตามเมื่อเส้นชนขอบ)
-        final i = (_ix(_cur!) + dir.toInt()).clamp(0, r.t.length - 1);
-        final c = r.t[i];
-        if (c.isNaN) return true;
-        if (c < _t0) _pan(c - _t0);
-        if (c > _t1) _pan(c - _t1);
-        setState(() => _cur = c);
+      if (HardwareKeyboard.instance.isControlPressed) {
+        // Ctrl + ← → = เลื่อนกราฟ (เส้นเหลืองอยู่ที่เวลาเดิม)
+        _pan(span * (big ? 0.5 : 0.1) * dir);
         return true;
       }
-      // เลื่อนกราฟ · เส้นเหลือง (ถ้ามี) ขยับตามไปด้วย อยู่ตำแหน่งเดิมบนจอ ค่าในตารางขวาเปลี่ยนตาม
-      final step = span * (big ? 0.5 : 0.1) * dir;
-      final old0 = _t0;
-      _pan(step);
-      final moved = _t0 - old0;
-      if (_cur != null) {
-        var c = _cur!;
-        if (c < old0 || c > old0 + span) c = (_t0 + _t1) / 2; // เส้นอยู่นอกจอ → ดึงมากลางจอ
-        c += moved.abs() > 1e-9 ? moved : step; // ชนหัว/ท้ายไฟล์ = กราฟไม่ขยับ แต่เส้นยังเดินต่อ
-        setState(() => _cur = c.clamp(_t0, _t1).clamp(_tMin, _tMax));
+      // ← → = เลื่อนเส้นเหลืองทีละ 1 แถว (Shift = 10 แถว) · กราฟอยู่นิ่ง · เส้นหยุดที่ขอบจอ
+      final inView = _cur != null && _cur! >= _t0 && _cur! <= _t1;
+      var i = inView ? _ix(_cur!) : _ix((_t0 + _t1) / 2);
+      if (inView) {
+        var steps = big ? 10 : 1;
+        while (steps > 0) {
+          final j = i + dir;
+          if (j < 0 || j >= r.t.length) break;
+          if (r.t[j].isNaN) {
+            i = j;
+            continue;
+          }
+          if (r.t[j] < _t0 || r.t[j] > _t1) break;
+          i = j;
+          steps--;
+        }
       }
+      if (i < 0 || i >= r.t.length || r.t[i].isNaN) return true;
+      setState(() {
+        _cur = r.t[i];
+        _pinned = true;
+      });
     } else if (k == LogicalKeyboardKey.arrowUp) {
       _zoom(big ? 0.5 : 0.8, mid);
     } else if (k == LogicalKeyboardKey.arrowDown) {
@@ -95,11 +101,81 @@ class _LogViewerPageState extends State<LogViewerPage> {
     return true;
   }
 
+  Directory? _root;
   Future<void> _scan() async {
-    final d = await DataLogger.dir();
-    final f = d.listSync().whereType<File>().where((f) => f.path.toLowerCase().endsWith('.csv')).toList()
-      ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
-    if (mounted) setState(() => _files = [...LogRun.extraFiles, ...f]);
+    final f = await DataLogger.logs();
+    final root = await DataLogger.dir();
+    if (mounted) {
+      setState(() {
+        _root = root;
+        _files = [...LogRun.extraFiles, ...f];
+      });
+    }
+  }
+
+  /// กลุ่มไฟล์ทางซ้าย: โฟลเดอร์ทะเบียน/ชื่อรถ · ไม่ระบุรถ · ไฟล์ที่เปิดเพิ่ม
+  Map<String, List<File>> _groups() {
+    final g = <String, List<File>>{};
+    for (final f in _files) {
+      final extra = LogRun.extraFiles.any((x) => x.path == f.path);
+      final car = extra ? '\u0000extra' : (_root == null ? '' : DataLogger.carOf(f, _root!));
+      (g[car] ??= []).add(f);
+    }
+    final keys = g.keys.toList()
+      ..sort((a, b) {
+        int rank(String k) => k == '\u0000extra' ? 2 : (k.isEmpty ? 1 : 0);
+        final r = rank(a).compareTo(rank(b));
+        return r != 0 ? r : a.toLowerCase().compareTo(b.toLowerCase());
+      });
+    return {for (final k in keys) k: g[k]!};
+  }
+
+  // ---- สีเส้นกราฟ (ตั้งเองได้ จำไว้ทุกไฟล์) ----
+  Color _colOf(int m) {
+    final c = widget.hub.settings.logColors[m];
+    if (c != null) return Color(c);
+    final k = _chan.indexOf(m);
+    return _palette[(k < 0 ? 0 : k) % _palette.length];
+  }
+
+  static const _swatches = [
+    0xFF3D8BFF, 0xFF20D4FF, 0xFF9BE7FF, 0xFF3DFF6E, 0xFF9CFF3D, 0xFFE0E040, 0xFFFFD200, 0xFFFF7A00,
+    0xFFFF6B4A, 0xFFFF3D3D, 0xFFFF3D8B, 0xFFFF7AE0, 0xFFB05CFF, 0xFF7A7AFF, 0xFFFFFFFF, 0xFFA0A0A0,
+  ];
+
+  Future<void> _pickColor(int m) async {
+    final s = widget.hub.settings;
+    final v = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('สีเส้น ${mLabel(m, s)}'),
+        content: SizedBox(
+          width: 300,
+          child: Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final c in _swatches)
+              InkWell(
+                onTap: () => Navigator.pop(ctx, c),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: Color(c),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: _colOf(m).toARGB32() == c ? Colors.white : Colors.black26, width: 3),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, -1), child: const Text('สีอัตโนมัติ')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ยกเลิก')),
+        ],
+      ),
+    );
+    if (v == null) return;
+    s.setLogColor(m, v == -1 ? null : v);
+    if (mounted) setState(() {});
   }
 
   Future<void> _more() async {
@@ -210,13 +286,33 @@ class _LogViewerPageState extends State<LogViewerPage> {
             ),
             Expanded(
               child: ListView(children: [
-                for (final f in _files)
-                  ListTile(
+                for (final g in _groups().entries)
+                  ExpansionTile(
+                    key: PageStorageKey('grp_${g.key}'),
                     dense: true,
-                    selected: r?.file.path == f.path,
-                    title: Text(LogRun.base(f.path).replaceFirst(RegExp(r'^log_'), ''), maxLines: 2),
-                    subtitle: Text('${(f.lengthSync() / 1024).toStringAsFixed(0)} KB'),
-                    onTap: () => _open(f),
+                    initiallyExpanded: g.key.isNotEmpty && g.key != '\u0000extra' || g.value.any((f) => f.path == r?.file.path) || _groups().length == 1,
+                    leading: Icon(g.key == '\u0000extra' ? Icons.file_open_outlined : (g.key.isEmpty ? Icons.folder_outlined : Icons.directions_car), size: 20),
+                    title: Text(g.key == '\u0000extra' ? 'ไฟล์ที่เปิดเพิ่ม' : (g.key.isEmpty ? 'ไม่ระบุรถ' : g.key),
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+                    subtitle: Text('${g.value.length} ไฟล์', style: const TextStyle(fontSize: 11)),
+                    tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+                    childrenPadding: EdgeInsets.zero,
+                    children: [
+                      for (final f in g.value)
+                        ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.only(left: 22, right: 8),
+                          selected: r?.file.path == f.path,
+                          title: Text(
+                              LogRun.base(f.path)
+                                  .replaceFirst(RegExp(r'^log_'), '')
+                                  .replaceFirst(RegExp(r'\.csv$', caseSensitive: false), '')
+                                  .replaceFirst(g.key.isEmpty || g.key == '\u0000extra' ? '\u0000' : '${g.key}_', ''),
+                              maxLines: 2),
+                          subtitle: Text('${(f.lengthSync() / 1024).toStringAsFixed(0)} KB'),
+                          onTap: () => _open(f),
+                        ),
+                    ],
                   ),
               ]),
             ),
@@ -238,11 +334,18 @@ class _LogViewerPageState extends State<LogViewerPage> {
                     child: Wrap(spacing: 6, runSpacing: 4, children: [
                       for (final m in (r.cols.keys.toList()..sort((a, b) => (a < 0 ? 1000 - a : a).compareTo(b < 0 ? 1000 - b : b))))
                         if (m != extraIx('AFRT'))
-                          FilterChip(
-                            visualDensity: VisualDensity.compact,
-                            label: Text(mLabel(m, s), style: const TextStyle(fontSize: 12)),
-                            selected: _chan.contains(m),
-                            onSelected: (v) => setState(() => _chan = v ? [..._chan, m] : _chan.where((x) => x != m).toList()),
+                          GestureDetector(
+                            onSecondaryTap: () => _pickColor(m),
+                            onLongPress: () => _pickColor(m),
+                            child: FilterChip(
+                              visualDensity: VisualDensity.compact,
+                              showCheckmark: false,
+                              avatar: _chan.contains(m) ? CircleAvatar(radius: 6, backgroundColor: _colOf(m)) : null,
+                              label: Text(mLabel(m, s), style: const TextStyle(fontSize: 12)),
+                              tooltip: tr('คลิกขวา = เปลี่ยนสีเส้น'),
+                              selected: _chan.contains(m),
+                              onSelected: (v) => setState(() => _chan = v ? [..._chan, m] : _chan.where((x) => x != m).toList()),
+                            ),
                           ),
                     ]),
                   ),
@@ -279,6 +382,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                                       s: s,
                                       fmt: _fmt,
                                       pinned: _pinned,
+                                      colOf: _colOf,
                                     ),
                                   ),
                                 ),
@@ -349,9 +453,17 @@ class _LogViewerPageState extends State<LogViewerPage> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
               child: Row(children: [
+                if (_chan.contains(m))
+                  InkWell(
+                    onTap: () => _pickColor(m),
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: CircleAvatar(radius: 6, backgroundColor: _colOf(m)),
+                    ),
+                  ),
                 Expanded(
                   child: Text(mLabel(m, widget.hub.settings),
-                      style: TextStyle(fontSize: 12.5, color: _chan.contains(m) ? _palette[_chan.indexOf(m) % _palette.length] : Colors.white70)),
+                      style: TextStyle(fontSize: 12.5, color: _chan.contains(m) ? _colOf(m) : Colors.white70)),
                 ),
                 Text(
                   i == null || r.cols[m]!.length <= i || r.cols[m]![i].isNaN
@@ -378,7 +490,9 @@ class _StripsPainter extends CustomPainter {
     required this.s,
     required this.fmt,
     required this.pinned,
+    required this.colOf,
   });
+  final Color Function(int) colOf;
   final LogRun run;
   final List<int> chan;
   final double t0, t1;
@@ -510,7 +624,7 @@ class _StripsPainter extends CustomPainter {
       lo -= pad;
       hi += pad;
       double py(double x) => top + 4 + (hh - 8) * (1 - ((math.min(x, hi) - lo) / (hi - lo)).clamp(0.0, 1.0));
-      final col = _palette[k % _palette.length];
+      final col = colOf(m);
       c.save();
       c.clipRect(Rect.fromLTWH(l, top, w, hh));
       if (over != null) {

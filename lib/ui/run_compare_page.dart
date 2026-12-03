@@ -42,9 +42,7 @@ class _RunComparePageState extends State<RunComparePage> {
   }
 
   Future<void> _scan() async {
-    final d = await DataLogger.dir();
-    final f = d.listSync().whereType<File>().where((f) => f.path.toLowerCase().endsWith('.csv')).toList()
-      ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
+    final f = await DataLogger.logs();
     if (mounted) setState(() => _files = [...LogRun.extraFiles, ...f]);
   }
 

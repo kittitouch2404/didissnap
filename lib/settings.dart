@@ -100,6 +100,37 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// ทะเบียน / ชื่อรถ ล่าสุดที่ใช้ตั้งชื่อรอบวิ่ง (โฟลเดอร์ log)
+  String get runCar => _s('runCar', '');
+  set runCar(String v) {
+    _p.setString('runCar', v);
+    notifyListeners();
+  }
+
+  /// สีเส้นกราฟในหน้าดู log: "ดัชนีค่า:ARGB,..." (ค่าที่ไม่ได้ตั้ง = สีตามลำดับ)
+  Map<int, int> get logColors {
+    final m = <int, int>{};
+    for (final x in _s('logColors', '').split(',')) {
+      final p = x.split(':');
+      if (p.length == 2) {
+        final k = int.tryParse(p[0]), v = int.tryParse(p[1]);
+        if (k != null && v != null) m[k] = v;
+      }
+    }
+    return m;
+  }
+
+  void setLogColor(int metric, int? argb) {
+    final m = logColors;
+    if (argb == null) {
+      m.remove(metric);
+    } else {
+      m[metric] = argb;
+    }
+    _p.setString('logColors', m.entries.map((e) => '${e.key}:${e.value}').join(','));
+    notifyListeners();
+  }
+
   String get c3PairName => _s('c3PairName', '');
   set c3PairName(String v) {
     _p.setString('c3PairName', v);

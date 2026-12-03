@@ -143,7 +143,7 @@ class HelpPage extends StatelessWidget {
     ]),
     (Icons.keyboard_outlined, 'แถบปุ่ม / คีย์ลัด', [
       'Prev / Next = เปลี่ยนหน้า (หรือ ← → / Page Up-Down / ลากเมาส์)',
-      'REC (หรือกด R) = เริ่ม/หยุดบันทึก · หยุดแล้วตั้งชื่อรอบได้ เช่น "ก่อนจูน" "ไฟ +2°"',
+      'REC (หรือกด R) = เริ่ม/หยุดบันทึก · หยุดแล้วใส่ทะเบียน/ชื่อรถ + หมายเหตุ → เก็บในโฟลเดอร์รถ ชื่อไฟล์ รถ_run1_วันที่_เวลา',
       'PEAK Hi/Lo (หรือกด P) = โชว์ค่าสูงสุด/ต่ำสุด · คลิกขวาหรือกดค้างที่ปุ่ม = ล้างค่า',
       'ปุ่มกราฟท้ายแถบ = เทียบรอบวิ่ง · ปุ่มสี่เหลี่ยม = เต็มจอ',
       'F11 = เต็มจอ / หน้าต่าง · Esc = ออกจากเต็มจอ',
@@ -171,6 +171,12 @@ class HelpPage extends StatelessWidget {
       'เลื่อนเมาส์บนกราฟ = ดูค่าของทุกรอบตรงจุดนั้น · ตารางล่าง = สูงสุด/ต่ำสุดของแต่ละรอบ',
       'จอกว้างเรียง 2 คอลัมน์ · เลือกค่าเยอะเลื่อนลงด้วยลูกกลิ้งเมาส์',
     ]),
+    (Icons.table_chart_outlined, 'ตาราง Live data', [
+      'ปุ่มตารางท้ายแถบ = เก็บค่าจากรถสด ๆ ลงตาราง RPM × MAP หรือ RPM × TPS',
+      'ค่าในช่อง: Ignition timing (องศาไฟ) / AFR / Custom PID (เช่น VVT ที่ตั้งเองใน Custom PID)',
+      'กดอัดเอง หรืออัดอัตโนมัติเมื่อ รอบ ≥ 3000 และ (คันเร่ง ≥ 95% หรือ MAP ≥ 95 kPa) — ปรับตัวเลขได้',
+      'กรอบขาว = ตำแหน่งเครื่องตอนนี้ · Export CSV ได้',
+    ]),
     (Icons.grid_on, 'ตารางน้ำมัน / ไฟ', [
       'ปุ่มตารางท้ายแถบ = เอารอบวิ่งที่บันทึกไว้มาเรียงเป็นตาราง รอบเครื่อง × MAP (หรือ LOAD / TPS)',
       'แต่ละช่อง = ค่าเฉลี่ยที่วัดได้จริง: AFR (น้ำมัน) / องศาไฟ / Fuel trim / Lambda · สีฟ้า = ต่ำ → แดง = สูง',
@@ -183,8 +189,9 @@ class HelpPage extends StatelessWidget {
       'ปุ่มเส้นกราฟท้ายแถบ = ดูไฟล์ log ทีละไฟล์ แบบโปรแกรมจูน: แถบหลายค่าเรียงตามเวลา',
       'ชี้เมาส์ = ตาราง Parameter List ด้านขวาโชว์ค่าทุกตัว ณ เวลานั้น · คลิก = ปักเคอร์เซอร์ไว้ / ปลด',
       'ลูกกลิ้ง = ซูมเวลา · ลากซ้าย-ขวา = เลื่อน · Navigator ด้านล่าง = ภาพรวมทั้งไฟล์ คลิก/ลากเพื่อกระโดด',
-      'คีย์บอร์ด: ← → = เลื่อนซ้าย/ขวา (เส้นเหลืองขยับตาม) · Ctrl + ← → = เลื่อนเส้นเหลืองทีละแถว · ↑ = ซูมเข้า · ↓ = ซูมออก (กด Shift ค้าง = ก้าวใหญ่) · Home = ดูทั้งไฟล์',
+      'คีย์บอร์ด: ← → = เลื่อนเส้นเหลืองทีละแถว กราฟอยู่นิ่ง (Shift = ทีละ 10 แถว) · Ctrl + ← → = เลื่อนกราฟ · ↑ ซูมเข้า · ↓ ซูมออก · Home = ดูทั้งไฟล์',
       'แถบ AFR ซ้อน AFR เป้าหมายให้ (ถ้าไฟล์มี เช่น Hondata) · เลือกแถบที่จะโชว์ได้ด้านบน',
+      'เปลี่ยนสีเส้น: คลิกขวาที่ชื่อค่าด้านบน หรือคลิกจุดสีในตารางขวา · ไฟล์แยกโฟลเดอร์ตามทะเบียน/ชื่อรถ',
     ]),
     (Icons.scatter_plot_outlined, 'XY plot', [
       'ปุ่มจุดท้ายแถบ = แต่ละแถวใน log เป็น 1 จุด · เลือกแกน X / แกน Y / สีจุด เองได้ทุกค่า',
@@ -237,7 +244,7 @@ class HelpPage extends StatelessWidget {
     ]),
     (Icons.keyboard_outlined, 'Button bar / shortcuts', [
       'Prev / Next = change page (or ← → / Page Up-Down / drag with the mouse)',
-      'REC (or R) = start/stop logging · after stopping, name the run e.g. "before tune"',
+      'REC (or R) = start/stop logging · after stopping enter plate/car name + note → saved in the car folder as car_run1_date_time',
       'PEAK Hi/Lo (or P) = show max/min · right-click or long-press the button = reset',
       'Chart button at the end = compare runs · square button = full screen',
       'F11 = full screen / window · Esc = leave full screen',
@@ -265,6 +272,12 @@ class HelpPage extends StatelessWidget {
       'Hover over a chart = values of every run at that point · table below = max/min per run',
       'Wide screens use 2 columns · scroll with the mouse wheel when there are many',
     ]),
+    (Icons.table_chart_outlined, 'Live data table', [
+      'Table button on the bar = collect live values into RPM × MAP or RPM × TPS',
+      'Cell value: Ignition timing / AFR / Custom PID (e.g. VVT set up as a Custom PID)',
+      'Record manually, or auto when RPM ≥ 3000 and (TPS ≥ 95% or MAP ≥ 95 kPa) — thresholds adjustable',
+      'White frame = where the engine is now · Export CSV',
+    ]),
     (Icons.grid_on, 'Fuel / timing table', [
       'Table button in the bar = logged runs arranged as RPM × MAP (or LOAD / TPS)',
       'Each cell = measured average: AFR (fuel) / timing / fuel trim / lambda · blue = low → red = high',
@@ -276,8 +289,9 @@ class HelpPage extends StatelessWidget {
       'Line button in the bar = one log file like tuning software: stacked channels over time',
       'Hover = the Parameter List on the right shows every value at that moment · click = pin / unpin the cursor',
       'Mouse wheel = zoom time · drag left-right = pan · Navigator at the bottom = whole file, click/drag to jump',
-      'Keyboard: ← → = pan left/right (yellow cursor follows) · Ctrl + ← → = step cursor one row · ↑ = zoom in · ↓ = zoom out (hold Shift = bigger step) · Home = whole file',
+      'Keyboard: ← → = step the yellow cursor one row, graph stays (Shift = 10 rows) · Ctrl + ← → = pan graph · ↑ zoom in · ↓ zoom out · Home = whole file',
       'The AFR strip overlays target AFR when the file has it (e.g. Hondata) · pick strips at the top',
+      'Line colors: right-click a channel name at the top, or click the color dot in the right table · files grouped by plate/car folder',
     ]),
     (Icons.scatter_plot_outlined, 'XY plot', [
       'Dot button in the bar = every log row is one dot · pick X / Y / colour from any value',

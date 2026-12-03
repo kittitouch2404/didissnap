@@ -85,9 +85,7 @@ class _GraphPageState extends State<GraphPage> {
   }
 
   Future<void> _pickOld() async {
-    final d = await DataLogger.dir();
-    final files = d.listSync().whereType<File>().where((f) => f.path.endsWith('.csv')).toList()
-      ..sort((a, b) => b.path.compareTo(a.path));
+    final files = await DataLogger.logs();
     if (!mounted) return;
     final f = await showDialog<File>(
       context: context,

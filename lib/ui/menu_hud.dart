@@ -39,8 +39,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
 
   Future<void> _count() async {
     try {
-      final d = await DataLogger.dir();
-      final n = d.listSync().where((f) => f.path.endsWith('.csv')).length;
+      final n = (await DataLogger.logs()).length;
       if (mounted) setState(() => _csv = n);
     } catch (_) {}
   }

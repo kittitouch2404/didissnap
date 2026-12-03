@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
@@ -24,13 +25,14 @@ import 'settings_page.dart';
 import 'shift_alert.dart';
 import 'dart:io';
 import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
-import '../data/services.dart' show kGMetrics, gInfo;
+import '../data/services.dart' show kGMetrics, gInfo, DataLogger;
 import '../data/winwindow.dart';
 import '../platform_info.dart';
 import 'run_compare_page.dart';
 import 'map_table_page.dart';
 import 'xy_plot_page.dart';
 import 'log_viewer_page.dart';
+import 'live_table_page.dart';
 
 /// หน้าหลัก: ปัดซ้าย/ขวาสลับหน้าปัด + ปุ่ม MENU มุมขวาบน
 class DashShell extends StatefulWidget {
@@ -112,27 +114,65 @@ class _DashShellState extends State<DashShell> {
     s.logOn = false;
     await Future<void>.delayed(const Duration(milliseconds: 400));   // รอปิดไฟล์
     if (!mounted || path == null || !File(path).existsSync()) return;
-    final c = TextEditingController();
-    final name = await showDialog<String>(
+    final car = TextEditingController(text: s.runCar), note = TextEditingController();
+    final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('ตั้งชื่อรอบวิ่งนี้'),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: 'เช่น ก่อนจูน / หัวฉีด 440 / ไฟ +2°'),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
+        title: const Text('บันทึกรอบวิ่ง'),
+        content: SizedBox(
+          width: 380,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+              controller: car,
+              autofocus: s.runCar.isEmpty,
+              decoration: const InputDecoration(labelText: 'ทะเบียน / ชื่อรถ', hintText: 'เช่น กข 1234 / Jazz GK'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: note,
+              autofocus: s.runCar.isNotEmpty,
+              decoration: const InputDecoration(labelText: 'หมายเหตุ (ไม่ใส่ก็ได้)', hintText: 'เช่น ก่อนจูน / หัวฉีด 440 / ไฟ +2°'),
+              onSubmitted: (_) => Navigator.pop(ctx, true),
+            ),
+          ]),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ไม่ตั้งชื่อ')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('บันทึก')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ไม่ตั้งชื่อ')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('บันทึก')),
         ],
       ),
     );
-    final n = (name ?? '').trim().replaceAll(RegExp(r'[\\/:*?"<>|,]'), '_');
-    if (n.isEmpty) return;
+    if (ok != true) return;
+    final cn = DataLogger.safe(car.text), nn = DataLogger.safe(note.text);
     try {
-      await File(path).rename(path.replaceFirst(RegExp(r'\.csv$'), '_$n.csv'));
+      if (cn.isEmpty) {
+        if (nn.isNotEmpty) await File(path).rename(path.replaceFirst(RegExp(r'\.csv$'), '_$nn.csv'));
+        return;
+      }
+      s.runCar = car.text.trim();
+      // โฟลเดอร์ตามรถ · ชื่อไฟล์ = รถ_runN_วันที่_เวลา(_หมายเหตุ).csv
+      final root = await DataLogger.dir();
+      final d = Directory('${root.path}${Platform.pathSeparator}$cn');
+      await d.create(recursive: true);
+      var n = 0;
+      for (final f in d.listSync().whereType<File>()) {
+        final m = RegExp(r'_run(\d+)_').firstMatch(f.path.split(RegExp(r'[\\/]')).last);
+        if (m != null) n = math.max(n, int.parse(m[1]!));
+      }
+      final t = File(path).lastModifiedSync();
+      String two(int x) => x.toString().padLeft(2, '0');
+      final stamp = '${t.year}-${two(t.month)}-${two(t.day)}_${two(t.hour)}-${two(t.minute)}-${two(t.second)}';
+      final name = '${cn}_run${n + 1}_$stamp${nn.isEmpty ? '' : '_$nn'}.csv';
+      final dst = '${d.path}${Platform.pathSeparator}$name';
+      try {
+        await File(path).rename(dst);
+      } catch (_) {
+        await File(path).copy(dst);
+        await File(path).delete();
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('บันทึกแล้ว: $cn / $name')));
+      }
     } catch (_) {}
   }
 
@@ -394,6 +434,11 @@ class _DeskBar extends StatelessWidget {
               tooltip: 'ตารางน้ำมัน / ไฟ',
               icon: const Icon(Icons.grid_on, color: Colors.white70),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MapTablePage(hub: hub))),
+            ),
+            IconButton(
+              tooltip: 'ตาราง Live data (RPM × MAP / TPS)',
+              icon: const Icon(Icons.table_chart_outlined, color: Colors.white70),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LiveTablePage(hub: hub))),
             ),
             IconButton(
               tooltip: 'เทียบรอบวิ่ง',

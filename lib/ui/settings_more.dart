@@ -222,9 +222,7 @@ class _LogTabState extends State<LogTab> {
   }
 
   Future<void> _load() async {
-    final d = await DataLogger.dir();
-    final l = d.listSync().whereType<File>().where((f) => f.path.endsWith('.csv')).toList()
-      ..sort((a, b) => b.path.compareTo(a.path));
+    final l = await DataLogger.logs();
     if (mounted) setState(() => _files = l);
   }
 
