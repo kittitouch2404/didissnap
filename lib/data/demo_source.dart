@@ -82,15 +82,30 @@ class DemoSource implements CarSource {
     d.volt = 14.1 + math.sin(_time * 1.3) * 0.1;
     d.load = tps > 0 ? 70 + _rnd.nextDouble() * 10 : 18;
     d.tps = tps;
-    d.map = tps > 0 ? 165 : 32; // จำลองเครื่องเทอร์โบ (บูสต์ ~0.6 bar)
+    // จำลองเครื่องเทอร์โบ: บูสต์ขึ้นตามรอบ (~0.6 bar ปลายรอบ) · ถอนคันเร่ง = สุญญากาศ
+    final spool = ((_rpm - 2500) / 2500).clamp(0.0, 1.0);
+    d.map = tps > 0 ? 95 + 70 * spool + _rnd.nextDouble() * 3 : (idle ? 32 : 24) + _rnd.nextDouble() * 2;
     d.maf = _rpm / 1000 * (tps > 0 ? 9 : 2.2);
+    // AFR: คันเร่งสุด ~11.8-12.6 (หนาลงเมื่อบูสต์มา) · เดินเบา/ขับเบา ~14.7 · ถอนคันเร่ง (ตัดน้ำมัน) บาง
+    final afr = tps > 0
+        ? 12.6 - 0.8 * spool + (_rnd.nextDouble() - 0.5) * 0.3
+        : idle
+            ? 14.7 + (_rnd.nextDouble() - 0.5) * 0.4
+            : 17.5 + (_rnd.nextDouble() - 0.5) * 1.0;
+    d.lambda = afr / 14.7;
+    // องศาไฟ: เดินเบา ~12° · คันเร่งสุดเพิ่มตามรอบแต่ดึงลงตามบูสต์ · ถอนคันเร่ง ~25°
+    d.timing = tps > 0
+        ? (10 + _rpm / 500 - 8 * spool + (_rnd.nextDouble() - 0.5)).clamp(4.0, 30.0)
+        : idle
+            ? 12 + (_rnd.nextDouble() - 0.5) * 2
+            : 25 + (_rnd.nextDouble() - 0.5) * 2;
     d.fuel = 67;
     _fillPids(d, tps);
   }
 
   static const _demoPids = [
     0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10,
-    0x11, 0x14, 0x15, 0x1C, 0x1F, 0x2F, 0x31, 0x33, 0x3C, 0x42, 0x43, 0x44,
+    0x11, 0x14, 0x15, 0x1C, 0x1F, 0x2F, 0x31, 0x33, 0x34, 0x3C, 0x42, 0x43, 0x44,
     0x45, 0x46, 0x49, 0x4C, 0x51, 0x5C,
   ];
 
@@ -113,7 +128,8 @@ class DemoSource implements CarSource {
     p[0x0B] = [c(d.map ?? 0)];
     p[0x0C] = w(rpm * 4);
     p[0x0D] = [c(d.speed)];
-    p[0x0E] = [c((12 + tps / 8 + 64) * 2)];
+    p[0x0E] = [c(((d.timing ?? 12) + 64) * 2)];
+    p[0x34] = [...w((d.lambda ?? 1) * 32768), 128, 0];
     p[0x0F] = [c((d.iat ?? 0) + 40)];
     p[0x10] = w((d.maf ?? 0) * 100);
     p[0x11] = [c(tps * 2.55)];

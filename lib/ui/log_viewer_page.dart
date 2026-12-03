@@ -31,6 +31,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
   double _t0 = 0, _t1 = 1, _tMin = 0, _tMax = 1;
   double? _cur; // เวลาที่เคอร์เซอร์ชี้
   bool _pinned = false;
+  int _stepMs = 0; // ก้าวของ ← → : 0 = ทีละแถวข้อมูล · มากกว่า 0 = มิลลิวินาที
   bool _loading = false;
 
   static final _defaults = ['RPM', 'SPEED', 'TPS', 'MAP', 'BOOST', 'AFR', 'TIMING', 'KNOCK', 'DUTY', 'F.TRIM', 'COOLANT', 'IAT', 'VOLT'];
@@ -64,8 +65,17 @@ class _LogViewerPageState extends State<LogViewerPage> {
         _pan(span * (big ? 0.5 : 0.1) * dir);
         return true;
       }
-      // ← → = เลื่อนเส้นเหลืองทีละ 1 แถว (Shift = 10 แถว) · กราฟอยู่นิ่ง · เส้นหยุดที่ขอบจอ
+      // ← → = เลื่อนเส้นเหลือง (ทีละแถว หรือทีละ ms ตามที่ตั้ง · Shift = ×10) · กราฟอยู่นิ่ง · เส้นหยุดที่ขอบจอ
       final inView = _cur != null && _cur! >= _t0 && _cur! <= _t1;
+      if (_stepMs > 0) {
+        final c0 = inView ? _cur! : (_t0 + _t1) / 2;
+        final c = inView ? (c0 + dir * _stepMs / 1000 * (big ? 10 : 1)).clamp(math.max(_t0, _tMin), math.min(_t1, _tMax)) : c0;
+        setState(() {
+          _cur = c.toDouble();
+          _pinned = true;
+        });
+        return true;
+      }
       var i = inView ? _ix(_cur!) : _ix((_t0 + _t1) / 2);
       if (inView) {
         var steps = big ? 10 : 1;
@@ -245,6 +255,13 @@ class _LogViewerPageState extends State<LogViewerPage> {
     });
   }
 
+  /// เวลาแบบละเอียด นาที:วินาที.มิลลิวินาที
+  String _fmtMs(double t) {
+    final s = t - _tMin;
+    final m = s ~/ 60;
+    return '$m:${(s - m * 60).toStringAsFixed(3).padLeft(6, '0')}';
+  }
+
   String _fmt(double t) {
     final s = t - _tMin;
     final m = s ~/ 60;
@@ -268,6 +285,20 @@ class _LogViewerPageState extends State<LogViewerPage> {
                 _t1 = _tMax;
               }),
             ),
+          if (r != null) ...[
+            const Text('← → ก้าวละ', style: TextStyle(color: Colors.white60, fontSize: 13)),
+            const SizedBox(width: 6),
+            DropdownButton<int>(
+              value: _stepMs,
+              underline: const SizedBox(),
+              items: [
+                const DropdownMenuItem(value: 0, child: Text('1 แถวข้อมูล')),
+                for (final ms in const [5, 10, 20, 25, 50, 100, 200, 500, 1000]) DropdownMenuItem(value: ms, child: Text('$ms ms')),
+              ],
+              onChanged: (v) => setState(() => _stepMs = v ?? 0),
+            ),
+            const SizedBox(width: 8),
+          ],
           IconButton(tooltip: tr('รีเฟรชรายการ'), icon: const Icon(Icons.refresh), onPressed: _scan),
         ],
       ),
@@ -441,7 +472,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Parameter List', style: TextStyle(fontWeight: FontWeight.w900)),
-          Text(i == null ? 'เลื่อนเมาส์บนกราฟ' : 'เวลา ${_fmt(r.t[i])}${_pinned ? '  (ปักไว้)' : ''}',
+          Text(i == null ? 'เลื่อนเมาส์บนกราฟ' : 'เวลา ${_fmtMs(_cur ?? r.t[i])}${_pinned ? '  (ปักไว้)' : ''}',
               style: const TextStyle(fontSize: 12, color: Colors.white60)),
           if (i != null && r.status.length > i && r.status[i].isNotEmpty)
             Text(r.status[i], style: const TextStyle(fontSize: 12, color: Color(0xFFFFD200))),
@@ -651,8 +682,42 @@ class _StripsPainter extends CustomPainter {
       if (over != null) {
         _txt(c, 'AFR เป้าหมาย   ${val(over)}', Offset(l + 6, top + 19), col: const Color(0xFF6E9BFF), size: 11.5, bg: const Color(0xCC0D0F14));
       }
-      _txt(c, hi.toStringAsFixed(mDec(m)), Offset(size.width - r - 40, top + 3), size: 10);
-      _txt(c, lo.toStringAsFixed(mDec(m)), Offset(size.width - r - 40, top + hh - 15), size: 10);
+      // สถิติในช่วงที่มองเห็น (มุมขวาบน): ▼ ต่ำสุด · ▲ สูงสุด · ⌀ เฉลี่ย
+      var mn = double.infinity, mx = -double.infinity, sum = 0.0, cnt = 0;
+      for (var i = i0; i < i1 && i < v.length; i++) {
+        final x = v[i];
+        if (x.isNaN || ts[i].isNaN || ts[i] < t0 || ts[i] > t1) continue;
+        mn = math.min(mn, x);
+        mx = math.max(mx, x);
+        sum += x;
+        cnt++;
+      }
+      if (cnt > 0) {
+        final d = mDec(m);
+        final stat = TextPainter(
+          text: TextSpan(style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700), children: [
+            TextSpan(text: '▼ ${mn.toStringAsFixed(d)}   ', style: const TextStyle(color: Color(0xFF5AA8FF))),
+            TextSpan(text: '▲ ${mx.toStringAsFixed(d)}   ', style: const TextStyle(color: Color(0xFFFF5A5A))),
+            TextSpan(text: '⌀ ${(sum / cnt).toStringAsFixed(d)}', style: const TextStyle(color: Color(0xFFFFA53D))),
+          ]),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final at = Offset(size.width - r - stat.width - 6, top + 3);
+        c.drawRect(Rect.fromLTWH(at.dx - 3, at.dy - 1, stat.width + 6, stat.height + 2), Paint()..color = const Color(0xCC0D0F14));
+        stat.paint(c, at);
+      }
+      // สเกลแกน (มุมขวาล่าง)
+      _txt(c, '${lo.toStringAsFixed(mDec(m))} – ${hi.toStringAsFixed(mDec(m))}', Offset(size.width - r - 90, top + hh - 15), size: 10);
+      // จุด + บนเส้นตรงเคอร์เซอร์
+      final cu = cur;
+      if (ci != null && cu != null && ci < v.length && !v[ci].isNaN && cu >= t0 && cu <= t1) {
+        final x = l + (cu - t0) / (t1 - t0) * w, y = py(v[ci]);
+        final pp = Paint()
+          ..color = const Color(0xFFFFE000)
+          ..strokeWidth = 2;
+        c.drawLine(Offset(x - 6, y), Offset(x + 6, y), pp);
+        c.drawLine(Offset(x, y - 6), Offset(x, y + 6), pp);
+      }
     }
     // เคอร์เซอร์
     final cu = cur;

@@ -33,6 +33,7 @@ import 'map_table_page.dart';
 import 'xy_plot_page.dart';
 import 'log_viewer_page.dart';
 import 'live_table_page.dart';
+import 'live_data_page.dart';
 
 /// หน้าหลัก: ปัดซ้าย/ขวาสลับหน้าปัด + ปุ่ม MENU มุมขวาบน
 class DashShell extends StatefulWidget {
@@ -60,7 +61,10 @@ class _DashShellState extends State<DashShell> {
     _updateMode();
     _night();
     _nightT = Timer.periodic(const Duration(seconds: 30), (_) => _night());
-    if (kDesktop) HardwareKeyboard.instance.addHandler(_key);
+    if (kDesktop) {
+      HardwareKeyboard.instance.addHandler(_key);
+      LiveTableStore.of(widget.hub);   // ตาราง Live data เก็บค่าตลอด (แม้ไม่ได้เปิดหน้านั้น)
+    }
   }
 
   // ---- คอม: คีย์ลัด ← → เลื่อนหน้า · F11 เต็มจอ · Esc ออกจากเต็มจอ · R บันทึก · P peak ----
@@ -254,6 +258,8 @@ class _DashShellState extends State<DashShell> {
       'perf' => PerfPage(key: ValueKey(id), hub: hub),
       'pids' => PidsPage(key: ValueKey(id), hub: hub),
       'graph' => GraphPage(key: ValueKey(id), hub: hub),
+      'ltable' => LiveTablePage(key: ValueKey(id), hub: hub, embedded: true),
+      'live' => ListenableBuilder(listenable: hub.settings, builder: (_, __) => LiveDataPage(key: ValueKey(id), hub: hub)),
       _ when id.startsWith('skin:') => SkinPage(key: ValueKey(id), id: id.substring(5), hub: hub),
       _ when id.startsWith('gif') =>
         GifPage(key: ValueKey(id), index: int.parse(id.substring(3)) - 1, hub: hub),
@@ -434,11 +440,6 @@ class _DeskBar extends StatelessWidget {
               tooltip: 'ตารางน้ำมัน / ไฟ',
               icon: const Icon(Icons.grid_on, color: Colors.white70),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MapTablePage(hub: hub))),
-            ),
-            IconButton(
-              tooltip: 'ตาราง Live data (RPM × MAP / TPS)',
-              icon: const Icon(Icons.table_chart_outlined, color: Colors.white70),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LiveTablePage(hub: hub))),
             ),
             IconButton(
               tooltip: 'เทียบรอบวิ่ง',

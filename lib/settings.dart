@@ -100,6 +100,24 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// หน้า Live data (คอม): ค่าที่ปักเป็นช่องใหญ่ / ค่าที่แสดงในตาราง (ชื่อตาม kGMetrics)
+  List<String> get livePins => _p.getStringList('livePins') ?? const ['RPM', 'SPEED', 'TPS', 'AFR', 'BOOST', 'TIMING', 'COOLANT', 'IAT'];
+  List<String> get liveRows =>
+      _p.getStringList('liveRows') ?? const ['RPM', 'SPEED', 'TPS', 'LOAD', 'AFR', 'BOOST', 'AIRFLOW', 'COOLANT', 'IAT', 'VOLT', 'TIMING', 'F.TRIM'];
+  void setLive(String name, {bool? pin, bool? row}) {
+    if (pin != null) {
+      final l = List<String>.from(livePins)..remove(name);
+      if (pin) l.add(name);
+      _p.setStringList('livePins', l);
+    }
+    if (row != null) {
+      final l = List<String>.from(liveRows)..remove(name);
+      if (row) l.add(name);
+      _p.setStringList('liveRows', l);
+    }
+    notifyListeners();
+  }
+
   /// ทะเบียน / ชื่อรถ ล่าสุดที่ใช้ตั้งชื่อรอบวิ่ง (โฟลเดอร์ log)
   String get runCar => _s('runCar', '');
   set runCar(String v) {
@@ -400,7 +418,15 @@ class AppSettings extends ChangeNotifier {
     const cydNo = [9, 10, 11, 12, 13];
     final out = <(String, String)>[];
     var done = false;
-    if (kDesktop) return const [('pids', 'ตารางค่า OBD2 ทั้งหมด'), ('graph', 'กราฟสด (ย้อนหลัง)')];   // คอม: เหลือ 2 หน้า
+    if (kDesktop) {
+      // คอม: ตาราง OBD2 · กราฟสด · ตาราง Live data
+      return const [
+        ('pids', 'ตารางค่า OBD2 ทั้งหมด'),
+        ('graph', 'กราฟสด (ย้อนหลัง)'),
+        ('ltable', 'ตาราง Live data (RPM × MAP / TPS)'),
+        ('live', 'Live data (ช่องใหญ่ + Min / Avg / Max)'),
+      ];
+    }
     for (final p in kPages) {
       if (p.$1.startsWith('gif')) {
         if (done) continue;

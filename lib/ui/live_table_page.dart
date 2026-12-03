@@ -9,17 +9,10 @@ import '../data/hub.dart';
 import '../data/native.dart';
 import '../data/services.dart';
 
-/// ตาราง Live data (Windows): เก็บค่าจากรถสด ๆ ลงตาราง รอบ × MAP หรือ รอบ × TPS
+/// ตาราง Live data (Windows) — หน้าที่ 3 ของหน้าปัด
+///  เก็บค่าจากรถสด ๆ ลงตาราง รอบ × MAP หรือ รอบ × TPS ตลอดเวลา (แม้ไม่ได้เปิดหน้านี้)
 ///  ช่อง = ค่าเฉลี่ย องศาไฟ / AFR / Custom PID (เช่น VVT/VTC ที่ตั้งเองใน Custom PID)
-///  บันทึก: กดเอง (REC) หรืออัตโนมัติเมื่อ รอบ ≥ X และ (คันเร่ง ≥ Y หรือ MAP ≥ Z)
-class LiveTablePage extends StatefulWidget {
-  const LiveTablePage({super.key, required this.hub});
-  final DataHub hub;
-
-  @override
-  State<LiveTablePage> createState() => _LiveTablePageState();
-}
-
+///  บันทึก: กดเอง หรืออัตโนมัติเมื่อ รอบ ≥ X และ (คันเร่ง ≥ Y หรือ MAP ≥ Z)
 class _Cell {
   double sum = 0, lo = double.infinity, hi = -double.infinity;
   int n = 0;
@@ -33,84 +26,125 @@ class _Cell {
   double get avg => sum / n;
 }
 
-class _LiveTablePageState extends State<LiveTablePage> {
-  Timer? _t;
-  String _x = 'MAP'; // แกนนอน: MAP / TPS
-  int _val = 0; // ดัชนี kGMetrics ของค่าในช่อง
-  bool _auto = true, _manual = false, _showN = false;
-  int _aRpm = 3000, _aTps = 95, _aMap = 95, _minN = 3;
-  // ค่าทุกตัวเก็บพร้อมกัน · เปลี่ยนค่าที่ดูได้โดยไม่ต้องวิ่งใหม่
-  final Map<int, Map<(int, int), _Cell>> _cells = {}; // แกนนอน+ค่า → ช่อง
-  int _pts = 0;
-  bool _recNow = false;
-  int? _curR, _curC;
-  double? _rpm, _map, _tps;
+class LiveTableStore extends ChangeNotifier {
+  LiveTableStore._(this.hub) {
+    _t = Timer.periodic(const Duration(milliseconds: 100), (_) => _tick());
+  }
+  static LiveTableStore? _one;
+  static LiveTableStore of(DataHub hub) => _one ??= LiveTableStore._(hub);
 
-  int get _iTiming => kGMetrics.indexWhere((m) => m.name == 'TIMING');
-  int get _iAfr => kGMetrics.indexWhere((m) => m.name == 'AFR');
-  int get _iRpm => kGMetrics.indexWhere((m) => m.name == 'RPM');
-  int get _iTps => kGMetrics.indexWhere((m) => m.name == 'TPS');
+  final DataHub hub;
+  Timer? _t;
+  bool auto = true, manual = false;
+  int aRpm = 3000, aTps = 95, aMap = 95;
+  final Map<int, Map<(int, int), _Cell>> cells = {}; // แกนนอน+ค่า → ช่อง
+  int pts = 0;
+  bool recNow = false;
+  int? curR, curM, curT;
+  double? rpm, map, tps;
+  int _n = 0;
+
+  static int get iTiming => kGMetrics.indexWhere((m) => m.name == 'TIMING');
+  static int get iAfr => kGMetrics.indexWhere((m) => m.name == 'AFR');
+  static int get iRpm => kGMetrics.indexWhere((m) => m.name == 'RPM');
+  static int get iTps => kGMetrics.indexWhere((m) => m.name == 'TPS');
 
   /// ค่าที่เลือกใส่ตารางได้: องศาไฟ · AFR · Custom PID ที่ตั้งไว้ (VVT ฯลฯ)
-  List<int> _vals() {
-    final s = widget.hub.settings;
+  List<int> vals() {
+    final s = hub.settings;
     return [
-      _iTiming,
-      _iAfr,
+      iTiming,
+      iAfr,
       for (var i = 0; i < kGMetrics.length; i++)
         if (kGMetrics[i].custom != null && s.customPid(kGMetrics[i].custom!).valid) i,
     ];
   }
 
+  static int key(String x, int v) => (x == 'MAP' ? 0 : 1) * 1000 + v;
+  static int bin(double v, int step) => ((v / step).round() * step);
+
+  void clear() {
+    cells.clear();
+    pts = 0;
+    notifyListeners();
+  }
+
+  void set(void Function() f) {
+    f();
+    notifyListeners();
+  }
+
+  void _tick() {
+    final h = hub, s = h.settings, d = h.data;
+    final conn = h.state == LinkState.connected;
+    double? g(int i) => i < 0 ? null : kGMetrics[i].get(d, s);
+    final r0 = conn ? g(iRpm) : null, m0 = conn ? d.map : null, t0 = conn ? g(iTps) : null;
+    rpm = r0;
+    map = m0;
+    tps = t0;
+    var rec = false;
+    if (r0 != null && r0 > 300) {
+      if (manual) {
+        rec = true;
+      } else if (auto) {
+        rec = r0 >= aRpm && ((t0 != null && t0 >= aTps) || (m0 != null && m0 >= aMap));
+      }
+    }
+    recNow = rec;
+    final r = r0 == null ? null : bin(r0, 500);
+    final cm = m0 == null ? null : bin(m0, 10), ct = t0 == null ? null : bin(t0, 10);
+    curR = r;
+    curM = cm;
+    curT = ct;
+    if (rec && r != null) {
+      for (final v in vals()) {
+        final x = g(v);
+        if (x == null || x.isNaN) continue;
+        if (cm != null) ((cells[key('MAP', v)] ??= {})[(r, cm)] ??= _Cell()).add(x);
+        if (ct != null) ((cells[key('TPS', v)] ??= {})[(r, ct)] ??= _Cell()).add(x);
+      }
+      pts++;
+    }
+    if (++_n % 2 == 0 && hasListeners) notifyListeners(); // วาดใหม่ 5 ครั้ง/วินาที
+  }
+}
+
+/// หน้าตาราง Live data (ใช้เป็นหน้าในหน้าปัด หรือเปิดเป็นหน้าแยก)
+class LiveTablePage extends StatefulWidget {
+  const LiveTablePage({super.key, required this.hub, this.embedded = false});
+  final DataHub hub;
+  final bool embedded;
+
+  @override
+  State<LiveTablePage> createState() => _LiveTablePageState();
+}
+
+class _LiveTablePageState extends State<LiveTablePage> {
+  late final LiveTableStore st = LiveTableStore.of(widget.hub);
+  String _x = 'MAP'; // แกนนอน: MAP / TPS
+  int _val = LiveTableStore.iTiming; // ดัชนี kGMetrics ของค่าในช่อง
+  bool _showN = false;
+  int _minN = 3;
+
+  int? get _curC => _x == 'MAP' ? st.curM : st.curT;
+
   @override
   void initState() {
     super.initState();
-    _val = _iTiming;
-    _t = Timer.periodic(const Duration(milliseconds: 100), (_) => _tick());
+    st.addListener(_on);
+  }
+
+  void _on() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    _t?.cancel();
+    st.removeListener(_on);
     super.dispose();
   }
 
-  int _key(String x, int v) => (x == 'MAP' ? 0 : 1) * 1000 + v;
-
-  int _bin(double v, int step) => ((v / step).round() * step);
-
-  void _tick() {
-    final h = widget.hub, s = h.settings, d = h.data;
-    final conn = h.state == LinkState.connected;
-    double? g(int i) => i < 0 ? null : kGMetrics[i].get(d, s);
-    final rpm = conn ? g(_iRpm) : null, map = conn ? d.map : null, tps = conn ? g(_iTps) : null;
-    _rpm = rpm;
-    _map = map;
-    _tps = tps;
-    var rec = false;
-    if (rpm != null && rpm > 300) {
-      if (_manual) {
-        rec = true;
-      } else if (_auto) {
-        rec = rpm >= _aRpm && ((tps != null && tps >= _aTps) || (map != null && map >= _aMap));
-      }
-    }
-    _recNow = rec;
-    final r = rpm == null ? null : _bin(rpm, 500);
-    final cm = map == null ? null : _bin(map, 10), ct = tps == null ? null : _bin(tps, 10);
-    _curR = r;
-    _curC = _x == 'MAP' ? cm : ct;
-    if (rec && r != null) {
-      for (final v in _vals()) {
-        final x = g(v);
-        if (x == null || x.isNaN) continue;
-        if (cm != null) ((_cells[_key('MAP', v)] ??= {})[(r, cm)] ??= _Cell()).add(x);
-        if (ct != null) ((_cells[_key('TPS', v)] ??= {})[(r, ct)] ??= _Cell()).add(x);
-      }
-      _pts++;
-    }
-    if (mounted) setState(() {});
-  }
+  int _bin(double v, int step) => LiveTableStore.bin(v, step);
 
   Color _heat(double t) {
     t = t.clamp(0.0, 1.0);
@@ -138,14 +172,14 @@ class _LiveTablePageState extends State<LiveTablePage> {
       for (final k in cells.keys) {
         hi = math.max(hi, k.$2);
       }
-      if (_map != null) hi = math.max(hi, _bin(_map!, 10));
+      if (st.map != null) hi = math.max(hi, _bin(st.map!, 10));
       cols = [for (var c = 20; c <= hi; c += 10) c];
     }
     return (rows: rows, cols: cols);
   }
 
   Future<void> _export() async {
-    final cells = _cells[_key(_x, _val)] ?? {};
+    final cells = st.cells[LiveTableStore.key(_x, _val)] ?? {};
     final a = _axes(cells);
     final b = StringBuffer()..writeln(['RPM \\ $_x', ...a.cols].join(','));
     for (final r in a.rows) {
@@ -181,9 +215,9 @@ class _LiveTablePageState extends State<LiveTablePage> {
   Widget build(BuildContext context) {
     final h = widget.hub;
     final conn = h.state == LinkState.connected;
-    final vals = _vals();
+    final vals = st.vals();
     if (!vals.contains(_val)) _val = vals.first;
-    final cells = _cells[_key(_x, _val)] ?? {};
+    final cells = st.cells[LiveTableStore.key(_x, _val)] ?? {};
     var lo = double.infinity, hi = -double.infinity;
     for (final c in cells.values) {
       if (c.n < _minN) continue;
@@ -192,28 +226,26 @@ class _LiveTablePageState extends State<LiveTablePage> {
     }
     final a = _axes(cells);
     String f(double? v, int d) => v == null || v.isNaN ? '-' : v.toStringAsFixed(d);
+    final acts = [
+      TextButton.icon(icon: const Icon(Icons.save_alt), label: const Text('Export CSV'), onPressed: cells.isEmpty ? null : _export),
+      TextButton.icon(icon: const Icon(Icons.delete_outline), label: const Text('ล้างตาราง'), onPressed: st.clear),
+    ];
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('ตาราง Live data'),
-        actions: [
-          TextButton.icon(icon: const Icon(Icons.save_alt), label: const Text('Export CSV'), onPressed: cells.isEmpty ? null : _export),
-          TextButton.icon(
-            icon: const Icon(Icons.delete_outline),
-            label: const Text('ล้างตาราง'),
-            onPressed: () => setState(() {
-              _cells.clear();
-              _pts = 0;
-            }),
-          ),
-        ],
-      ),
+      backgroundColor: widget.embedded ? Colors.black : null,
+      appBar: widget.embedded ? null : AppBar(title: const Text('ตาราง Live data'), actions: acts),
       body: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (widget.embedded)
+            Row(children: [
+              const Text('ตาราง Live data', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              const Spacer(),
+              ...acts,
+            ]),
           Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             for (final v in vals)
               ChoiceChip(
-                label: Text(v == _iTiming ? 'Ignition timing (องศาไฟ)' : v == _iAfr ? 'AFR' : _vName(v)),
+                label: Text(v == LiveTableStore.iTiming ? 'Ignition timing (องศาไฟ)' : v == LiveTableStore.iAfr ? 'AFR' : _vName(v)),
                 selected: _val == v,
                 onSelected: (_) => setState(() => _val = v),
               ),
@@ -236,21 +268,21 @@ class _LiveTablePageState extends State<LiveTablePage> {
             decoration: BoxDecoration(color: const Color(0xFF15181E), borderRadius: BorderRadius.circular(8)),
             child: Wrap(spacing: 12, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: _manual ? const Color(0xFFE5383B) : const Color(0xFF333A44)),
-                icon: Icon(_manual ? Icons.stop : Icons.fiber_manual_record),
-                label: Text(_manual ? 'หยุดอัด' : 'กดอัดเอง'),
-                onPressed: () => setState(() => _manual = !_manual),
+                style: FilledButton.styleFrom(backgroundColor: st.manual ? const Color(0xFFE5383B) : const Color(0xFF333A44)),
+                icon: Icon(st.manual ? Icons.stop : Icons.fiber_manual_record),
+                label: Text(st.manual ? 'หยุดอัด' : 'กดอัดเอง'),
+                onPressed: () => st.set(() => st.manual = !st.manual),
               ),
               FilterChip(
                 label: const Text('อัดอัตโนมัติ'),
-                selected: _auto,
-                onSelected: (v) => setState(() => _auto = v),
+                selected: st.auto,
+                onSelected: (v) => st.set(() => st.auto = v),
               ),
-              _num('รอบ ≥', _aRpm, const [2000, 2500, 3000, 3500, 4000, 5000], (v) => _aRpm = v),
+              _num('รอบ ≥', st.aRpm, const [2000, 2500, 3000, 3500, 4000, 5000], (v) => st.aRpm = v),
               const Text('และ', style: TextStyle(color: Colors.white60)),
-              _num('คันเร่ง ≥', _aTps, const [50, 70, 80, 90, 95, 99], (v) => _aTps = v),
+              _num('คันเร่ง ≥', st.aTps, const [50, 70, 80, 90, 95, 99], (v) => st.aTps = v),
               const Text('หรือ', style: TextStyle(color: Colors.white60)),
-              _num('MAP ≥', _aMap, const [80, 90, 95, 100, 120, 150], (v) => _aMap = v),
+              _num('MAP ≥', st.aMap, const [80, 90, 95, 100, 120, 150], (v) => st.aMap = v),
               const Text('kPa', style: TextStyle(color: Colors.white60)),
             ]),
           ),
@@ -261,14 +293,14 @@ class _LiveTablePageState extends State<LiveTablePage> {
               height: 12,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: !conn ? Colors.white24 : (_recNow ? const Color(0xFFE5383B) : const Color(0xFF3A3A3A)),
+                color: !conn ? Colors.white24 : (st.recNow ? const Color(0xFFE5383B) : const Color(0xFF3A3A3A)),
               ),
             ),
             const SizedBox(width: 8),
             Text(
               !conn
                   ? 'ยังไม่ได้ต่อรถ'
-                  : '${_recNow ? 'กำลังอัด' : 'รอเงื่อนไข'} · รอบ ${f(_rpm, 0)} · MAP ${f(_map, 0)} kPa · TPS ${f(_tps, 0)}% · ${_vName(_val)} ${f(_val < 0 ? null : kGMetrics[_val].get(h.data, h.settings), _dec(_val))} · เก็บแล้ว $_pts จุด',
+                  : '${st.recNow ? 'กำลังอัด' : 'รอเงื่อนไข'} · รอบ ${f(st.rpm, 0)} · MAP ${f(st.map, 0)} kPa · TPS ${f(st.tps, 0)}% · ${_vName(_val)} ${f(_val < 0 ? null : kGMetrics[_val].get(h.data, h.settings), _dec(_val))} · เก็บแล้ว ${st.pts} จุด',
               style: const TextStyle(fontSize: 13, color: Colors.white70),
             ),
           ]),
@@ -301,12 +333,12 @@ class _LiveTablePageState extends State<LiveTablePage> {
             Row(children: [head('rpm \\ $_x', w: hw), for (final c in a.cols) head('$c', on: c == _curC)]),
             for (final r in a.rows.reversed)
               Row(children: [
-                head('$r', w: hw, on: r == _curR),
+                head('$r', w: hw, on: r == st.curR),
                 for (final c in a.cols)
                   Builder(builder: (_) {
                     final cell = cells[(r, c)];
                     final ok = cell != null && cell.n >= _minN;
-                    final here = r == _curR && c == _curC;
+                    final here = r == st.curR && c == _curC;
                     final bg = !ok
                         ? (cell == null ? const Color(0xFF0E0E0E) : const Color(0xFF1A1A1A))
                         : _heat(hi > lo ? (cell.avg - lo) / (hi - lo) : 0.5);
