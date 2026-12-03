@@ -118,30 +118,6 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// สีค่าในหน้า Live data: ชื่อค่า → ARGB (ไม่ตั้ง = สีขาว)
-  Map<String, int> get liveColors {
-    final m = <String, int>{};
-    for (final x in _s('liveColors', '').split('|')) {
-      final i = x.lastIndexOf(':');
-      if (i > 0) {
-        final v = int.tryParse(x.substring(i + 1));
-        if (v != null) m[x.substring(0, i)] = v;
-      }
-    }
-    return m;
-  }
-
-  void setLiveColor(String name, int? argb) {
-    final m = liveColors;
-    if (argb == null) {
-      m.remove(name);
-    } else {
-      m[name] = argb;
-    }
-    _p.setString('liveColors', m.entries.map((e) => '${e.key}:${e.value}').join('|'));
-    notifyListeners();
-  }
-
   /// ทะเบียน / ชื่อรถ ล่าสุดที่ใช้ตั้งชื่อรอบวิ่ง (โฟลเดอร์ log)
   String get runCar => _s('runCar', '');
   set runCar(String v) {

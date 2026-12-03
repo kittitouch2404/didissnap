@@ -116,7 +116,14 @@ class _LiveDataPageState extends State<LiveDataPage> {
                           onSecondaryTap: () => pickMetricColor(context, i, s, _name(i)),
                           onLongPress: () => pickMetricColor(context, i, s, _name(i)),
                           child: Row(children: [
-                            Container(width: 10, height: 10, decoration: BoxDecoration(color: metricColor(i, s), shape: BoxShape.circle)),
+                            InkWell(
+                              onTap: () => pickMetricColor(context, i, s, _name(i)),
+                              child: Container(
+                                width: 16,
+                                height: 16,
+                                decoration: BoxDecoration(color: metricColor(i, s), shape: BoxShape.circle, border: Border.all(color: Colors.white30)),
+                              ),
+                            ),
                             const SizedBox(width: 8),
                             Expanded(child: Text(_name(i), style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
                           ]),
@@ -141,6 +148,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
                 label: const Text('รีเซ็ต Min / Max'),
                 onPressed: () => setState(_st.clear),
               ),
+              const SizedBox(width: 90), // เว้นที่ให้ป้าย MENU มุมขวาบน
             ]),
             const SizedBox(height: 6),
             if (pins.isNotEmpty)
@@ -150,7 +158,10 @@ class _LiveDataPageState extends State<LiveDataPage> {
                 return Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final n in pins)
                     if (kGMetrics.indexWhere((m) => m.name == n) case final i when i >= 0)
-                      Container(
+                      GestureDetector(
+                        onSecondaryTap: () => pickMetricColor(context, i, s, _name(i)),
+                        onLongPress: () => pickMetricColor(context, i, s, _name(i)),
+                        child: Container(
                         width: w,
                         height: 140,
                         padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
@@ -175,6 +186,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
                                 style: const TextStyle(fontSize: 11.5, color: Colors.white54)),
                           ]),
                         ]),
+                      ),
                       ),
                 ]);
               }),
@@ -221,7 +233,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
                               ])
                                 Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                                  child: Text(t, style: const TextStyle(fontSize: 13)),
+                                  child: Text(t, style: TextStyle(fontSize: 13, color: metricColor(i, s))),
                                 ),
                             ],
                           ),
