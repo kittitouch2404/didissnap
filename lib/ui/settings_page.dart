@@ -2429,7 +2429,7 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
   Widget build(BuildContext context) {
     final s = widget.s;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _hondaCard(s),
+      if (kDesktop) _hondaCard(s),   // คอมเท่านั้น (มือถือยังไม่เปิด)
       const _Header('Custom PID (ตั้งค่าเอง แบบ Torque)'),
       for (var k = 0; k < AppSettings.nCustom; k++)
         Builder(builder: (_) {
