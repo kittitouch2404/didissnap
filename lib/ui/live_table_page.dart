@@ -198,7 +198,7 @@ class _LiveTablePageState extends State<LiveTablePage> {
   }
 
   String _vName(int v) => gInfo(kGMetrics[v], widget.hub.settings).$1;
-  int _dec(int v) => kGMetrics[v].dec;
+  int _dec(int v) => metricDec(kGMetrics[v]);
 
   ({List<int> rows, List<int> cols}) _axes(Map<(int, int), _Cell> cells) {
     final s = widget.hub.settings;

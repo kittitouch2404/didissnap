@@ -3,12 +3,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyRepeatEvent, KeyEvent, LogicalKeyboardKey;
 import '../i18n.dart';
 
 import '../data/hub.dart';
 import '../data/services.dart';
 import '../settings.dart';
 import 'metric_colors.dart';
+import 'graph_style.dart';
 
 /// หน้า Live data (Windows) — รายการค่าทางซ้าย: Pin = โชว์เป็นช่องตัวเลขใหญ่ · ✓ = โชว์ในตาราง Value / Min / Avg / Max
 class LiveDataPage extends StatefulWidget {
@@ -98,7 +100,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
 
   String _name(int i) => gInfo(kGMetrics[i], widget.hub.settings).$1;
   String _unit(int i) => gInfo(kGMetrics[i], widget.hub.settings).$2;
-  String _f(double? v, int i) => v == null || !v.isFinite ? '-' : v.toStringAsFixed(kGMetrics[i].dec);
+  String _f(double? v, int i) => v == null || !v.isFinite ? '-' : v.toStringAsFixed(metricDec(kGMetrics[i]));
 
   @override
   Widget build(BuildContext context) {
@@ -329,6 +331,42 @@ class LiveGraph extends StatefulWidget {
 }
 
 class LiveGraphState extends State<LiveGraph> {
+  /// กราฟที่ปักเส้นเหลืองอยู่ → ปุ่ม ← → ใช้เลื่อนเส้น (หน้าปัดไม่เปลี่ยนหน้า)
+  static final Set<LiveGraphState> _all = {};
+  static bool get capturing => _all.any((g) => g.mounted && g._pin && g._cur != null);
+
+  @override
+  void initState() {
+    super.initState();
+    _all.add(this);
+    HardwareKeyboard.instance.addHandler(_key);
+    widget.hub.settings.addListener(_onSet);
+  }
+
+  void _onSet() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _all.remove(this);
+    HardwareKeyboard.instance.removeHandler(_key);
+    widget.hub.settings.removeListener(_onSet);
+    super.dispose();
+  }
+
+  // ← → = เลื่อนเส้นเหลืองทีละจุด (Shift = 10) · เส้นหยุดที่ขอบกราฟ · กราฟอยู่นิ่ง
+  bool _key(KeyEvent e) {
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) return false;
+    if (!mounted || !_pin || _cur == null || ModalRoute.of(context)?.isCurrent != true) return false;
+    final k = e.logicalKey;
+    if (k != LogicalKeyboardKey.arrowLeft && k != LogicalKeyboardKey.arrowRight) return false;
+    final step = (HardwareKeyboard.instance.isShiftPressed ? 10 : 1) * (k == LogicalKeyboardKey.arrowLeft ? -1 : 1);
+    final lo = math.max(0, (_e - _n).ceil()), hi = math.min(_len - 1, _e.floor() - 1);
+    setState(() => _cur = (_cur! + step).clamp(lo, math.max(lo, hi)));
+    return true;
+  }
+
   bool _pause = false;
   List<List<double>>? _snap; // ข้อมูลตอนกดหยุด
   double _end = 0; // ดัชนี (จุด) ปลายขวาของช่วงที่ดู ตอนหยุด
@@ -425,6 +463,7 @@ class LiveGraphState extends State<LiveGraph> {
               setState(_freeze);
             }
           }, c: _pause ? const Color(0xFFFFD200) : null),
+          GraphStyleButton(s: _s, compact: true),
           btn(Icons.zoom_in, 'ซูมเข้า', () => _zoom(0.5, _e - _n / 2)),
           btn(Icons.zoom_out, 'ซูมออก', () => _zoom(2, _e - _n / 2)),
           Text('${_s.liveGraphSec} วิ', style: const TextStyle(fontSize: 12, color: Colors.white54)),
@@ -455,7 +494,12 @@ class LiveGraphState extends State<LiveGraph> {
                   child: CustomPaint(
                     size: Size(w, 170),
                     painter: _GraphPainter(
-                      lines: [for (final i in ix) (data[i], widget.lineColor(i))],
+                      lines: [
+                        for (final i in ix)
+                          (smoothRange(data[i], math.max(0, (_e - _n).floor() - 1), math.min(data[i].length, _e.ceil() + 1), smoothWin(_s)), widget.lineColor(i)),
+                      ],
+                      lineW: lineW(_s),
+                      cursorW: cursorW(_s),
                       end: _e,
                       n: _n,
                       cur: cur,
@@ -467,7 +511,7 @@ class LiveGraphState extends State<LiveGraph> {
             );
           }),
         ),
-        const Text('ลากซ้าย-ขวา = เลื่อนย้อนดู · ลูกกลิ้ง = ซูม · คลิก = หยุด + ปักเส้น · ▶ = กลับไปดูสด',
+        const Text('ลากซ้าย-ขวา = เลื่อนย้อนดู · ลูกกลิ้ง = ซูม · คลิก = หยุด + ปักเส้น · ← → = เลื่อนเส้นเหลือง (Shift = 10 จุด) · ▶ = กลับไปดูสด',
             style: TextStyle(fontSize: 11, color: Colors.white38)),
       ]),
     );
@@ -475,7 +519,8 @@ class LiveGraphState extends State<LiveGraph> {
 }
 
 class _GraphPainter extends CustomPainter {
-  _GraphPainter({required this.lines, required this.end, required this.n, required this.cur, required this.pin});
+  _GraphPainter({required this.lines, required this.end, required this.n, required this.cur, required this.pin, this.lineW = 1.6, this.cursorW = 2});
+  final double lineW, cursorW;
   final List<(List<double>, Color)> lines;
   final double end;
   final int n;
@@ -532,7 +577,7 @@ class _GraphPainter extends CustomPainter {
           Paint()
             ..color = col
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.6);
+            ..strokeWidth = lineW);
       // จุด + ตรงเคอร์เซอร์
       final k = cur;
       if (k != null && k >= 0 && k < v.length && !v[k].isNaN) {
@@ -553,7 +598,7 @@ class _GraphPainter extends CustomPainter {
           Offset(x, size.height),
           Paint()
             ..color = pin ? const Color(0xFFFFD200) : const Color(0xAAFFD200)
-            ..strokeWidth = pin ? 2 : 1.2);
+            ..strokeWidth = pin ? cursorW : 1.2);
     }
   }
 

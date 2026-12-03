@@ -169,6 +169,41 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------- กราฟ (หน้าดู log / Live data / แดชบอร์ดจูน) ----------
+  /// Smooth: 0 ปิด · 1 เบา · 2 กลาง · 3 มาก
+  int get graphSmooth => _i('graphSmooth', 0);
+  set graphSmooth(int v) => _setI('graphSmooth', v);
+  /// ความหนาเส้น ×10 (เช่น 15 = 1.5)
+  int get graphLineW10 => _i('graphLineW10', 15);
+  set graphLineW10(int v) => _setI('graphLineW10', v);
+  /// ความหนาเส้นเหลือง (เคอร์เซอร์) ×10
+  int get graphCursorW10 => _i('graphCursorW10', 20);
+  set graphCursorW10(int v) => _setI('graphCursorW10', v);
+
+  // ---------- Logger Layout ของหน้าดู log ----------
+  String get logLayout => _s('logLayout', 'Default (แยกทุกค่า)');
+  set logLayout(String v) {
+    _p.setString('logLayout', v);
+    notifyListeners();
+  }
+
+  String get logLayoutsJson => _s('logLayouts', '[]');
+  set logLayoutsJson(String v) {
+    _p.setString('logLayouts', v);
+    notifyListeners();
+  }
+
+  // ---------- เตือนเพิ่ม: แบต · หัวฉีด ----------
+  /// แบตต่ำกว่า (V ×10) · 0 = ปิด
+  int get dAlertVolt10 => _i('dAlertVolt10', 120);
+  set dAlertVolt10(int v) => _setI('dAlertVolt10', v);
+  /// Injector Duty ≥ (%) · 0 = ปิด
+  int get dAlertDuty => _i('dAlertDuty', 85);
+  set dAlertDuty(int v) => _setI('dAlertDuty', v);
+  /// Injector PW ≥ (ms ×10) · 0 = ปิด
+  int get dAlertInjMs10 => _i('dAlertInjMs10', 0);
+  set dAlertInjMs10(int v) => _setI('dAlertInjMs10', v);
+
   // ---------- ข้อมูลรถ / งานจูน (คอม) — ทะเบียนใช้ runCar ----------
   String get sessModel => _s('sessModel', '');
   set sessModel(String v) {
@@ -454,6 +489,8 @@ class AppSettings extends ChangeNotifier {
     } catch (_) {
       g = CustomPid(<String, dynamic>{});
     }
+    // Injector Duty โชว์ทศนิยม 2 ตำแหน่ง (ค่าที่ตั้งจากรุ่นเก่าเป็น 0)
+    if (g.name.trim().toUpperCase() == 'INJ DUTY' && g.dec < 2) g.dec = 2;
     return _cpCache[i] = g;
   }
 

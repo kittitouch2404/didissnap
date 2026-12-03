@@ -17,7 +17,7 @@ const kExtra = [
   ('MAP', 'MAP', 'kPa', 0),
   ('KNOCK', 'Knock retard', '°', 1),
   ('INJ', 'หัวฉีด', 'ms', 2),
-  ('DUTY', 'หัวฉีด %', '%', 0),
+  ('DUTY', 'หัวฉีด %', '%', 2),
   ('AFRT', 'AFR เป้าหมาย', '', 1),
   ('AFRERR', 'AFR − เป้า', '', 2),
 ];
@@ -36,7 +36,7 @@ int metricIx(String name) {
 
 String mLabel(int m, AppSettings s) => m >= 0 ? gInfo(kGMetrics[m], s).$1 : kExtra[-1 - m].$2;
 String mUnit(int m, AppSettings s) => m >= 0 ? gInfo(kGMetrics[m], s).$2 : kExtra[-1 - m].$3;
-int mDec(int m) => m >= 0 ? kGMetrics[m].dec : kExtra[-1 - m].$4;
+int mDec(int m) => m >= 0 ? metricDec(kGMetrics[m]) : kExtra[-1 - m].$4;
 
 class LogRun {
   LogRun(this.file, this.name, this.t, this.cols, this.status, this.source);

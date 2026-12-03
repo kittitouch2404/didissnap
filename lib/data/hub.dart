@@ -47,6 +47,7 @@ String errText(Object e) {
 /// หน้าปัดอ่าน [data] ตรง ๆ ทุกเฟรม (ไม่ notify ทุกค่า เพื่อความลื่น)
 class DataHub extends ChangeNotifier {
   DataHub(this.settings) {
+    setMetricSettings(settings);
     settings.addListener(_onSettings);
     _tripTimer = Timer.periodic(const Duration(milliseconds: 100), (_) => _tick());
     cyd = CydLink(settings, this)..start();

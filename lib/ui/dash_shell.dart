@@ -25,7 +25,7 @@ import 'settings_page.dart';
 import 'shift_alert.dart';
 import 'dart:io';
 import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
-import '../data/services.dart' show kGMetrics, gInfo, DataLogger;
+import '../data/services.dart' show kGMetrics, gInfo, DataLogger, metricDec;
 import '../data/winwindow.dart';
 import '../platform_info.dart';
 import 'map_table_page.dart';
@@ -86,6 +86,8 @@ class _DashShellState extends State<DashShell> {
       return true;
     }
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return false;   // อยู่ในเมนู = ไม่แย่งคีย์
+    if (LiveGraphState.capturing &&
+        (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.arrowRight)) return false;   // กราฟปักเส้นเหลืองอยู่ = ใช้เลื่อนเส้น
     if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.pageUp) {
       _go(-1);
       return true;
@@ -556,7 +558,7 @@ class _PeakPanel extends StatelessWidget {
           if (hl == null) continue;
           final m = kGMetrics[i];
           final info = gInfo(m, s);
-          String f(double v) => v.toStringAsFixed(m.dec);
+          String f(double v) => v.toStringAsFixed(metricDec(m));
           rows.add(Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             child: Column(mainAxisSize: MainAxisSize.min, children: [

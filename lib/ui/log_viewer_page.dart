@@ -10,6 +10,8 @@ import 'metric_colors.dart';
 
 import '../data/hub.dart';
 import '../data/log_run.dart';
+import '../data/log_layouts.dart';
+import 'graph_style.dart';
 import '../data/run_report.dart';
 import '../data/services.dart';
 
@@ -29,7 +31,8 @@ const _palette = [
 class _LogViewerPageState extends State<LogViewerPage> {
   List<File> _files = const [];
   LogRun? _run;
-  List<int> _chan = [];
+  List<List<int>> _panels = []; // แถบกราฟ (แต่ละแถบซ้อนได้หลายค่า แบบ MegaLogViewer)
+  List<int> get _chan => [for (final p in _panels) ...p];
   double _t0 = 0, _t1 = 1, _tMin = 0, _tMax = 1;
   double? _cur; // เวลาที่เคอร์เซอร์ชี้
   bool _pinned = false;
@@ -42,11 +45,17 @@ class _LogViewerPageState extends State<LogViewerPage> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_key);
+    widget.hub.settings.addListener(_onSet);
     _scan();
+  }
+
+  void _onSet() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    widget.hub.settings.removeListener(_onSet);
     HardwareKeyboard.instance.removeHandler(_key);
     super.dispose();
   }
@@ -174,12 +183,155 @@ class _LogViewerPageState extends State<LogViewerPage> {
       _cur = null;
       _pinned = false;
       // ค่าเริ่มต้น: ตัวที่มีในไฟล์ (MAP มีแล้วไม่ต้องโชว์ BOOST ซ้ำ · AFR เป้าซ้อนในแถบ AFR)
-      final hasMap = r.cols.containsKey(extraIx('MAP'));
-      _chan = [
-        for (final n in _defaults)
-          if (r.has(n) && !(n == 'BOOST' && hasMap)) metricIx(n),
-      ];
+      _applyLayoutTo(r);
     });
+  }
+
+  /// หาดัชนีค่าจากชื่อ (kGMetrics / kExtra / ชื่อ Custom PID ที่มีคำนั้น) · null = ไฟล์นี้ไม่มี
+  int? _mi(LogRun r, String n) {
+    final u = n.toUpperCase();
+    final g = kGMetrics.indexWhere((m) => m.name.toUpperCase() == u);
+    if (g >= 0 && r.cols.containsKey(g)) return g;
+    final e = kExtra.indexWhere((x) => x.$1 == u);
+    if (e >= 0 && r.cols.containsKey(-1 - e)) return -1 - e;
+    // ค่าที่มาจาก Custom PID เช่น KNOCK → "KNOCK RTD" · INJ → "INJ MS" · DUTY → "INJ DUTY"
+    final alias = {'KNOCK': 'KNOCK', 'INJ': 'INJ MS', 'DUTY': 'INJ DUTY'}[u] ?? u;
+    for (final k in r.cols.keys) {
+      if (k >= 0 && kGMetrics[k].custom != null && mLabel(k, widget.hub.settings).toUpperCase().contains(alias)) return k;
+    }
+    return null;
+  }
+
+  String _mName(int m) => m >= 0 ? kGMetrics[m].name : kExtra[-1 - m].$1;
+
+  void _applyLayoutTo(LogRun r) {
+    final s = widget.hub.settings;
+    final l = LogLayouts.all(s).firstWhere((x) => x.name == s.logLayout, orElse: () => kLogLayoutsBuiltIn.first);
+    var p = <List<int>>[];
+    if (l.panels.isNotEmpty) {
+      p = [
+        for (final pn in l.panels) [for (final n in pn) if (_mi(r, n) case final i?) i].toSet().toList(),
+      ].where((x) => x.isNotEmpty).toList();
+    }
+    if (p.isEmpty) {
+      // Default: แยกแถบละค่า (MAP มีแล้วไม่ต้องโชว์ BOOST ซ้ำ)
+      final hasMap = r.cols.containsKey(extraIx('MAP'));
+      p = [
+        for (final n in _defaults)
+          if (!(n == 'BOOST' && hasMap))
+            if (_mi(r, n) case final i?) [i],
+      ];
+    }
+    _panels = p;
+  }
+
+  void _useLayout(String name) {
+    widget.hub.settings.logLayout = name;
+    final r = _run;
+    if (r != null) setState(() => _applyLayoutTo(r));
+  }
+
+  /// แก้ / สร้าง Logger Layout จากแถบที่โชว์อยู่ตอนนี้ แล้วตั้งชื่อเก็บไว้
+  Future<void> _editLayout() async {
+    final r = _run;
+    if (r == null) return;
+    final s = widget.hub.settings;
+    final cur = LogLayouts.all(s).firstWhere((x) => x.name == s.logLayout, orElse: () => kLogLayoutsBuiltIn.first);
+    final name = TextEditingController(text: cur.builtIn ? '' : cur.name);
+    final panels = [for (final p in _panels) List<int>.from(p)];
+    final avail = (r.cols.keys.where((m) => m != extraIx('AFRT')).toList()
+      ..sort((a, b) => (a < 0 ? 1000 - a : a).compareTo(b < 0 ? 1000 - b : b)));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        return AlertDialog(
+          title: const Text('Logger Layout'),
+          content: SizedBox(
+            width: 640,
+            height: 460,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              TextField(controller: name, decoration: const InputDecoration(labelText: 'ชื่อ Layout', hintText: 'เช่น GK Turbo ไดโน')),
+              const SizedBox(height: 8),
+              const Text('แต่ละแถบ = 1 กราฟ ใส่ได้หลายค่า (ซ้อนกันคนละสเกล)', style: TextStyle(fontSize: 12, color: Colors.white54)),
+              const SizedBox(height: 4),
+              Expanded(
+                child: ListView(children: [
+                  for (var k = 0; k < panels.length; k++)
+                    Card(
+                      color: const Color(0xFF1A1F28),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
+                        child: Row(children: [
+                          Text('Graph ${k + 1}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Wrap(spacing: 4, runSpacing: 2, children: [
+                              for (final m in panels[k])
+                                InputChip(
+                                  visualDensity: VisualDensity.compact,
+                                  avatar: CircleAvatar(radius: 5, backgroundColor: _colOf(m)),
+                                  label: Text(mLabel(m, s), style: const TextStyle(fontSize: 12)),
+                                  onDeleted: () => set(() => panels[k].remove(m)),
+                                ),
+                              PopupMenuButton<int>(
+                                tooltip: tr('เพิ่มค่าในแถบนี้'),
+                                icon: const Icon(Icons.add_circle_outline, size: 20),
+                                itemBuilder: (_) => [
+                                  for (final m in avail)
+                                    if (!panels[k].contains(m)) PopupMenuItem(value: m, child: Text(mLabel(m, s))),
+                                ],
+                                onSelected: (m) => set(() => panels[k].add(m)),
+                              ),
+                            ]),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.arrow_upward, size: 18),
+                            onPressed: k == 0 ? null : () => set(() => panels.insert(k - 1, panels.removeAt(k))),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.arrow_downward, size: 18),
+                            onPressed: k == panels.length - 1 ? null : () => set(() => panels.insert(k + 1, panels.removeAt(k))),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.delete_outline, size: 18),
+                            onPressed: () => set(() => panels.removeAt(k)),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      icon: const Icon(Icons.add),
+                      label: const Text('เพิ่มแถบกราฟ'),
+                      onPressed: () => set(() => panels.add([])),
+                    ),
+                  ),
+                ]),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ยกเลิก')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('บันทึก Layout')),
+          ],
+        );
+      }),
+    );
+    if (ok != true) return;
+    final n = name.text.trim().isEmpty ? 'Layout ${LogLayouts.user(s).length + 1}' : name.text.trim();
+    if (kLogLayoutsBuiltIn.any((x) => x.name == n)) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ชื่อ "$n" ซ้ำกับชุดสำเร็จ — ตั้งชื่ออื่น')));
+      return;
+    }
+    LogLayouts.save(s, LogLayout(n, [
+      for (final p in panels)
+        if (p.isNotEmpty) [for (final m in p) _mName(m)],
+    ]));
+    setState(() => _panels = panels.where((p) => p.isNotEmpty).toList());
   }
 
   int _ix(double t) {
@@ -330,6 +482,36 @@ class _LogViewerPageState extends State<LogViewerPage> {
                       : const Text('เลือกไฟล์ทางซ้าย', style: TextStyle(color: Colors.white54)),
                 )
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  // Logger Layout
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+                    child: Row(children: [
+                      const Text('Logger Layout', style: TextStyle(color: Colors.white60, fontSize: 13)),
+                      const SizedBox(width: 8),
+                      DropdownButton<String>(
+                        value: LogLayouts.all(s).any((x) => x.name == s.logLayout) ? s.logLayout : kLogLayoutsBuiltIn.first.name,
+                        isDense: true,
+                        items: [for (final l in LogLayouts.all(s)) DropdownMenuItem(value: l.name, child: Text(l.name))],
+                        onChanged: (v) => _useLayout(v ?? kLogLayoutsBuiltIn.first.name),
+                      ),
+                      IconButton(
+                        tooltip: tr('แก้ / บันทึก Layout (ตั้งชื่อเอง)'),
+                        icon: const Icon(Icons.dashboard_customize_outlined, size: 20),
+                        onPressed: _editLayout,
+                      ),
+                      if (LogLayouts.user(s).any((x) => x.name == s.logLayout))
+                        IconButton(
+                          tooltip: tr('ลบ Layout นี้'),
+                          icon: const Icon(Icons.delete_outline, size: 20),
+                          onPressed: () {
+                            LogLayouts.remove(s, s.logLayout);
+                            _useLayout(s.logLayout);
+                          },
+                        ),
+                      const Spacer(),
+                      GraphStyleButton(s: s, compact: true),
+                    ]),
+                  ),
                   // เลือกค่า
                   Padding(
                     padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
@@ -346,7 +528,9 @@ class _LogViewerPageState extends State<LogViewerPage> {
                               label: Text(mLabel(m, s), style: const TextStyle(fontSize: 12)),
                               tooltip: tr('คลิกขวา = เปลี่ยนสีเส้น'),
                               selected: _chan.contains(m),
-                              onSelected: (v) => setState(() => _chan = v ? [..._chan, m] : _chan.where((x) => x != m).toList()),
+                              onSelected: (v) => setState(() => _panels = v
+                                  ? [..._panels, [m]]
+                                  : [for (final p in _panels) p.where((x) => x != m).toList()].where((p) => p.isNotEmpty).toList()),
                             ),
                           ),
                     ]),
@@ -376,7 +560,10 @@ class _LogViewerPageState extends State<LogViewerPage> {
                                     size: Size(box.maxWidth, box.maxHeight),
                                     painter: _StripsPainter(
                                       run: r,
-                                      chan: _chan,
+                                      panels: _panels,
+                                      smooth: smoothWin(s),
+                                      lineW: lineW(s),
+                                      cursorW: cursorW(s),
                                       t0: _t0,
                                       t1: _t1,
                                       cur: _cur,
@@ -484,7 +671,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
 class _StripsPainter extends CustomPainter {
   _StripsPainter({
     required this.run,
-    required this.chan,
+    required this.panels,
     required this.t0,
     required this.t1,
     required this.cur,
@@ -493,10 +680,15 @@ class _StripsPainter extends CustomPainter {
     required this.fmt,
     required this.pinned,
     required this.colOf,
+    this.smooth = 1,
+    this.lineW = 1.4,
+    this.cursorW = 2,
   });
   final Color Function(int) colOf;
+  final int smooth;
+  final double lineW, cursorW;
   final LogRun run;
-  final List<int> chan;
+  final List<List<int>> panels;
   final double t0, t1;
   final double? cur;
   final int? curIx;
@@ -572,12 +764,30 @@ class _StripsPainter extends CustomPainter {
     return p;
   }
 
+  /// ค่าเฉลี่ยเคลื่อนที่ (เฉพาะช่วงที่มองเห็น) — เส้นไม่ยึกยัก
+  static List<double> _smooth(List<double> v, int i0, int i1, int win) {
+    final out = List<double>.filled(v.length, double.nan);
+    final h = win ~/ 2;
+    for (var i = i0; i < i1 && i < v.length; i++) {
+      if (v[i].isNaN) continue;
+      var sum = 0.0, n = 0;
+      for (var k = math.max(0, i - h); k <= math.min(v.length - 1, i + h); k++) {
+        final x = v[k];
+        if (x.isNaN) continue;
+        sum += x;
+        n++;
+      }
+      out[i] = n == 0 ? double.nan : sum / n;
+    }
+    return out;
+  }
+
   @override
   void paint(Canvas c, Size size) {
     final w = size.width - l - r;
     final ts = run.t;
     final i0 = math.max(0, _lower(ts, t0) - 1), i1 = math.min(ts.length, _lower(ts, t1) + 1);
-    final n = chan.length;
+    final n = panels.length;
     final hh = (size.height - axisH) / n;
     final grid = Paint()..color = const Color(0xFF242424);
     final sep = Paint()..color = const Color(0xFF3A3A3A);
@@ -591,107 +801,120 @@ class _StripsPainter extends CustomPainter {
       _txt(c, fmt(t), Offset(x - 14, size.height - axisH + 2));
     }
     final afrT = run.cols[extraIx('AFRT')];
+    final iAfr = metricIx('AFR');
+    final ci = curIx;
+    final cu = cur;
     for (var k = 0; k < n; k++) {
-      final m = chan[k];
-      final v = run.cols[m];
+      final chans = panels[k];
       final top = k * hh;
       c.drawLine(Offset(0, top + hh), Offset(size.width, top + hh), sep);
-      if (v == null) continue;
-      final over = m == metricIx('AFR') && afrT != null ? afrT : null;
-      // สเกลแกนตั้งจากข้อมูลในช่วงที่มองเห็น
-      var lo = double.infinity, hi = -double.infinity;
-      for (var i = i0; i < i1 && i < v.length; i++) {
-        final x = v[i];
-        if (x.isNaN || (m == metricIx('AFR') && x > 22)) continue;
-        lo = math.min(lo, x);
-        hi = math.max(hi, x);
+      // เส้นกลางแถบ (50%) แบบ MegaLogViewer
+      for (var x = l; x < size.width - r; x += 8) {
+        c.drawLine(Offset(x, top + hh / 2), Offset(x + 3, top + hh / 2), grid);
       }
-      if (over != null) {
-        for (var i = i0; i < i1 && i < over.length; i++) {
-          if (!over[i].isNaN && over[i] < 22) {
-            lo = math.min(lo, over[i]);
-            hi = math.max(hi, over[i]);
+      var ly = top + 3.0;
+      for (var j = 0; j < chans.length; j++) {
+        final m = chans[j];
+        final raw = run.cols[m];
+        if (raw == null) continue;
+        final v = smooth > 1 ? _smooth(raw, i0, i1, smooth) : raw;
+        final over = m == iAfr && afrT != null && !chans.contains(extraIx('AFRT')) ? afrT : null;
+        // สเกลแกนตั้งของแต่ละเส้น (จากช่วงที่มองเห็น)
+        var lo = double.infinity, hi = -double.infinity;
+        for (var i = i0; i < i1 && i < v.length; i++) {
+          final x = v[i];
+          if (x.isNaN || (m == iAfr && x > 22)) continue;
+          lo = math.min(lo, x);
+          hi = math.max(hi, x);
+        }
+        if (over != null) {
+          for (var i = i0; i < i1 && i < over.length; i++) {
+            if (!over[i].isNaN && over[i] < 22) {
+              lo = math.min(lo, over[i]);
+              hi = math.max(hi, over[i]);
+            }
           }
         }
-      }
-      if (!lo.isFinite) {
-        lo = 0;
-        hi = 1;
-      }
-      if (hi - lo < 1e-6) {
-        hi += 0.5;
-        lo -= 0.5;
-      }
-      final pad = (hi - lo) * 0.1;
-      lo -= pad;
-      hi += pad;
-      double py(double x) => top + 4 + (hh - 8) * (1 - ((math.min(x, hi) - lo) / (hi - lo)).clamp(0.0, 1.0));
-      final col = colOf(m);
-      c.save();
-      c.clipRect(Rect.fromLTWH(l, top, w, hh));
-      if (over != null) {
+        if (!lo.isFinite) {
+          lo = 0;
+          hi = 1;
+        }
+        if (hi - lo < 1e-6) {
+          hi += 0.5;
+          lo -= 0.5;
+        }
+        final pad = (hi - lo) * 0.1;
+        lo -= pad;
+        hi += pad;
+        double py(double x) => top + 4 + (hh - 8) * (1 - ((math.min(x, hi) - lo) / (hi - lo)).clamp(0.0, 1.0));
+        final col = colOf(m);
+        c.save();
+        c.clipRect(Rect.fromLTWH(l, top, w, hh));
+        if (over != null) {
+          c.drawPath(
+              _path(over, ts, i0, math.min(i1, over.length), w, py),
+              Paint()
+                ..color = const Color(0xFF2F5FD0)
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = lineW + 0.2);
+        }
         c.drawPath(
-            _path(over, ts, i0, math.min(i1, over.length), w, py),
+            _path(v, ts, i0, math.min(i1, v.length), w, py),
             Paint()
-              ..color = const Color(0xFF2F5FD0)
+              ..color = col
               ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.6);
-      }
-      c.drawPath(
-          _path(v, ts, i0, math.min(i1, v.length), w, py),
-          Paint()
-            ..color = col
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.4);
-      c.restore();
-      // ป้ายชื่อ + ค่าที่เคอร์เซอร์
-      final ci = curIx;
-      String val(List<double> a) => ci == null || ci >= a.length || a[ci].isNaN ? '' : a[ci].toStringAsFixed(mDec(m));
-      final unit = mUnit(m, s);
-      _txt(c, '${mLabel(m, s)}${unit.isEmpty ? '' : ' ($unit)'}   ${val(v)}', Offset(l + 6, top + 3),
-          col: col, size: 12, bold: true, bg: const Color(0xCC0D0F14));
-      if (over != null) {
-        _txt(c, 'AFR เป้าหมาย   ${val(over)}', Offset(l + 6, top + 19), col: const Color(0xFF6E9BFF), size: 11.5, bg: const Color(0xCC0D0F14));
-      }
-      // สถิติในช่วงที่มองเห็น (มุมขวาบน): ▼ ต่ำสุด · ▲ สูงสุด · ⌀ เฉลี่ย
-      var mn = double.infinity, mx = -double.infinity, sum = 0.0, cnt = 0;
-      for (var i = i0; i < i1 && i < v.length; i++) {
-        final x = v[i];
-        if (x.isNaN || ts[i].isNaN || ts[i] < t0 || ts[i] > t1) continue;
-        mn = math.min(mn, x);
-        mx = math.max(mx, x);
-        sum += x;
-        cnt++;
-      }
-      if (cnt > 0) {
-        final d = mDec(m);
-        final stat = TextPainter(
-          text: TextSpan(style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700), children: [
-            TextSpan(text: '▼ ${mn.toStringAsFixed(d)}   ', style: const TextStyle(color: Color(0xFF5AA8FF))),
-            TextSpan(text: '▲ ${mx.toStringAsFixed(d)}   ', style: const TextStyle(color: Color(0xFFFF5A5A))),
-            TextSpan(text: '⌀ ${(sum / cnt).toStringAsFixed(d)}', style: const TextStyle(color: Color(0xFFFFA53D))),
-          ]),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        final at = Offset(size.width - r - stat.width - 6, top + 3);
-        c.drawRect(Rect.fromLTWH(at.dx - 3, at.dy - 1, stat.width + 6, stat.height + 2), Paint()..color = const Color(0xCC0D0F14));
-        stat.paint(c, at);
-      }
-      // สเกลแกน (มุมขวาล่าง)
-      _txt(c, '${lo.toStringAsFixed(mDec(m))} – ${hi.toStringAsFixed(mDec(m))}', Offset(size.width - r - 90, top + hh - 15), size: 10);
-      // จุด + บนเส้นตรงเคอร์เซอร์
-      final cu = cur;
-      if (ci != null && cu != null && ci < v.length && !v[ci].isNaN && cu >= t0 && cu <= t1) {
-        final x = l + (cu - t0) / (t1 - t0) * w, y = py(v[ci]);
-        final pp = Paint()
-          ..color = const Color(0xFFFFE000)
-          ..strokeWidth = 2;
-        c.drawLine(Offset(x - 6, y), Offset(x + 6, y), pp);
-        c.drawLine(Offset(x, y - 6), Offset(x, y + 6), pp);
+              ..strokeWidth = lineW);
+        c.restore();
+        // ป้ายชื่อ + ค่าที่เคอร์เซอร์ (ซ้าย) · ต่ำสุด/สูงสุด/เฉลี่ย ในช่วงที่เห็น (ขวา) — เรียงลงทีละเส้น
+        String val(List<double> a) => ci == null || ci >= a.length || a[ci].isNaN ? '' : a[ci].toStringAsFixed(mDec(m));
+        final unit = mUnit(m, s);
+        if (ly < top + hh - 14) {
+          _txt(c, '${mLabel(m, s)}${unit.isEmpty ? '' : ' ($unit)'}   ${val(raw)}', Offset(l + 6, ly),
+              col: col, size: 12, bold: true, bg: const Color(0xCC0D0F14));
+          var mn = double.infinity, mx = -double.infinity, sum = 0.0, cnt = 0;
+          for (var i = i0; i < i1 && i < raw.length; i++) {
+            final x = raw[i];
+            if (x.isNaN || ts[i].isNaN || ts[i] < t0 || ts[i] > t1) continue;
+            mn = math.min(mn, x);
+            mx = math.max(mx, x);
+            sum += x;
+            cnt++;
+          }
+          if (cnt > 0) {
+            final d = mDec(m);
+            final stat = TextPainter(
+              text: TextSpan(style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700), children: [
+                TextSpan(text: '▼ ${mn.toStringAsFixed(d)}   ', style: TextStyle(color: chans.length > 1 ? col : const Color(0xFF5AA8FF))),
+                TextSpan(text: '▲ ${mx.toStringAsFixed(d)}   ', style: TextStyle(color: chans.length > 1 ? col : const Color(0xFFFF5A5A))),
+                TextSpan(text: '⌀ ${(sum / cnt).toStringAsFixed(d)}', style: TextStyle(color: chans.length > 1 ? col : const Color(0xFFFFA53D))),
+              ]),
+              textDirection: TextDirection.ltr,
+            )..layout();
+            final at = Offset(size.width - r - stat.width - 6, ly);
+            c.drawRect(Rect.fromLTWH(at.dx - 3, at.dy - 1, stat.width + 6, stat.height + 2), Paint()..color = const Color(0xCC0D0F14));
+            stat.paint(c, at);
+          }
+          ly += 16;
+          if (over != null && ly < top + hh - 14) {
+            _txt(c, 'AFR เป้าหมาย   ${val(over)}', Offset(l + 6, ly), col: const Color(0xFF6E9BFF), size: 11.5, bg: const Color(0xCC0D0F14));
+            ly += 15;
+          }
+        }
+        if (chans.length == 1) {
+          _txt(c, '${lo.toStringAsFixed(mDec(m))} – ${hi.toStringAsFixed(mDec(m))}', Offset(size.width - r - 90, top + hh - 15), size: 10);
+        }
+        // จุด + บนเส้นตรงเคอร์เซอร์
+        if (ci != null && cu != null && ci < v.length && !v[ci].isNaN && cu >= t0 && cu <= t1) {
+          final x = l + (cu - t0) / (t1 - t0) * w, y = py(v[ci]);
+          final pp = Paint()
+            ..color = const Color(0xFFFFE000)
+            ..strokeWidth = 2;
+          c.drawLine(Offset(x - 6, y), Offset(x + 6, y), pp);
+          c.drawLine(Offset(x, y - 6), Offset(x, y + 6), pp);
+        }
       }
     }
     // เคอร์เซอร์
-    final cu = cur;
     if (cu != null && cu >= t0 && cu <= t1) {
       final x = l + (cu - t0) / span * w;
       c.drawLine(
@@ -699,7 +922,7 @@ class _StripsPainter extends CustomPainter {
           Offset(x, size.height - axisH),
           Paint()
             ..color = pinned ? const Color(0xFFFFD200) : const Color(0xAAFFD200)
-            ..strokeWidth = pinned ? 2 : 1.2);
+            ..strokeWidth = pinned ? cursorW : 1.2);
     }
   }
 

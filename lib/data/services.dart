@@ -58,6 +58,19 @@ final List<GMetric> kGMetrics = [
   GMetric('HP (ประมาณ)', 'PS', 0, 200, 0, (d, s) => DynoCfg.of(s).livePs(d.maf, d.map, d.rpm, d.iat)),
 ];
 
+AppSettings? _metricSettings;
+void setMetricSettings(AppSettings s) => _metricSettings = s;
+
+/// ทศนิยมที่โชว์ (ช่อง Custom ใช้ค่าที่ตั้งไว้ เช่น INJ DUTY = 2)
+int metricDec(GMetric m) {
+  final k = m.custom, s = _metricSettings;
+  if (k != null && s != null) {
+    final c = s.customPid(k);
+    if (c.valid) return c.dec.clamp(0, 4);
+  }
+  return m.dec;
+}
+
 /// ชื่อที่โชว์ (ช่อง Custom ใช้ชื่อ/หน่วย/ช่วงที่ตั้งไว้)
 (String, String, double, double) gInfo(GMetric m, AppSettings s) {
   final k = m.custom;
@@ -307,7 +320,7 @@ class DataLogger {
     o.writeln([
       (now.difference(_t0!).inMilliseconds / 1000).toStringAsFixed(1),
       '${two(now.hour)}:${two(now.minute)}:${two(now.second)}',
-      for (final m in kGMetrics) f(m.get(d, s), m.dec + 1),
+      for (final m in kGMetrics) f(m.get(d, s), metricDec(m) + 1),
     ].join(','));
     rows++;
   }

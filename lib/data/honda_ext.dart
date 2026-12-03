@@ -68,12 +68,13 @@ class HondaParam {
 const kHondaParams = [
   HondaParam('knrtd', 'KNOCK RTD', 'Knock Retard — องศาไฟที่ ECU ดึงออกเพราะน็อค', '222662', 'I*0.5', '°', 0, 10, 1),
   HondaParam('tout', 'INJ MS', 'หัวฉีด (Injector pulse width)', '222610', '(Y*256+Z)*0.004', 'ms', 0, 20, 2),
-  HondaParam('duty', 'INJ DUTY', 'Injector Duty = หัวฉีด ms × รอบ ÷ 1200', '222610', '(Y*256+Z)*0.004*(G*256+H)*0.25/1200', '%', 0, 100, 0),
+  HondaParam('duty', 'INJ DUTY', 'Injector Duty = หัวฉีด ms × รอบ ÷ 1200', '222610', '(Y*256+Z)*0.004*(G*256+H)*0.25/1200', '%', 0, 100, 2),
   HondaParam('vts', 'VTEC', 'VTEC solenoid (1 = VTEC ทำงาน)', '222612', '{V:0}', '', 0, 1, 0),
   HondaParam('vtc', 'VTC ANGLE', 'มุมแคม VTC จริง (CMP Ctrl)', '222612', 'Y*0.5-20', '°', 0, 50, 1),
   HondaParam('vtccmd', 'VTC CMD', 'มุมแคม VTC ที่ ECU สั่ง', '222662', 'AD*0.5-20', '°', 0, 50, 1),
   HondaParam('ig', 'IGN HDS', 'องศาไฟ (จากกล่องโดยตรง)', '222610', 'V*0.5-64', '°', -10, 50, 1),
   HondaParam('knctl', 'KNOCK CTRL', 'Knock control (ค่าอ้างอิงการคุมน็อค)', '222662', 'K*0.0078125', '', 0, 2, 2),
+  HondaParam('afm', 'AFM V', 'แรงดันเซนเซอร์ MAF (AFM.v) 0-5 V', '222610', 'AH*5/255', 'V', 0, 5, 2),
   HondaParam('tcat', 'CAT TEMP', 'อุณหภูมิแคทฯ (ประมาณ)', '222662', '(M*256+N)*0.1-40', '°C', 0, 1000, 0),
 ];
 

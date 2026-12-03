@@ -371,7 +371,7 @@ class _GraphPainter extends CustomPainter {
         ..strokeJoin = StrokeJoin.round);
       final tp = TextPainter(
         text: TextSpan(
-            text: '${info.$1}  ${hi.toStringAsFixed(m.dec)} / ${lo.toStringAsFixed(m.dec)}',
+            text: '${info.$1}  ${hi.toStringAsFixed(metricDec(m))} / ${lo.toStringAsFixed(metricDec(m))}',
             style: TextStyle(color: metricColor(sel[i], s).withValues(alpha: 0.7), fontSize: 11)),
         textDirection: TextDirection.ltr,
       )..layout();

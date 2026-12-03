@@ -44,7 +44,11 @@ jobs:
 
       - name: Version
         shell: pwsh
-        run: echo "VER=1.0.$(${{ github.run_number }})" >> $env:GITHUB_ENV
+        # เลขเวอร์ชันที่โชว์: build 44 ขึ้นไป = 1.1.x (44 = 1.1.1) · เลข build ยังใช้เทียบอัปเดต / ชื่อ tag
+        run: |
+          $n = ${{ github.run_number }}
+          if ($n -gt 43) { $v = "1.1.$($n - 43)" } else { $v = "1.0.$n" }
+          echo "VER=$v" >> $env:GITHUB_ENV
 
       - name: Build
         run: flutter build windows --release --build-name=${{ env.VER }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}

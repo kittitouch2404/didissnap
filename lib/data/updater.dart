@@ -20,7 +20,11 @@ const int kBuild = int.fromEnvironment('BUILD');
 const int kVerBase = 160;
 
 /// เลข build (ภายใน ใช้เทียบอัปเดต) -> ชื่อเวอร์ชันที่โชว์ เช่น 161 -> "v1.0.1"
-String verName(int b) => b <= 0 ? '?' : (kDesktop ? 'Win 1.0.$b' : (b <= kVerBase ? 'build-$b' : 'v1.0.${b - kVerBase}'));
+/// คอม: build 44 ขึ้นไป = Win 1.1.x (44 = 1.1.1)
+const kWinBase = 43;
+String verName(int b) => b <= 0
+    ? '?'
+    : (kDesktop ? (b > kWinBase ? 'Win 1.1.${b - kWinBase}' : 'Win 1.0.$b') : (b <= kVerBase ? 'build-$b' : 'v1.0.${b - kVerBase}'));
 
 /// เวอร์ชันของแอปนี้
 String get kVersion => verName(kBuild);

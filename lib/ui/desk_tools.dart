@@ -121,10 +121,15 @@ Future<void> showDeskSettings(BuildContext context, AppSettings s) async {
               row('AFR บาง ≥ (ตอนคันเร่งสุด)', s.dAlertLean10, const [0, 125, 128, 130, 132, 135, 140], (v) => s.dAlertLean10 = v,
                   fmt: (v) => off(v, (x) => (x / 10).toStringAsFixed(1))),
               row('น้ำ ≥ (°C)', s.dAlertEct, const [0, 98, 100, 103, 105, 108, 110], (v) => s.dAlertEct = v, fmt: (v) => off(v, (x) => '$x')),
+              row('แบตต่ำกว่า (V)', s.dAlertVolt10, const [0, 115, 118, 120, 123, 125, 128], (v) => s.dAlertVolt10 = v,
+                  fmt: (v) => off(v, (x) => (x / 10).toStringAsFixed(1))),
+              row('Injector Duty ≥ (%)', s.dAlertDuty, const [0, 70, 75, 80, 85, 90, 95], (v) => s.dAlertDuty = v, fmt: (v) => off(v, (x) => '$x')),
+              row('Injector PW ≥ (ms)', s.dAlertInjMs10, const [0, 80, 100, 120, 150, 180, 200], (v) => s.dAlertInjMs10 = v,
+                  fmt: (v) => off(v, (x) => (x / 10).toStringAsFixed(1))),
               row('IAT ≥ (°C)', s.dAlertIat, const [0, 45, 50, 55, 60, 70], (v) => s.dAlertIat = v, fmt: (v) => off(v, (x) => '$x')),
               const Align(
                 alignment: Alignment.centerLeft,
-                child: Text('Knock ใช้ค่าจาก Custom PID ที่ชื่อมีคำว่า KNOCK (เช่น KNOCK RTD จากช่องเลือกรุ่น Honda)',
+                child: Text('Knock / Injector Duty / Injector PW ใช้ค่าจาก Custom PID ชื่อ KNOCK RTD / INJ DUTY / INJ MS (ช่องเลือกรุ่น Honda)',
                     style: TextStyle(fontSize: 12, color: Colors.white54)),
               ),
             ]),
@@ -137,11 +142,14 @@ Future<void> showDeskSettings(BuildContext context, AppSettings s) async {
 }
 
 /// ค่าล่าสุดของ Custom PID ที่ชื่อมีคำว่า KNOCK (null = ไม่มี)
-double? knockNow(DataHub h) {
+double? knockNow(DataHub h) => customNamed(h, 'KNOCK');
+
+/// ค่าล่าสุดของ Custom PID ที่ชื่อมีคำนี้ (เช่น 'INJ DUTY', 'INJ MS') · null = ไม่มี
+double? customNamed(DataHub h, String key) {
   final s = h.settings;
   for (var i = 0; i < kGMetrics.length; i++) {
     final m = kGMetrics[i];
-    if (m.custom != null && gInfo(m, s).$1.toUpperCase().contains('KNOCK')) {
+    if (m.custom != null && gInfo(m, s).$1.toUpperCase().contains(key)) {
       final v = m.get(h.data, s);
       if (v != null && !v.isNaN) return v;
     }
@@ -192,6 +200,10 @@ class _DeskAlertState extends State<DeskAlert> {
       if (s.dAlertRpm > 0 && (rpm ?? 0) >= s.dAlertRpm) hit('รอบ ${rpm!.toStringAsFixed(0)}');
       if (s.dAlertKnock10 > 0 && kn != null && kn >= s.dAlertKnock10 / 10) hit('KNOCK ${kn.toStringAsFixed(1)}°');
       if (s.dAlertLean10 > 0 && wot && afr != null && afr >= s.dAlertLean10 / 10 && afr < 22) hit('AFR บาง ${afr.toStringAsFixed(1)}');
+      final volt = d.volt, duty = customNamed(h, 'INJ DUTY'), pw = customNamed(h, 'INJ MS');
+      if (s.dAlertVolt10 > 0 && volt != null && volt > 5 && volt < s.dAlertVolt10 / 10) hit('แบตต่ำ ${volt.toStringAsFixed(1)} V');
+      if (s.dAlertDuty > 0 && duty != null && duty >= s.dAlertDuty) hit('Injector Duty ${duty.toStringAsFixed(2)}%');
+      if (s.dAlertInjMs10 > 0 && pw != null && pw >= s.dAlertInjMs10 / 10) hit('Injector PW ${pw.toStringAsFixed(2)} ms');
       if (s.dAlertEct > 0 && (d.ect ?? 0) >= s.dAlertEct) hit('น้ำร้อน ${d.ect!.toStringAsFixed(0)}°C');
       if (s.dAlertIat > 0 && (d.iat ?? 0) >= s.dAlertIat) hit('IAT ${d.iat!.toStringAsFixed(0)}°C');
     }

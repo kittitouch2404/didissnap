@@ -7,7 +7,7 @@ import '../i18n.dart';
 import '../data/hub.dart';
 import '../data/services.dart';
 import '../settings.dart';
-import 'desk_tools.dart' show knockNow;
+import 'desk_tools.dart' show knockNow, customNamed;
 import 'live_data_page.dart' show LiveGraph;
 import 'live_table_page.dart' show LiveTableStore;
 import 'metric_colors.dart';
@@ -245,6 +245,12 @@ class _TunePageState extends State<TunePage> {
       ('ECT Overheat', ect == null ? '-' : '${ect.toStringAsFixed(0)}°C', ect != null && s.dAlertEct > 0 && ect >= s.dAlertEct),
       ('IAT High', iat == null ? '-' : '${iat.toStringAsFixed(0)}°C', iat != null && s.dAlertIat > 0 && iat >= s.dAlertIat),
       ('Over Rev', '${rpm.toStringAsFixed(0)} rpm', s.dAlertRpm > 0 && rpm >= s.dAlertRpm),
+      ('Battery Low', _g('VOLT') == null ? '-' : '${_g('VOLT')!.toStringAsFixed(1)} V',
+          s.dAlertVolt10 > 0 && (_g('VOLT') ?? 99) > 5 && (_g('VOLT') ?? 99) < s.dAlertVolt10 / 10),
+      ('Injector Duty', customNamed(widget.hub, 'INJ DUTY') == null ? 'ไม่มีค่า' : '${customNamed(widget.hub, 'INJ DUTY')!.toStringAsFixed(2)}%',
+          s.dAlertDuty > 0 && (customNamed(widget.hub, 'INJ DUTY') ?? 0) >= s.dAlertDuty),
+      ('Injector PW', customNamed(widget.hub, 'INJ MS') == null ? 'ไม่มีค่า' : '${customNamed(widget.hub, 'INJ MS')!.toStringAsFixed(2)} ms',
+          s.dAlertInjMs10 > 0 && (customNamed(widget.hub, 'INJ MS') ?? 0) >= s.dAlertInjMs10 / 10),
     ];
     return ListView(padding: const EdgeInsets.symmetric(vertical: 2), children: [
       for (final (n, v, on) in items)
@@ -369,7 +375,7 @@ class _TunePageState extends State<TunePage> {
                       lineColor: (i) => metricColor(i, s),
                       textColor: (i) => metricColor(i, s),
                       name: name,
-                      fmt: (v, i) => v == null || !v.isFinite ? '-' : v.toStringAsFixed(kGMetrics[i].dec),
+                      fmt: (v, i) => v == null || !v.isFinite ? '-' : v.toStringAsFixed(metricDec(kGMetrics[i])),
                       height: math.max(80, box.maxHeight - 60),
                     ),
                   ),
