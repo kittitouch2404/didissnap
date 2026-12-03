@@ -166,7 +166,7 @@ class HelpPage extends StatelessWidget {
     ]),
     (Icons.directions_car, 'ข้อมูลรถ · อัดอัตโนมัติ · แจ้งเตือน · รายงาน', [
       'ปุ่มรถซ้ายสุดของแถบล่าง = ใส่รุ่น / ทะเบียน / ลูกค้า / ของที่แต่ง ก่อนเริ่มงาน · รอบวิ่งเก็บในโฟลเดอร์ทะเบียน นับรอบที่ 1 2 3 ... เอง',
-      'ปุ่มกระดิ่ง = อัด log อัตโนมัติ (เริ่มเมื่อรอบ/คันเร่ง/MAP ถึง · หยุดหลังถอนคันเร่ง) + แจ้งเตือนบนจอ (Knock · AFR บางตอนคันเร่งสุด · น้ำร้อน · IAT)',
+      'ปุ่มกระดิ่ง = อัด log อัตโนมัติ (เริ่มเมื่อรอบ/คันเร่ง/MAP ถึง · หยุดหลังถอนคันเร่ง) + แจ้งเตือนบนจอ (รอบเครื่อง · Knock · AFR บางตอนคันเร่งสุด · น้ำร้อน · IAT)',
       'บันทึกรอบแล้วกด "ดูรายงาน" หรือปุ่ม รายงาน ในหน้าดู log = สรุป 1 หน้า (ค่าสูงสุด · ช่วงคันเร่งสุด · ข้อสังเกต · กราฟ) เปิดในเบราว์เซอร์ พิมพ์ / บันทึก PDF ได้',
     ]),
     (Icons.table_chart_outlined, 'ตาราง Live data', [
@@ -269,7 +269,7 @@ class HelpPage extends StatelessWidget {
     ]),
     (Icons.directions_car, 'Car info · auto record · alerts · report', [
       'Car button at the left of the bottom bar = model / plate / customer / mods before you start · runs go into the plate folder, numbered 1 2 3 ...',
-      'Bell button = auto record (starts on RPM/TPS/MAP, stops after lift-off) + on-screen alerts (knock · lean AFR at WOT · coolant · IAT)',
+      'Bell button = auto record (starts on RPM/TPS/MAP, stops after lift-off) + on-screen alerts (RPM · knock · lean AFR at WOT · coolant · IAT)',
       'After saving a run press "View report", or Report in the log viewer = one-page summary (peaks · WOT · notes · charts) in your browser, print / save PDF',
     ]),
     (Icons.table_chart_outlined, 'Live data table', [

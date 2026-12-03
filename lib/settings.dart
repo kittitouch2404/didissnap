@@ -187,6 +187,9 @@ class AppSettings extends ChangeNotifier {
   set dAlertLean10(int v) => _setI('dAlertLean10', v);
   int get dAlertEct => _i('dAlertEct', 105);
   set dAlertEct(int v) => _setI('dAlertEct', v);
+  /// รอบเครื่อง ≥ (0 = ปิด)
+  int get dAlertRpm => _i('dAlertRpm', 0);
+  set dAlertRpm(int v) => _setI('dAlertRpm', v);
   int get dAlertIat => _i('dAlertIat', 60);
   set dAlertIat(int v) => _setI('dAlertIat', v);
 
