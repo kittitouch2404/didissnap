@@ -28,7 +28,6 @@ import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyE
 import '../data/services.dart' show kGMetrics, gInfo, DataLogger;
 import '../data/winwindow.dart';
 import '../platform_info.dart';
-import 'run_compare_page.dart';
 import 'map_table_page.dart';
 import 'xy_plot_page.dart';
 import 'log_viewer_page.dart';
@@ -412,7 +411,6 @@ class _DashShellState extends State<DashShell> {
                 onRec: _rec,
                 onPeak: () => setState(() => _peakOn = !_peakOn),
                 onPeakReset: hub.peaks.reset,
-                onCompare: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RunComparePage(hub: hub))),
                 next: _next,
                 autoOn: widget.settings.autoRecOn,
                 onSession: () async {
@@ -437,7 +435,6 @@ class _DeskBar extends StatelessWidget {
     required this.onRec,
     required this.onPeak,
     required this.onPeakReset,
-    required this.onCompare,
     required this.next,
     required this.autoOn,
     required this.onSession,
@@ -447,7 +444,7 @@ class _DeskBar extends StatelessWidget {
   final bool peakOn, autoOn;
   final Color color;
   final int next;
-  final VoidCallback onPrev, onNext, onRec, onPeak, onPeakReset, onCompare, onSession, onDeskSettings;
+  final VoidCallback onPrev, onNext, onRec, onPeak, onPeakReset, onSession, onDeskSettings;
 
   Widget _b(String t, IconData ic, VoidCallback on, {Color? c, bool active = false, VoidCallback? onLong, String? tip}) {
     final col = c ?? Colors.white;
@@ -521,11 +518,6 @@ class _DeskBar extends StatelessWidget {
               tooltip: 'ตารางน้ำมัน / ไฟ',
               icon: const Icon(Icons.grid_on, color: Colors.white70),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MapTablePage(hub: hub))),
-            ),
-            IconButton(
-              tooltip: 'เทียบรอบวิ่ง',
-              icon: const Icon(Icons.stacked_line_chart, color: Colors.white70),
-              onPressed: onCompare,
             ),
             IconButton(
               tooltip: 'อัดอัตโนมัติ / แจ้งเตือน',

@@ -145,7 +145,7 @@ class HelpPage extends StatelessWidget {
       'Prev / Next = เปลี่ยนหน้า (หรือ ← → / Page Up-Down / ลากเมาส์)',
       'REC (หรือกด R) = เริ่ม/หยุดบันทึก · หยุดแล้วใส่ทะเบียน/ชื่อรถ + หมายเหตุ → เก็บในโฟลเดอร์รถ ชื่อไฟล์ รถ_run1_วันที่_เวลา',
       'PEAK Hi/Lo (หรือกด P) = โชว์ค่าสูงสุด/ต่ำสุด · คลิกขวาหรือกดค้างที่ปุ่ม = ล้างค่า',
-      'ปุ่มกราฟท้ายแถบ = เทียบรอบวิ่ง · ปุ่มสี่เหลี่ยม = เต็มจอ',
+      'ปุ่มสี่เหลี่ยมท้ายแถบ = เต็มจอ',
       'F11 = เต็มจอ / หน้าต่าง · Esc = ออกจากเต็มจอ',
       'ปุ่ม MENU มุมขวาบน = เมนูตั้งค่า',
     ]),
@@ -163,13 +163,6 @@ class HelpPage extends StatelessWidget {
       'กด REC ตอนเริ่มลากรอบ กดอีกครั้งตอนจบ แล้วตั้งชื่อรอบ',
       'ไฟล์อยู่ที่ Documents\\logs (เปิดด้วย Excel ได้) · MENU → บันทึก CSV = ตั้งความถี่ / ลบไฟล์เก่า',
       'บันทึกเฉพาะตอนต่อรถอยู่ (Demo ไม่บันทึก)',
-    ]),
-    (Icons.stacked_line_chart, 'เทียบรอบวิ่ง', [
-      'ติ๊กเลือกรอบทางซ้าย (สูงสุด 6 รอบ คนละสี) · เลือกค่าที่จะดูได้ไม่จำกัด',
-      'แกน X = รอบเครื่อง (เฉลี่ยทุก 100 rpm ไว้เทียบก่อน/หลังจูน) หรือ เวลา',
-      '"เฉพาะคันเร่ง ≥ 80%" = ใช้เฉพาะช่วงเหยียบสุด และให้ทุกรอบเริ่มนับเวลาพร้อมกัน',
-      'เลื่อนเมาส์บนกราฟ = ดูค่าของทุกรอบตรงจุดนั้น · ตารางล่าง = สูงสุด/ต่ำสุดของแต่ละรอบ',
-      'จอกว้างเรียง 2 คอลัมน์ · เลือกค่าเยอะเลื่อนลงด้วยลูกกลิ้งเมาส์',
     ]),
     (Icons.directions_car, 'ข้อมูลรถ · อัดอัตโนมัติ · แจ้งเตือน · รายงาน', [
       'ปุ่มรถซ้ายสุดของแถบล่าง = ใส่รุ่น / ทะเบียน / ลูกค้า / ของที่แต่ง ก่อนเริ่มงาน · รอบวิ่งเก็บในโฟลเดอร์ทะเบียน นับรอบที่ 1 2 3 ... เอง',
@@ -212,7 +205,7 @@ class HelpPage extends StatelessWidget {
     (Icons.tune, 'Custom PID / CVT', [
       'MENU → Custom PID: ใส่ header / คำสั่ง / สูตร แบบ Torque แล้วกด "บันทึก + ทดสอบ" ดูคำตอบดิบ',
       'สูตร: A B C D = ไบต์ข้อมูล · ใช้ + - * / ( ) ได้ · {A:7} = บิต',
-      'ค่า CUSTOM 1-4 ดูในกราฟสด บันทึกลง CSV และเลือกในหน้าเทียบรอบวิ่งได้',
+      'ค่า CUSTOM 1-4 ดูในกราฟสด หน้า Live data ตาราง Live data และบันทึกลง CSV',
     ]),
     (Icons.build_outlined, 'โค้ดเครื่องยนต์ (DTC)', [
       'MENU → โค้ดเครื่องยนต์ = อ่าน / ลบโค้ด พร้อมคำอธิบายภาษาไทย',
@@ -255,7 +248,7 @@ class HelpPage extends StatelessWidget {
       'Prev / Next = change page (or ← → / Page Up-Down / drag with the mouse)',
       'REC (or R) = start/stop logging · after stopping enter plate/car name + note → saved in the car folder as car_run1_date_time',
       'PEAK Hi/Lo (or P) = show max/min · right-click or long-press the button = reset',
-      'Chart button at the end = compare runs · square button = full screen',
+      'Square button at the end = full screen',
       'F11 = full screen / window · Esc = leave full screen',
       'MENU button top-right = settings',
     ]),
@@ -273,13 +266,6 @@ class HelpPage extends StatelessWidget {
       'Press REC when the pull starts, again when it ends, then name the run',
       'Files are in Documents\\logs (open with Excel) · MENU → CSV log = rate / delete old files',
       'Logs only while connected to a car (not in Demo)',
-    ]),
-    (Icons.stacked_line_chart, 'Compare runs', [
-      'Tick runs on the left (up to 6, one color each) · pick any number of values',
-      'X axis = RPM (averaged per 100 rpm, for before/after tuning) or time',
-      '"Throttle ≥ 80% only" = wide-open sections only, all runs start at the same moment',
-      'Hover over a chart = values of every run at that point · table below = max/min per run',
-      'Wide screens use 2 columns · scroll with the mouse wheel when there are many',
     ]),
     (Icons.directions_car, 'Car info · auto record · alerts · report', [
       'Car button at the left of the bottom bar = model / plate / customer / mods before you start · runs go into the plate folder, numbered 1 2 3 ...',
