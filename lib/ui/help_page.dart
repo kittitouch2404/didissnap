@@ -194,6 +194,7 @@ class HelpPage extends StatelessWidget {
       'แถบ AFR ซ้อน AFR เป้าหมายให้ (ถ้าไฟล์มี เช่น Hondata) · เลือกแถบที่จะโชว์ได้ด้านบน',
       'แต่ละแถบ: ชื่อ + ค่าที่เส้นเหลือง (ซ้าย) · ▼ ต่ำสุด ▲ สูงสุด ⌀ เฉลี่ย ในช่วงที่เห็น (ขวา)',
       'เปลี่ยนสีเส้น: คลิกขวาที่ชื่อค่าด้านบน หรือคลิกจุดสีในตารางขวา · ไฟล์แยกโฟลเดอร์ตามทะเบียน/ชื่อรถ',
+      'ไฟล์ที่เปิดเพิ่ม (Hondata ฯลฯ) ถูกคัดลอกเก็บในโปรแกรม (กลุ่ม "ไฟล์นำเข้า") ไม่หายตอนปิดเปิด/อัปเดต · ไฟล์ log อยู่ที่ Documents\\logs',
     ]),
     (Icons.scatter_plot_outlined, 'XY plot', [
       'ปุ่มจุดท้ายแถบ = แต่ละแถวใน log เป็น 1 จุด · เลือกแกน X / แกน Y / สีจุด เองได้ทุกค่า',
@@ -295,6 +296,7 @@ class HelpPage extends StatelessWidget {
       'Keyboard: ← → = step the yellow cursor, graph stays (step = 1 row or 5-1000 ms, top right · Shift = ×10) · Ctrl + ← → = pan graph · ↑ zoom in · ↓ zoom out · Home = whole file',
       'The AFR strip overlays target AFR when the file has it (e.g. Hondata) · pick strips at the top',
       'Line colors: right-click a channel name at the top, or click the color dot in the right table · files grouped by plate/car folder',
+      'Opened files (Hondata etc.) are copied into the program ("ไฟล์นำเข้า" group) and stay after restart/update · logs live in Documents\\logs',
     ]),
     (Icons.scatter_plot_outlined, 'XY plot', [
       'Dot button in the bar = every log row is one dot · pick X / Y / colour from any value',

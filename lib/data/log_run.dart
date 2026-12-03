@@ -47,21 +47,46 @@ class LogRun {
   final List<String> status; // Fuel Status (Hondata) — ว่าง = ไม่มี
   final String source; // 'Didissnap' / 'Hondata'
 
-  /// ไฟล์ที่เปิดเพิ่มจากที่อื่น (ใช้ร่วมกันทุกหน้าในรอบที่เปิดโปรแกรม)
+  /// ไฟล์ที่เปิดเพิ่มจากที่อื่น (ไม่ใช้แล้ว: ไฟล์ที่เปิดจะถูกคัดลอกเข้าโฟลเดอร์ของโปรแกรมแทน)
   static final List<File> extraFiles = [];
+
+  /// โฟลเดอร์ย่อยในโฟลเดอร์ log ที่เก็บไฟล์ที่นำเข้า (Hondata ฯลฯ) · อยู่ถาวร ไม่หายตอนอัปเดต/ปิดเปิดโปรแกรม
+  static const importDir = 'ไฟล์นำเข้า';
 
   static String base(String p) => p.split(RegExp(r'[\\/]')).last;
 
-  /// เปิดไฟล์ log จากที่ไหนก็ได้ (เช่น ไฟล์ Hondata) → เพิ่มเข้ารายการ
+  /// เปิดไฟล์ log จากที่ไหนก็ได้ (เช่น ไฟล์ Hondata) → คัดลอกเก็บไว้ในโปรแกรม (โฟลเดอร์ "ไฟล์นำเข้า")
   static Future<int> pickMore() async {
     final fs = await openFiles(acceptedTypeGroups: const [
       XTypeGroup(label: 'Log (csv / txt / tsv)', extensions: ['csv', 'txt', 'tsv', 'log']),
     ]);
+    if (fs.isEmpty) return 0;
+    final root = await DataLogger.dir();
+    final d = Directory('${root.path}${Platform.pathSeparator}$importDir');
+    await d.create(recursive: true);
     var n = 0;
     for (final x in fs) {
-      if (extraFiles.any((f) => f.path == x.path)) continue;
-      extraFiles.insert(0, File(x.path));
-      n++;
+      final src = File(x.path);
+      if (src.path.startsWith(d.path)) continue; // อยู่ในโปรแกรมแล้ว
+      final len = await src.length();
+      var name = base(x.path);
+      // ชื่อซ้ำ: ไฟล์เดียวกัน (ขนาดเท่ากัน) = ข้าม · คนละไฟล์ = ต่อท้าย (2), (3) ...
+      final dot = name.lastIndexOf('.');
+      final stem = dot > 0 ? name.substring(0, dot) : name, ext = dot > 0 ? name.substring(dot) : '';
+      var k = 1, dup = false;
+      while (File('${d.path}${Platform.pathSeparator}$name').existsSync()) {
+        if (File('${d.path}${Platform.pathSeparator}$name').lengthSync() == len) {
+          dup = true;
+          break;
+        }
+        k++;
+        name = '$stem ($k)$ext';
+      }
+      if (dup) continue;
+      try {
+        await src.copy('${d.path}${Platform.pathSeparator}$name');
+        n++;
+      } catch (_) {}
     }
     return n;
   }

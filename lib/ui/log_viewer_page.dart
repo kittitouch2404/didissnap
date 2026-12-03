@@ -134,7 +134,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
     }
     final keys = g.keys.toList()
       ..sort((a, b) {
-        int rank(String k) => k == '\u0000extra' ? 2 : (k.isEmpty ? 1 : 0);
+        int rank(String k) => k == '\u0000extra' || k == LogRun.importDir ? 2 : (k.isEmpty ? 1 : 0);
         final r = rank(a).compareTo(rank(b));
         return r != 0 ? r : a.toLowerCase().compareTo(b.toLowerCase());
       });
@@ -282,8 +282,8 @@ class _LogViewerPageState extends State<LogViewerPage> {
                   ExpansionTile(
                     key: PageStorageKey('grp_${g.key}'),
                     dense: true,
-                    initiallyExpanded: g.key.isNotEmpty && g.key != '\u0000extra' || g.value.any((f) => f.path == r?.file.path) || _groups().length == 1,
-                    leading: Icon(g.key == '\u0000extra' ? Icons.file_open_outlined : (g.key.isEmpty ? Icons.folder_outlined : Icons.directions_car), size: 20),
+                    initiallyExpanded: g.key.isNotEmpty && g.key != '\u0000extra' && g.key != LogRun.importDir || g.value.any((f) => f.path == r?.file.path) || _groups().length == 1,
+                    leading: Icon(g.key == '\u0000extra' || g.key == LogRun.importDir ? Icons.file_open_outlined : (g.key.isEmpty ? Icons.folder_outlined : Icons.directions_car), size: 20),
                     title: Text(g.key == '\u0000extra' ? 'ไฟล์ที่เปิดเพิ่ม' : (g.key.isEmpty ? 'ไม่ระบุรถ' : g.key),
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
                     subtitle: Text('${g.value.length} ไฟล์', style: const TextStyle(fontSize: 11)),
