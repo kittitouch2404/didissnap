@@ -242,7 +242,7 @@ class _TunePageState extends State<TunePage> {
       ('Lean @ Load', wot && afr != null ? 'AFR ${afr.toStringAsFixed(1)}' : '-',
           wot && afr != null && s.dAlertLean10 > 0 && afr >= s.dAlertLean10 / 10 && afr < 22),
       ('Fuel Trim High', trim == null ? '-' : '${trim.toStringAsFixed(1)}%', trim != null && trim.abs() >= 15),
-      ('ECT Overheat', ect == null ? '-' : '${ect.toStringAsFixed(0)}°C', ect != null && s.dAlertEct > 0 && ect >= s.dAlertEct),
+      ('Water temp', ect == null ? '-' : '${ect.toStringAsFixed(0)}°C', ect != null && s.dAlertEct > 0 && ect >= s.dAlertEct),
       ('IAT High', iat == null ? '-' : '${iat.toStringAsFixed(0)}°C', iat != null && s.dAlertIat > 0 && iat >= s.dAlertIat),
       ('Over Rev', '${rpm.toStringAsFixed(0)} rpm', s.dAlertRpm > 0 && rpm >= s.dAlertRpm),
       ('Battery Low', _g('VOLT') == null ? '-' : '${_g('VOLT')!.toStringAsFixed(1)} V',

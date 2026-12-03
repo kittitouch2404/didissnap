@@ -196,7 +196,7 @@ class HelpPage extends StatelessWidget {
     (Icons.speed_outlined, 'หน้า 5 — แดชบอร์ดจูน', [
       'ตาราง AFR สด (แถว MAP · คอลัมน์ รอบ) ใช้ข้อมูลเดียวกับหน้า 3 · สีเทียบเป้า · ปุ่มสลับ AFR / AFR − เป้า',
       'ช่องปัจจุบัน: MAP · รอบ · AFR ตอนนี้ · ค่าช่อง/เป้า/Δ · AFR บาง/หนาสุดตอนโหลด · % ตารางที่วิ่งครบ · กดอัดเอง / ล้าง',
-      'Tuning = รายการค่า · Engine Protection = Knock / Lean @ Load / Fuel Trim / น้ำ / IAT / Over Rev / แบต / Injector Duty / PW (Active = แดง)',
+      'Tuning = รายการค่า · Engine Protection = Knock / Lean @ Load / Fuel Trim / Water temp / IAT / Over Rev / แบต / Injector Duty / PW (Active = แดง)',
       'TPS แนวตั้ง · Live Time Plot (เหมือนกราฟหน้า 4 · ค่าในกราฟเลือกจากช่อง "กราฟ" หน้า 4) · ค่าตัวใหญ่ด้านล่าง (AFR เปลี่ยนสีพื้นตามเป้า)',
     ]),
     (Icons.fiber_manual_record, 'บันทึกรอบวิ่ง (log)', [
@@ -208,7 +208,7 @@ class HelpPage extends StatelessWidget {
     (Icons.notifications_active_outlined, 'แจ้งเตือนบนจอ (ปุ่มกระดิ่ง)', [
       'เด้งเป็นการ์ดมุมขวาล่าง (แบบแจ้งเตือน Windows) ซ้อนกันได้หลายข้อ + เสียง · ยังเกิดอยู่ = ค้างไว้ · พ้นแล้ว 10 วิ หายเอง · กด ✕ ปิดได้',
       'ปุ่มกระดิ่ง: ตัวเลขแดง = จำนวนแจ้งเตือนที่ยังไม่ได้ดู · คลิก = รายการย้อนหลังพร้อมเวลา · ล้าง · ตั้งค่าเตือน / อัดอัตโนมัติ',
-      'รอบเครื่อง ≥ · Knock retard ≥ · AFR บาง ≥ (ตอนคันเร่งสุด) · แบตต่ำกว่า · Injector Duty ≥ · Injector PW ≥ · น้ำ ≥ · IAT ≥',
+      'รอบเครื่อง ≥ · Knock retard ≥ · AFR บาง ≥ (ตอนคันเร่งสุด) · แบตต่ำกว่า · Injector Duty ≥ · Injector PW ≥ · Water temp ≥ · IAT ≥',
       'แต่ละข้อเลือก "ปิด" ได้ · Knock / Injector Duty / PW ต้องมี Custom PID ชื่อ KNOCK RTD / INJ DUTY / INJ MS (จากรุ่นรถ Honda)',
     ]),
     (Icons.timeline, 'ดู log (Time plot แบบ MegaLogViewer)', [
@@ -339,7 +339,7 @@ class HelpPage extends StatelessWidget {
     (Icons.speed_outlined, 'Page 5 — tuning dashboard', [
       'Live AFR table (rows MAP · columns RPM), same data as page 3 · colored vs target · toggle AFR / AFR − target',
       'Current cell: MAP · RPM · AFR now · cell/target/Δ · leanest/richest at load · % of table covered · record / clear',
-      'Tuning = value list · Engine Protection = knock / lean @ load / fuel trim / coolant / IAT / over rev / battery / injector duty / PW (Active = red)',
+      'Tuning = value list · Engine Protection = knock / lean @ load / fuel trim / water temp / IAT / over rev / battery / injector duty / PW (Active = red)',
       'TPS bar · live time plot (same as page 4, lines chosen with "Graph" on page 4) · big runtime values (AFR tile colored vs target)',
     ]),
     (Icons.fiber_manual_record, 'Logging runs', [
@@ -351,7 +351,7 @@ class HelpPage extends StatelessWidget {
     (Icons.notifications_active_outlined, 'On-screen alerts (bell)', [
       'Pops up as cards at the bottom right (like Windows notifications), stacked + sound · stays while active · disappears 10 s after · ✕ to close',
       'Bell button: red number = unread alerts · click = history with times · clear · alert / auto record settings',
-      'RPM ≥ · knock retard ≥ · lean AFR ≥ (at WOT) · battery below · injector duty ≥ · injector PW ≥ · coolant ≥ · IAT ≥',
+      'RPM ≥ · knock retard ≥ · lean AFR ≥ (at WOT) · battery below · injector duty ≥ · injector PW ≥ · water temp ≥ · IAT ≥',
       'Each can be "off" · knock / injector duty / PW need Custom PIDs named KNOCK RTD / INJ DUTY / INJ MS (from the Honda model picker)',
     ]),
     (Icons.timeline, 'Log viewer (MegaLogViewer style)', [

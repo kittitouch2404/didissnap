@@ -120,7 +120,7 @@ Future<void> showDeskSettings(BuildContext context, AppSettings s) async {
                   fmt: (v) => off(v, (x) => (x / 10).toStringAsFixed(1))),
               row('AFR บาง ≥ (ตอนคันเร่งสุด)', s.dAlertLean10, const [0, 125, 128, 130, 132, 135, 140], (v) => s.dAlertLean10 = v,
                   fmt: (v) => off(v, (x) => (x / 10).toStringAsFixed(1))),
-              row('น้ำร้อน ≥ (°C)', s.dAlertEct, const [0, 80, 85, 90, 95, 98, 100, 102, 105, 108, 110, 115, 120, 125, 130, 135, 140, 145, 150], (v) => s.dAlertEct = v, fmt: (v) => off(v, (x) => '$x')),
+              row('Water temp ≥ (°C)', s.dAlertEct, const [0, 80, 85, 90, 95, 98, 100, 102, 105, 108, 110, 115, 120, 125, 130, 135, 140, 145, 150], (v) => s.dAlertEct = v, fmt: (v) => off(v, (x) => '$x')),
               row('แบตต่ำกว่า (V)', s.dAlertVolt10, const [0, 115, 118, 120, 123, 125, 128], (v) => s.dAlertVolt10 = v,
                   fmt: (v) => off(v, (x) => (x / 10).toStringAsFixed(1))),
               row('Injector Duty ≥ (%)', s.dAlertDuty, const [0, 70, 75, 80, 85, 90, 95], (v) => s.dAlertDuty = v, fmt: (v) => off(v, (x) => '$x')),
@@ -226,7 +226,7 @@ class _DeskAlertState extends State<DeskAlert> {
       if (s.dAlertVolt10 > 0 && volt != null && volt > 5 && volt < s.dAlertVolt10 / 10) hits['volt'] = 'แบตต่ำ ${volt.toStringAsFixed(1)} V';
       if (s.dAlertDuty > 0 && duty != null && duty >= s.dAlertDuty) hits['duty'] = 'Injector Duty ${duty.toStringAsFixed(2)}%';
       if (s.dAlertInjMs10 > 0 && pw != null && pw >= s.dAlertInjMs10 / 10) hits['pw'] = 'Injector PW ${pw.toStringAsFixed(2)} ms';
-      if (s.dAlertEct > 0 && (d.ect ?? 0) >= s.dAlertEct) hits['ect'] = 'น้ำร้อน ${d.ect!.toStringAsFixed(0)}°C';
+      if (s.dAlertEct > 0 && (d.ect ?? 0) >= s.dAlertEct) hits['ect'] = 'Water temp ${d.ect!.toStringAsFixed(0)}°C';
       if (s.dAlertIat > 0 && (d.iat ?? 0) >= s.dAlertIat) hits['iat'] = 'IAT สูง ${d.iat!.toStringAsFixed(0)}°C';
     }
     var fresh = false;
