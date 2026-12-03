@@ -69,7 +69,7 @@ class C3Source implements CarSource {
     _pairAddr = hub.settings.c3PairAddr;
     hub.setLink(this, LinkState.connecting, 'กำลังหา Superlink...');
     _watch = Timer.periodic(const Duration(milliseconds: 500), (_) => _status());
-    _pidT = Timer.periodic(const Duration(milliseconds: 250), (_) => _pidTick());
+    _pidT = Timer.periodic(const Duration(milliseconds: 100), (_) => _pidTick());
     // ส่งค่าตั้ง Custom PID / CVT TEMP ให้ C3 (C3 ถามรถเองแล้วส่งค่าให้ทุกจอ) — ส่งซ้ำทุก 15 วิ กัน C3 รีบูต
     hub.settings.addListener(_cfgChanged);
     _cust = Timer.periodic(const Duration(seconds: 15), (_) => _sendCfg(force: true));
@@ -236,6 +236,36 @@ class C3Source implements CarSource {
       if (t > -100) d.timing = t;
       if (o > -100) d.oil = o;
     }
+    if (hub.pidPageViews > 0) _fastPids(d);
+  }
+
+  // ---------------- หน้า "ค่า OBD2 ทั้งหมด" แบบไว: PID ที่ Superlink อ่านอยู่แล้ว (ส่งมา ~20 ครั้ง/วิ) เติมลงตารางทันที
+  //  ไม่ต้องถามซ้ำทีละตัว → PID ที่เหลือวนรอบเร็วขึ้น
+  static const _fast = {0x04, 0x05, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x2F, 0x42, 0x5C};
+  void _fastPids(CarData d) {
+    final sp = d.supportedPids;
+    int b(num v) => v.round().clamp(0, 255).toInt();
+    List<int> w(num v) {
+      final x = v.round().clamp(0, 65535).toInt();
+      return [x >> 8, x & 255];
+    }
+
+    void put(int p, List<int> v) {
+      if (sp.contains(p)) d.pidBytes[p] = v;
+    }
+
+    if (d.rpm > 0) put(0x0C, w(d.rpm * 4));
+    put(0x0D, [b(d.speedRaw)]);
+    if (d.ect != null) put(0x05, [b(d.ect! + 40)]);
+    if (d.iat != null) put(0x0F, [b(d.iat! + 40)]);
+    if (d.load != null) put(0x04, [b(d.load! * 2.55)]);
+    if (d.tps != null) put(0x11, [b(d.tps! * 2.55)]);
+    if (d.map != null) put(0x0B, [b(d.map!)]);
+    if (d.maf != null) put(0x10, w(d.maf! * 100));
+    if (d.fuel != null && d.fuel! > 0) put(0x2F, [b(d.fuel! * 2.55)]);
+    if (d.timing != null) put(0x0E, [b((d.timing! + 64) * 2)]);
+    if (d.volt != null) put(0x42, w(d.volt! * 1000));
+    if (d.oil != null) put(0x5C, [b(d.oil! + 40)]);
   }
 
   void _status() {
@@ -397,9 +427,10 @@ class C3Source implements CarSource {
         }
         return;
       }
-      final ids = d.supportedPids.where((p) => !isBitmapPid(p)).toList()..sort();
+      // PID ที่ได้จากค่าหลักอยู่แล้ว (_fastPids) ไม่ต้องถามซ้ำ
+      final ids = d.supportedPids.where((p) => !isBitmapPid(p) && !_fast.contains(p)).toList()..sort();
       if (ids.isEmpty) return;
-      for (var k = 0; k < 3 && hub.pidPageViews > 0; k++) {
+      for (var k = 0; k < 4 && hub.pidPageViews > 0; k++) {
         final p = ids[_pidIdx++ % ids.length];
         final b = _hexBytes(await raw(0, '01${p.toRadixString(16).padLeft(2, '0')}'));
         if (b != null && b.length >= 3 && b[0] == 0x41 && b[1] == p) d.pidBytes[p] = b.sublist(2);

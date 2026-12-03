@@ -25,7 +25,7 @@ class _PidsPageState extends State<PidsPage> {
   void initState() {
     super.initState();
     widget.hub.pidPageViews++;
-    _t = Timer.periodic(const Duration(milliseconds: 300), (_) {
+    _t = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (mounted) setState(() {});
     });
   }
