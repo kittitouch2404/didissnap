@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyRepeatEvent, KeyEvent, LogicalKeyboardKey;
 import '../i18n.dart';
 
 import '../data/hub.dart';
@@ -37,7 +38,41 @@ class _LogViewerPageState extends State<LogViewerPage> {
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_key);
     _scan();
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_key);
+    super.dispose();
+  }
+
+  // ---- คีย์ลัด: ← → เลื่อนซ้าย/ขวา (10% ของช่วงที่ดู) · ↑ ซูมเข้า · ↓ ซูมออก · กด Shift = ก้าวใหญ่ · Home = ดูทั้งไฟล์
+  bool _key(KeyEvent e) {
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) return false;
+    if (_run == null || !mounted || ModalRoute.of(context)?.isCurrent != true) return false;
+    final k = e.logicalKey;
+    final big = HardwareKeyboard.instance.isShiftPressed;
+    final span = _t1 - _t0;
+    final mid = (_cur != null && _cur! >= _t0 && _cur! <= _t1) ? _cur! : (_t0 + _t1) / 2;
+    if (k == LogicalKeyboardKey.arrowLeft) {
+      _pan(-span * (big ? 0.5 : 0.1));
+    } else if (k == LogicalKeyboardKey.arrowRight) {
+      _pan(span * (big ? 0.5 : 0.1));
+    } else if (k == LogicalKeyboardKey.arrowUp) {
+      _zoom(big ? 0.5 : 0.8, mid);
+    } else if (k == LogicalKeyboardKey.arrowDown) {
+      _zoom(big ? 2.0 : 1.25, mid);
+    } else if (k == LogicalKeyboardKey.home) {
+      setState(() {
+        _t0 = _tMin;
+        _t1 = _tMax;
+      });
+    } else {
+      return false;
+    }
+    return true;
   }
 
   Future<void> _scan() async {

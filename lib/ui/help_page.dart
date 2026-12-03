@@ -183,6 +183,7 @@ class HelpPage extends StatelessWidget {
       'ปุ่มเส้นกราฟท้ายแถบ = ดูไฟล์ log ทีละไฟล์ แบบโปรแกรมจูน: แถบหลายค่าเรียงตามเวลา',
       'ชี้เมาส์ = ตาราง Parameter List ด้านขวาโชว์ค่าทุกตัว ณ เวลานั้น · คลิก = ปักเคอร์เซอร์ไว้ / ปลด',
       'ลูกกลิ้ง = ซูมเวลา · ลากซ้าย-ขวา = เลื่อน · Navigator ด้านล่าง = ภาพรวมทั้งไฟล์ คลิก/ลากเพื่อกระโดด',
+      'คีย์บอร์ด: ← → = เลื่อนซ้าย/ขวา · ↑ = ซูมเข้า · ↓ = ซูมออก (กด Shift ค้าง = ก้าวใหญ่) · Home = ดูทั้งไฟล์',
       'แถบ AFR ซ้อน AFR เป้าหมายให้ (ถ้าไฟล์มี เช่น Hondata) · เลือกแถบที่จะโชว์ได้ด้านบน',
     ]),
     (Icons.scatter_plot_outlined, 'XY plot', [
@@ -275,6 +276,7 @@ class HelpPage extends StatelessWidget {
       'Line button in the bar = one log file like tuning software: stacked channels over time',
       'Hover = the Parameter List on the right shows every value at that moment · click = pin / unpin the cursor',
       'Mouse wheel = zoom time · drag left-right = pan · Navigator at the bottom = whole file, click/drag to jump',
+      'Keyboard: ← → = pan left/right · ↑ = zoom in · ↓ = zoom out (hold Shift = bigger step) · Home = whole file',
       'The AFR strip overlays target AFR when the file has it (e.g. Hondata) · pick strips at the top',
     ]),
     (Icons.scatter_plot_outlined, 'XY plot', [
