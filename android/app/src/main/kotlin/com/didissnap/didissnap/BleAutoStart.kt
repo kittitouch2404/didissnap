@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.BluetoothLeScanner
+import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
@@ -96,6 +97,56 @@ object BleAutoStart {
         return (addr.isNotEmpty() && a.equals(addr, true)) || (name.isNotEmpty() && n == name)
     }
 
+    // ---- สแกนเองจาก service เบื้องหลัง (callback) — จอรถบางรุ่นไม่ส่งผลสแกนแบบ PendingIntent ตอนแอปอยู่เบื้องหลัง ----
+    private var cb: ScanCallback? = null
+    @Volatile var fgHits = 0
+    @Volatile var fgErr = 0
+    @Volatile var fgOn = false
+    @Volatile var svcAlive = false
+
+    @SuppressLint("MissingPermission")
+    fun fgStart(ctx: Context) {
+        val app = ctx.applicationContext
+        fgStop(app)
+        if (!supported(app) || !AutoStart.prefBool(app, "autoBle") || missing(app).any { !it.contains("BACKGROUND") }) return
+        val sc = scanner(app) ?: return
+        val c = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: ScanResult) {
+                fgHits++
+                onResults(app, listOf(result))
+            }
+            override fun onBatchScanResults(results: MutableList<ScanResult>) {
+                fgHits += results.size
+                onResults(app, results)
+            }
+            override fun onScanFailed(errorCode: Int) {
+                fgErr = errorCode
+                fgOn = false
+            }
+        }
+        try {
+            val f = ScanFilter.Builder().setServiceUuid(ParcelUuid.fromString(SVC)).build()
+            val st = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build()
+            sc.startScan(listOf(f), st, c)
+            cb = c
+            fgOn = true
+            fgErr = 0
+        } catch (e: Exception) {
+            fgErr = -1
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun fgStop(ctx: Context) {
+        val c = cb ?: return
+        cb = null
+        fgOn = false
+        try { scanner(ctx.applicationContext)?.stopScan(c) } catch (e: Exception) {}
+    }
+
+    private var memSeen = 0L
+    private var memRun = -2
+
     /** flags ในโฆษณา: bit0 โหมดจับคู่ · bit1 เครื่องติด · -1 = เฟิร์มแวร์เก่า */
     private fun flags(r: ScanResult): Int {
         val m = try { r.scanRecord?.getManufacturerSpecificData(0xFFFF) } catch (e: Exception) { null } ?: return -1
@@ -138,8 +189,12 @@ object BleAutoStart {
         if (mineL.isEmpty()) return
         val fl = mineL.map { flags(it) }.maxOrNull() ?: -1
         val run = if (fl < 0) -1 else if ((fl and 2) != 0) 1 else 0
-        val p = ctx.getSharedPreferences(P, Context.MODE_PRIVATE)
         val now = SystemClock.elapsedRealtime()
+        // สแกนถี่ → ไม่ต้องเขียนค่าทุกครั้ง (เว้นแต่สถานะเครื่องเปลี่ยน)
+        if (memSeen in 1..now && now - memSeen < 1500 && run == memRun) return
+        memSeen = now
+        memRun = run
+        val p = ctx.getSharedPreferences(P, Context.MODE_PRIVATE)
         val last = p.getLong("seen", 0)
         val gap = last == 0L || last > now || now - last > GAP_MS
         val wasRun = if (gap) 0 else p.getInt("run", -1)

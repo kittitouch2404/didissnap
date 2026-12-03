@@ -307,6 +307,10 @@ class MainActivity : FlutterActivity() {
                         "err" to BleAutoStart.lastErr,
                         "seen" to BleAutoStart.lastSeenAgoS(this),
                         "run" to BleAutoStart.runFlag(this),
+                        "svc" to BleAutoStart.svcAlive,
+                        "fgOn" to BleAutoStart.fgOn,
+                        "fgErr" to BleAutoStart.fgErr,
+                        "fgHits" to BleAutoStart.fgHits,
                         "why" to BleAutoStart.why(this).first,
                         "whyAgo" to BleAutoStart.why(this).second,
                         "btOn" to ((adapter()?.isEnabled) == true)

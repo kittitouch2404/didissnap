@@ -1539,7 +1539,10 @@ class _AutoStartTabState extends State<AutoStartTab>
     final why = '${b['why'] ?? ''}';
     final wa = (b['whyAgo'] as num?)?.toInt() ?? -1;
     final whyT = why.isEmpty || wa < 0 ? '' : '\nล่าสุด (${wa < 120 ? '$wa วิ' : wa < 7200 ? '${wa ~/ 60} นาที' : '${wa ~/ 3600} ชม.'}ที่แล้ว): $why';
-    return s.autoBle ? 'สแกนอยู่ · $who · $last$eng$whyT' : 'รถติด → Superlink ตื่น → แอปเด้งขึ้นเอง (ใช้ได้ทั้งตัว C3 และ 30 ขา)';
+    final svc = b['svc'] == true
+        ? (b['fgOn'] == true ? '\nสแกนเบื้องหลัง: ทำงาน (เจอ ${b['fgHits']} ครั้ง)' : '\nสแกนเบื้องหลัง: ไม่ทำงาน (รหัส ${b['fgErr']})')
+        : '\nสแกนเบื้องหลัง: service ไม่ทำงาน';
+    return s.autoBle ? 'สแกนอยู่ · $who · $last$eng$whyT$svc' : 'รถติด → Superlink ตื่น → แอปเด้งขึ้นเอง (ใช้ได้ทั้งตัว C3 และ 30 ขา)';
   }
 
   Future<void> _check() async {

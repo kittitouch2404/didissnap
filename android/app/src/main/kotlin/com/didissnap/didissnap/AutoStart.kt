@@ -93,6 +93,7 @@ object AutoStart {
     /** เริ่ม/หยุด service เฝ้าการชาร์จ / ทำงานเบื้องหลัง ตามค่าตั้ง */
     fun syncService(ctx: Context) {
         BleAutoStart.sync(ctx)   // สแกนหา Superlink (BLE) ตามค่าตั้ง
+        BleAutoStart.fgStart(ctx) // สแกนแบบ callback ด้วย (หยุดเองถ้าปิดสวิตช์)
         val i = Intent(ctx, PowerWatchService::class.java)
         if (needService(ctx)) {
             try {
@@ -155,9 +156,21 @@ class PowerWatchService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private val hh = android.os.Handler(android.os.Looper.getMainLooper())
+    private val rescan = object : Runnable {
+        override fun run() {
+            // เริ่มสแกนใหม่ทุก 5 นาที (Android ลดระดับสแกนที่ค้างนาน ๆ)
+            val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            if (pm.isInteractive) BleAutoStart.fgStart(this@PowerWatchService)
+            hh.postDelayed(this, 300_000)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         startInForeground()
+        BleAutoStart.svcAlive = true
+        hh.post(rescan)
         val r = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
                 when (intent.action) {
@@ -167,9 +180,14 @@ class PowerWatchService : Service() {
                     Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
                         if (AutoStart.prefBool(ctx, "autoWake")) AutoStart.launchCar(ctx, "wake")
                         BleAutoStart.sync(ctx)   // จอตื่น: สแกน BLE อาจถูกระบบหยุดไปตอนหลับ
+                        BleAutoStart.fgStart(ctx)
                     }
+                    Intent.ACTION_SCREEN_OFF -> BleAutoStart.fgStop(ctx)
                     android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED ->
-                        if (intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, 0) == android.bluetooth.BluetoothAdapter.STATE_ON) BleAutoStart.sync(ctx)
+                        if (intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, 0) == android.bluetooth.BluetoothAdapter.STATE_ON) {
+                            BleAutoStart.sync(ctx)
+                            BleAutoStart.fgStart(ctx)
+                        }
                 }
             }
         }
@@ -177,6 +195,7 @@ class PowerWatchService : Service() {
         registerReceiver(r, IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
         })
@@ -217,6 +236,9 @@ class PowerWatchService : Service() {
     }
 
     override fun onDestroy() {
+        hh.removeCallbacks(rescan)
+        BleAutoStart.fgStop(this)
+        BleAutoStart.svcAlive = false
         receiver?.let {
             try {
                 unregisterReceiver(it)
