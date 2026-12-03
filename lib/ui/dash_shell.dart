@@ -30,6 +30,7 @@ import '../platform_info.dart';
 import 'run_compare_page.dart';
 import 'map_table_page.dart';
 import 'xy_plot_page.dart';
+import 'log_viewer_page.dart';
 
 /// หน้าหลัก: ปัดซ้าย/ขวาสลับหน้าปัด + ปุ่ม MENU มุมขวาบน
 class DashShell extends StatefulWidget {
@@ -379,6 +380,11 @@ class _DeskBar extends StatelessWidget {
                 c: peakOn ? color : null, active: peakOn, onLong: onPeakReset, tip: 'P · คลิกขวา / กดค้าง = ล้างค่า'),
             _b('Next', Icons.chevron_right, onNext, tip: '→ / Page Down'),
             const SizedBox(width: 6),
+            IconButton(
+              tooltip: 'ดู log (Time plot)',
+              icon: const Icon(Icons.timeline, color: Colors.white70),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogViewerPage(hub: hub))),
+            ),
             IconButton(
               tooltip: 'XY plot',
               icon: const Icon(Icons.scatter_plot_outlined, color: Colors.white70),

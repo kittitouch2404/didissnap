@@ -179,6 +179,12 @@ class HelpPage extends StatelessWidget {
       'เปิดไฟล์ Hondata ได้ (ปุ่ม เปิดไฟล์อื่น) · มีค่า Knock retard / หัวฉีด % / AFR − เป้า / กรอง Fuel Status',
       'ดูอย่างเดียว ใช้หาช่องที่หนา/บาง/ถูกดึงไฟ แล้วไปแก้ในโปรแกรมจูนของกล่อง',
     ]),
+    (Icons.timeline, 'ดู log (Time plot)', [
+      'ปุ่มเส้นกราฟท้ายแถบ = ดูไฟล์ log ทีละไฟล์ แบบโปรแกรมจูน: แถบหลายค่าเรียงตามเวลา',
+      'ชี้เมาส์ = ตาราง Parameter List ด้านขวาโชว์ค่าทุกตัว ณ เวลานั้น · คลิก = ปักเคอร์เซอร์ไว้ / ปลด',
+      'ลูกกลิ้ง = ซูมเวลา · ลากซ้าย-ขวา = เลื่อน · Navigator ด้านล่าง = ภาพรวมทั้งไฟล์ คลิก/ลากเพื่อกระโดด',
+      'แถบ AFR ซ้อน AFR เป้าหมายให้ (ถ้าไฟล์มี เช่น Hondata) · เลือกแถบที่จะโชว์ได้ด้านบน',
+    ]),
     (Icons.scatter_plot_outlined, 'XY plot', [
       'ปุ่มจุดท้ายแถบ = แต่ละแถวใน log เป็น 1 จุด · เลือกแกน X / แกน Y / สีจุด เองได้ทุกค่า',
       'ชุดสำเร็จ: RPM × AFR สี MAP · MAP × ไฟ สี knock · RPM × หัวฉีด% สี MAP',
@@ -264,6 +270,12 @@ class HelpPage extends StatelessWidget {
       'Select several files (combined) · "Min" = cells with fewer points stay blank · hover = avg/min/max/points',
       '"Skip throttle-off" = ignore fuel-cut samples · Export CSV = into Downloads',
       'View only — find rich/lean/knock-retarded cells, then fix them in your ECU tuning software',
+    ]),
+    (Icons.timeline, 'Log viewer (time plot)', [
+      'Line button in the bar = one log file like tuning software: stacked channels over time',
+      'Hover = the Parameter List on the right shows every value at that moment · click = pin / unpin the cursor',
+      'Mouse wheel = zoom time · drag left-right = pan · Navigator at the bottom = whole file, click/drag to jump',
+      'The AFR strip overlays target AFR when the file has it (e.g. Hondata) · pick strips at the top',
     ]),
     (Icons.scatter_plot_outlined, 'XY plot', [
       'Dot button in the bar = every log row is one dot · pick X / Y / colour from any value',
