@@ -1640,6 +1640,22 @@ class _AutoStartTabState extends State<AutoStartTab>
               await _bleCheck();
             },
           ),
+          if (s.autoBle && '${_ble['log'] ?? ''}'.isNotEmpty)
+            ExpansionTile(
+              dense: true,
+              tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+              title: const Text('บันทึกเหตุการณ์ Superlink (ล่าสุดอยู่บน)', style: TextStyle(fontSize: 13)),
+              trailing: IconButton(icon: const Icon(Icons.refresh, size: 18), onPressed: _bleCheck),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('${_ble['log']}', style: const TextStyle(fontSize: 12, height: 1.35, color: Colors.white70)),
+                  ),
+                ),
+              ],
+            ),
           SwitchListTile(
             dense: true,
             title: const Text('มือถือต่อ Bluetooth กับรถ'),

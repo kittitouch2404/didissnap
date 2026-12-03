@@ -311,6 +311,7 @@ class MainActivity : FlutterActivity() {
                         "fgOn" to BleAutoStart.fgOn,
                         "fgErr" to BleAutoStart.fgErr,
                         "fgHits" to BleAutoStart.fgHits,
+                        "log" to BleAutoStart.logText(this),
                         "why" to BleAutoStart.why(this).first,
                         "whyAgo" to BleAutoStart.why(this).second,
                         "btOn" to ((adapter()?.isEnabled) == true)
@@ -590,11 +591,13 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!AutoStart.inFront) BleAutoStart.log(this, "แอปขึ้นหน้าจอ")
         AutoStart.inFront = true
         applyLockScreen()
     }
 
     override fun onPause() {
+        BleAutoStart.log(this, "แอปออกจากหน้าจอ")
         AutoStart.inFront = false
         super.onPause()
     }

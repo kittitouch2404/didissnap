@@ -111,6 +111,7 @@ object AutoStart {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
+        BleAutoStart.log(ctx, "ระบบส่ง ${intent.action?.substringAfterLast('.')}")
         AutoStart.syncService(ctx)
         val a = intent.action ?: return
         if (a == Intent.ACTION_MY_PACKAGE_REPLACED) return
@@ -170,6 +171,7 @@ class PowerWatchService : Service() {
         super.onCreate()
         startInForeground()
         BleAutoStart.svcAlive = true
+        BleAutoStart.log(this, "service เริ่มทำงาน")
         hh.post(rescan)
         val r = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
@@ -178,13 +180,18 @@ class PowerWatchService : Service() {
                         if (AutoStart.prefBool(ctx, "autoPower")) AutoStart.launchCar(ctx, "power")
                     // จอรถตื่นจากโหมดหลับ (บิดกุญแจ) = จอติด
                     Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                        if (intent.action == Intent.ACTION_SCREEN_ON) BleAutoStart.log(ctx, "จอติด")
                         if (AutoStart.prefBool(ctx, "autoWake")) AutoStart.launchCar(ctx, "wake")
                         BleAutoStart.sync(ctx)   // จอตื่น: สแกน BLE อาจถูกระบบหยุดไปตอนหลับ
                         BleAutoStart.fgStart(ctx)
                     }
-                    Intent.ACTION_SCREEN_OFF -> BleAutoStart.fgStop(ctx)
+                    Intent.ACTION_SCREEN_OFF -> {
+                        BleAutoStart.log(ctx, "จอดับ")
+                        BleAutoStart.fgStop(ctx)
+                    }
                     android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED ->
                         if (intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, 0) == android.bluetooth.BluetoothAdapter.STATE_ON) {
+                            BleAutoStart.log(ctx, "Bluetooth เปิด")
                             BleAutoStart.sync(ctx)
                             BleAutoStart.fgStart(ctx)
                         }
@@ -239,6 +246,7 @@ class PowerWatchService : Service() {
         hh.removeCallbacks(rescan)
         BleAutoStart.fgStop(this)
         BleAutoStart.svcAlive = false
+        BleAutoStart.log(this, "service หยุด")
         receiver?.let {
             try {
                 unregisterReceiver(it)

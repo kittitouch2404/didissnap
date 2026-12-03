@@ -122,6 +122,7 @@ object BleAutoStart {
             override fun onScanFailed(errorCode: Int) {
                 fgErr = errorCode
                 fgOn = false
+                log(app, "สแกนเบื้องหลังล้มเหลว รหัส $errorCode")
             }
         }
         try {
@@ -133,6 +134,7 @@ object BleAutoStart {
             fgErr = 0
         } catch (e: Exception) {
             fgErr = -1
+            log(app, "เริ่มสแกนเบื้องหลังไม่ได้: ${e.message}")
         }
     }
 
@@ -155,6 +157,20 @@ object BleAutoStart {
 
     private val h = Handler(Looper.getMainLooper())
 
+    /** บันทึกเหตุการณ์ล่าสุด 15 บรรทัด (เวลาจริง) — โชว์ในหน้าเปิดอัตโนมัติ ไว้ไล่ว่าทำไมไม่เด้ง */
+    @Synchronized
+    fun log(ctx: Context, msg: String) {
+        try {
+            val p = ctx.applicationContext.getSharedPreferences(P, Context.MODE_PRIVATE)
+            val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+            val old = (p.getString("log", "") ?: "").split('\n').filter { it.isNotEmpty() }
+            val l = (listOf("$t $msg") + old).take(15)
+            p.edit().putString("log", l.joinToString("\n")).apply()
+        } catch (e: Exception) {}
+    }
+
+    fun logText(ctx: Context): String = ctx.getSharedPreferences(P, Context.MODE_PRIVATE).getString("log", "") ?: ""
+
     private fun note(ctx: Context, why: String) {
         ctx.getSharedPreferences(P, Context.MODE_PRIVATE).edit()
             .putString("why", why).putLong("whyAt", SystemClock.elapsedRealtime()).apply()
@@ -172,14 +188,20 @@ object BleAutoStart {
 
     private fun open(ctx: Context, reason: String) {
         val app = ctx.applicationContext
-        if (AutoStart.inFront) { note(app, "$reason · แอปอยู่หน้าจออยู่แล้ว"); return }
+        if (AutoStart.inFront) { note(app, "$reason · แอปอยู่หน้าจออยู่แล้ว"); log(app, "$reason: แอปอยู่หน้าจออยู่แล้ว"); return }
         val ok = AutoStart.launch(app, "ble-$reason")
         note(app, if (ok) "$reason → สั่งเปิดแอปแล้ว" else "$reason → ระบบบล็อกการเปิดแอป (เช็กสิทธิ์แสดงทับแอปอื่น)")
-        h.postDelayed({ if (!AutoStart.inFront) AutoStart.launch(app, "ble-$reason-retry") }, 2500)
+        log(app, "$reason: สั่งเปิดแอป ${if (ok) "ok" else "ถูกบล็อก"} (overlay ${AutoStart.canLaunchFromBackground(app)})")
+        h.postDelayed({
+            if (!AutoStart.inFront) log(app, "2.5 วิ: แอปยังไม่ขึ้น → เปิดซ้ำ ${if (AutoStart.launch(app, "ble-$reason-retry")) "ok" else "ถูกบล็อก"}")
+            else log(app, "2.5 วิ: แอปขึ้นหน้าจอแล้ว")
+        }, 2500)
         h.postDelayed({
             if (!AutoStart.inFront) {
-                AutoStart.launch(app, "ble-$reason-retry2")
-                h.postDelayed({ if (!AutoStart.inFront) note(app, "$reason → สั่งเปิด 3 ครั้งแล้ว แต่แอปไม่ขึ้นหน้าจอ") }, 2000)
+                log(app, "8 วิ: แอปยังไม่ขึ้น → เปิดซ้ำ ${if (AutoStart.launch(app, "ble-$reason-retry2")) "ok" else "ถูกบล็อก"}")
+                h.postDelayed({
+                    if (!AutoStart.inFront) { note(app, "$reason → สั่งเปิด 3 ครั้งแล้ว แต่แอปไม่ขึ้นหน้าจอ"); log(app, "10 วิ: สั่งเปิด 3 ครั้ง แอปไม่ขึ้น") }
+                }, 2000)
             }
         }, 8000)
     }
@@ -198,6 +220,9 @@ object BleAutoStart {
         val last = p.getLong("seen", 0)
         val gap = last == 0L || last > now || now - last > GAP_MS
         val wasRun = if (gap) 0 else p.getInt("run", -1)
+        val rs = when (run) { 1 -> "ติด"; 0 -> "ดับ"; else -> "?" }
+        if (gap) log(ctx, "เจอ Superlink ${if (last == 0L || last > now) "ครั้งแรก" else "หลังหายไป ${(now - last) / 1000} วิ"} · เครื่อง$rs · แอป${if (AutoStart.inFront) "เปิดอยู่" else "ไม่ได้อยู่หน้าจอ"}")
+        else if (run != wasRun && wasRun != -2) log(ctx, "เครื่อง: ${when (wasRun) { 1 -> "ติด"; 0 -> "ดับ"; else -> "?" }} → $rs · แอป${if (AutoStart.inFront) "เปิดอยู่" else "ไม่ได้อยู่หน้าจอ"}")
         p.edit().putLong("seen", now).putInt("run", run).apply()
         if (!AutoStart.prefBool(ctx, "autoBle")) return
         when {
