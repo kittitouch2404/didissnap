@@ -585,6 +585,7 @@ class MainActivity : FlutterActivity() {
     // ---------------- เปิดอัตโนมัติ / หน้าล็อก ----------------
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        BleAutoStart.log(this, "เปิดแอป (${intent?.getStringExtra("autoStartReason") ?: "กดเปิดเอง / ระบบเปิด"})" + if (BleAutoStart.svcAlive) "" else " · service ไม่ได้ทำงานอยู่ก่อนเปิด")
         applyLockScreen()
         AutoStart.syncService(this)
     }

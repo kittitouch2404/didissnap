@@ -125,6 +125,7 @@ class BootReceiver : BroadcastReceiver() {
  */
 class AccReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
+        BleAutoStart.log(ctx, "ระบบส่ง ACC: ${intent.action}")
         AutoStart.syncService(ctx)
         if (AutoStart.prefBool(ctx, "autoBoot") || AutoStart.prefBool(ctx, "autoWake")) {
             AutoStart.launchCar(ctx, "acc")
@@ -135,6 +136,12 @@ class AccReceiver : BroadcastReceiver() {
 class BtReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action != BluetoothDevice.ACTION_ACL_CONNECTED) return
+        if (AutoStart.prefBool(ctx, "autoBle")) {
+            // อุปกรณ์ Bluetooth ใดก็ได้ต่อกับจอ (เช่น มือถือ) = ปลุกแอปกลับมาสแกนหา Superlink ต่อ
+            val n = try { @Suppress("DEPRECATION") (intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE))?.name } catch (e: SecurityException) { null }
+            BleAutoStart.log(ctx, "Bluetooth ต่อกับ ${n ?: "อุปกรณ์"} → เริ่มสแกนต่อ")
+            AutoStart.syncService(ctx)
+        }
         if (!AutoStart.prefBool(ctx, "autoBt")) return
         val want = AutoStart.prefString(ctx, "autoBtAddress")
         if (want.isEmpty()) return
