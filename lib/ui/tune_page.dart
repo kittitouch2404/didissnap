@@ -11,6 +11,7 @@ import 'desk_tools.dart' show knockNow, customNamed;
 import 'live_data_page.dart' show LiveGraph;
 import 'live_table_page.dart' show LiveTableStore;
 import 'metric_colors.dart';
+import 'styled_tile.dart' show zoneColor;
 
 /// หน้าที่ 5 (คอม): แดชบอร์ดจูน — ตาราง AFR สด (MAP × รอบ) · ข้อมูลช่อง · รายการค่า · Engine Protection · TPS · กราฟ · ค่าตัวใหญ่
 class TunePage extends StatefulWidget {
@@ -296,14 +297,15 @@ class _TunePageState extends State<TunePage> {
   Widget _runtime() {
     final afr = _g('AFR');
     final tgt = st.curM == null ? 14.7 : _tgt(st.curM!);
+    Color? z(String n) => s.tileStyleOn ? zoneColor(_g(n), s.tileZone(n)) : null;
     final tiles = <(String, String, Color?, Color)>[
-      ('Engine Speed (RPM)', _f(_g('RPM'), 0), null, const Color(0xFF34C759)),
+      ('Engine Speed (RPM)', _f(_g('RPM'), 0), z('RPM'), const Color(0xFF34C759)),
       ('MAP (kPa)', _f(_map, 0), null, Colors.white70),
-      ('TP (%)', _f(_g('TPS'), 1), null, Colors.white70),
-      ('ECT (°C)', _f(_g('COOLANT'), 0), null, const Color(0xFFFF5A5A)),
-      ('IAT (°C)', _f(_g('IAT'), 0), null, Colors.white70),
-      ('IG (°BTDC)', _g('TIMING') == null ? '-' : '${_g('TIMING')! >= 0 ? '+' : ''}${_g('TIMING')!.toStringAsFixed(1)}', null, const Color(0xFFFF7AE0)),
-      ('STFT (%)', _f(_g('F.TRIM'), 1), null, const Color(0xFF20D4FF)),
+      ('TP (%)', _f(_g('TPS'), 1), z('TPS'), Colors.white70),
+      ('ECT (°C)', _f(_g('COOLANT'), 0), z('COOLANT'), const Color(0xFFFF5A5A)),
+      ('IAT (°C)', _f(_g('IAT'), 0), z('IAT'), Colors.white70),
+      ('IG (°BTDC)', _g('TIMING') == null ? '-' : '${_g('TIMING')! >= 0 ? '+' : ''}${_g('TIMING')!.toStringAsFixed(1)}', z('TIMING'), const Color(0xFFFF7AE0)),
+      ('STFT (%)', _f(_g('F.TRIM'), 1), z('F.TRIM'), const Color(0xFF20D4FF)),
       ('AFR', _f(afr, 2), afr == null ? null : _afrCol(afr, tgt), Colors.white),
     ];
     return Row(children: [

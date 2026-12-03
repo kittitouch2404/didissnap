@@ -169,6 +169,53 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------- สไตล์ช่องตัวเลข (หน้า Live data / แดชบอร์ดจูน) ----------
+  /// เปิดใช้สไตล์ช่องแบบใหม่ (ปิด = แบบเดิม)
+  bool get tileStyleOn => _b('tileStyleOn', false);
+  set tileStyleOn(bool v) => _setB('tileStyleOn', v);
+  /// ขนาดตัวเลข 0 เล็ก · 1 ปกติ · 2 ใหญ่ · ฟอนต์ 0 หนา · 1 ตัวเลขดิจิทัล (monospace) · 2 บาง
+  int get tileNumSize => _i('tileNumSize', 1);
+  set tileNumSize(int v) => _setI('tileNumSize', v);
+  int get tileNumFont => _i('tileNumFont', 1);
+  set tileNumFont(int v) => _setI('tileNumFont', v);
+
+  Map<String, String> _kv(String key) {
+    final m = <String, String>{};
+    for (final x in _s(key, '').split('|')) {
+      final i = x.indexOf('=');
+      if (i > 0) m[x.substring(0, i)] = x.substring(i + 1);
+    }
+    return m;
+  }
+
+  void _setKv(String key, Map<String, String> m) {
+    _p.setString(key, m.entries.map((e) => '${e.key}=${e.value}').join('|'));
+    notifyListeners();
+  }
+
+  /// แบบช่องของแต่ละค่า: A เรียบ · B มินิกราฟ · C แถบระดับ · D สีพื้นตามเกณฑ์ · E แถบโซนสี · F แถบ LED
+  String tileStyle(String name) => _kv('tileStyles')[name] ?? 'A';
+  void setTileStyle(String name, String st) => _setKv('tileStyles', _kv('tileStyles')..[name] = st);
+
+  /// เกณฑ์สี: (ต่ำกว่า = ฟ้า, เตือน ≥ = เหลือง, อันตราย ≥ = แดง) · null = ไม่ใช้ข้อนั้น
+  static const _zoneDef = <String, String>{
+    'RPM': ',6000,7000',
+    'COOLANT': ',100,105',
+    'IAT': ',50,60',
+    'VOLT': '12.0,,',
+    'AFR': '11.0,13.2,14.0',
+    'BOOST': ',1.0,1.3',
+    'TPS': ',,',
+  };
+  (double?, double?, double?) tileZone(String name) {
+    final v = (_kv('tileZones')[name] ?? _zoneDef[name] ?? ',,').split(',');
+    double? d(int k) => k < v.length ? double.tryParse(v[k].trim()) : null;
+    return (d(0), d(1), d(2));
+  }
+
+  void setTileZone(String name, double? low, double? warn, double? danger) =>
+      _setKv('tileZones', _kv('tileZones')..[name] = '${low ?? ''},${warn ?? ''},${danger ?? ''}');
+
   // ---------- กราฟ (หน้าดู log / Live data / แดชบอร์ดจูน) ----------
   /// Smooth: 0 ปิด · 1 เบา · 2 กลาง · 3 มาก
   int get graphSmooth => _i('graphSmooth', 0);

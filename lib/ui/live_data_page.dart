@@ -11,6 +11,7 @@ import '../data/services.dart';
 import '../settings.dart';
 import 'metric_colors.dart';
 import 'graph_style.dart';
+import 'styled_tile.dart';
 
 /// หน้า Live data (Windows) — รายการค่าทางซ้าย: Pin = โชว์เป็นช่องตัวเลขใหญ่ · ✓ = โชว์ในตาราง Value / Min / Avg / Max
 class LiveDataPage extends StatefulWidget {
@@ -196,9 +197,20 @@ class _LiveDataPageState extends State<LiveDataPage> {
                 icon: const Icon(Icons.palette_outlined, color: Colors.white70),
                 itemBuilder: (_) => [
                   const PopupMenuItem(value: 2, child: Text('คืนค่าเป็นสีขาวทั้งหมด')),
+                  const PopupMenuDivider(),
+                  CheckedPopupMenuItem(value: 10, checked: s.tileStyleOn, child: const Text('ใช้สไตล์ช่องแบบใหม่ (คลิกขวาที่ช่อง = เลือกแบบ)')),
+                  const PopupMenuItem(enabled: false, height: 26, child: Text('ขนาดตัวเลข', style: TextStyle(fontSize: 12))),
+                  for (final (k, t) in const [(0, 'เล็ก'), (1, 'ปกติ'), (2, 'ใหญ่')])
+                    CheckedPopupMenuItem(value: 20 + k, checked: s.tileNumSize == k, child: Text(t)),
+                  const PopupMenuItem(enabled: false, height: 26, child: Text('ฟอนต์ตัวเลข', style: TextStyle(fontSize: 12))),
+                  for (final (k, t) in const [(0, 'หนา'), (1, 'ตัวเลขดิจิทัล'), (2, 'บาง')])
+                    CheckedPopupMenuItem(value: 30 + k, checked: s.tileNumFont == k, child: Text(t)),
                 ],
                 onSelected: (v) {
                   if (v == 2) s.resetLiveColors();
+                  if (v == 10) s.tileStyleOn = !s.tileStyleOn;
+                  if (v >= 20 && v < 23) s.tileNumSize = v - 20;
+                  if (v >= 30 && v < 33) s.tileNumFont = v - 30;
                 },
               ),
               TextButton.icon(
@@ -216,6 +228,26 @@ class _LiveDataPageState extends State<LiveDataPage> {
                 return Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final n in pins)
                     if (kGMetrics.indexWhere((m) => m.name == n) case final i when i >= 0)
+                      if (s.tileStyleOn)
+                        GestureDetector(
+                          onSecondaryTapDown: (d) => tileMenu(context, d.globalPosition, s, kGMetrics[i].name, _name(i), () => _pick(i)),
+                          onLongPressStart: (d) => tileMenu(context, d.globalPosition, s, kGMetrics[i].name, _name(i), () => _pick(i)),
+                          child: StyledTile(
+                            s: s,
+                            name: kGMetrics[i].name,
+                            label: _name(i),
+                            unit: _unit(i),
+                            value: _v(i),
+                            text: _f(_v(i), i),
+                            color: _tc(i, s),
+                            lo: gInfo(kGMetrics[i], s).$3,
+                            hi: gInfo(kGMetrics[i], s).$4,
+                            minMax: '▼ ${_f(_st[i]?.lo, i)}  ▲ ${_f(_st[i]?.hi, i)}',
+                            history: widget.hub.history.v[i],
+                            width: w,
+                          ),
+                        )
+                      else
                       GestureDetector(
                         onSecondaryTap: () => _pick(i),
                         onLongPress: () => _pick(i),
