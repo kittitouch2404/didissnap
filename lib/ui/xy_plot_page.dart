@@ -8,6 +8,7 @@ import '../i18n.dart';
 
 import '../data/hub.dart';
 import '../data/log_run.dart';
+import 'log_groups.dart';
 import '../data/services.dart';
 
 /// XY plot (แบบจุด): แต่ละแถวใน log = 1 จุด · เลือกแกน X / แกน Y / สีจุด เอง
@@ -218,21 +219,22 @@ class _XyPlotPageState extends State<XyPlotPage> {
               ),
             ),
             Expanded(
-              child: ListView(children: [
-                for (final f in _files)
-                  Builder(builder: (context) {
-                    final k = _runs.indexWhere((r) => r.file.path == f.path);
-                    return CheckboxListTile(
-                      dense: true,
-                      value: k >= 0,
-                      activeColor: k >= 0 ? _fileColors[k] : null,
-                      onChanged: (_) => _toggle(f),
-                      title: Text('${k >= 0 ? '${_shapes[k]}  ' : ''}${LogRun.base(f.path).replaceFirst(RegExp(r'^log_'), '')}',
-                          style: TextStyle(color: k >= 0 ? _fileColors[k] : null, fontWeight: k >= 0 ? FontWeight.w800 : null)),
-                      subtitle: Text(k >= 0 ? '${_runs[k].source} · ${_runs[k].t.length} แถว' : '${(f.lengthSync() / 1024).toStringAsFixed(0)} KB'),
-                    );
-                  }),
-              ]),
+              child: LogGroups(
+                files: _files,
+                selected: (f) => _runs.any((r) => r.file.path == f.path),
+                item: (f, short) {
+                  final k = _runs.indexWhere((r) => r.file.path == f.path);
+                  return CheckboxListTile(
+                    dense: true,
+                    value: k >= 0,
+                    activeColor: k >= 0 ? _fileColors[k] : null,
+                    onChanged: (_) => _toggle(f),
+                    title: Text('${k >= 0 ? '${_shapes[k]}  ' : ''}$short',
+                        style: TextStyle(color: k >= 0 ? _fileColors[k] : null, fontWeight: k >= 0 ? FontWeight.w800 : null)),
+                    subtitle: Text(k >= 0 ? '${_runs[k].source} · ${_runs[k].t.length} แถว' : '${(f.lengthSync() / 1024).toStringAsFixed(0)} KB'),
+                  );
+                },
+              ),
             ),
           ]),
         ),

@@ -8,6 +8,7 @@ import '../data/hub.dart';
 import '../data/native.dart';
 import '../data/services.dart';
 import '../data/log_run.dart';
+import 'log_groups.dart';
 
 /// ตารางน้ำมัน / ไฟ จากรอบวิ่งที่บันทึกไว้ (ดูอย่างเดียว ไม่ได้แก้กล่อง ECU)
 ///  แถว = รอบเครื่อง · คอลัมน์ = MAP (kPa) / LOAD / TPS · ช่อง = ค่าเฉลี่ยที่วัดได้จริงตอนเครื่องอยู่ในช่องนั้น
@@ -186,16 +187,17 @@ class _MapTablePageState extends State<MapTablePage> {
                       padding: EdgeInsets.all(16),
                       child: Text('ยังไม่มีไฟล์ — กด REC ที่หน้าปัดตอนวิ่ง', style: TextStyle(color: Colors.white54)),
                     )
-                  : ListView(children: [
-                      for (final f in _files)
-                        CheckboxListTile(
-                          dense: true,
-                          value: _runs.any((r) => r.file.path == f.path),
-                          onChanged: (_) => _toggle(f),
-                          title: Text(LogRun.base(f.path).replaceFirst(RegExp(r'^log_'), '')),
-                          subtitle: Text('${(f.lengthSync() / 1024).toStringAsFixed(0)} KB'),
-                        ),
-                    ]),
+                  : LogGroups(
+                      files: _files,
+                      selected: (f) => _runs.any((r) => r.file.path == f.path),
+                      item: (f, short) => CheckboxListTile(
+                        dense: true,
+                        value: _runs.any((r) => r.file.path == f.path),
+                        onChanged: (_) => _toggle(f),
+                        title: Text(short),
+                        subtitle: Text('${(f.lengthSync() / 1024).toStringAsFixed(0)} KB'),
+                      ),
+                    ),
             ),
           ]),
         ),
