@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 /// ค่าจากรถล่าสุด (null = ยังไม่มีค่า / รถไม่รองรับ)
 class CarData {
   /// นาฬิกากลางสำหรับประทับเวลาค่าความเร็ว (ใช้จับเวลาออกตัว)
@@ -67,6 +68,8 @@ class CarData {
   final List<String> custRaw = List<String>.filled(4, '');
   double? custNow(int k) =>
       cust[k] != null && DateTime.now().difference(custAt[k]).inSeconds < 5 ? cust[k] : null;
+  /// ก้อนข้อมูล Honda ล่าสุด: DID → (คำตอบเริ่มที่ 62, เวลา)
+  final Map<int, (Uint8List, DateTime)> hblk = {};
   double speedRaw = 0; // ความเร็วดิบจาก OBD (ก่อนชดเชย) ใช้เทียบกับ GPS
   double? oil; // อุณหภูมิน้ำมันเครื่อง °C (PID 5C บางรุ่นมี)
   double? timing; // องศาจุดระเบิด ° ก่อนศูนย์ตายบน (PID 0E)
@@ -94,6 +97,7 @@ class CarData {
   double trip = 0; // km (คำนวณจากความเร็ว ไม่ถูกล้างตอนต่อใหม่)
 
   void reset() {
+    hblk.clear();
     rpm = 0;
     speed = 0;
     ect = null;

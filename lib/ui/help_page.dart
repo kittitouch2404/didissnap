@@ -166,7 +166,7 @@ class HelpPage extends StatelessWidget {
       'Prev / Next = เปลี่ยนหน้า (หรือ ← → / Page Up-Down / ลากเมาส์)',
       'REC (หรือกด R) = เริ่ม/หยุดบันทึก · "REC (AUTO)" = เปิดอัดอัตโนมัติอยู่',
       'PEAK Hi/Lo (หรือกด P) = โชว์ค่าสูงสุด/ต่ำสุด · คลิกขวาหรือกดค้างที่ปุ่ม = ล้างค่า',
-      'ไอคอนท้ายแถบ: ดู log · MegaLog · XY plot · ตารางน้ำมัน/ไฟ · จานสี (ธีม) · กระดิ่ง (อัดอัตโนมัติ / แจ้งเตือน) · เต็มจอ',
+      'ไอคอนท้ายแถบ: ดู log · MegaLog · XY plot · ตารางน้ำมัน/ไฟ · แว่นขยาย (สแกนค่า Honda) · จานสี (ธีม) · กระดิ่ง (อัดอัตโนมัติ / แจ้งเตือน) · เต็มจอ',
       'F11 = เต็มจอ / หน้าต่าง · Esc = ออกจากเต็มจอ · ปุ่ม MENU มุมขวาบน = เมนูตั้งค่า',
     ]),
     (Icons.table_rows_outlined, 'หน้า 1 — ตารางค่า OBD2', [
@@ -221,6 +221,14 @@ class HelpPage extends StatelessWidget {
       'เมาส์: ชี้ = ดูค่า · คลิก = ปักเส้นเหลือง · ลูกกลิ้ง = ซูม · ลาก = เลื่อน · Navigator ล่าง = กระโดดไปช่วงนั้น',
       'คีย์บอร์ด: ← → = เลื่อนเส้นเหลือง กราฟนิ่ง (ก้าวละ 1 แถว หรือ 5-1000 ms ตั้งที่มุมขวาบน · Shift = ×10) · Ctrl + ← → = เลื่อนกราฟ · ↑ ↓ = ซูม · Home = ทั้งไฟล์',
       'Parameter List ด้านขวา = ทุกค่า ณ เวลาเส้นเหลือง (ละเอียดถึง ms) · ปุ่ม รายงาน = สรุปรอบนี้ 1 หน้า',
+    ]),
+    (Icons.manage_search, 'สแกนค่า Honda (ไอคอนแว่นขยาย แถบด้านบน)', [
+      'ใช้กับ Honda ที่เป็น CAN (GE · GK · FC · FK · City · CR-V ฯลฯ) ต่อผ่าน Superlink · Jazz GD (K-Line) ใช้ไม่ได้ · อ่านอย่างเดียว ไม่เขียนลงกล่อง',
+      'เลือกรุ่นรถ → เครื่องติด → กด "สแกนรถ" (ไม่กี่วินาที) → ทางซ้ายบอกว่ากล่องตอบก้อนไหนบ้าง · ทางขวา = ทุกค่าที่อ่านได้ + ค่าตอนนี้',
+      'ติ๊กค่าที่อยากดู (สูงสุด 24) หรือกด "ใส่ชุดแนะนำ (จูน)" = รอบ MAP คันเร่ง องศาไฟ หัวฉีด Duty น้ำ อากาศ แบต MAF AFR Trim VTEC VTC Knock',
+      'ค่าที่เลือก = ช่อง HONDA 1-24 ใช้ได้ทุกหน้า: Live data · กราฟ · ตาราง · แดชบอร์ดจูน · บันทึก log (คอลัมน์ H.xxxx) · MegaLog',
+      '1 ก้อน (เช่น 2610) = หลายสิบค่าในคำถามเดียว · Superlink ถามวนเฉพาะก้อนที่มีค่าถูกเลือก · "ถามก้อนทุก" 100 ms แนะนำ (ถี่กว่า = ค่า Honda ไวขึ้น ค่า OBD หลักช้าลงนิดหน่อย)',
+      'ชื่อซ้ำกันหลายตัว (เช่น ICMD / ICMD_QIDL) = รุ่นต่างกันใช้คนละแบบ ดูตัวที่ค่าสมเหตุสมผล · ต้องอัปเดตเฟิร์มแวร์ Superlink 2026.12.04a ขึ้นไป · โหมด DEMO มีค่าจำลองให้ลอง',
     ]),
     (Icons.palette_outlined, 'หน้าตาโปรแกรม (ปุ่มจานสี แถบด้านบน)', [
       'ธีม 6 แบบ: Classic (เดิม) · Carbon (แบบ MoTeC ตัวเลข monospace) · HTS Blue · Racing Red · กลางแดด (ตัวใหญ่ ขอบชัด อ่านง่ายตอนแดดสะท้อน) · สว่าง (พื้นขาว)',
@@ -329,7 +337,7 @@ class HelpPage extends StatelessWidget {
       'Prev / Next = change page (or ← → / Page Up-Down / drag)',
       'REC (or R) = start/stop logging · "REC (AUTO)" = auto record on',
       'PEAK Hi/Lo (or P) = peaks · right-click / long-press = reset',
-      'Icons at the end: log viewer · MegaLog · XY plot · fuel/ignition table · palette (theme) · bell (auto record / alerts) · full screen',
+      'Icons at the end: log viewer · MegaLog · XY plot · fuel/ignition table · magnifier (Honda scan) · palette (theme) · bell (auto record / alerts) · full screen',
       'F11 = full screen / window · Esc = leave full screen · MENU top right = settings',
     ]),
     (Icons.table_rows_outlined, 'Page 1 — OBD2 table', [
@@ -384,6 +392,14 @@ class HelpPage extends StatelessWidget {
       'Mouse: hover = values · click = pin cursor · wheel = zoom · drag = pan · navigator at the bottom = jump',
       'Keyboard: ← → = move the cursor, graph still (step 1 row or 5-1000 ms, top right · Shift = ×10) · Ctrl + ← → = pan · ↑ ↓ = zoom · Home = whole file',
       'Parameter list on the right = every value at the cursor (ms resolution) · Report button = one-page summary of this run',
+    ]),
+    (Icons.manage_search, 'Honda scan (magnifier icon in the top bar)', [
+      'For CAN Hondas (GE · GK · FC · FK · City · CR-V etc.) through Superlink · Jazz GD (K-Line) is not supported · read-only, nothing is written to the ECU',
+      'Pick the model → engine running → "Scan car" (a few seconds) → left: which blocks the ECU answers · right: every readable value + its current value',
+      'Tick the values you want (up to 24) or "Add tuning preset" = RPM, MAP, throttle, timing, injector, duty, ECT, IAT, battery, MAF, AFR, trims, VTEC, VTC, knock',
+      'Chosen values = HONDA 1-24 slots usable on every page: Live data · graphs · tables · tuning dashboard · logging (H.xxxx columns) · MegaLog',
+      'One block (e.g. 2610) = dozens of values in one request · Superlink only polls blocks with chosen values · "Ask a block every" 100 ms recommended',
+      'Duplicate names (e.g. ICMD / ICMD_QIDL) = different models use different ones, pick the one that looks right · needs Superlink firmware 2026.12.04a or newer · DEMO has simulated values',
     ]),
     (Icons.palette_outlined, 'Appearance (palette button in the top bar)', [
       '6 themes: Classic (original) · Carbon (MoTeC style, monospace numbers) · HTS Blue · Racing Red · Sunlight (bigger text, strong borders) · Light (white background)',

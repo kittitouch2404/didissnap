@@ -35,6 +35,7 @@ import 'live_table_page.dart';
 import 'live_data_page.dart';
 import 'tune_page.dart';
 import 'ui_theme.dart';
+import 'honda_scan_page.dart';
 import 'desk_tools.dart';
 import '../data/runs.dart';
 import '../data/run_report.dart';
@@ -528,6 +529,11 @@ class _DeskBar extends StatelessWidget {
               tooltip: 'ตารางน้ำมัน / ไฟ',
               icon: Icon(Icons.grid_on, color: Ui.text2),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MapTablePage(hub: hub))),
+            ),
+            IconButton(
+              tooltip: 'สแกนค่า Honda (อ่านค่าจากกล่องเครื่องโดยตรง · เลือกได้ 24 ค่า)',
+              icon: Icon(Icons.manage_search, color: Ui.text2),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HondaScanPage(hub: hub))),
             ),
             IconButton(
               tooltip: 'หน้าตาโปรแกรม (ธีม · ฟอนต์ · ขนาดตัวหนังสือ · สี)',

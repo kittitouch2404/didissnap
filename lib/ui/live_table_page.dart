@@ -57,7 +57,7 @@ class LiveTableStore extends ChangeNotifier {
       iTiming,
       iAfr,
       for (var i = 0; i < kGMetrics.length; i++)
-        if (kGMetrics[i].custom != null && s.customPid(kGMetrics[i].custom!).valid) i,
+        if ((kGMetrics[i].custom != null || kGMetrics[i].honda != null) && metricOn(kGMetrics[i], s)) i,
     ];
   }
 

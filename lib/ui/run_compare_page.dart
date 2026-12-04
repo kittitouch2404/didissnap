@@ -100,7 +100,7 @@ class _RunComparePageState extends State<RunComparePage> {
     final s = widget.hub.settings;
     final pickable = [
       for (var i = 0; i < kGMetrics.length; i++)
-        if (kGMetrics[i].custom == null || s.customPid(kGMetrics[i].custom!).valid) i,
+        if (metricOn(kGMetrics[i], s)) i,
       // ค่าเพิ่มจากไฟล์ Hondata (knock / หัวฉีด / AFR เป้า) — โชว์เมื่อไฟล์ที่เลือกมีค่านั้น
       for (var e = 0; e < kExtra.length; e++)
         if (_runs.any((r) => r.cols.containsKey(-1 - e))) -1 - e,

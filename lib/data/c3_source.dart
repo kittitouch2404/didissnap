@@ -15,6 +15,7 @@ import 'elm_source.dart';
 import 'hub.dart';
 import 'native.dart';
 import 'pids.dart';
+import 'honda_db.dart';
 
 /// แหล่งข้อมูล: ESP32-C3 ที่ช่อง OBD2 (อ่าน CAN / K-line เอง) ต่อทาง Bluetooth BLE
 ///  C3 ส่งค่ารถมาเอง ~30 ครั้ง/วินาที (DidiNowGw) · DTC / Custom PID / CVT TEMP ฝากให้ C3 ถามรถ
@@ -106,6 +107,7 @@ class C3Source implements CarSource {
         _authT?.cancel();
         _authed = false;
         _hub?.c3cal.sender = null;
+        HondaLive.sender = null;
         _hub?.c3pair.sender = null;
         _hub?.c3wifi.sender = null;
         _hub?.c3pair.linkChanged();
@@ -141,6 +143,8 @@ class C3Source implements CarSource {
         if (e.length >= 7) _custRaw(e);
       case 17: // DN_AUTHST: ผลจับคู่
         _authIn(e);
+      case 22: // DN_BLK: ก้อนข้อมูล Honda (ถามวน / สแกน)
+        HondaLive.onBlk(e);
       case 19: // DN_WIFIST: สถานะ WiFi ของ C3
         _hub?.c3wifi.onStatus(e);
     }
@@ -171,6 +175,7 @@ class C3Source implements CarSource {
     _authT?.cancel();
     Timer(const Duration(milliseconds: 200), () => _sendCfg(force: true));
     _hub?.c3cal.sender = _write;
+    HondaLive.sender = _write;
     _hub?.c3pair.sender = _write;
     _hub?.c3wifi.sender = _write;
     _hub?.c3wifi.viaWifi = _tr.isWifi;
@@ -540,6 +545,8 @@ class C3Source implements CarSource {
     final h = encodeHdr(s.cvtHdr);
     out.add(_custPkt(4, s.cvtTempOn && s.cvtReq.length >= 4 && h != null, h ?? 0, s.cvtReq, 0, 40,
         120, 'CVT TEMP', 'C', _cvtFml(s.cvtFml, s.cvtByte)));
+    // ก้อนข้อมูล Honda ที่ต้องถามวน (จากค่าที่เลือกในหน้าสแกน) · ว่าง = หยุดถาม
+    out.add(HondaLive.packet(HondaLive.neededDids(s), gapMs: s.hondaGap));
     return out;
   }
 

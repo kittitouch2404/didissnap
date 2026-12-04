@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
 
-import '../data/log_run.dart' show kExtra;
+import '../data/log_run.dart' show mKey;
 import '../data/services.dart' show kGMetrics;
 import '../settings.dart';
 
@@ -36,7 +36,7 @@ const _byName = <String, int>{
 
 const _spare = [0xFF9BE7FF, 0xFFFFD200, 0xFF3DFF6E, 0xFFFF7AE0, 0xFFB05CFF, 0xFF20D4FF];
 
-String _nameOf(int m) => m >= 0 ? (m < kGMetrics.length ? kGMetrics[m].name : '') : (-1 - m < kExtra.length ? kExtra[-1 - m].$1 : '');
+String _nameOf(int m) => m >= 0 ? (m < kGMetrics.length ? kGMetrics[m].name : '') : mKey(m);
 
 /// m: ดัชนีค่า (≥ 0 = kGMetrics · ลบ = ค่าจากไฟล์ log)
 Color metricColor(int m, AppSettings s) {

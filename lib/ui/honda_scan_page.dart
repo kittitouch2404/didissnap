@@ -1,0 +1,334 @@
+// หน้าสแกนค่า Honda (คอม): สแกนรถครั้งเดียว → รู้ว่าอ่านค่าอะไรได้บ้าง → ติ๊กเลือก (สูงสุด 24 ค่า)
+//  ค่าที่เลือก = ช่อง HONDA 1..24 ใช้ได้ทุกหน้า (Live data · กราฟ · ตาราง · บันทึก log · MegaLog · แจ้งเตือน)
+//  Superlink ถามแค่ "ก้อน" ที่จำเป็น (1 ก้อน = หลายสิบค่า) · อ่านอย่างเดียว ไม่เขียนลงกล่อง
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart' hide Text;
+import '../i18n.dart';
+
+import '../data/honda_db.dart';
+import '../data/honda_ext.dart';
+import '../data/hub.dart';
+import '../settings.dart';
+import 'ui_theme.dart';
+
+class HondaScanPage extends StatefulWidget {
+  const HondaScanPage({super.key, required this.hub});
+  final DataHub hub;
+  @override
+  State<HondaScanPage> createState() => _HondaScanPageState();
+}
+
+class _HondaScanPageState extends State<HondaScanPage> {
+  Timer? _t;
+  String _q = '';
+  int? _did; // กรองตามก้อน
+  bool _onlyOk = true;
+  bool _onlySel = false;
+  AppSettings get s => widget.hub.settings;
+
+  @override
+  void initState() {
+    super.initState();
+    HondaDb.load().then((_) {
+      if (mounted) setState(_restore);
+    });
+    _t = Timer.periodic(const Duration(milliseconds: 300), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  /// ผลสแกนครั้งก่อน (จำไว้ในเครื่อง)
+  void _restore() {
+    if (HondaLive.scan.value.isNotEmpty || s.hondaScan.isEmpty) return;
+    try {
+      final m = jsonDecode(s.hondaScan) as Map<String, dynamic>;
+      HondaLive.scan.value = {for (final e in m.entries) int.parse(e.key, radix: 16): ((e.value as num).toInt(), null)};
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _scan() async {
+    try {
+      await HondaLive.runScan();
+      final ok = HondaLive.scan.value.values.where((v) => v.$1 > 0).length;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(ok == 0
+                ? 'รถไม่ตอบเลย — เช็กว่าเครื่องติด / เป็นรถ Honda CAN / address กล่องถูก (ปกติ 10)'
+                : 'สแกนเสร็จ: กล่องตอบ $ok ก้อน')));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  void _toggle(String key, bool on) {
+    final l = [...s.hondaSel];
+    if (on) {
+      if (l.contains(key)) return;
+      if (l.length >= AppSettings.nHonda) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('เลือกได้สูงสุด ${AppSettings.nHonda} ค่า')));
+        return;
+      }
+      l.add(key);
+    } else {
+      l.remove(key);
+    }
+    s.hondaSel = l;
+    setState(() {});
+  }
+
+  void _preset() {
+    final sc = HondaLive.scan.value;
+    final l = [...s.hondaSel];
+    for (final k in kHondaPreset) {
+      if (l.length >= AppSettings.nHonda) break;
+      if (l.contains(k)) continue;
+      final h = HondaDb.byKey[k];
+      if (h == null) continue;
+      // สแกนแล้ว: ใส่เฉพาะก้อนที่รถตอบ
+      if (sc.isNotEmpty && (sc[h.did]?.$1 ?? -1) <= 0) continue;
+      l.add(k);
+    }
+    s.hondaSel = l;
+    setState(() {});
+  }
+
+  /// ค่าตอนนี้: สดจากการถามวน ไม่งั้นจากคำตอบตอนสแกน
+  String _now(HSig h) {
+    final key = h.did == 0x2610 && h.sym == 'DUTY' ? 'CALC:DUTY' : h.key;
+    final t = HondaLive.text(key);
+    if (t != null) return t;
+    var v = HondaLive.value(key);
+    if (v == null && h.parts.isNotEmpty) {
+      final r = HondaLive.scan.value[h.did]?.$2;
+      if (r != null) {
+        final dv = h.decode(r);
+        if (dv?.$2 != null) return dv!.$2!;
+        v = dv?.$1;
+      }
+    }
+    if (v == null || v.isNaN) return '-';
+    return '${v.toStringAsFixed(h.dec)}${h.unit.isEmpty ? '' : ' ${h.unit}'}';
+  }
+
+  Widget _didChip(int did, (int, Uint8List?)? r) {
+    final n = r?.$1;
+    final String txt;
+    final Color col;
+    if (n == null) {
+      txt = 'ยังไม่สแกน';
+      col = Ui.text3;
+    } else if (n > 0) {
+      txt = '$n ไบต์ · ${HondaDb.ofDid(did).length} ค่า';
+      col = const Color(0xFF34C759);
+    } else if (n == -3) {
+      txt = 'ปฏิเสธ';
+      col = const Color(0xFFFF8A00);
+    } else {
+      txt = 'ไม่ตอบ';
+      col = Ui.text3;
+    }
+    final sel = _did == did;
+    return InkWell(
+      onTap: () => setState(() => _did = sel ? null : did),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        color: sel ? Ui.sel : null,
+        child: Row(children: [
+          Text(hex4(did), style: TextStyle(fontFamily: 'RobotoMono', fontWeight: FontWeight.w800, color: Ui.text)),
+          const SizedBox(width: 10),
+          Expanded(child: Text(txt, style: TextStyle(fontSize: 12.5, color: col))),
+          if (HondaLive.neededDids(s).contains(did)) Icon(Icons.sync, size: 16, color: Ui.accent),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sc = HondaLive.scan.value;
+    final sel = s.hondaSel;
+    final model = hondaModel(s.hondaModel);
+    final scanned = sc.isNotEmpty;
+    final dids = HondaDb.dids.keys.toList()..sort();
+    final q = _q.trim().toLowerCase();
+    final sigs = [
+      for (final h in HondaDb.sigs)
+        if ((_did == null || h.did == _did) &&
+            (!_onlyOk || !scanned || (sc[h.did]?.$1 ?? -1) > 0) &&
+            (!_onlySel || sel.contains(h.key)) &&
+            (q.isEmpty || h.sym.toLowerCase().contains(q) || h.desc.toLowerCase().contains(q) || h.label.toLowerCase().contains(q)))
+          h,
+    ];
+    if ((_did == null || _did == 0x2610) && (q.isEmpty || 'duty หัวฉีด injector'.contains(q))) {
+      final d = HondaDb.byKey['CALC:DUTY'];
+      if (d != null && (!_onlySel || sel.contains('CALC:DUTY'))) sigs.insert(0, d);
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('สแกนค่า Honda (อ่านจากกล่องโดยตรง)'),
+        actions: [
+          const Text('รุ่น ', style: TextStyle(fontSize: 13)),
+          DropdownButton<String>(
+            value: model.id,
+            underline: const SizedBox(),
+            items: [for (final m in kHondaModels) DropdownMenuItem(value: m.id, child: Text(m.name))],
+            onChanged: (v) => setState(() => s.hondaModel = v ?? model.id),
+          ),
+          const SizedBox(width: 12),
+          Tooltip(
+            message: tr('ยิ่งถี่ ค่า Honda ยิ่งไว แต่ค่า OBD หลัก (รอบ / ความเร็ว) จะช้าลงบ้าง'),
+            child: Row(children: [
+              const Text('ถามก้อนทุก ', style: TextStyle(fontSize: 13)),
+              DropdownButton<int>(
+                value: const [0, 50, 100, 200, 400].contains(s.hondaGap) ? s.hondaGap : 100,
+                underline: const SizedBox(),
+                items: const [
+                  DropdownMenuItem(value: 0, child: Text('ถี่สุด')),
+                  DropdownMenuItem(value: 50, child: Text('50 ms')),
+                  DropdownMenuItem(value: 100, child: Text('100 ms (แนะนำ)')),
+                  DropdownMenuItem(value: 200, child: Text('200 ms')),
+                  DropdownMenuItem(value: 400, child: Text('400 ms')),
+                ],
+                onChanged: (v) => setState(() => s.hondaGap = v ?? 100),
+              ),
+            ]),
+          ),
+          const SizedBox(width: 12),
+        ],
+      ),
+      body: !model.can
+          ? Center(
+              child: Text('${model.name}: กล่องคุยผ่าน K-Line — สแกนค่า Honda แบบนี้ใช้ได้เฉพาะรถ CAN (GE / GK / FC / FK ฯลฯ)',
+                  style: TextStyle(color: Ui.text2)))
+          : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              // ---- ซ้าย: ปุ่มสแกน + ก้อนข้อมูล
+              SizedBox(
+                width: 290,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: HondaLive.scanning,
+                      builder: (_, busy, __) => FilledButton.icon(
+                        style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+                        icon: busy
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5))
+                            : const Icon(Icons.manage_search),
+                        label: Text(busy ? 'กำลังสแกน ${sc.length} / ${dids.length}' : (scanned ? 'สแกนใหม่' : 'สแกนรถ')),
+                        onPressed: busy ? null : _scan,
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                    child: Text(
+                        'เครื่องติด · ต่อ Superlink · ใช้เวลาไม่กี่วินาที · อ่านอย่างเดียว\n'
+                        'กล่อง 18DA${(HondaLive.hdr16 & 0xFF).toRadixString(16).padLeft(2, '0').toUpperCase()}F1 '
+                        '(${s.hondaAddr.isEmpty ? 'ตามรุ่น' : 'ตั้งเอง'})',
+                        style: TextStyle(fontSize: 12, color: Ui.text3)),
+                  ),
+                  const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                    child: Text(
+                        scanned
+                            ? 'ก้อนที่ตอบ ${sc.values.where((v) => v.$1 > 0).length} / ${dids.length} (คลิก = ดูเฉพาะก้อนนั้น)'
+                            : 'ก้อนข้อมูลของกล่องเครื่อง (${dids.length})',
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Ui.text2)),
+                  ),
+                  Expanded(
+                    child: ListView(children: [
+                      for (final did in dids)
+                        if (!scanned || !_onlyOk || (sc[did]?.$1 ?? -1) > 0) _didChip(did, sc[did]),
+                    ]),
+                  ),
+                ]),
+              ),
+              const VerticalDivider(width: 1),
+              // ---- ขวา: ค่าทั้งหมด
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+                    child: Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      SizedBox(
+                        width: 260,
+                        child: TextField(
+                          decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 20), hintText: 'ค้นชื่อ เช่น knock, VTC, ECT'),
+                          onChanged: (v) => setState(() => _q = v),
+                        ),
+                      ),
+                      FilterChip(
+                        label: const Text('เฉพาะก้อนที่รถตอบ'),
+                        selected: _onlyOk,
+                        onSelected: (v) => setState(() => _onlyOk = v),
+                      ),
+                      FilterChip(
+                        label: Text('ที่เลือก (${sel.length}/${AppSettings.nHonda})'),
+                        selected: _onlySel,
+                        onSelected: (v) => setState(() => _onlySel = v),
+                      ),
+                      OutlinedButton.icon(icon: const Icon(Icons.auto_awesome, size: 18), label: const Text('ใส่ชุดแนะนำ (จูน)'), onPressed: _preset),
+                      TextButton(onPressed: sel.isEmpty ? null : () => setState(() => s.hondaSel = []), child: const Text('ล้างที่เลือก')),
+                    ]),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                    child: Text(
+                        'ติ๊ก = ใช้ค่านี้ (ช่อง HONDA 1-${AppSettings.nHonda}) · ค่าเดียวกันหลายชื่อ = รุ่นต่างกันใช้คนละแบบ ดูว่าตัวไหนค่าสมเหตุสมผล · '
+                        'ถามวนเฉพาะก้อนที่มีค่าถูกเลือก (ตอนนี้ ${HondaLive.neededDids(s).length} ก้อน)',
+                        style: TextStyle(fontSize: 12, color: Ui.text3)),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: !HondaDb.loaded
+                        ? const Center(child: CircularProgressIndicator())
+                        : ListView.builder(
+                            itemCount: sigs.length,
+                            itemBuilder: (_, i) {
+                              final h = sigs[i];
+                              final key = h.sym == 'DUTY' && h.parts.isEmpty ? 'CALC:DUTY' : h.key;
+                              final on = sel.contains(key);
+                              return Container(
+                                color: i.isEven ? Ui.stripe.withValues(alpha: 0.5) : null,
+                                child: CheckboxListTile(
+                                  dense: true,
+                                  value: on,
+                                  onChanged: (v) => _toggle(key, v ?? false),
+                                  controlAffinity: ListTileControlAffinity.leading,
+                                  title: Row(children: [
+                                    Expanded(
+                                      child: Text(h.label,
+                                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                                    ),
+                                    SizedBox(
+                                      width: 150,
+                                      child: Text(_now(h),
+                                          textAlign: TextAlign.right,
+                                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, fontFamily: Ui.numFont, color: Ui.accent)),
+                                    ),
+                                  ]),
+                                  subtitle: Text(
+                                      '${h.parts.isEmpty ? 'คำนวณ' : hex4(h.did)} · ${h.sym}${h.desc.isNotEmpty && h.desc != h.label ? ' · ${h.desc}' : ''}${on ? ' · ช่อง HONDA ${sel.indexOf(key) + 1}' : ''}',
+                                      style: TextStyle(fontSize: 11.5, color: Ui.text3)),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ]),
+              ),
+            ]),
+    );
+  }
+}

@@ -1,0 +1,457 @@
+// honda_db.dart — ค่า Honda แบบก้อน (UDS 22 + DID) : สแกนรถครั้งเดียว → รู้ว่าอ่านอะไรได้บ้าง → เลือกค่า
+//  1 คำถาม (เช่น 22 2610) ได้คืนมาหลายสิบค่า (รอบ MAP องศาไฟ หัวฉีด น้ำ อากาศ แบต ...)
+//  ตารางค่า: ส่วนกล่องเครื่อง (CANFI) จากตาราง HDS ที่ถอดไว้ในโปรเจกต์ HondaDiagnosticSuite
+//  อ่านอย่างเดียว (service 22) — ไม่เขียนอะไรลงกล่อง
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
+
+import '../settings.dart';
+import 'car_data.dart';
+import 'honda_ext.dart' show hondaModel;
+
+String hex4(int v) => v.toRadixString(16).padLeft(4, '0').toUpperCase();
+
+class HConv {
+  HConv(this.eq, this.co, this.pts, this.st);
+  final int eq;
+  final List<double> co;
+  final List<(double, double)> pts;
+  final List<(double, double, String)> st;
+
+  double? conv(double x) {
+    final c = co;
+    switch (eq) {
+      case 0:
+        return c.length == 2 ? c[0] * x + c[1] : 0;
+      case 1:
+        if (c.length != 3) return 0;
+        final t = c[0] * x + c[1];
+        return t == 0 ? null : c[2] / t;
+      case -1:
+        final p = pts;
+        if (p.length < 2 || x < p.first.$1 || x > p.last.$1) return 0;
+        final i = p.indexWhere((q) => q.$1 > x);
+        if (i < 0) return p.last.$2;
+        final (x0, y0) = p[i - 1];
+        final (x1, y1) = p[i];
+        return y0 + (y1 - y0) / (x1 - x0) * (x - x0);
+    }
+    return null;
+  }
+
+  String? text(double x) {
+    for (final (lo, hi, t) in st) {
+      if (lo <= x && x <= hi) return t;
+    }
+    return null;
+  }
+}
+
+class HSig {
+  HSig(this.did, this.sym, this.desc, this.unit, this.parts, this.conv);
+  final int did;
+  final String sym, desc, unit;
+  final List<(int, int)> parts; // (ตำแหน่งไบต์หลัง 62 xx xx, mask)
+  final HConv? conv;
+  String get key => '${hex4(did)}:$sym';
+  bool get isState => conv != null && conv!.st.isNotEmpty;
+
+  /// ชื่อที่โชว์: ไทย (ถ้ามี) ไม่งั้นคำอธิบาย HDS
+  String get label {
+    final t = kHondaThai[sym];
+    return t ?? (desc.isEmpty ? sym : desc);
+  }
+
+  int get dec {
+    if (isState) return 0;
+    return switch (unit.toLowerCase()) {
+      'rpm' || 'km/h' || 'kpa' || 'degc' || 'pa' || 'mmhg' || 's' || 'km' || 'm' || 'cc' || 'hz' => 0,
+      '%' || 'deg' || 'ma' || 'g/s' || 'l/min' || 'kpag' || 'n_m' || 'kw' || 'w' || 'a' => 1,
+      _ => 2,
+    };
+  }
+
+  (double, double) get range => kHondaRange[sym] ??
+      switch (unit.toLowerCase()) {
+        'rpm' => (0.0, 8000.0),
+        'kpa' => (0.0, 250.0),
+        'degc' => (-20.0, 130.0),
+        '%' => (0.0, 100.0),
+        'deg' => (-20.0, 60.0),
+        'v' => (0.0, 5.0),
+        'ms' => (0.0, 20.0),
+        'g/s' => (0.0, 150.0),
+        'km/h' => (0.0, 200.0),
+        _ => isState ? (0.0, 1.0) : (0.0, 100.0),
+      };
+
+  /// แยกค่าจากคำตอบ (เริ่มที่ 62 DID DID) · null = ข้อมูลสั้นไป
+  (double?, String?)? decode(Uint8List r) {
+    if (r.length < 3 || r[0] != 0x62) return null;
+    var raw = 0;
+    for (final (off, mask) in parts) {
+      final i = 3 + off;
+      if (i >= r.length) return null;
+      final m = mask == 0 ? 0xFF : mask;
+      var sh = 0;
+      while ((m >> sh) & 1 == 0 && sh < 8) {
+        sh++;
+      }
+      var bits = 0;
+      for (var k = 0; k < 8; k++) {
+        if ((m >> k) & 1 == 1) bits++;
+      }
+      raw = (raw << bits) | ((r[i] & m) >> sh);
+    }
+    final x = raw.toDouble();
+    final c = conv;
+    if (c == null) return (x, null);
+    if (c.st.isNotEmpty) return (x, c.text(x));
+    return (c.conv(x), null);
+  }
+}
+
+/// ชื่อไทยของค่าที่ใช้บ่อย (ที่เหลือใช้คำอธิบายภาษาอังกฤษจาก HDS)
+const kHondaThai = <String, String>{
+  'NE': 'รอบเครื่อง (NE)',
+  'ABSTH': 'คันเร่ง TP (ABSTH)',
+  'RELTH': 'ลิ้นปีกผีเสื้อ (RELTH)',
+  'APP': 'แป้นคันเร่ง (APP)',
+  'ECT': 'น้ำ ECT',
+  'IAT': 'อากาศเข้า IAT',
+  'MAP': 'MAP',
+  'BARO': 'BARO',
+  'VSP': 'ความเร็ว (VSP)',
+  'CLV': 'โหลด (CLV)',
+  'IG': 'องศาไฟ (IG)',
+  'IGENAN': 'องศาไฟละเอียด (IG Hi Res)',
+  'VB': 'แบตเตอรี่ (VB)',
+  'TOUT': 'หัวฉีด ms (TOUT)',
+  'TOUTA': 'หัวฉีด ms จริง (TOUTA)',
+  'AFM': 'แรงดัน MAF (AFM)',
+  'GAIR': 'อากาศเข้า MAF g/s (GAIR)',
+  'ACGF': 'ไดชาร์จ (ACGF)',
+  'ICMD': 'IAC สั่ง (ICMD)',
+  'LAMBDA': 'Lambda',
+  'LAMBDA_AFR': 'AFR (ECU)',
+  'CMDEQRAT': 'Lambda เป้า (ECU)',
+  'KLAF': 'Fuel Trim สั้น (KLAF)',
+  'KLAFAVE': 'Fuel Trim ยาว (KLAFAVE)',
+  'XILAF': 'กระแส A/F Sensor',
+  'SVO2': 'O2 ตัวหลัง (S2)',
+  'VTS': 'VTEC (VTS)',
+  'VTM': 'สวิตช์แรงดัน VTEC',
+  'VTCANGL': 'มุมแคม VTC จริง',
+  'VTCCMD': 'มุมแคม VTC สั่ง',
+  'DVTCSOL': 'VTC Solenoid Duty',
+  'KNRTD': 'Knock Retard',
+  'KNADV': 'Knock Advance',
+  'KIGKREF': 'Knock Control',
+  'NLSMPL': 'Knock Sensor (V)',
+  'TCAT': 'อุณหภูมิแคทฯ',
+  'NGP': 'เกียร์',
+  'ACTLGEAR': 'เกียร์จริง',
+  'EOP': 'แรงดันน้ำมันเครื่อง',
+  'EOPSPHY': 'แรงดันน้ำมันเครื่อง (EOP)',
+  'FC': 'ตัดน้ำมัน (Fuel Cut)',
+  'FCDEC': 'ตัดน้ำมันตอนถอนคันเร่ง',
+  'FLI': 'ระดับน้ำมัน',
+  'ROLF': 'อายุน้ำมันเครื่อง',
+  'DSTODO': 'เลขไมล์',
+  'ERUNTM': 'เวลาเครื่องติด',
+  'CMFIRE': 'Misfire',
+  'MFCYL': 'สูบที่ Misfire',
+  'DUTY': 'Injector Duty (คำนวณ)',
+};
+
+const kHondaRange = <String, (double, double)>{
+  'VB': (10, 16),
+  'IG': (-10, 50),
+  'KNRTD': (0, 10),
+  'LAMBDA': (0.6, 1.4),
+  'LAMBDA_AFR': (10, 20),
+  'CMDEQRAT': (0.6, 1.4),
+  'KLAF': (0.7, 1.3),
+  'KLAFAVE': (0.7, 1.3),
+  'VTCANGL': (0, 50),
+  'VTCCMD': (0, 50),
+};
+
+/// ชุดแนะนำสำหรับจูน (ถ้ารถไม่มีค่านั้นจะข้ามเอง)
+const kHondaPreset = [
+  '2610:NE', '2610:MAP', '2610:ABSTH', '2610:IG', '2610:TOUT', 'CALC:DUTY', '2610:ECT', '2610:IAT', '2610:VB',
+  '2610:GAIR', '2610:AFM', '2611:LAMBDA_AFR', '2611:KLAF', '2611:KLAFAVE', '2612:VTS', '2612:VTCANGL', '2662:VTCCMD',
+  '2662:KNRTD', '2662:KIGKREF', '2610:CLV',
+];
+
+class HondaDb {
+  static final List<HSig> sigs = [];
+  static final Map<String, HSig> byKey = {};
+  static final Map<int, int> dids = {}; // DID → ขนาดข้อมูล
+  static bool get loaded => sigs.isNotEmpty;
+  static Future<void>? _ld;
+  static Future<void> load() => _ld ??= _load();
+
+  static Future<void> _load() async {
+    try {
+      final j = jsonDecode(await rootBundle.loadString('assets/honda/honda_canfi.json')) as Map<String, dynamic>;
+      final conv = <String, HConv>{};
+      (j['conv'] as Map<String, dynamic>).forEach((k, v) {
+        final l = v as List;
+        conv[k] = HConv(
+          (l[0] as num).toInt(),
+          [for (final x in l[1] as List) (x as num).toDouble()],
+          [for (final p in l[2] as List) ((p[0] as num).toDouble(), (p[1] as num).toDouble())],
+          [for (final p in l[3] as List) ((p[0] as num).toDouble(), (p[1] as num).toDouble(), p[2] as String)],
+        );
+      });
+      (j['dids'] as Map<String, dynamic>).forEach((k, v) => dids[int.parse(k, radix: 16)] = (v as num).toInt());
+      for (final s in j['sig'] as List) {
+        final h = HSig(int.parse(s[0] as String, radix: 16), s[1] as String, s[2] as String, s[3] as String,
+            [for (final p in s[4] as List) ((p[0] as num).toInt(), (p[1] as num).toInt())], s[5] == null ? null : conv['${s[5]}']);
+        sigs.add(h);
+        byKey.putIfAbsent(h.key, () => h);
+      }
+      // ค่าคำนวณ: Injector Duty = หัวฉีด ms × รอบ ÷ 1200
+      final d = HSig(0x2610, 'DUTY', 'Injector Duty (TOUT × NE ÷ 1200)', '%', const [], null);
+      byKey['CALC:DUTY'] = d;
+    } catch (e) {
+      debugPrint('HondaDb load: $e');
+    }
+  }
+
+  static String labelOf(String key) {
+    final s = byKey[key];
+    return s == null ? key : s.label;
+  }
+
+  static List<HSig> ofDid(int did) => [for (final s in sigs) if (s.did == did) s];
+}
+
+/// ตัวกลาง: ส่งรายการก้อนให้ Superlink · รับคำตอบ · สแกน · ค่าปลอมตอน Demo
+class HondaLive {
+  static AppSettings? s;
+  static CarData? d;
+
+  /// ส่งแพ็กเก็ตให้ Superlink (ตั้งโดย C3Source ตอนต่อสำเร็จ) · null = ยังไม่ได้ต่อ Superlink
+  static Future<bool> Function(Uint8List)? sender;
+  static bool demo = false;
+
+  /// ผลสแกน: DID → (จำนวนไบต์ หรือ -1 ไม่ตอบ / -3 ปฏิเสธ, คำตอบ)
+  static final ValueNotifier<Map<int, (int, Uint8List?)>> scan = ValueNotifier(const {});
+  static final ValueNotifier<bool> scanning = ValueNotifier(false);
+  static Completer<void>? _chunk;
+
+  static int get hdr16 {
+    final st = s;
+    if (st == null) return 0xF010;
+    final a = st.hondaAddr.isNotEmpty ? st.hondaAddr : hondaModel(st.hondaModel).addr;
+    return 0xF000 | (int.tryParse(a, radix: 16) ?? 0x10);
+  }
+
+  /// DID ที่ต้องถามวน (จากค่าที่เลือก)
+  static List<int> neededDids(AppSettings st) {
+    final out = <int>{};
+    for (final k in st.hondaSel) {
+      if (k.startsWith('CALC:')) {
+        out.add(0x2610);
+        continue;
+      }
+      final h = HondaDb.byKey[k];
+      if (h != null) out.add(h.did);
+    }
+    return out.take(12).toList();
+  }
+
+  static Uint8List packet(List<int> list, {bool scanOnce = false, int gapMs = 100}) {
+    final b = ByteData(10 + 12 * 2);
+    b.setUint32(0, 0x31444944, Endian.little); // "DID1"
+    b.setUint8(4, 21); // DN_BLKSET
+    b.setUint8(5, math.min(list.length, 12));
+    b.setUint8(6, (gapMs ~/ 10).clamp(0, 255));
+    b.setUint8(7, scanOnce ? 1 : 0);
+    b.setUint16(8, hdr16, Endian.little);
+    for (var i = 0; i < list.length && i < 12; i++) {
+      b.setUint16(10 + i * 2, list[i], Endian.little);
+    }
+    return b.buffer.asUint8List();
+  }
+
+  /// คำตอบก้อนจาก Superlink (DN_BLK)
+  static void onBlk(Uint8List e) {
+    if (e.length < 10) return;
+    final b = ByteData.sublistView(e);
+    final kind = e[5];
+    final n = b.getInt8(6);
+    final did = b.getUint16(8, Endian.little);
+    if (kind == 2) {
+      _chunk?.complete();
+      _chunk = null;
+      return;
+    }
+    Uint8List? r;
+    if (n > 0 && 10 + n <= e.length) r = Uint8List.fromList(e.sublist(10, 10 + n));
+    if (kind == 1) {
+      final ok = r != null && r[0] == 0x62 && r.length >= 3 && (r[1] << 8 | r[2]) == did;
+      scan.value = {...scan.value, did: (ok ? r.length - 3 : (r != null && r[0] == 0x7F ? -3 : -1), ok ? r : null)};
+    }
+    if (r != null && r[0] == 0x62 && r.length >= 3) d?.hblk[did] = (r, DateTime.now());
+  }
+
+  /// สแกนทุกก้อนของกล่องเครื่อง (อ่านอย่างเดียว) — ส่งทีละชุด 12 ก้อน รอจนจบ
+  static Future<void> runScan() async {
+    await HondaDb.load();
+    if (scanning.value) return;
+    scanning.value = true;
+    scan.value = const {};
+    try {
+      final all = HondaDb.dids.keys.toList()..sort();
+      if (demo) {
+        for (final did in all) {
+          await Future<void>.delayed(const Duration(milliseconds: 35));
+          final r = _demoBlk(did);
+          scan.value = {...scan.value, did: (r == null ? -1 : r.length - 3, r)};
+        }
+      } else {
+        final send = sender;
+        if (send == null) throw Exception('ยังไม่ได้ต่อ Superlink');
+        for (var i = 0; i < all.length; i += 12) {
+          final part = all.sublist(i, math.min(all.length, i + 12));
+          _chunk = Completer<void>();
+          await send(packet(part, scanOnce: true));
+          await _chunk!.future.timeout(Duration(milliseconds: 600 + part.length * 400), onTimeout: () {});
+          _chunk = null;
+          for (final did in part) {
+            if (!scan.value.containsKey(did)) scan.value = {...scan.value, did: (-1, null)};
+          }
+        }
+      }
+      s?.hondaScan = jsonEncode({for (final e in scan.value.entries) hex4(e.key): e.value.$1});
+    } finally {
+      scanning.value = false;
+    }
+  }
+
+  /// ค่าล่าสุดของ key (ค่าที่ได้ภายใน 3 วิ)
+  static double? value(String key) {
+    final cd = d;
+    if (cd == null) return null;
+    if (key == 'CALC:DUTY') {
+      final t = value('2610:TOUT'), ne = value('2610:NE');
+      return t == null || ne == null ? null : t * ne / 1200;
+    }
+    final h = HondaDb.byKey[key];
+    if (h == null) return null;
+    if (demo) {
+      final r = _demoBlk(h.did);
+      return r == null ? null : h.decode(r)?.$1;
+    }
+    final b = cd.hblk[h.did];
+    if (b == null || DateTime.now().difference(b.$2).inMilliseconds > 3000) return null;
+    final v = h.decode(b.$1)?.$1;
+    return v == null || v.isNaN || v.isInfinite ? null : v;
+  }
+
+  static String? text(String key) {
+    final h = HondaDb.byKey[key];
+    final cd = d;
+    if (h == null || cd == null || !h.isState) return null;
+    final b = demo ? _demoBlk(h.did) : cd.hblk[h.did]?.$1;
+    return b == null ? null : h.decode(b)?.$2;
+  }
+
+  // ---------- Demo: สร้างคำตอบปลอมจากค่าจำลอง (ไว้ลองหน้าจอโดยไม่ต้องต่อรถ)
+  static Uint8List? _demoBlk(int did) {
+    final cd = d;
+    if (cd == null || !const [0x2610, 0x2611, 0x2612, 0x2662].contains(did)) return null;
+    final size = HondaDb.dids[did] ?? 54;
+    final r = Uint8List(3 + size);
+    r[0] = 0x62;
+    r[1] = did >> 8;
+    r[2] = did & 0xFF;
+    void put(String sym, double v) {
+      final h = HondaDb.byKey['${hex4(did)}:$sym'];
+      if (h == null || h.parts.isEmpty) return;
+      // หา raw ที่แปลงแล้วได้ค่าใกล้ v (ไล่ทีละช่วง)
+      final nb = h.parts.length;
+      final maxRaw = nb == 1 ? 255 : 65535;
+      var best = 0;
+      var bd = double.infinity;
+      var lo = 0, hi = maxRaw;
+      for (var it = 0; it < 24; it++) {
+        final mid = (lo + hi) ~/ 2;
+        final out = _rawConv(h, mid) ?? 0;
+        final dd = (out - v).abs();
+        if (dd < bd) {
+          bd = dd;
+          best = mid;
+        }
+        final up = (_rawConv(h, math.min(maxRaw, mid + 1)) ?? 0) >= out;
+        if ((out < v) == up) {
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+        if (lo > hi) break;
+      }
+      for (var k = 0; k < nb; k++) {
+        final (off, mask) = h.parts[k];
+        if (3 + off >= r.length) return;
+        final byte = nb == 1 ? best : (k == 0 ? best >> 8 : best & 0xFF);
+        if (mask == 255 || mask == 0) {
+          r[3 + off] = byte & 0xFF;
+        } else {
+          var sh = 0;
+          while ((mask >> sh) & 1 == 0) {
+            sh++;
+          }
+          r[3 + off] = (r[3 + off] & ~mask) | ((byte << sh) & mask);
+        }
+      }
+    }
+
+    final rpm = cd.rpm, load = (cd.load ?? 30) / 100;
+    if (did == 0x2610) {
+      put('NE', rpm);
+      put('MAP', cd.map ?? 40);
+      put('ABSTH', cd.tps ?? 0);
+      put('IG', cd.timing ?? 15);
+      put('ECT', cd.ect ?? 90);
+      put('IAT', cd.iat ?? 35);
+      put('VB', cd.volt ?? 14);
+      put('VSP', cd.speed);
+      put('TOUT', 1.8 + load * 9);
+      put('GAIR', cd.maf ?? 5);
+      put('AFM', 0.8 + (cd.maf ?? 5) / 40);
+      put('CLV', load * 100);
+      put('BARO', 101);
+    } else if (did == 0x2611) {
+      final afr = cd.lambda == null ? 14.7 : cd.lambda! * 14.7;
+      put('LAMBDA_AFR', afr);
+      put('LAMBDA', afr / 14.7);
+      put('KLAF', 1.0 + (DateTime.now().millisecond % 100 - 50) / 1500);
+      put('KLAFAVE', 1.02);
+    } else if (did == 0x2612) {
+      put('VTS', rpm > 5200 ? 1 : 0);
+      put('VTCANGL', math.min(45, 5 + rpm / 200));
+      put('APP', cd.tps ?? 0);
+    } else if (did == 0x2662) {
+      put('VTCCMD', math.min(45, 6 + rpm / 200));
+      put('KNRTD', load > 0.9 && rpm > 4500 ? (DateTime.now().second % 7 == 0 ? 2.5 : 0) : 0);
+      put('KIGKREF', 1.0);
+    }
+    return r;
+  }
+
+  static double? _rawConv(HSig h, int raw) {
+    final c = h.conv;
+    if (c == null) return raw.toDouble();
+    if (c.st.isNotEmpty) return raw.toDouble();
+    return c.conv(raw.toDouble());
+  }
+}

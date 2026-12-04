@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.03a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.04a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.03a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.04a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -431,6 +431,13 @@ static volatile uint16_t pendId = 0;
 static uint16_t seq = 0;
 static DidiNowRaw pendRaw = {};
 static volatile bool rawPending = false;
+// ---- ก้อนข้อมูล UDS (Honda): รายการถามวน + สแกน (ตั้งจากแอป)
+static portMUX_TYPE blkMux = portMUX_INITIALIZER_UNLOCKED;
+static uint16_t blkDid[DN_NBLK], scDid[DN_NBLK];
+static uint8_t blkN = 0, scN = 0, scI = 0;
+static uint16_t blkHdr = 0, scHdr = 0, blkGap = 100;
+static uint32_t blkSeen = 0;
+static volatile bool scOn = false;
 // ---- Custom PID ที่ C3 ถามเอง (ตั้งจากแอป จำไว้ในตัว)
 static DidiNowCustSet cust[DN_NCUST] = {};
 static volatile float custV[DN_NCUST];
@@ -564,6 +571,21 @@ static void gotCmd(const uint8_t* d, int n) {
   if (c->type == DN_RAWREQ && n >= (int)sizeof(DidiNowRaw) && !rawPending) {
     memcpy(&pendRaw, d, sizeof(pendRaw));
     rawPending = true;
+  }
+  if (c->type == DN_BLKSET && n >= (int)offsetof(DidiNowBlkSet, did)) {
+    const DidiNowBlkSet* b = (const DidiNowBlkSet*)d;
+    int k = min<int>(b->n, DN_NBLK);
+    k = min<int>(k, (n - (int)offsetof(DidiNowBlkSet, did)) / 2);
+    portENTER_CRITICAL(&blkMux);
+    if (b->scan) {
+      for (int i = 0; i < k; i++) scDid[i] = b->did[i];
+      scN = k; scI = 0; scHdr = b->hdr; scOn = k > 0;
+    } else {
+      for (int i = 0; i < k; i++) blkDid[i] = b->did[i];
+      blkN = k; blkHdr = b->hdr; blkGap = b->gap10 * 10; blkSeen = millis();
+    }
+    portEXIT_CRITICAL(&blkMux);
+    return;
   }
   if (c->type == DN_CAL && n >= (int)sizeof(DidiNowCal) && ((const DidiNowCal*)d)->set == 1) {
     const DidiNowCal* k = (const DidiNowCal*)d;
@@ -729,6 +751,53 @@ static void pollCust() {
 }
 
 // Custom PID: ถามรถด้วยคำสั่ง/ID ที่จอขอมา แล้วตอบคำตอบดิบกลับไป
+// ถามก้อนข้อมูล 1 ก้อน (22 + DID) แล้วส่งคำตอบดิบให้แอป
+static void askBlk(uint16_t hdr, uint16_t did, uint8_t scan) {
+  DidiNowBlk m = {};
+  m.magic = DIDINOW_MAGIC; m.type = DN_BLK; m.scan = scan; m.did = did;
+  if (dnIsCan(proto)) {
+    uint8_t q[3] = {0x22, (uint8_t)(did >> 8), (uint8_t)(did & 0xFF)};
+    uint32_t to = hdr ? hdrOf(hdr) : canobd::defTx();
+    int r = canobd::requestTo(to, q, 3, m.data, sizeof(m.data), 120);
+    m.n = r < 0 ? -1 : (int8_t)min<int>(r, sizeof(m.data));
+  } else {
+    m.n = -2;
+  }
+  tx(&m, sizeof(m));
+}
+// สแกนก่อน (ถามติดกันจนครบชุด) · ไม่งั้นถามวนตามรายการ เว้นระยะตามที่แอปตั้ง · คืน true = ใช้รอบนี้ถามไปแล้ว
+static bool pollBlk() {
+  if (scOn) {
+    uint16_t d, h;
+    bool last;
+    portENTER_CRITICAL(&blkMux);
+    d = scDid[scI]; h = scHdr; scI++;
+    last = scI >= scN;
+    if (last) scOn = false;
+    portEXIT_CRITICAL(&blkMux);
+    askBlk(h, d, 1);
+    if (last) {
+      DidiNowBlk e = {};
+      e.magic = DIDINOW_MAGIC; e.type = DN_BLK; e.scan = 2; e.n = 0;
+      tx(&e, sizeof(e));
+    }
+    return true;
+  }
+  static uint32_t lastAsk = 0;
+  static uint8_t bi = 0;
+  if (!blkN) return false;
+  if (millis() - blkSeen > 45000) { blkN = 0; return false; }   // แอปไม่อยู่แล้ว → หยุด ค่าหลักกลับมาเร็วเท่าเดิม
+  if (millis() - lastAsk < blkGap) return false;
+  lastAsk = millis();
+  uint16_t d, h;
+  portENTER_CRITICAL(&blkMux);
+  if (!blkN) { portEXIT_CRITICAL(&blkMux); return false; }
+  d = blkDid[bi % blkN]; h = blkHdr;
+  portEXIT_CRITICAL(&blkMux);
+  bi++;
+  askBlk(h, d, 0);
+  return true;
+}
 static void handleRaw() {
   if (!rawPending) return;
   DidiNowRaw q = pendRaw;
@@ -849,6 +918,7 @@ static void obdTask(void*) {
       if (fails >= 8) lostCheck();
       continue;
     }
+    if (pollBlk()) continue;                            // ก้อนข้อมูล Honda (ตั้งจากแอป)
     static uint32_t lastCust = 0;
     if (millis() - lastCust > 400) { lastCust = millis(); pollCust(); }   // Custom PID ~2-3 ครั้ง/วินาที รวมทุกช่อง
     // ชุดเร็ว 9 คำถาม: รอบ เร็ว รอบ TPS รอบ TPS โหลด รอบ เร็ว

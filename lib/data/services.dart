@@ -9,14 +9,18 @@ import 'car_data.dart';
 import 'dyno.dart';
 import 'app_log.dart';
 import 'native.dart';
+import 'honda_db.dart';
 
 // ======================================================================
 //  ค่าที่เลือกได้ในกราฟ / บันทึก CSV
 // ======================================================================
 class GMetric {
-  const GMetric(this.name, this.unit, this.lo, this.hi, this.dec, this.get, {this.custom});
+  const GMetric(this.name, this.unit, this.lo, this.hi, this.dec, this.get, {this.custom, this.honda});
   final String name, unit;
   final int? custom;
+
+  /// ช่องค่า Honda แบบก้อน (0..23) — ชื่อ/หน่วยมาจากค่าที่เลือกในหน้าสแกน
+  final int? honda;
   final double lo, hi;
   final int dec;
   final double? Function(CarData d, AppSettings s) get;
@@ -56,6 +60,12 @@ final List<GMetric> kGMetrics = [
     GMetric('CUSTOM ${k + 1}', '', 0, 100, 1, (d, s) => d.custNow(k), custom: k),
   // แรงม้าโดยประมาณจากอากาศเข้า (เบนซิน) — ไว้ดูแนวโน้ม ใช้หน้าไดโนถ้าจะวัดจริง
   GMetric('HP (ประมาณ)', 'PS', 0, 200, 0, (d, s) => DynoCfg.of(s).livePs(d.maf, d.map, d.rpm, d.iat)),
+  // ค่า Honda แบบก้อน (ต่อท้ายสุด ไม่ให้ลำดับค่าเดิมเลื่อน)
+  for (var k = 0; k < AppSettings.nHonda; k++)
+    GMetric('HONDA ${k + 1}', '', 0, 100, 2, (d, s) {
+      final sel = s.hondaSel;
+      return k < sel.length ? HondaLive.value(sel[k]) : null;
+    }, honda: k),
 ];
 
 AppSettings? _metricSettings;
@@ -64,6 +74,12 @@ void setMetricSettings(AppSettings s) => _metricSettings = s;
 /// ทศนิยมที่โชว์ (ช่อง Custom ใช้ค่าที่ตั้งไว้ เช่น INJ DUTY = 2)
 int metricDec(GMetric m) {
   final k = m.custom, s = _metricSettings;
+  final h = m.honda;
+  if (h != null && s != null) {
+    final sel = s.hondaSel;
+    final g = h < sel.length ? HondaDb.byKey[sel[h]] : null;
+    return g?.dec ?? m.dec;
+  }
   if (k != null && s != null) {
     final c = s.customPid(k);
     if (c.valid) return c.dec.clamp(0, 4);
@@ -73,10 +89,25 @@ int metricDec(GMetric m) {
 
 /// ชื่อที่โชว์ (ช่อง Custom ใช้ชื่อ/หน่วย/ช่วงที่ตั้งไว้)
 (String, String, double, double) gInfo(GMetric m, AppSettings s) {
+  final h = m.honda;
+  if (h != null) {
+    final sel = s.hondaSel;
+    final g = h < sel.length ? HondaDb.byKey[sel[h]] : null;
+    if (g == null) return (m.name, '', m.lo, m.hi);
+    final (lo, hi) = g.range;
+    return (g.label, g.unit, lo, hi);
+  }
   final k = m.custom;
   if (k == null) return (m.name, m.unit, m.lo, m.hi);
   final c = s.customPid(k);
   return c.valid ? (c.label, c.unit, c.lo, c.hi) : (m.name, '', m.lo, m.hi);
+}
+
+/// ช่องนี้ใช้งานอยู่ไหม (ช่อง Custom / Honda ที่ยังไม่ได้ตั้ง = ซ่อน)
+bool metricOn(GMetric m, AppSettings s) {
+  if (m.custom != null) return s.customPid(m.custom!).valid;
+  if (m.honda != null) return m.honda! < s.hondaSel.length && HondaDb.byKey.containsKey(s.hondaSel[m.honda!]);
+  return true;
 }
 
 // ======================================================================
@@ -241,6 +272,7 @@ class DataLogger {
   DateTime? _t0;
   int rows = 0;
   int _skip = 0;
+  List<GMetric> _cols = const []; // คอลัมน์ของไฟล์นี้ (ช่อง Honda ที่ไม่ได้เลือก = ไม่ใส่)
 
   static Future<Directory> dir() async {
     final b = await getApplicationDocumentsDirectory();
@@ -284,13 +316,21 @@ class DataLogger {
     _t0 = n;
     rows = 0;
     String head(GMetric m) {
+      if (m.honda != null) {
+        final sel = s.hondaSel;
+        if (m.honda! >= sel.length) return m.name;
+        final g = HondaDb.byKey[sel[m.honda!]];
+        // ชื่อคอลัมน์ H.<DID>:<ค่า> → เปิดดู log ทีหลังได้แม้เปลี่ยนค่าที่เลือกไปแล้ว
+        return 'H.${sel[m.honda!]}${g == null || g.unit.isEmpty ? '' : ' (${g.unit})'}';
+      }
       if (m.custom != null) {
         final c = s.customPid(m.custom!);
         return c.valid ? '${m.name} (${c.label.replaceAll(',', ' ')}${c.unit.isEmpty ? '' : ' ${c.unit}'})' : m.name;
       }
       return m.unit.isEmpty ? m.name : '${m.name} (${m.unit})';
     }
-    _out!.writeln(['time_s', 'clock', for (final m in kGMetrics) head(m)].join(','));
+    _cols = [for (final m in kGMetrics) if (m.honda == null || metricOn(m, s)) m];
+    _out!.writeln(['time_s', 'clock', for (final m in _cols) head(m)].join(','));
   }
 
   Future<void> close() async {
@@ -320,7 +360,7 @@ class DataLogger {
     o.writeln([
       (now.difference(_t0!).inMilliseconds / 1000).toStringAsFixed(1),
       '${two(now.hour)}:${two(now.minute)}:${two(now.second)}',
-      for (final m in kGMetrics) f(m.get(d, s), metricDec(m) + 1),
+      for (final m in _cols) f(m.get(d, s), metricDec(m) + 1),
     ].join(','));
     rows++;
   }

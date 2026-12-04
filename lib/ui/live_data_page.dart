@@ -110,7 +110,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
     final pins = s.livePins, rows = s.liveRows;
     final all = [
       for (var i = 0; i < kGMetrics.length; i++)
-        if (kGMetrics[i].custom == null || s.customPid(kGMetrics[i].custom!).valid) i,
+        if (metricOn(kGMetrics[i], s)) i,
     ];
     final conn = widget.hub.state == LinkState.connected;
     return Container(

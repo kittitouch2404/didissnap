@@ -135,8 +135,7 @@ class _GraphPageState extends State<GraphPage> {
                     var m = l[i];
                     for (var k = 0; k < kGMetrics.length; k++) {
                       m = (m + 1) % kGMetrics.length;
-                      final cu = kGMetrics[m].custom;
-                      if (cu != null && !s.customPid(cu).valid) continue;
+                      if (!metricOn(kGMetrics[m], s)) continue;
                       if (!l.contains(m)) break;
                     }
                     l[i] = m;

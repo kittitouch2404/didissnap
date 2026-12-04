@@ -2495,6 +2495,9 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
           child: Text(m.note, style: const TextStyle(color: Colors.orangeAccent)),
         ),
+      if (kDesktop && m.can)
+        const _Hint('แนะนำ: ใช้ "สแกนค่า Honda" (ไอคอนแว่นขยาย แถบด้านบน) แทนช่อง Custom PID — สแกนรถครั้งเดียวรู้ว่าอ่านอะไรได้บ้าง '
+            'เลือกได้ 24 ค่า และถาม 1 ครั้งได้หลายค่า ไวกว่ามาก'),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
         child: Wrap(spacing: 6, runSpacing: 4, children: [

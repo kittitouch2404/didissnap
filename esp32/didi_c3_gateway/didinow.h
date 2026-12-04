@@ -9,7 +9,8 @@
 
 enum : uint8_t { DN_DATA = 1, DN_CMD = 2, DN_DTC = 3, DN_GW = 4, DN_GWCMD = 5, DN_GWINFO = 6, DN_RAWREQ = 7, DN_RAWRES = 8,
                  DN_CUSTSET = 9, DN_CUST = 10, DN_CUSTINFO = 11, DN_CUSTRAW = 12, DN_CAL = 13, DN_OTA = 14, DN_OTAST = 15,
-                 DN_AUTH = 16, DN_AUTHST = 17, DN_WIFI = 18, DN_WIFIST = 19, DN_BEACON = 20 };
+                 DN_AUTH = 16, DN_AUTHST = 17, DN_WIFI = 18, DN_WIFIST = 19, DN_BEACON = 20,
+                 DN_BLKSET = 21, DN_BLK = 22 };
 enum : uint8_t { DN_LINK_DEMO = 0, DN_LINK_WAIT = 1, DN_LINK_OK = 2 };
 enum : uint8_t { DN_CMD_DTC_READ = 1, DN_CMD_DTC_CLEAR = 2, DN_CMD_MODE_AUTO = 3, DN_CMD_MODE_DEMO = 4,
                  DN_CMD_DYNO = 5 };   // DYNO: แอปส่งทุก 1 วิ ตอนวัดแรงม้า → C3 ถามแค่รอบ/ความเร็ว/TPS ให้ถี่ที่สุด (หมดอายุเองใน 2.5 วิ)
@@ -132,6 +133,28 @@ struct __attribute__((packed)) DidiNowCustRaw {
   uint8_t slot;
   int8_t n;           // -1 = ไม่มีใครตอบ · -2 = K-line ใช้ header อื่นไม่ได้
   uint8_t data[48];
+};
+
+// ---------------------------------------------------------------- ก้อนข้อมูล UDS (Honda 22 + DID) — ถาม 1 ครั้งได้หลายสิบค่า
+// แอปส่งรายการ DID ให้ C3 ถามวน (หรือสแกนรอบเดียว) · C3 ส่งคำตอบดิบกลับ แอปแยกค่าเอง (ฐานข้อมูลอยู่ในแอป)
+#define DN_NBLK 12
+struct __attribute__((packed)) DidiNowBlkSet {   // แอป -> C3 (ส่งซ้ำทุก 15 วิ · ไม่ได้ยิน 45 วิ = C3 หยุดถามเอง)
+  uint32_t magic;
+  uint8_t type;       // DN_BLKSET
+  uint8_t n;          // จำนวน DID (0 = หยุดถาม)
+  uint8_t gap10;      // เว้นระหว่างคำถาม ×10 ms (0 = ถามทุกรอบ)
+  uint8_t scan;       // 1 = สแกน: ถามครบรายการรอบเดียวแล้วจบ (รายการถามวนเดิมไม่เปลี่ยน)
+  uint16_t hdr;       // แบบเดียวกับ Custom PID (F010 = 18DA10F1 กล่องเครื่อง)
+  uint16_t did[DN_NBLK];
+};
+struct __attribute__((packed)) DidiNowBlk {      // C3 -> แอป
+  uint32_t magic;
+  uint8_t type;       // DN_BLK
+  uint8_t scan;       // 0 = ถามวน · 1 = ผลสแกน · 2 = สแกนชุดนี้จบ
+  int8_t n;           // จำนวนไบต์คำตอบ · -1 = ไม่ตอบ · -2 = ไม่รองรับ (K-line)
+  uint8_t pad;
+  uint16_t did;
+  uint8_t data[72];   // เริ่มที่ 62 (หรือ 7F = ปฏิเสธ)
 };
 
 // ---------------------------------------------------------------- Bluetooth (BLE) แทน ESP-NOW

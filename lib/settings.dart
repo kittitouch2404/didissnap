@@ -546,6 +546,24 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------- ค่า Honda แบบก้อน (สแกนรถ → เลือกค่า · 1 คำถามได้หลายค่า) ----------
+  static const int nHonda = 24;
+
+  /// ค่าที่เลือก "DID:SYMBOL" เช่น "2610:NE" · ตำแหน่ง = ช่อง HONDA 1..24
+  List<String> get hondaSel => _p.getStringList('hondaSel') ?? const [];
+  set hondaSel(List<String> v) {
+    _p.setStringList('hondaSel', v.take(nHonda).toList());
+    notifyListeners();
+  }
+
+  /// เว้นระหว่างคำถามก้อน (ms) · ยิ่งน้อย ค่า Honda ยิ่งไว แต่ค่า OBD หลักช้าลง
+  int get hondaGap => _i('hondaGap', 100);
+  set hondaGap(int v) => _setI('hondaGap', v);
+
+  /// ผลสแกนล่าสุด (JSON: DID → จำนวนไบต์ / -1 ไม่ตอบ)
+  String get hondaScan => _s('hondaScan', '');
+  set hondaScan(String v) => _p.setString('hondaScan', v);
+
   // ---------- Custom PID 4 ช่อง (แบบ Torque) ----------
   static const int nCustom = 4;
   final Map<int, CustomPid> _cpCache = {};

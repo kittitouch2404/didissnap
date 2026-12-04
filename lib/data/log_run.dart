@@ -11,6 +11,7 @@ import 'package:file_selector/file_selector.dart';
 
 import '../settings.dart';
 import 'services.dart';
+import 'honda_db.dart';
 
 /// (key, ชื่อ, หน่วย, ทศนิยม)
 const kExtra = [
@@ -22,10 +23,33 @@ const kExtra = [
   ('AFRERR', 'AFR − เป้า', '', 2),
 ];
 
+/// ค่าเพิ่มที่เจอในไฟล์ระหว่างใช้งาน (เช่นคอลัมน์ค่า Honda "H.2610:NE") · ดัชนีต่อจาก kExtra
+final List<(String, String, String, int)> kDyn = [];
+(String, String, String, int) _ex(int m) {
+  final j = -1 - m;
+  if (j < kExtra.length) return kExtra[j];
+  final k = j - kExtra.length;
+  return k < kDyn.length ? kDyn[k] : ('?', '?', '', 1);
+}
+
 int extraIx(String key) {
   final i = kExtra.indexWhere((e) => e.$1 == key);
-  return i < 0 ? 0 : -1 - i;
+  if (i >= 0) return -1 - i;
+  final k = kDyn.indexWhere((e) => e.$1 == key);
+  return k < 0 ? 0 : -1 - kExtra.length - k;
 }
+
+/// ลงทะเบียนค่า Honda จากชื่อคอลัมน์ (คืนดัชนี)
+int dynIx(String key) {
+  final k = kDyn.indexWhere((e) => e.$1 == key);
+  if (k >= 0) return -1 - kExtra.length - k;
+  final h = HondaDb.byKey[key];
+  kDyn.add((key, h?.label ?? key, h?.unit ?? '', h?.dec ?? 2));
+  return -1 - kExtra.length - (kDyn.length - 1);
+}
+
+/// ชื่อสั้นของค่า (ไว้จำสี / Layout)
+String mKey(int m) => m >= 0 ? kGMetrics[m].name : _ex(m).$1;
 
 int metricIx(String name) {
   final i = kGMetrics.indexWhere((m) => m.name == name);
@@ -34,9 +58,9 @@ int metricIx(String name) {
   return e < 0 ? 0 : -1 - e;
 }
 
-String mLabel(int m, AppSettings s) => m >= 0 ? gInfo(kGMetrics[m], s).$1 : kExtra[-1 - m].$2;
-String mUnit(int m, AppSettings s) => m >= 0 ? gInfo(kGMetrics[m], s).$2 : kExtra[-1 - m].$3;
-int mDec(int m) => m >= 0 ? metricDec(kGMetrics[m]) : kExtra[-1 - m].$4;
+String mLabel(int m, AppSettings s) => m >= 0 ? gInfo(kGMetrics[m], s).$1 : _ex(m).$2;
+String mUnit(int m, AppSettings s) => m >= 0 ? gInfo(kGMetrics[m], s).$2 : _ex(m).$3;
+int mDec(int m) => m >= 0 ? metricDec(kGMetrics[m]) : _ex(m).$4;
 
 class LogRun {
   LogRun(this.file, this.name, this.t, this.cols, this.status, this.source);
@@ -131,8 +155,15 @@ class LogRun {
         if (!met.containsValue(k)) met[c] = k;
       }
 
+      await HondaDb.load();
       for (var c = 0; c < head.length; c++) {
         final raw = head[c].trim().toUpperCase();
+        // ค่า Honda แบบก้อน: H.<DID>:<ค่า> (หน่วย)
+        if (raw.startsWith('H.')) {
+          put(c, dynIx(raw.substring(2).split(' (').first.trim()));
+          ours = true;
+          continue;
+        }
         final h = raw.split(RegExp(r' ?[\(\[]')).first.trim();
         final u = RegExp(r'[\(\[]([^\)\]]*)[\)\]]').firstMatch(raw)?.group(1)?.trim() ?? '';
         if (u.isNotEmpty) unit[c] = u;

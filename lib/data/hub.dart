@@ -19,6 +19,7 @@ import 'laptimer.dart';
 import 'services.dart';
 import 'updater.dart';
 import 'app_log.dart';
+import 'honda_db.dart';
 
 enum LinkState { idle, connecting, connected, error }
 
@@ -135,6 +136,10 @@ class DataHub extends ChangeNotifier {
   void start() {
     _sig = _signature();
     data.reset();
+    HondaLive.s = settings;
+    HondaLive.d = data;
+    HondaLive.demo = settings.source == SourceType.demo;
+    HondaDb.load();
     final CarSource s = switch (settings.source) {
       SourceType.demo => DemoSource(settings),
       SourceType.btElm =>

@@ -220,8 +220,14 @@ class _LogViewerPageState extends State<LogViewerPage> {
     final u = n.toUpperCase();
     final g = kGMetrics.indexWhere((m) => m.name.toUpperCase() == u);
     if (g >= 0 && r.cols.containsKey(g)) return g;
-    final e = kExtra.indexWhere((x) => x.$1 == u);
-    if (e >= 0 && r.cols.containsKey(-1 - e)) return -1 - e;
+    final e = extraIx(u);
+    if (e != 0 && r.cols.containsKey(e)) return e;
+    // ค่า Honda แบบก้อนในไฟล์ (H.xxxx) แทนชื่อในชุดสำเร็จ
+    final hk = {'KNOCK': '2662:KNRTD', 'INJ': '2610:TOUT', 'DUTY': 'CALC:DUTY', 'VTS': '2612:VTS', 'VTEC': '2612:VTS', 'VTC': '2612:VTCANGL'}[u];
+    if (hk != null) {
+      final x = extraIx(hk);
+      if (x != 0 && r.cols.containsKey(x)) return x;
+    }
     // ค่าที่มาจาก Custom PID เช่น KNOCK → "KNOCK RTD" · INJ → "INJ MS" · DUTY → "INJ DUTY"
     final alias = {'KNOCK': 'KNOCK', 'INJ': 'INJ MS', 'DUTY': 'INJ DUTY'}[u] ?? u;
     for (final k in r.cols.keys) {
@@ -230,7 +236,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
     return null;
   }
 
-  String _mName(int m) => m >= 0 ? kGMetrics[m].name : kExtra[-1 - m].$1;
+  String _mName(int m) => mKey(m);
 
   void _applyLayoutTo(LogRun r) {
     final s = widget.hub.settings;
