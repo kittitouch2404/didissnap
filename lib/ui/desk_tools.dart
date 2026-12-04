@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show SystemSound, SystemSoundType;
 import '../i18n.dart';
 
 import '../data/hub.dart';
+import '../data/honda_db.dart';
 import '../data/runs.dart';
 import '../data/services.dart';
 import '../settings.dart';
@@ -130,7 +131,7 @@ Future<void> showDeskSettings(BuildContext context, AppSettings s) async {
               row('IAT ≥ (°C)', s.dAlertIat, const [0, 45, 50, 55, 60, 70], (v) => s.dAlertIat = v, fmt: (v) => off(v, (x) => '$x')),
               Align(
                 alignment: Alignment.centerLeft,
-                child: Text('Knock / Injector Duty / Injector PW ใช้ค่าจาก Custom PID ชื่อ KNOCK RTD / INJ DUTY / INJ MS (ช่องเลือกรุ่น Honda)',
+                child: Text('Knock / Injector Duty / Injector PW ใช้ค่าจากหน้าสแกนค่า Honda (Knock Retard · Injector Duty · หัวฉีด ms) หรือ Custom PID ชื่อ KNOCK RTD / INJ DUTY / INJ MS',
                     style: TextStyle(fontSize: 12, color: Ui.text3)),
               ),
               const Divider(),
@@ -156,6 +157,12 @@ double? knockNow(DataHub h) => customNamed(h, 'KNOCK');
 /// ค่าล่าสุดของ Custom PID ที่ชื่อมีคำนี้ (เช่น 'INJ DUTY', 'INJ MS') · null = ไม่มี
 double? customNamed(DataHub h, String key) {
   final s = h.settings;
+  // ค่าเดียวกันที่เลือกในหน้าสแกนค่า Honda (ใช้ก่อน — ไวกว่า Custom PID)
+  final hk = const {'KNOCK': '2662:KNRTD', 'INJ DUTY': 'CALC:DUTY', 'INJ MS': '2610:TOUT'}[key];
+  if (hk != null && s.hondaSel.contains(hk)) {
+    final v = HondaLive.value(hk);
+    if (v != null) return v;
+  }
   for (var i = 0; i < kGMetrics.length; i++) {
     final m = kGMetrics[i];
     if (m.custom != null && gInfo(m, s).$1.toUpperCase().contains(key)) {

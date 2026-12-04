@@ -55,6 +55,14 @@ class _HondaScanPageState extends State<HondaScanPage> {
   }
 
   Future<void> _scan() async {
+    // เฟิร์มแวร์ Superlink เก่ากว่า 2026.12.04a ยังไม่มีคำสั่งสแกนก้อน → บอกให้อัปเดตก่อน (ไม่ต้องรอสแกนเปล่า)
+    final fw = widget.hub.c3ota.fwVer.trim().split(' ').last;
+    if (!HondaLive.demo && fw.isNotEmpty && RegExp(r'^\d{4}\.\d{2}\.\d{2}').hasMatch(fw) && fw.compareTo('2026.12.04a') < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          duration: const Duration(seconds: 8),
+          content: Text('เฟิร์มแวร์ Superlink ตอนนี้ $fw ยังสแกนไม่ได้ — อัปเดตเป็น 2026.12.04a ขึ้นไปก่อน (MENU → อัปเดต / log → เฟิร์มแวร์ Superlink)')));
+      return;
+    }
     try {
       // ยังไม่ได้ตั้งกล่อง = หาเองก่อน (ลอง 18DA10F1 / 11 / 0E)
       if (s.hondaAddr.isEmpty) {
@@ -65,12 +73,24 @@ class _HondaScanPageState extends State<HondaScanPage> {
         }
       }
       await HondaLive.runScan();
-      final ok = HondaLive.scan.value.values.where((v) => v.$1 > 0).length;
+      var ok = HondaLive.scan.value.values.where((v) => v.$1 > 0).length;
+      var moved = '';
+      if (ok == 0) {
+        // กล่องที่เลือกไม่ตอบ → ลองหากล่องเองที่ 10 / 11 / 0E แล้วสแกนใหม่ที่กล่องที่เจอ
+        final before = s.hondaAddr;
+        final a = await HondaLive.detectEcu(widget.hub.rawHdr);
+        if (a != null && a != before) {
+          await HondaLive.runScan();
+          ok = HondaLive.scan.value.values.where((v) => v.$1 > 0).length;
+          moved = ' (18DA${before.isEmpty ? '10' : before}F1 ไม่ตอบ → เจอที่ 18DA${a}F1 ${HondaLive.ecuNote[a] ?? ''})';
+        }
+      }
+      final cur = s.hondaAddr.isEmpty ? '10' : s.hondaAddr;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(ok == 0
-                ? 'รถไม่ตอบเลย — เช็กว่าเครื่องติด / เป็นรถ Honda CAN / address กล่องถูก (ปกติ 10)'
-                : 'สแกนเสร็จ: กล่องตอบ $ok ก้อน')));
+                ? 'กล่อง 18DA${cur}F1 ไม่ตอบ และหาที่ 10 / 11 / 0E ก็ไม่เจอ — เช็กว่าเครื่องติด / เป็นรถ Honda CAN (Jazz GD เป็น K-Line ใช้ไม่ได้)'
+                : 'สแกนเสร็จ: กล่อง 18DA${cur}F1 ตอบ $ok ก้อน$moved')));
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));

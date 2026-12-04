@@ -105,7 +105,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
         SourceType.btElm => 'OBD2 ELM327 Bluetooth',
         SourceType.wifiElm => 'OBD2 ELM327 WiFi',
         SourceType.esp32 => 'Superlink WiFi รุ่นเก่า (บอร์ดจอ ESP32)',
-        SourceType.c3 => kDesktop ? 'Superlink (สาย USB / WiFi)  ★' : 'Superlink (Bluetooth / WiFi)  ★',
+        SourceType.c3 => kDesktop ? 'Superlink (สาย USB / Bluetooth / WiFi)  ★' : 'Superlink (Bluetooth / WiFi)  ★',
         SourceType.comElm => 'OBD2 ELM327 สาย USB / พอร์ต COM',
       };
 
@@ -115,7 +115,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
         SourceType.wifiElm => 'ตัวเสียบ OBD2 ที่ปล่อย WiFi เอง — ต่อ WiFi ของตัวนั้นแล้วเปิดแอป',
         SourceType.esp32 => 'ระบบเดิมที่บอร์ดจอปล่อย WiFi — ใช้เมื่อยังไม่มีตัวเสียบ Superlink',
         SourceType.c3 => kDesktop
-            ? 'ตัวเสียบ Superlink ต่อสาย USB เข้าคอม — หา CAN ก่อน ไม่เจอค่อยหา K-Line เอง (Honda / Toyota / ฯลฯ)'
+            ? 'ตัวเสียบ Superlink ต่อคอมทางสาย USB หรือ Bluetooth — หา CAN ก่อน ไม่เจอค่อยหา K-Line เอง (Honda / Toyota / ฯลฯ)'
             : 'ตัวเสียบ Superlink (C3 หรือบอร์ด 30 ขา) อ่าน CAN / K-line เอง ส่งให้แอป + จอ 2.8" / 4.3" / 7" พร้อมกัน',
         SourceType.comElm => 'ตัว ELM327 / vLinker / OBDLink แบบสาย USB หรือ Bluetooth ที่จับคู่ใน Windows (ขึ้นเป็น COM) — เลือกโปรโตคอลอัตโนมัติ CAN → K-Line',
       };
@@ -492,7 +492,7 @@ class _DisplayTabState extends State<DisplayTab> {
               fmt: (v) => (v / 10).toStringAsFixed(1)),
           SwitchListTile(
             dense: true,
-            title: const Text('เปิดหน้าจอค้างไว้ตลอด'),
+            title: Text(kDesktop ? 'ไม่ให้จอคอมดับ / พักเครื่อง ระหว่างเปิดโปรแกรม' : 'เปิดหน้าจอค้างไว้ตลอด'),
             value: s.keepScreenOn,
             onChanged: (v) => s.keepScreenOn = v,
           ),
@@ -647,7 +647,7 @@ class _DisplayTabState extends State<DisplayTab> {
               child: const Text('รีเซ็ต'),
             ),
           ),
-          const _Header('หน้าที่แสดง (ปัดซ้าย/ขวา)'),
+          _Header(kDesktop ? 'หน้าที่แสดง (Prev / Next)' : 'หน้าที่แสดง (ปัดซ้าย/ขวา)'),
           for (final p in s.allPages)
             SwitchListTile(
               dense: true,

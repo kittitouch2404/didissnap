@@ -125,10 +125,10 @@ class HelpPage extends StatelessWidget {
 
   /// คู่มือโปรแกรมบนคอม (Windows)
   static const List<(IconData, String, List<String>)> _win = [
-    (Icons.info_outline, 'Didissnap ทำอะไรได้บ้าง', [
+    (Icons.info_outline, 'Didislivelog OBD2 ทำอะไรได้บ้าง', [
       'โปรแกรมดูค่ารถ + บันทึก + วิเคราะห์ log สำหรับโน้ตบุ๊ก Windows 10/11 ใช้คู่กับ Superlink (ESP32 อ่าน OBD2 CAN / K-Line)',
       'ดูค่าสด: ตาราง OBD2 ทุก PID · กราฟสด · ตาราง Live data (RPM × MAP/TPS) · หน้า Live data แบบ HTS · แดชบอร์ดจูน',
-      'ค่าเฉพาะ Honda ที่ OBD ทั่วไปไม่มี: Knock retard · หัวฉีด ms · Injector Duty · VTEC · VTC · AFM Volt (ผ่าน Custom PID)',
+      'ค่าเฉพาะ Honda ที่ OBD ทั่วไปไม่มี: Knock retard · หัวฉีด ms · Injector Duty · VTEC · VTC · AFM Volt และอีกหลายร้อยค่า (สแกนค่า Honda เลือกได้ 24 ค่า)',
       'บันทึกรอบวิ่ง: กดเอง หรืออัดอัตโนมัติ · แยกโฟลเดอร์ตามทะเบียน นับรอบที่ 1 2 3 เอง · เก็บข้อมูลรถ/ลูกค้าไว้กับรอบ',
       'วิเคราะห์ log: Time plot แบบ MegaLogViewer (Logger Layout ตั้งชื่อเองได้ · Smooth · เส้นเหลืองเลื่อนทีละ ms) · XY plot · ตารางน้ำมัน/ไฟ',
       'เปิดไฟล์ Hondata FlashPro / KManager / HDS-HTS (csv) ได้ · ไฟล์ที่เปิดเก็บไว้ในโปรแกรมถาวร',
@@ -140,7 +140,7 @@ class HelpPage extends StatelessWidget {
     (Icons.flag_outlined, 'เริ่มงานจูน / ไดโน ทีละขั้น', [
       '1) ต่อ Superlink กับรถ + สาย USB เข้าโน้ตบุ๊ก → MENU → การเชื่อมต่อ → "Superlink · สาย USB" · มุมซ้ายบนขึ้นจุดเขียว = ต่อแล้ว',
       '2) กดปุ่มรถซ้ายสุดของแถบล่าง → ใส่รุ่น (เช่น Jazz GK) / ทะเบียน (เช่น ชธ 6666) / ลูกค้า / ของที่แต่ง → เริ่มงาน',
-      '3) Honda: MENU → Custom PID → "รุ่นรถ Honda" เลือกรุ่น + ติ๊กค่า (KNOCK RTD · INJ MS · INJ DUTY · VTEC) → ใส่ลง Custom PID 1-4',
+      '3) Honda: ไอคอนแว่นขยาย (สแกนค่า Honda) → สแกนรถ → "ใส่ชุดแนะนำ (จูน)" หรือติ๊กค่าที่อยากดู',
       '4) ปุ่มกระดิ่ง → ตั้งค่าเตือน / อัดอัตโนมัติ → เปิดอัดอัตโนมัติ + ตั้งเกณฑ์แจ้งเตือน',
       '5) วิ่ง / ลากรอบบนไดโน → โปรแกรมอัดเองเป็นรอบที่ 1 2 3 … · ดูหน้า 3 / 5 ว่าช่องไหนหนา/บาง',
       '6) จบรอบกด "ดูรายงาน" หรือเปิดหน้าดู log เทียบรอบ · แก้ตารางในโปรแกรมจูนของกล่อง แล้ววิ่งรอบถัดไป',
@@ -210,7 +210,7 @@ class HelpPage extends StatelessWidget {
       'เด้งเป็นการ์ดมุมขวาล่าง (แบบแจ้งเตือน Windows) ซ้อนกันได้หลายข้อ + เสียง · ยังเกิดอยู่ = ค้างไว้ · พ้นแล้ว 10 วิ หายเอง · กด ✕ ปิดได้',
       'ปุ่มกระดิ่ง: ตัวเลขแดง = จำนวนแจ้งเตือนที่ยังไม่ได้ดู · คลิก = รายการย้อนหลังพร้อมเวลา · ล้าง · ตั้งค่าเตือน / อัดอัตโนมัติ',
       'รอบเครื่อง ≥ · Knock retard ≥ · AFR บาง ≥ (ตอนคันเร่งสุด) · แบตต่ำกว่า · Injector Duty ≥ · Injector PW ≥ · Water temp ≥ · IAT ≥',
-      'แต่ละข้อเลือก "ปิด" ได้ · Knock / Injector Duty / PW ต้องมี Custom PID ชื่อ KNOCK RTD / INJ DUTY / INJ MS (จากรุ่นรถ Honda)',
+      'แต่ละข้อเลือก "ปิด" ได้ · Knock / Injector Duty / PW ต้องมี Custom PID ชื่อ KNOCK RTD / INJ DUTY / INJ MS (จากส่วน Honda) — หรือค่าเดียวกันที่เลือกในหน้าสแกนค่า Honda',
     ]),
     (Icons.timeline, 'ดู log (Time plot แบบ MegaLogViewer)', [
       'ไฟล์ทางซ้ายแยกโฟลเดอร์ตามทะเบียน · "ไม่ระบุรถ" · "ไฟล์นำเข้า" · ปุ่ม เปิดไฟล์อื่น = Hondata / HDS ฯลฯ (คัดลอกเก็บในโปรแกรม)',
@@ -268,10 +268,10 @@ class HelpPage extends StatelessWidget {
       'ตารางต่ำสุด/เฉลี่ย/สูงสุด ทั้งรอบ + เฉพาะช่วงคันเร่งสุด · กราฟรอบ/AFR/MAP/องศาไฟ/Knock · AFR ตามรอบ',
       'ปุ่ม "พิมพ์ / บันทึก PDF" ในหน้ารายงาน',
     ]),
-    (Icons.tune, 'Custom PID / รุ่นรถ Honda', [
-      'MENU → Custom PID → "รุ่นรถ Honda": เลือกรุ่น · ECU (ตามรุ่น / 18DA10F1 / 11 / 0E) · ติ๊กค่าได้ 4 ค่า → ใส่ลง Custom PID 1-4',
+    (Icons.tune, 'Custom PID / Honda', [
+      'MENU → Custom PID / Honda: Auto scan หากล่องเครื่อง · ECU 18DA10F1 (MT) / 18DA11F1 (AT) / 18DA0EF1 (CVT) · ติ๊กค่าได้ 4 ค่า → ใส่ลง Custom PID 1-4 (แบบเดิม — แนะนำใช้หน้าสแกนค่า Honda แทน ไวกว่า)',
       'ค่าที่มี: KNOCK RTD · INJ MS · INJ DUTY (ทศนิยม 2 ตำแหน่ง) · VTEC · VTC ANGLE · VTC CMD · IGN HDS · KNOCK CTRL · AFM V (แรงดัน MAF) · CAT TEMP',
-      'ขึ้น -- ตลอด = กล่องไม่ตอบ: ลองเปลี่ยน ECU เป็น 11 หรือ 0E · รุ่น K-Line (เช่น Jazz GD) ใช้ชุดนี้ไม่ได้',
+      'ขึ้น -- ตลอด = กล่องไม่ตอบ: กด Auto scan หรือเปลี่ยน ECU เป็น 11 / 0E · รุ่น K-Line (เช่น Jazz GD) ใช้ชุดนี้ไม่ได้',
       'ตั้งเองแบบ Torque: header / คำสั่ง / สูตร (A B C D = ไบต์ · AA AB … = ไบต์ที่ 27+ · {A:7} = บิต) → "บันทึก + ทดสอบ" ดูคำตอบดิบ',
       'ค่า CUSTOM 1-4 ใช้ได้ทุกหน้า: กราฟ · Live data · ตาราง Live data · แดชบอร์ดจูน · บันทึกลง log · แจ้งเตือน',
     ]),
@@ -289,17 +289,17 @@ class HelpPage extends StatelessWidget {
     (Icons.system_update, 'อัปเดต / ปัญหา', [
       'MENU → อัปเดต / log → เช็ก → โหลด: ติดตั้งตัวใหม่ให้เองแล้วเปิดใหม่ · เวอร์ชันชื่อ Win 1.1.x',
       'แตก zip ไว้ใน Program Files จะอัปเดตเองไม่ได้ → ใช้ตัวติดตั้ง หรือวางไว้ Desktop / D:\\',
-      'อัปเดตเฟิร์มแวร์ Superlink: MENU → การเชื่อมต่อ (ต่อสาย USB อยู่)',
+      'อัปเดตเฟิร์มแวร์ Superlink: MENU → อัปเดต / log → เฟิร์มแวร์ Superlink → อัปเดตจาก GitHub (ต่อสาย USB หรือ Bluetooth อยู่)',
       'มีปัญหา: MENU → อัปเดต / log → ส่ง log ปัญหา (ไฟล์ไปอยู่ใน Downloads)',
-      'สีเมนู: คลิก "สี" มุมขวาบนของ MENU · ภาษา: คลิก LANG',
+      'สีเมนู: คลิก "สี" มุมขวาบนของ MENU · ภาษา: คลิก "ภาษา"',
     ]),
   ];
 
   static const List<(IconData, String, List<String>)> _winEn = [
-    (Icons.info_outline, 'What Didissnap can do', [
+    (Icons.info_outline, 'What Didislivelog OBD2 can do', [
       'Live data + logging + log analysis for Windows 10/11 laptops, used with Superlink (ESP32 reading OBD2 CAN / K-Line)',
       'Live views: every OBD2 PID · live graph · live data table (RPM × MAP/TPS) · HTS-style Live data page · tuning dashboard',
-      'Honda-only values standard OBD lacks: knock retard · injector ms · injector duty · VTEC · VTC · AFM volt (via Custom PID)',
+      'Honda-only values standard OBD lacks: knock retard · injector ms · injector duty · VTEC · VTC · AFM volt and hundreds more (Honda scan, pick up to 24)',
       'Run logging: manual or automatic · folders per plate, runs numbered 1 2 3 · car/customer info stored with each run',
       'Log analysis: MegaLogViewer-style time plot (named Logger Layouts · smooth · cursor steps in ms) · XY plot · fuel/ignition table',
       'Opens Hondata FlashPro / KManager / HDS-HTS csv files · opened files are kept inside the program',
@@ -311,7 +311,7 @@ class HelpPage extends StatelessWidget {
     (Icons.flag_outlined, 'Tuning / dyno day step by step', [
       '1) Connect Superlink to the car + USB to the laptop → MENU → Connection → "Superlink · USB" · green dot top-left = connected',
       '2) Car button at the left of the bottom bar → model (e.g. Jazz GK) / plate / customer / mods → Start',
-      '3) Honda: MENU → Custom PID → "Honda model" → pick model + values (KNOCK RTD · INJ MS · INJ DUTY · VTEC) → put into Custom PID 1-4',
+      '3) Honda: magnifier icon (Honda scan) → Scan car → "Add tuning preset" or tick the values you want',
       '4) Bell button → turn on auto record + set alert thresholds',
       '5) Drive / pull on the dyno → runs are recorded as run 1 2 3 … · watch pages 3 / 5 for rich/lean cells',
       '6) After a run press "View report" or open the log viewer · fix the map in your ECU software, then the next run',
@@ -381,7 +381,7 @@ class HelpPage extends StatelessWidget {
       'Pops up as cards at the bottom right (like Windows notifications), stacked + sound · stays while active · disappears 10 s after · ✕ to close',
       'Bell button: red number = unread alerts · click = history with times · clear · alert / auto record settings',
       'RPM ≥ · knock retard ≥ · lean AFR ≥ (at WOT) · battery below · injector duty ≥ · injector PW ≥ · water temp ≥ · IAT ≥',
-      'Each can be "off" · knock / injector duty / PW need Custom PIDs named KNOCK RTD / INJ DUTY / INJ MS (from the Honda model picker)',
+      'Each can be "off" · knock / injector duty / PW need Custom PIDs named KNOCK RTD / INJ DUTY / INJ MS (from the Honda section) — or the same values picked in Honda scan',
     ]),
     (Icons.timeline, 'Log viewer (MegaLogViewer style)', [
       'Files on the left grouped by plate · "no car" · "imported" · Open other file = Hondata / HDS etc. (copied into the program)',
@@ -439,10 +439,10 @@ class HelpPage extends StatelessWidget {
       'Min/avg/max for the whole run + WOT only · charts RPM/AFR/MAP/timing/knock · AFR vs RPM',
       '"Print / save PDF" button on the report',
     ]),
-    (Icons.tune, 'Custom PID / Honda model', [
-      'MENU → Custom PID → "Honda model": model · ECU (by model / 18DA10F1 / 11 / 0E) · tick up to 4 values → Custom PID 1-4',
+    (Icons.tune, 'Custom PID / Honda', [
+      'MENU → Custom PID / Honda: Auto scan finds the engine ECU · ECU 18DA10F1 (MT) / 18DA11F1 (AT) / 18DA0EF1 (CVT) · tick up to 4 values → Custom PID 1-4 (old way — Honda scan is faster)',
       'Values: KNOCK RTD · INJ MS · INJ DUTY (2 decimals) · VTEC · VTC ANGLE · VTC CMD · IGN HDS · KNOCK CTRL · AFM V (MAF voltage) · CAT TEMP',
-      'Always -- = no reply: try ECU 11 or 0E · K-Line cars (e.g. Jazz GD) cannot use this set',
+      'Always -- = no reply: press Auto scan or try ECU 11 / 0E · K-Line cars (e.g. Jazz GD) cannot use this set',
       'Torque style: header / command / formula (A B C D = bytes · AA AB … = byte 27+ · {A:7} = bit) → "save + test" shows the raw reply',
       'CUSTOM 1-4 work everywhere: graph · Live data · live table · tuning dashboard · logs · alerts',
     ]),
@@ -460,9 +460,9 @@ class HelpPage extends StatelessWidget {
     (Icons.system_update, 'Update / problems', [
       'MENU → Update / log → check → download: installs and restarts by itself · versions are named Win 1.1.x',
       'Unzipped inside Program Files cannot self-update → use the installer, or keep it on Desktop / D:\\',
-      'Superlink firmware update: MENU → Connection (with USB connected)',
+      'Superlink firmware update: MENU → Update / log → Superlink firmware → Update from GitHub (USB or Bluetooth connected)',
       'Problems: MENU → Update / log → send problem log (file goes to Downloads)',
-      'Menu color: "color" top right of MENU · language: LANG',
+      'Menu color: "color" top right of MENU · language: "ภาษา / Language"',
     ]),
   ];
 

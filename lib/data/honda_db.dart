@@ -302,8 +302,10 @@ class HondaLive {
   }
 
   /// คำตอบก้อนจาก Superlink (DN_BLK)
+  static bool _gotBlk = false; // ระหว่างสแกนได้ยิน Superlink ตอบคำสั่งก้อนบ้างไหม (เฟิร์มแวร์เก่า = เงียบ)
   static void onBlk(Uint8List e) {
     if (e.length < 10) return;
+    _gotBlk = true;
     final b = ByteData.sublistView(e);
     final kind = e[5];
     final n = b.getInt8(6);
@@ -339,12 +341,19 @@ class HondaLive {
       } else {
         final send = sender;
         if (send == null) throw Exception('ยังไม่ได้ต่อ Superlink');
+        _gotBlk = false;
         for (var i = 0; i < all.length; i += 12) {
           final part = all.sublist(i, math.min(all.length, i + 12));
           _chunk = Completer<void>();
           await send(packet(part, scanOnce: true));
           await _chunk!.future.timeout(Duration(milliseconds: 600 + part.length * 400), onTimeout: () {});
           _chunk = null;
+          if (!_gotBlk) {
+            // ชุดแรกเงียบหมด = เฟิร์มแวร์ Superlink ยังไม่รองรับคำสั่งสแกน (ไม่ใช่รถไม่ตอบ)
+            scan.value = const {};
+            throw Exception('Superlink ไม่ตอบคำสั่งสแกน — อัปเดตเฟิร์มแวร์ Superlink เป็น 2026.12.04a ขึ้นไป '
+                '(MENU → อัปเดต / log → เฟิร์มแวร์ Superlink) แล้วสแกนใหม่');
+          }
           for (final did in part) {
             if (!scan.value.containsKey(did)) scan.value = {...scan.value, did: (-1, null)};
           }

@@ -1217,4 +1217,11 @@ const Map<String, String> _en = {
   'ต้องต่อ Superlink ก่อน': 'Connect Superlink first',
   'ไม่เจอ — เช็กว่าเครื่องติด / เป็นรถ CAN (Jazz GD เป็น K-Line ใช้ไม่ได้)': 'Not found — check the engine is running / the car is CAN (Jazz GD is K-Line, not supported)',
   'หากล่องเครื่องไม่เจอ — เช็กว่าเครื่องติด / ต่อ Superlink / เป็นรถ CAN (Jazz GD เป็น K-Line ใช้ไม่ได้) · ลองสแกนด้วย 18DA10F1': 'Engine ECU not found — check engine running / Superlink connected / CAN car (Jazz GD is K-Line) · scanning with 18DA10F1',
+  'Knock / Injector Duty / Injector PW ใช้ค่าจากหน้าสแกนค่า Honda (Knock Retard · Injector Duty · หัวฉีด ms) หรือ Custom PID ชื่อ KNOCK RTD / INJ DUTY / INJ MS': 'Knock / injector duty / injector PW come from Honda scan (Knock Retard · Injector Duty · injector ms) or Custom PIDs named KNOCK RTD / INJ DUTY / INJ MS',
+  'Custom PID / Honda': 'Custom PID / Honda',
+  'Custom PID / Honda / CVT': 'Custom PID / Honda / CVT',
+  'ไม่ให้จอคอมดับ / พักเครื่อง ระหว่างเปิดโปรแกรม': 'Keep the PC awake while the program is open',
+  'หน้าที่แสดง (Prev / Next)': 'Pages shown (Prev / Next)',
+  'Superlink (สาย USB / Bluetooth / WiFi)  ★': 'Superlink (USB / Bluetooth / WiFi)  ★',
+  'ตัวเสียบ Superlink ต่อคอมทางสาย USB หรือ Bluetooth — หา CAN ก่อน ไม่เจอค่อยหา K-Line เอง (Honda / Toyota / ฯลฯ)': 'Superlink plug connected to the PC by USB or Bluetooth — tries CAN first, then K-Line (Honda / Toyota / etc.)',
 };

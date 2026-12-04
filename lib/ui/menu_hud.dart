@@ -263,7 +263,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
         }
         final rec = s.logOn && conn;
         final cards = <(String, String, IconData, VoidCallback)>[
-          ('การเชื่อมต่อ', hub.fwWarnings.isNotEmpty ? '⚠ ${hub.fwWarnings.first}' : '$src · ${conn ? 'ต่อแล้ว' : 'ยังไม่ต่อ'}${s.cydLink ? ' · CYD' : ''}', Icons.wifi_tethering,
+          ('การเชื่อมต่อ', hub.fwWarnings.isNotEmpty ? '⚠ ${hub.fwWarnings.first}' : '$src · ${conn ? 'ต่อแล้ว' : 'ยังไม่ต่อ'}${!kDesktop && s.cydLink ? ' · CYD' : ''}', Icons.wifi_tethering,
               () => _open('การเชื่อมต่อ', () => ConnectionTab(settings: s, hub: hub))),
           ('หน้าปัด', kDesktop ? 'redline ${s.redline} · ${s.pages.length} หน้า · ปรับค่า' : 'redline ${s.redline} · ${s.pages.length} หน้า · รูป · เกียร์', Icons.speed, _openDisplay),
           if (!kDesktop) ('ทริป / เตือน', 'A ${s.live('tripA').toStringAsFixed(1)} km$avg', Icons.warning_amber_rounded,
@@ -272,12 +272,16 @@ class _HudMenuPageState extends State<HudMenuPage> {
               () => _open('บันทึก CSV', () => LogTab(settings: s, hub: hub))),
           ('รถ / สำรอง', '${s.profiles.length} คัน · ใช้ ${s.profiles[s.profCur]}', Icons.directions_car_outlined,
               () => _open('รถ / สำรอง', () => ProfileTab(settings: s))),
-          ('Custom PID', '${nCust == 0 ? 'ยังไม่ได้ตั้ง' : '$nCust ช่องใช้งาน'}${s.cvtTempOn ? ' · CVT' : ''}', Icons.tune,
-              () => _open('Custom PID / CVT', () => CustomPidTab(settings: s, hub: hub))),
+          (kDesktop ? 'Custom PID / Honda' : 'Custom PID',
+              '${kDesktop ? 'Honda ${s.hondaSel.length} ค่า · ' : ''}${nCust == 0 ? 'Custom ยังไม่ได้ตั้ง' : 'Custom $nCust ช่อง'}${s.cvtTempOn ? ' · CVT' : ''}', Icons.tune,
+              () => _open(kDesktop ? 'Custom PID / Honda / CVT' : 'Custom PID / CVT', () => CustomPidTab(settings: s, hub: hub))),
           if (!kDesktop) ('เปิดอัตโนมัติ', s.autoWake ? 'จอรถตื่น · เปิด' : (s.autoBoot || s.autoPower || s.autoBt || s.autoBle ? 'เปิดอยู่' : 'ปิด'), Icons.power_settings_new,
               () => _open('เปิดอัตโนมัติ', () => AutoStartTab(settings: s))),
-          (kDesktop ? 'โลโก้' : 'โลโก้ / เสียง', '${switch (s.bootMode) { 2 => 'OYT สุ่ม', 1 => 'คลิป', _ => 'ไม่มีโลโก้' }} · ${KeySound.builtIn[s.keySound.clamp(0, KeySound.builtIn.length - 1)].$1}',
-              Icons.auto_awesome, () => _open('โลโก้ / เสียง', () => DisplayTab(settings: s, hub: hub, logoFirst: true))),
+          (kDesktop ? 'โลโก้' : 'โลโก้ / เสียง',
+              kDesktop
+                  ? 'Didislivelog · โลโก้ของฉัน ${s.myLogoOn && s.myLogoPath.isNotEmpty ? 'เปิด' : 'ปิด'}'
+                  : '${switch (s.bootMode) { 2 => 'OYT สุ่ม', 1 => 'คลิป', _ => 'ไม่มีโลโก้' }} · ${KeySound.builtIn[s.keySound.clamp(0, KeySound.builtIn.length - 1)].$1}',
+              Icons.auto_awesome, () => _open(kDesktop ? 'โลโก้' : 'โลโก้ / เสียง', () => DisplayTab(settings: s, hub: hub, logoFirst: true))),
           ('อัปเดต / log', hub.updater.hasNew ? 'มีเวอร์ชันใหม่ ${verName(hub.updater.latest)}' : '$kVersion · ส่ง log ปัญหา',
               hub.updater.hasNew ? Icons.new_releases_outlined : Icons.system_update_alt, _toolsDialog),
         ];
@@ -308,7 +312,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                       const Text('SETTINGS', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, letterSpacing: 2, height: 1)),
-                      Text('DIDISSNAP · OBD2 GAUGE · $kVersion', style: const TextStyle(fontSize: 13, color: Color(0xFF8A8A8A), letterSpacing: 1)),
+                      Text(kDesktop ? 'DIDISLIVELOG OBD2 · $kVersion' : 'DIDISSNAP · OBD2 GAUGE · $kVersion', style: const TextStyle(fontSize: 13, color: Color(0xFF8A8A8A), letterSpacing: 1)),
                     ]),
                   ),
                   const Spacer(),
