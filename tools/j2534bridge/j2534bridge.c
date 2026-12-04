@@ -1,0 +1,679 @@
+// j2534bridge.exe — ตัวกลาง 32 บิต ระหว่างโปรแกรม Didissnap (64 บิต) กับสาย J2534 (Tactrix OpenPort 2.0 ฯลฯ)
+//  ไดรเวอร์ J2534 เกือบทุกยี่ห้อเป็น DLL 32 บิต โปรแกรม 64 บิตโหลดตรงไม่ได้ → แอปเปิดตัวนี้แล้วคุยผ่าน stdin/stdout
+//  พูดภาษาเดียวกับ ELM327 (คำสั่ง AT + คำสั่ง OBD เป็น hex ปิดท้ายด้วย '>') ให้แอปใช้โค้ดอ่านค่าเดิมได้ทั้งหมด
+//  อ่านอย่างเดียว: ไม่มีคำสั่งแฟลช / เขียนกล่อง (ส่งเฉพาะคำขอที่แอปสร้าง: OBD mode 01/03/07/09, 22 อ่าน DID)
+//
+//  j2534bridge.exe --list            รายชื่อไดรเวอร์ J2534 ที่ลงไว้ (ชื่อ<TAB>บริษัท<TAB>DLL)
+//  j2534bridge.exe [--dll path]      เปิดสาย แล้วรอคำสั่งทาง stdin (ไม่ระบุ = เลือก OpenPort/Tactrix ก่อน)
+//
+//  สร้าง: cl /O2 /MT j2534bridge.c advapi32.lib   (Visual Studio แบบ x86)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <stdio.h>
+#include <stdarg.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <io.h>
+#include <fcntl.h>
+
+// ---------------------------------------------------------------- J2534 04.04
+typedef struct {
+  unsigned long ProtocolID, RxStatus, TxFlags, Timestamp, DataSize, ExtraDataIndex;
+  unsigned char Data[4128];
+} PASSTHRU_MSG;
+typedef struct { unsigned long NumOfBytes; unsigned char *BytePtr; } SBYTE_ARRAY;
+
+#define P_ISO9141 3
+#define P_ISO14230 4
+#define P_ISO15765 6
+#define F_CAN_29BIT 0x100
+#define F_CAN_BOTH 0x800
+#define F_PAD 0x40
+#define PASS_FILTER 1
+#define FLOW_CONTROL_FILTER 3
+#define IO_READ_VBATT 3
+#define IO_FIVE_BAUD 4
+#define IO_FAST_INIT 5
+#define IO_CLEAR_RX 8
+#define RX_TX_MSG 0x01
+#define RX_START 0x02
+#define RX_TX_DONE 0x08
+
+typedef long(WINAPI *T_OPEN)(void *, unsigned long *);
+typedef long(WINAPI *T_CLOSE)(unsigned long);
+typedef long(WINAPI *T_CONNECT)(unsigned long, unsigned long, unsigned long, unsigned long, unsigned long *);
+typedef long(WINAPI *T_DISCONNECT)(unsigned long);
+typedef long(WINAPI *T_RW)(unsigned long, PASSTHRU_MSG *, unsigned long *, unsigned long);
+typedef long(WINAPI *T_STARTF)(unsigned long, unsigned long, PASSTHRU_MSG *, PASSTHRU_MSG *, PASSTHRU_MSG *, unsigned long *);
+typedef long(WINAPI *T_STOPF)(unsigned long, unsigned long);
+typedef long(WINAPI *T_IOCTL)(unsigned long, unsigned long, void *, void *);
+typedef long(WINAPI *T_VER)(unsigned long, char *, char *, char *);
+typedef long(WINAPI *T_ERR)(char *);
+
+static T_OPEN pOpen;
+static T_CLOSE pClose;
+static T_CONNECT pConnect;
+static T_DISCONNECT pDisconnect;
+static T_RW pRead, pWrite;
+static T_STARTF pStartF;
+static T_STOPF pStopF;
+static T_IOCTL pIoctl;
+static T_VER pVer;
+static T_ERR pErr;
+
+static void logf_(const char *fmt, ...) {
+  va_list a;
+  va_start(a, fmt);
+  vfprintf(stderr, fmt, a);
+  va_end(a);
+  fputc('\n', stderr);
+  fflush(stderr);
+}
+
+static const char *lastErr(void) {
+  static char b[96];
+  b[0] = 0;
+  if (pErr) pErr(b);
+  b[sizeof(b) - 1] = 0;
+  return b;
+}
+
+// ---------------------------------------------------------------- รายชื่อไดรเวอร์ในเครื่อง (registry)
+typedef struct { char name[128], vendor[128], dll[MAX_PATH]; } Dev;
+
+static int listDevs(Dev *out, int max) {
+  HKEY root;
+  int n = 0;
+  if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\PassThruSupport.04.04", 0, KEY_READ | KEY_WOW64_32KEY, &root) != ERROR_SUCCESS) return 0;
+  for (DWORD i = 0; n < max; i++) {
+    char sub[256];
+    DWORD sl = sizeof(sub);
+    if (RegEnumKeyExA(root, i, sub, &sl, NULL, NULL, NULL, NULL) != ERROR_SUCCESS) break;
+    HKEY k;
+    if (RegOpenKeyExA(root, sub, 0, KEY_READ | KEY_WOW64_32KEY, &k) != ERROR_SUCCESS) continue;
+    Dev *d = &out[n];
+    memset(d, 0, sizeof(*d));
+    DWORD l = sizeof(d->name);
+    if (RegQueryValueExA(k, "Name", NULL, NULL, (BYTE *)d->name, &l) != ERROR_SUCCESS) strncpy(d->name, sub, sizeof(d->name) - 1);
+    l = sizeof(d->vendor);
+    RegQueryValueExA(k, "Vendor", NULL, NULL, (BYTE *)d->vendor, &l);
+    l = sizeof(d->dll);
+    if (RegQueryValueExA(k, "FunctionLibrary", NULL, NULL, (BYTE *)d->dll, &l) == ERROR_SUCCESS && d->dll[0]) n++;
+    RegCloseKey(k);
+  }
+  RegCloseKey(root);
+  return n;
+}
+
+static int hasWord(const char *s, const char *w) {
+  char a[512];
+  size_t i;
+  for (i = 0; s[i] && i < sizeof(a) - 1; i++) a[i] = (char)tolower((unsigned char)s[i]);
+  a[i] = 0;
+  return strstr(a, w) != NULL;
+}
+
+// ---------------------------------------------------------------- สถานะการเชื่อมต่อ
+static unsigned long dev, ch;
+static int chOpen = 0;
+static unsigned long chProto = 0, chFlags = 0, chBaud = 0;
+static int dpn = 0;          // แบบ ELM: 3 = ISO9141 · 5 = KWP fast · 6 = CAN 11/500 · 7 = CAN 29/500 · 8 = CAN 11/250 · 9 = CAN 29/250
+static unsigned long hdrTx = 0;   // 0 = ค่าเริ่มต้น (กล่องเครื่อง)
+static int hdr29 = 0;
+static unsigned cp = 0x18;
+static int kFails = 0;
+
+typedef struct { unsigned long id, rx; int is29; } Flt;
+static Flt flt[10];
+static int nFlt = 0;
+
+static DWORD now(void) { return GetTickCount(); }
+
+static void chClose(void) {
+  if (chOpen) pDisconnect(ch);
+  chOpen = 0;
+  nFlt = 0;
+}
+
+static int canOpen(unsigned long baud, unsigned long flags) {
+  chClose();
+  long r = pConnect(dev, P_ISO15765, flags, baud, &ch);
+  if (r != 0) return 0;
+  chOpen = 1;
+  chProto = P_ISO15765;
+  chFlags = flags;
+  chBaud = baud;
+  return 1;
+}
+
+// เปิด CAN: ขอแบบ 11+29 บิตพร้อมกันก่อน (ไม่ต้องสลับไปมาตอนอ่านก้อน Honda) ไม่ได้ค่อยเปิดแบบเดียว
+static int canOpenBest(unsigned long baud, int want29) {
+  if (canOpen(baud, F_CAN_BOTH)) return 1;
+  return canOpen(baud, want29 ? F_CAN_29BIT : 0);
+}
+
+static int canHas(int is29) {
+  if (chFlags & F_CAN_BOTH) return 1;
+  return is29 ? (chFlags & F_CAN_29BIT) != 0 : (chFlags & F_CAN_29BIT) == 0;
+}
+
+static void putId(unsigned char *p, unsigned long id) {
+  p[0] = (unsigned char)(id >> 24);
+  p[1] = (unsigned char)(id >> 16);
+  p[2] = (unsigned char)(id >> 8);
+  p[3] = (unsigned char)id;
+}
+
+static unsigned long rxOf(unsigned long tx, int is29) {
+  if (!is29) return tx + 8;
+  return (tx & 0xFFFF0000UL) | ((tx & 0xFF) << 8) | ((tx >> 8) & 0xFF);   // 18DA10F1 → 18DAF110
+}
+
+static int ensureFc(unsigned long tx, unsigned long rx, int is29) {
+  for (int i = 0; i < nFlt; i++)
+    if (flt[i].rx == rx && flt[i].is29 == is29) return 1;
+  if (nFlt >= 10) {
+    pStopF(ch, flt[0].id);
+    memmove(&flt[0], &flt[1], sizeof(Flt) * 9);
+    nFlt = 9;
+  }
+  PASSTHRU_MSG m, p, f;
+  memset(&m, 0, sizeof(m));
+  m.ProtocolID = P_ISO15765;
+  m.TxFlags = (is29 ? F_CAN_29BIT : 0) | F_PAD;
+  m.DataSize = 4;
+  p = m;
+  f = m;
+  putId(m.Data, 0xFFFFFFFFUL);
+  putId(p.Data, rx);
+  putId(f.Data, tx);
+  unsigned long id = 0;
+  long r = pStartF(ch, FLOW_CONTROL_FILTER, &m, &p, &f, &id);
+  if (r != 0) {
+    // บางไดรเวอร์อยากได้ mask ตามขนาด ID
+    putId(m.Data, is29 ? 0x1FFFFFFFUL : 0x7FFUL);
+    r = pStartF(ch, FLOW_CONTROL_FILTER, &m, &p, &f, &id);
+  }
+  if (r != 0) {
+    logf_("filter %08lX/%08lX failed: %ld %s", tx, rx, r, lastErr());
+    return 0;
+  }
+  flt[nFlt].id = id;
+  flt[nFlt].rx = rx;
+  flt[nFlt].is29 = is29;
+  nFlt++;
+  return 1;
+}
+
+// ---------------------------------------------------------------- ผลลัพธ์ (บรรทัด hex แบบ ELM)
+static char out[16384];
+static int outN = 0;
+
+static void outLine(const unsigned char *b, int n) {
+  for (int i = 0; i < n && outN < (int)sizeof(out) - 8; i++) outN += sprintf(out + outN, "%02X", b[i]);
+  if (outN < (int)sizeof(out) - 2) out[outN++] = '\r';
+  out[outN] = 0;
+}
+
+static void outStr(const char *s) {
+  int l = (int)strlen(s);
+  if (outN + l + 2 >= (int)sizeof(out)) return;
+  memcpy(out + outN, s, l);
+  outN += l;
+  out[outN++] = '\r';
+  out[outN] = 0;
+}
+
+// ---------------------------------------------------------------- CAN (ISO15765 · J2534 ต่อเฟรมยาวให้เอง)
+static int canReq(unsigned long tx, int is29, const unsigned char *d, int n, int maxResp, DWORD wait) {
+  if (!canHas(is29)) {
+    // ไดรเวอร์เปิดแบบ 11+29 พร้อมกันไม่ได้ → เปิดใหม่ตามชนิด ID ที่ต้องใช้
+    if (!canOpen(chBaud, is29 ? F_CAN_29BIT : 0)) return -1;
+  }
+  unsigned long rx = rxOf(tx, is29);
+  if (!ensureFc(tx, rx, is29)) return -1;
+  pIoctl(ch, IO_CLEAR_RX, NULL, NULL);
+  PASSTHRU_MSG m;
+  memset(&m, 0, sizeof(m));
+  m.ProtocolID = P_ISO15765;
+  m.TxFlags = (is29 ? F_CAN_29BIT : 0) | F_PAD;
+  putId(m.Data, tx);
+  memcpy(m.Data + 4, d, n);
+  m.DataSize = 4 + n;
+  unsigned long c = 1;
+  long r = pWrite(ch, &m, &c, 200);
+  if (r != 0) {
+    logf_("write failed: %ld %s", r, lastErr());
+    return -1;
+  }
+  int got = 0;
+  DWORD end = now() + wait;
+  while ((long)(end - now()) > 0) {
+    PASSTHRU_MSG in;
+    unsigned long k = 1;
+    r = pRead(ch, &in, &k, 20);
+    if (r == 0x0E) {   // ERR_DEVICE_NOT_CONNECTED
+      logf_("read failed: device not connected");
+      return -1;
+    }
+    if (k == 0 || (r != 0 && r != 0x10 && r != 0x09)) continue;
+    if (in.RxStatus & (RX_TX_MSG | RX_START | RX_TX_DONE)) continue;
+    if (in.DataSize < 5) continue;
+    unsigned long id = ((unsigned long)in.Data[0] << 24) | ((unsigned long)in.Data[1] << 16) | ((unsigned long)in.Data[2] << 8) | in.Data[3];
+    if (id != rx) continue;
+    const unsigned char *pl = in.Data + 4;
+    int pn = (int)in.DataSize - 4;
+    if (pn >= 3 && pl[0] == 0x7F && pl[2] == 0x78) {   // ECU ขอเวลาเพิ่ม
+      end = now() + 5000;
+      continue;
+    }
+    outLine(pl, pn);
+    got++;
+    if (got >= maxResp) break;
+    end = now() + 30;
+  }
+  return got;
+}
+
+// ---------------------------------------------------------------- K-Line (ISO9141 / ISO14230)
+static int kOpen(int proto) {
+  chClose();
+  long r = pConnect(dev, proto, 0, 10400, &ch);
+  if (r != 0) {
+    logf_("connect K %d failed: %ld %s", proto, r, lastErr());
+    return 0;
+  }
+  chOpen = 1;
+  chProto = proto;
+  chFlags = 0;
+  chBaud = 10400;
+  PASSTHRU_MSG m, p;
+  memset(&m, 0, sizeof(m));
+  m.ProtocolID = proto;
+  m.DataSize = 1;
+  p = m;
+  unsigned long id;
+  if (pStartF(ch, PASS_FILTER, &m, &p, NULL, &id) != 0) logf_("K filter failed: %s", lastErr());
+  if (proto == P_ISO14230) {
+    PASSTHRU_MSG i, o;
+    memset(&i, 0, sizeof(i));
+    memset(&o, 0, sizeof(o));
+    i.ProtocolID = P_ISO14230;
+    i.Data[0] = 0xC1;
+    i.Data[1] = 0x33;
+    i.Data[2] = 0xF1;
+    i.Data[3] = 0x81;
+    i.DataSize = 4;
+    r = pIoctl(ch, IO_FAST_INIT, &i, &o);
+  } else {
+    unsigned char a = 0x33, kb[8] = {0};
+    SBYTE_ARRAY in = {1, &a}, ob = {2, kb};
+    r = pIoctl(ch, IO_FIVE_BAUD, &in, &ob);
+  }
+  if (r != 0) {
+    logf_("K init %d failed: %ld %s", proto, r, lastErr());
+    chClose();
+    return 0;
+  }
+  return 1;
+}
+
+static int kReq(const unsigned char *d, int n, int maxResp) {
+  PASSTHRU_MSG m;
+  memset(&m, 0, sizeof(m));
+  m.ProtocolID = chProto;
+  if (chProto == P_ISO14230) {
+    m.Data[0] = (unsigned char)(0xC0 | n);
+    m.Data[1] = 0x33;
+  } else {
+    m.Data[0] = 0x68;
+    m.Data[1] = 0x6A;
+  }
+  m.Data[2] = 0xF1;
+  memcpy(m.Data + 3, d, n);
+  m.DataSize = 3 + n;
+  pIoctl(ch, IO_CLEAR_RX, NULL, NULL);
+  unsigned long c = 1;
+  long r = pWrite(ch, &m, &c, 300);
+  if (r != 0) {
+    logf_("K write failed: %ld %s", r, lastErr());
+    return -1;
+  }
+  int got = 0;
+  DWORD end = now() + 400;
+  while ((long)(end - now()) > 0) {
+    PASSTHRU_MSG in;
+    unsigned long k = 1;
+    r = pRead(ch, &in, &k, 20);
+    if (r == 0x0E) return -1;
+    if (k == 0 || (r != 0 && r != 0x10 && r != 0x09)) continue;
+    if (in.RxStatus & (RX_TX_MSG | RX_START | RX_TX_DONE)) continue;
+    const unsigned char *b = in.Data;
+    int bn = (int)in.DataSize, hl, ln;
+    if (bn < 4) continue;
+    if (chProto == P_ISO14230) {
+      hl = 1 + ((b[0] & 0x80) ? 2 : 0);
+      ln = b[0] & 0x3F;
+      if (ln == 0) ln = b[hl++];
+      if (hl + ln > bn) ln = bn - hl;
+    } else {
+      hl = 3;
+      ln = bn - 3;
+      unsigned s = 0;
+      for (int i = 0; i < bn - 1; i++) s += b[i];
+      if ((s & 0xFF) == b[bn - 1]) ln--;   // ตัด checksum ถ้าไดรเวอร์ส่งมาด้วย
+    }
+    if (ln <= 0) continue;
+    const unsigned char *pl = b + hl;
+    if (ln == n && memcmp(pl, d, n) == 0) continue;   // เสียงสะท้อนของคำขอเอง
+    if (ln >= 3 && pl[0] == 0x7F && pl[2] == 0x78) {
+      end = now() + 5000;
+      continue;
+    }
+    outLine(pl, ln);
+    got++;
+    if (maxResp > 0 && got >= maxResp) break;
+    end = now() + 80;   // K-Line: กล่องอาจตอบหลายข้อความ (เช่น DTC) รอเว้นช่วงสั้น ๆ
+  }
+  return got;
+}
+
+// ---------------------------------------------------------------- หาโปรโตคอล (แบบ ATSP0)
+static const unsigned char kTest[] = {0x01, 0x00};
+
+static int detect(int sp) {
+  // ลองตามลำดับ: CAN 500k 11 บิต → 29 บิต → CAN 250k → KWP fast → ISO9141
+  struct { int dpn; unsigned long baud; int is29; } can[] = {{6, 500000, 0}, {7, 500000, 1}, {8, 250000, 0}, {9, 250000, 1}};
+  for (int i = 0; i < 4; i++) {
+    if (sp && sp != can[i].dpn) continue;
+    if (!chOpen || chProto != P_ISO15765 || chBaud != can[i].baud) {
+      if (!canOpenBest(can[i].baud, can[i].is29)) {
+        logf_("connect CAN %lu failed: %s", can[i].baud, lastErr());
+        continue;
+      }
+    }
+    outN = 0;
+    int r = canReq(can[i].is29 ? 0x18DA10F1UL : 0x7E0, can[i].is29, kTest, 2, 1, 300);
+    outN = 0;
+    out[0] = 0;
+    if (r > 0) {
+      dpn = can[i].dpn;
+      logf_("found CAN dpn %d", dpn);
+      return 1;
+    }
+  }
+  int ks[] = {5, 3};
+  for (int i = 0; i < 2; i++) {
+    if (sp && sp != ks[i] && !(sp == 4 && ks[i] == 5)) continue;
+    if (!kOpen(ks[i] == 5 ? P_ISO14230 : P_ISO9141)) continue;
+    outN = 0;
+    int r = kReq(kTest, 2, 1);
+    outN = 0;
+    out[0] = 0;
+    if (r > 0) {
+      dpn = ks[i];
+      logf_("found K dpn %d", dpn);
+      return 1;
+    }
+  }
+  chClose();
+  dpn = 0;
+  return 0;
+}
+
+static int isCan(void) { return dpn >= 6; }
+
+static int spWant = 0;
+
+// ---------------------------------------------------------------- คำสั่ง
+static int hexv(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
+}
+
+static void doObd(const char *s) {
+  int L = (int)strlen(s), maxResp = 0;
+  if (L % 2) {   // ตัวเลขท้ายคี่ = จำนวนคำตอบที่รอ (แบบ ELM)
+    maxResp = hexv(s[L - 1]);
+    L--;
+  }
+  unsigned char d[64];
+  int n = 0;
+  for (int i = 0; i + 1 < L && n < (int)sizeof(d); i += 2) {
+    int a = hexv(s[i]), b = hexv(s[i + 1]);
+    if (a < 0 || b < 0) {
+      outStr("?");
+      return;
+    }
+    d[n++] = (unsigned char)(a * 16 + b);
+  }
+  if (n == 0) {
+    outStr("?");
+    return;
+  }
+  // กันคำสั่งเขียน/แฟลช: ให้ผ่านเฉพาะบริการอ่าน
+  //  01-0A = OBD · 21/22 = อ่านค่า (Toyota/Honda) · 19 = อ่าน DTC (UDS) · 1A = อ่าน ID · 3E = tester present
+  unsigned char sid = d[0];
+  if (!((sid >= 0x01 && sid <= 0x0A) || sid == 0x21 || sid == 0x22 || sid == 0x19 || sid == 0x1A || sid == 0x3E)) {
+    logf_("blocked service %02X (read-only)", sid);
+    outStr("?");
+    return;
+  }
+  if (!chOpen || dpn == 0) {
+    if (!detect(spWant)) {
+      outStr("UNABLE TO CONNECT");
+      return;
+    }
+  }
+  int r;
+  if (isCan()) {
+    unsigned long tx = hdrTx;
+    int is29 = hdr29;
+    if (tx == 0) {
+      int d29 = (dpn == 7 || dpn == 9);
+      tx = d29 ? 0x18DA10F1UL : 0x7E0;
+      is29 = d29;
+    }
+    r = canReq(tx, is29, d, n, maxResp > 0 ? maxResp : 1, 300);
+  } else {
+    r = kReq(d, n, maxResp);
+    if (r == 0 && ++kFails >= 2) {
+      // K-Line เงียบ = กล่องปิดการคุย (ไม่ได้ถามนาน) → init ใหม่แล้วลองอีกครั้ง
+      kFails = 0;
+      logf_("K re-init");
+      if (kOpen(dpn == 5 ? P_ISO14230 : P_ISO9141)) r = kReq(d, n, maxResp);
+    } else if (r > 0) {
+      kFails = 0;
+    }
+  }
+  if (r < 0) {
+    outStr("CAN ERROR");
+    chClose();
+    dpn = 0;
+  } else if (r == 0) {
+    outStr("NO DATA");
+  }
+}
+
+static void doAt(const char *s) {
+  const char *a = s + 2;
+  if (!strcmp(a, "Z") || !strcmp(a, "WS") || !strcmp(a, "D")) {
+    chClose();
+    dpn = 0;
+    hdrTx = 0;
+    hdr29 = 0;
+    cp = 0x18;
+    outStr("");
+    outStr("ELM327 v1.5 (J2534)");
+    return;
+  }
+  if (!strcmp(a, "I")) {
+    outStr("ELM327 v1.5 (J2534)");
+    return;
+  }
+  if (!strcmp(a, "RV")) {
+    unsigned long mv = 0;
+    if (pIoctl(dev, IO_READ_VBATT, NULL, &mv) == 0 && mv > 0) {
+      char b[32];
+      sprintf(b, "%.1fV", mv / 1000.0);
+      outStr(b);
+    } else {
+      outStr("?");
+    }
+    return;
+  }
+  if (!strcmp(a, "DPN")) {
+    char b[8];
+    sprintf(b, "A%X", dpn);
+    outStr(b);
+    return;
+  }
+  if (!strcmp(a, "DP")) {
+    const char *n = "AUTO";
+    switch (dpn) {
+      case 3: n = "AUTO, ISO 9141-2"; break;
+      case 5: n = "AUTO, ISO 14230-4 (KWP FAST)"; break;
+      case 6: n = "AUTO, ISO 15765-4 (CAN 11/500)"; break;
+      case 7: n = "AUTO, ISO 15765-4 (CAN 29/500)"; break;
+      case 8: n = "AUTO, ISO 15765-4 (CAN 11/250)"; break;
+      case 9: n = "AUTO, ISO 15765-4 (CAN 29/250)"; break;
+    }
+    outStr(n);
+    return;
+  }
+  if (!strncmp(a, "SH", 2)) {
+    const char *h = a + 2;
+    int l = (int)strlen(h);
+    unsigned long v = strtoul(h, NULL, 16);
+    if (l == 3) {
+      hdrTx = (v == 0x7DF) ? 0 : v;   // 7DF (ถามทุกกล่อง) → ถามกล่องเครื่องตรง ๆ
+      hdr29 = 0;
+    } else if (l == 6) {
+      hdrTx = ((unsigned long)cp << 24) | v;
+      hdr29 = 1;
+    } else if (l == 8) {
+      hdrTx = v;
+      hdr29 = 1;
+    } else {
+      outStr("?");
+      return;
+    }
+    outStr("OK");
+    return;
+  }
+  if (!strncmp(a, "CP", 2)) {
+    cp = (unsigned)strtoul(a + 2, NULL, 16) & 0x1F;
+    if (hdr29) hdrTx = ((unsigned long)cp << 24) | (hdrTx & 0xFFFFFF);
+    outStr("OK");
+    return;
+  }
+  if (!strncmp(a, "SP", 2) || !strncmp(a, "TP", 2)) {
+    const char *p = a + 2;
+    if (*p == 'A') p++;
+    int w = hexv(*p);
+    if (w < 0) w = 0;
+    if (w != spWant) {
+      spWant = w;
+      chClose();
+      dpn = 0;
+    }
+    outStr("OK");
+    return;
+  }
+  outStr("OK");   // ATE0 / ATL0 / ATS0 / ATH0 / ATAT1 ...
+}
+
+static void handle(char *line) {
+  char s[256];
+  int n = 0;
+  for (char *p = line; *p && n < (int)sizeof(s) - 1; p++)
+    if (!isspace((unsigned char)*p)) s[n++] = (char)toupper((unsigned char)*p);
+  s[n] = 0;
+  outN = 0;
+  out[0] = 0;
+  if (n == 0) {
+    // ว่าง = ไม่ทำอะไร
+  } else if (n >= 2 && s[0] == 'A' && s[1] == 'T') {
+    doAt(s);
+  } else {
+    doObd(s);
+  }
+  fwrite(out, 1, outN, stdout);
+  fputs("\r>", stdout);
+  fflush(stdout);
+}
+
+// ---------------------------------------------------------------- main
+int main(int argc, char **argv) {
+  _setmode(_fileno(stdin), _O_BINARY);
+  _setmode(_fileno(stdout), _O_BINARY);
+  Dev devs[16];
+  int nd = listDevs(devs, 16);
+  const char *dll = NULL;
+  for (int i = 1; i < argc; i++) {
+    if (!strcmp(argv[i], "--list")) {
+      for (int k = 0; k < nd; k++) printf("%s\t%s\t%s\n", devs[k].name, devs[k].vendor, devs[k].dll);
+      return 0;
+    }
+    if (!strcmp(argv[i], "--dll") && i + 1 < argc) dll = argv[++i];
+  }
+  if (!dll || !*dll) {
+    for (int k = 0; k < nd && !dll; k++)
+      if (hasWord(devs[k].name, "openport") || hasWord(devs[k].name, "tactrix") || hasWord(devs[k].dll, "op20")) dll = devs[k].dll;
+    if (!dll && nd > 0) dll = devs[0].dll;
+  }
+  if (!dll) {
+    logf_("ERR: no J2534 driver installed (install the Tactrix OpenPort 2.0 driver)");
+    return 2;
+  }
+  HMODULE h = LoadLibraryA(dll);
+  if (!h) {
+    logf_("ERR: cannot load %s (error %lu)", dll, GetLastError());
+    return 2;
+  }
+  pOpen = (T_OPEN)GetProcAddress(h, "PassThruOpen");
+  pClose = (T_CLOSE)GetProcAddress(h, "PassThruClose");
+  pConnect = (T_CONNECT)GetProcAddress(h, "PassThruConnect");
+  pDisconnect = (T_DISCONNECT)GetProcAddress(h, "PassThruDisconnect");
+  pRead = (T_RW)GetProcAddress(h, "PassThruReadMsgs");
+  pWrite = (T_RW)GetProcAddress(h, "PassThruWriteMsgs");
+  pStartF = (T_STARTF)GetProcAddress(h, "PassThruStartMsgFilter");
+  pStopF = (T_STOPF)GetProcAddress(h, "PassThruStopMsgFilter");
+  pIoctl = (T_IOCTL)GetProcAddress(h, "PassThruIoctl");
+  pVer = (T_VER)GetProcAddress(h, "PassThruReadVersion");
+  pErr = (T_ERR)GetProcAddress(h, "PassThruGetLastError");
+  if (!pOpen || !pClose || !pConnect || !pDisconnect || !pRead || !pWrite || !pStartF || !pStopF || !pIoctl) {
+    logf_("ERR: %s is not a J2534 04.04 driver", dll);
+    return 2;
+  }
+  long r = pOpen(NULL, &dev);
+  if (r != 0) {
+    logf_("ERR: cannot open the J2534 device (plugged in?): %ld %s", r, lastErr());
+    return 3;
+  }
+  if (pVer) {
+    char fw[96] = {0}, dl[96] = {0}, api[96] = {0};
+    if (pVer(dev, fw, dl, api) == 0) logf_("device fw %s · dll %s · api %s", fw, dl, api);
+  }
+  logf_("ready: %s", dll);
+
+  char line[512];
+  int n = 0;
+  for (;;) {
+    int c = getchar();
+    if (c == EOF) break;
+    if (c == '\r' || c == '\n') {
+      if (n == 0) continue;
+      line[n] = 0;
+      handle(line);
+      n = 0;
+    } else if (n < (int)sizeof(line) - 1) {
+      line[n++] = (char)c;
+    }
+  }
+  chClose();
+  pClose(dev);
+  return 0;
+}

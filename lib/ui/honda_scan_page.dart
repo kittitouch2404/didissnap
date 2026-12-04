@@ -59,7 +59,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
   Future<void> _scan() async {
     // เฟิร์มแวร์ Superlink เก่ากว่า 2026.12.04a ยังไม่มีคำสั่งสแกนก้อน → บอกให้อัปเดตก่อน (ไม่ต้องรอสแกนเปล่า)
     final fw = widget.hub.c3ota.fwVer.trim().split(' ').last;
-    if (!HondaLive.demo && fw.isNotEmpty && RegExp(r'^\d{4}\.\d{2}\.\d{2}').hasMatch(fw) && fw.compareTo('2026.12.04a') < 0) {
+    if (!HondaLive.demo && s.source == SourceType.c3 && fw.isNotEmpty && RegExp(r'^\d{4}\.\d{2}\.\d{2}').hasMatch(fw) && fw.compareTo('2026.12.04a') < 0) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           duration: const Duration(seconds: 8),
           content: Text(_l('เฟิร์มแวร์ Superlink ตอนนี้ $fw ยังสแกนไม่ได้ — อัปเดตเป็น 2026.12.04a ขึ้นไปก่อน (MENU → อัปเดต / log → เฟิร์มแวร์ Superlink)',

@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
+import 'app_log.dart';
 import 'car_data.dart';
 import 'custom_pid.dart';
+import 'honda_db.dart';
 import 'hub.dart';
 import 'native.dart';
 import 'pids.dart';
@@ -197,6 +201,93 @@ class TcpTransport implements ElmTransport {
   }
 }
 
+/// ไดรเวอร์ J2534 ที่ลงไว้ใน Windows
+class J2534Device {
+  const J2534Device(this.name, this.vendor, this.dll);
+  final String name, vendor, dll;
+}
+
+/// Windows: สาย J2534 (Tactrix OpenPort 2.0 ฯลฯ)
+///  ไดรเวอร์ J2534 เป็น DLL 32 บิต โปรแกรมเราเป็น 64 บิต → เปิด j2534bridge.exe (32 บิต) ที่พูดแบบ ELM327 แล้วคุยผ่าน stdin/stdout
+class J2534Transport implements ElmTransport {
+  J2534Transport(this.dll);
+  final String dll;
+  Process? _p;
+  bool _closing = false;
+  String _err = '';
+  final _ctrl = StreamController<String>.broadcast();
+
+  static String get exe => '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}j2534bridge.exe';
+
+  static Exception _noExe() => Exception('ไม่พบ j2534bridge.exe ในโฟลเดอร์โปรแกรม — ติดตั้งโปรแกรมเวอร์ชันใหม่');
+
+  /// รายชื่อไดรเวอร์ J2534 ในเครื่อง (อ่านจาก registry โดยตัวกลาง 32 บิต)
+  static Future<List<J2534Device>> devices() async {
+    if (!File(exe).existsSync()) throw _noExe();
+    final r = await Process.run(exe, const ['--list']);
+    final out = <J2534Device>[];
+    for (final l in '${r.stdout}'.split('\n')) {
+      final f = l.split('\t');
+      if (f.length >= 3 && f[2].trim().isNotEmpty) out.add(J2534Device(f[0].trim(), f[1].trim(), f[2].trim()));
+    }
+    return out;
+  }
+
+  @override
+  Stream<String> get incoming => _ctrl.stream;
+
+  @override
+  Future<void> open() async {
+    if (!File(exe).existsSync()) throw _noExe();
+    final p = await Process.start(exe, dll.isEmpty ? const <String>[] : ['--dll', dll]);
+    _p = p;
+    p.stdout.listen((d) => _ctrl.add(latin1.decode(d, allowInvalid: true)));
+    final errDone = p.stderr.transform(latin1.decoder).transform(const LineSplitter()).listen((l) {
+      AppLog.i('J2534: $l');
+      if (l.startsWith('ERR')) _err = l.substring(4).trim();
+    }).asFuture<void>();
+    unawaited(p.exitCode.then((c) async {
+      if (_closing) return;
+      try {
+        await errDone.timeout(const Duration(seconds: 1));
+      } catch (_) {}
+      if (_closing) return;
+      final why = switch (c) {
+        2 => 'ไม่พบไดรเวอร์ J2534 / โหลดไดรเวอร์ไม่ได้ — ลงไดรเวอร์ Tactrix OpenPort ก่อน',
+        3 => 'เปิดสาย J2534 ไม่ได้ — เสียบสาย USB หรือยัง / ปิดโปรแกรมอื่นที่ใช้สายอยู่ (EcuFlash, RomRaider ฯลฯ)',
+        _ => 'สาย J2534 หลุดการเชื่อมต่อ',
+      };
+      _ctrl.addError(Exception(_err.isEmpty ? why : '$why ($_err)'));
+    }));
+  }
+
+  @override
+  Future<void> write(String s) async {
+    final p = _p;
+    if (p == null) throw Exception('ยังไม่ได้เชื่อมต่อ');
+    try {
+      p.stdin.add(latin1.encode(s));
+      await p.stdin.flush();
+    } catch (_) {
+      throw Exception('สาย J2534 หลุดการเชื่อมต่อ');
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    _closing = true;
+    final p = _p;
+    _p = null;
+    if (p == null) return;
+    try {
+      await p.stdin.close();   // ตัวกลางเจอ EOF → ปิดสายแล้วออกเอง (ปล่อยสายให้โปรแกรมอื่น)
+      await p.exitCode.timeout(const Duration(milliseconds: 1500));
+    } catch (_) {
+      p.kill();
+    }
+  }
+}
+
 // ======================================================================
 //  ElmSession: ส่งคำสั่งทีละคำสั่ง แล้วรอจนเจอ prompt '>'
 // ======================================================================
@@ -279,8 +370,12 @@ class ElmSession {
 // ======================================================================
 
 class ElmSource implements CarSource {
-  ElmSource(this.label, this.makeTransport);
+  ElmSource(this.label, this.makeTransport, {this.honda = false});
   final String label;
+
+  /// สาย J2534: ถามกล่องอื่น / ID 29 บิตได้ → อ่านก้อนข้อมูล Honda + สแกน + Custom PID 18DAxxF1
+  final bool honda;
+  String get _nm => honda ? 'J2534' : 'ELM327';
   final ElmTransport Function() makeTransport;
 
   DataHub? _hub;
@@ -352,6 +447,7 @@ class ElmSource implements CarSource {
   @override
   Future<void> stop() async {
     _running = false;
+    _dropSender();
     await _ses?.close();
   }
 
@@ -362,9 +458,10 @@ class ElmSource implements CarSource {
       } catch (e) {
         if (_running) {
           _set(LinkState.error,
-              e is TimeoutException ? 'ELM327 ไม่ตอบสนอง (timeout)' : errText(e));
+              e is TimeoutException ? '$_nm ไม่ตอบสนอง (timeout)' : errText(e));
         }
       }
+      _dropSender();
       final s = _ses;
       _ses = null;
       await s?.close();
@@ -375,13 +472,13 @@ class ElmSource implements CarSource {
 
   Future<void> _session() async {
     final hub = _hub!;
-    _set(LinkState.connecting, 'กำลังเชื่อมต่อ ELM327 ($label)...');
+    _set(LinkState.connecting, honda ? 'กำลังเปิดสาย $label...' : 'กำลังเชื่อมต่อ ELM327 ($label)...');
     final ses = ElmSession(makeTransport());
     _ses = ses;
     await ses.open();
     if (!_running) return;
 
-    _set(LinkState.connecting, 'เริ่มต้น ELM327...');
+    _set(LinkState.connecting, 'เริ่มต้น $_nm...');
     try {
       await _x(() => ses.cmd('ATZ', timeout: const Duration(seconds: 5)));
     } on TimeoutException {
@@ -465,7 +562,9 @@ class ElmSource implements CarSource {
     }
 
     _set(LinkState.connected,
-        'ELM327 $label · ${_isCan ? (_multi != null ? 'CAN (หลายค่า/คำสั่ง)' : 'CAN') : 'K-Line/อื่น ๆ'}');
+        '${honda ? label : 'ELM327 $label'} · ${_isCan ? (_multi != null ? 'CAN (หลายค่า/คำสั่ง)' : 'CAN') : 'K-Line/อื่น ๆ'}');
+
+    if (honda && _isCan) HondaLive.sender = _blkSend;
 
     // ---- วนอ่านค่า: รอบ+ความเร็วทุกรอบ, ค่าอื่นสลับกันทีละตัว ----
     final d = hub.data;
@@ -530,6 +629,11 @@ class ElmSource implements CarSource {
             break;
           }
         }
+        // ก้อนข้อมูล Honda ที่เลือกในหน้าสแกน (สาย J2534 · รถ CAN): ทีละก้อน เว้นตามที่ตั้ง
+        if (honda && _isCan && HondaLive.neededDids(cs).isNotEmpty &&
+            DateTime.now().difference(_hAt).inMilliseconds >= cs.hondaGap) {
+          order.add('H');
+        }
         // ค่าที่เปลี่ยนช้า (น้ำ/แบต/IAT ...) แทรกทุก 4 รอบ ให้รอบเครื่องได้คิวมากที่สุด
         for (var k = 0; k < slow.length && cyc % 4 == 0; k++) {
           final p = slow[si];
@@ -549,7 +653,7 @@ class ElmSource implements CarSource {
           timeouts = 0;
         } on TimeoutException {
           if (++timeouts >= 4) {
-            throw Exception('ELM327 ไม่ตอบสนอง — กำลังเชื่อมต่อใหม่');
+            throw Exception('$_nm ไม่ตอบสนอง — กำลังเชื่อมต่อใหม่');
           }
         }
       }
@@ -568,6 +672,7 @@ class ElmSource implements CarSource {
       return true;
     }
     if (p == 'CT') return _pollCvt(ses, d);
+    if (p == 'H') return _pollBlk(ses);
     if (p.length == 2 && p[0] == 'C') return _pollCustom(ses, d, int.parse(p[1]));
     if (p == 'RV') {
       final r = await _x(() => ses.cmd('ATRV'));
@@ -583,20 +688,129 @@ class ElmSource implements CarSource {
     return _apply(p, b, d);
   }
 
+  // ---------------- สาย J2534: ถามกล่องอื่น / ก้อนข้อมูล Honda (อ่านอย่างเดียว: 22 + DID) ----------------
+  DateTime _hAt = DateTime(2000);
+  int _hi = 0;
+
+  void _dropSender() {
+    if (HondaLive.sender == _blkSend) HondaLive.sender = null;
+  }
+
+  /// header แบบ encodeHdr → คำสั่ง AT (F0xx = 18DAxxF1 · อื่น ๆ = ID 11 บิต)
+  static List<String> _hdrCmds(int hdr) => (hdr & 0xF000) == 0xF000
+      ? ['ATCP18', 'ATSHDA${(hdr & 0xFF).toRadixString(16).padLeft(2, '0').toUpperCase()}F1']
+      : ['ATSH${(hdr == 0 ? 0x7DF : hdr).toRadixString(16).padLeft(3, '0').toUpperCase()}'];
+
+  /// เปลี่ยนกล่อง → ถาม → กลับมาคุยกับกล่องเครื่อง (ATSH7DF) ทั้งชุดใน lock เดียว ไม่ให้ลูปอ่านค่าแทรกกลาง
+  Future<String?> _hdrCmd(ElmSession ses, List<String> pre, String req) => _x(() async {
+        try {
+          for (final c in pre) {
+            await ses.cmd(c);
+          }
+          final r = await ses.cmd(req, timeout: const Duration(seconds: 3));
+          return (r.contains('NO DATA') || r.contains('?') || r.contains('ERROR') || r.contains('UNABLE')) ? null : r;
+        } on TimeoutException {
+          return null;
+        } finally {
+          if (pre.isNotEmpty) {
+            try {
+              await ses.cmd('ATSH7DF');
+            } catch (_) {}
+          }
+        }
+      });
+
+  static String _firstHex(String r) => r
+      .split('\n')
+      .map((l) => l.replaceAll(' ', '').trim())
+      .firstWhere((l) => l.length >= 2 && RegExp(r'^[0-9A-F]+$').hasMatch(l), orElse: () => '');
+
+  /// ถามกล่องที่เลือกเอง (เหมือน C3Source.raw) · คืน hex ของคำตอบ หรือ null
+  Future<String?> raw(int hdr, String hex) async {
+    final ses = _ses;
+    if (!honda || ses == null || ses.dead || _hub?.state != LinkState.connected) return null;
+    final r = await _hdrCmd(ses, _hdrCmds(hdr), CustomPid.cleanHex(hex));
+    if (r == null) return null;
+    final l = _firstHex(r);
+    return l.isEmpty ? null : l;
+  }
+
+  /// อ่านก้อน 22 <DID> → คำตอบเต็ม (62 DID ... หรือ 7F 22 NRC) หรือ null = ไม่ตอบ
+  Future<Uint8List?> _blk(ElmSession ses, int hdr, int did) async {
+    final r = await _hdrCmd(ses, _hdrCmds(hdr), '22${hex4(did)}');
+    if (r == null) return null;
+    final h = _firstHex(r);
+    final b = <int>[];
+    for (var i = 0; i + 1 < h.length; i += 2) {
+      b.add(int.parse(h.substring(i, i + 2), radix: 16));
+    }
+    return b.isEmpty ? null : Uint8List.fromList(b);
+  }
+
+  /// แพ็กเก็ตแบบ DN_BLK ของ Superlink → ส่งให้ HondaLive.onBlk (ใช้หน้าสแกน/ค่าที่เลือกชุดเดิม)
+  static Uint8List _blkPkt(int kind, int did, Uint8List? r) {
+    final n = r == null ? 0 : math.min(r.length, 127);
+    final b = ByteData(10 + n);
+    b.setUint32(0, 0x31444944, Endian.little);
+    b.setUint8(4, 22);
+    b.setUint8(5, kind);
+    b.setInt8(6, r == null ? -1 : n);
+    b.setUint16(8, did, Endian.little);
+    final u = b.buffer.asUint8List();
+    if (r != null) u.setRange(10, 10 + n, r);
+    return u;
+  }
+
+  /// รับคำสั่ง DN_BLKSET จากหน้าสแกน: แบบสแกน = ถามครบชุดแล้วแจ้งจบ · แบบถามวน = ลูปอ่านค่าอ่านรายการเอง
+  Future<bool> _blkSend(Uint8List p) async {
+    if (p.length < 10 || p[4] != 21) return false;
+    if (p[7] != 1) return true;
+    final b = ByteData.sublistView(p);
+    final hdr = b.getUint16(8, Endian.little);
+    final dids = [for (var i = 0; i < p[5] && 11 + i * 2 < p.length; i++) b.getUint16(10 + i * 2, Endian.little)];
+    unawaited(() async {
+      for (final did in dids) {
+        final ses = _ses;
+        Uint8List? r;
+        if (ses != null && !ses.dead) r = await _blk(ses, hdr, did);
+        HondaLive.onBlk(_blkPkt(1, did, r));
+      }
+      HondaLive.onBlk(_blkPkt(2, 0, null));
+    }());
+    return true;
+  }
+
+  Future<bool> _pollBlk(ElmSession ses) async {
+    final dids = HondaLive.neededDids(_hub!.settings);
+    _hAt = DateTime.now();
+    if (dids.isEmpty) return true;
+    _hi %= dids.length;
+    final did = dids[_hi++];
+    final r = await _blk(ses, HondaLive.hdr16, did);
+    if (r == null || r[0] != 0x62) return false;
+    HondaLive.onBlk(_blkPkt(0, did, r));
+    return true;
+  }
+
   /// อ่านอุณหภูมิน้ำมันเกียร์ CVT: ATSH<กล่องเกียร์> -> คำสั่ง Mode 22/21 -> ATSH7DF (กลับมาคุยกับเครื่องยนต์)
   Future<bool> _pollCvt(ElmSession ses, CarData d) async {
     final s = _hub!.settings;
     final req = s.cvtReq;
     String r = '';
-    try {
-      await _x(() => ses.cmd('ATSH${s.cvtHdr}'));
-      r = await _x(() => ses.cmd(req, timeout: const Duration(seconds: 2)));
-    } on TimeoutException {
-      r = 'TIMEOUT';
-    } finally {
+    if (honda) {
+      final e = encodeHdr(s.cvtHdr);
+      r = e == null ? 'NO DATA' : await _hdrCmd(ses, e == 0 ? const [] : _hdrCmds(e), req) ?? 'NO DATA';
+    } else {
       try {
-        await _x(() => ses.cmd('ATSH7DF'));
-      } catch (_) {}
+        await _x(() => ses.cmd('ATSH${s.cvtHdr}'));
+        r = await _x(() => ses.cmd(req, timeout: const Duration(seconds: 2)));
+      } on TimeoutException {
+        r = 'TIMEOUT';
+      } finally {
+        try {
+          await _x(() => ses.cmd('ATSH7DF'));
+        } catch (_) {}
+      }
     }
     d.cvtRaw = r.replaceAll('\r', ' ').replaceAll('\n', ' ').trim();
     final b = parseUds(r, req);
@@ -617,16 +831,21 @@ class ElmSource implements CarSource {
     final h = CustomPid.cleanHex(c.hdr);
     final sw = h.length == 3 && h != '7DF';
     String r = '';
-    try {
-      if (sw) await _x(() => ses.cmd('ATSH$h'));
-      r = await _x(() => ses.cmd(cmd, timeout: const Duration(seconds: 2)));
-    } on TimeoutException {
-      r = 'TIMEOUT';
-    } finally {
-      if (sw) {
-        try {
-          await _x(() => ses.cmd('ATSH7DF'));
-        } catch (_) {}
+    if (honda) {
+      final e = encodeHdr(h);
+      r = e == null ? 'NO DATA' : await _hdrCmd(ses, e == 0 ? const [] : _hdrCmds(e), cmd) ?? 'NO DATA';
+    } else {
+      try {
+        if (sw) await _x(() => ses.cmd('ATSH$h'));
+        r = await _x(() => ses.cmd(cmd, timeout: const Duration(seconds: 2)));
+      } on TimeoutException {
+        r = 'TIMEOUT';
+      } finally {
+        if (sw) {
+          try {
+            await _x(() => ses.cmd('ATSH7DF'));
+          } catch (_) {}
+        }
       }
     }
     d.custRaw[k] = r.replaceAll('\r', ' ').replaceAll('\n', ' ').trim();

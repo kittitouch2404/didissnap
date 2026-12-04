@@ -629,6 +629,7 @@ class StatusChip extends StatelessWidget {
           SourceType.esp32 => 'ESP32',
           SourceType.c3 => 'Superlink',
           SourceType.comElm => 'USB',
+          SourceType.j2534 => 'OpenPort',
         };
         return GestureDetector(
           onTap: () => ScaffoldMessenger.of(context)

@@ -108,6 +108,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
         SourceType.esp32 => 'Superlink WiFi รุ่นเก่า (บอร์ดจอ ESP32)',
         SourceType.c3 => kDesktop ? 'Superlink (สาย USB / Bluetooth / WiFi)  ★' : 'Superlink (Bluetooth / WiFi)  ★',
         SourceType.comElm => 'OBD2 ELM327 สาย USB / พอร์ต COM',
+        SourceType.j2534 => 'Tactrix OpenPort 2.0 / สาย J2534',
       };
 
   static String _sub(SourceType t) => switch (t) {
@@ -119,6 +120,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
             ? 'ตัวเสียบ Superlink ต่อคอมทางสาย USB หรือ Bluetooth — หา CAN ก่อน ไม่เจอค่อยหา K-Line เอง (Honda / Toyota / ฯลฯ)'
             : 'ตัวเสียบ Superlink (C3 หรือบอร์ด 30 ขา) อ่าน CAN / K-line เอง ส่งให้แอป + จอ 2.8" / 4.3" / 7" พร้อมกัน',
         SourceType.comElm => 'ตัว ELM327 / vLinker / OBDLink แบบสาย USB หรือ Bluetooth ที่จับคู่ใน Windows (ขึ้นเป็น COM) — เลือกโปรโตคอลอัตโนมัติ CAN → K-Line',
+        SourceType.j2534 => 'สาย J2534 ต่อคอมตรง ไม่ต้องมี Superlink — หา CAN ก่อน ไม่เจอค่อยหา K-Line · สแกนค่า Honda ได้',
       };
 
   Future<void> _pickBt() async {
@@ -237,15 +239,20 @@ class _ConnectionTabState extends State<ConnectionTab> {
                 (3, 'Superlink · สาย USB  ★', 'เสียบสาย USB จาก Superlink เข้าคอม — หา CAN ก่อน ไม่เจอค่อยหา K-Line เอง (Honda / Toyota / ฯลฯ)'),
                 (0, 'Superlink · Bluetooth BLE', 'ใช้ Bluetooth ในโน้ตบุ๊ก ไม่ต้องเสียบสาย · ครั้งแรกกด BOOT ที่ Superlink ค้าง 6 วิ (เปิดโหมดจับคู่) · นับเป็น 1 ใน 3 จอ BLE'),
                 (1, 'Superlink · WiFi', 'Superlink กับคอมต่อฮอตสปอต/WiFi เดียวกัน (ตั้ง WiFi ให้ Superlink ผ่านสาย USB ก่อนครั้งแรก)'),
+                (9, 'Tactrix OpenPort 2.0 · สาย J2534', 'สาย J2534 ต่อคอมตรง ไม่ต้องมี Superlink — หา CAN ก่อน ไม่เจอค่อยหา K-Line · สแกนค่า Honda ได้'),
               ])
                 RadioListTile<int>(
                   dense: true,
                   value: o.$1,
-                  groupValue: s.source == SourceType.demo ? -1 : s.c3Link,   // -1 = Demo (0 = BLE ห้ามชนกัน)
+                  groupValue: s.source == SourceType.demo ? -1 : s.source == SourceType.j2534 ? 9 : s.c3Link,   // -1 = Demo (0 = BLE ห้ามชนกัน) · 9 = J2534
                   onChanged: (v) {
                     if (v == null) return;
                     if (v < 0) {
                       s.source = SourceType.demo;
+                      return;
+                    }
+                    if (v == 9) {
+                      s.source = SourceType.j2534;
                       return;
                     }
                     final was = s.source == SourceType.c3;
@@ -258,7 +265,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
                 )
             else
             for (final t in SourceType.values)
-              if (t != SourceType.comElm)
+              if (t != SourceType.comElm && t != SourceType.j2534)
               RadioListTile<SourceType>(
                 dense: true,
                 value: t,
@@ -272,6 +279,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
             if (s.source == SourceType.c3) _C3WifiSection(hub: hub),
             if (s.source == SourceType.c3 && (!kDesktop || s.c3Link != 3)) _C3PairSection(hub: hub),
             if (s.source == SourceType.c3) _C3OtaSection(hub: hub),
+            if (s.source == SourceType.j2534) _J2534Section(settings: s),
             if (s.source == SourceType.comElm) ...[
               const _Header('ELM327 (พอร์ต COM)'),
               ComPortPicker(
@@ -3585,5 +3593,77 @@ class _ComPortPickerState extends State<ComPortPicker> {
           : (widget.auto && cur.isNotEmpty ? 'ต่ออยู่ที่ $cur' : 'เจอ ${_ports.length} พอร์ต')),
       trailing: IconButton(icon: const Icon(Icons.refresh), tooltip: 'ค้นหาใหม่', onPressed: _scan),
     );
+  }
+}
+
+// ======================================================================
+//  สาย J2534 (Tactrix OpenPort 2.0 ฯลฯ) — เลือกไดรเวอร์ที่ลงไว้ใน Windows
+// ======================================================================
+class _J2534Section extends StatefulWidget {
+  const _J2534Section({required this.settings});
+  final AppSettings settings;
+  @override
+  State<_J2534Section> createState() => _J2534SectionState();
+}
+
+class _J2534SectionState extends State<_J2534Section> {
+  List<J2534Device>? _devs;
+  String _err = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final d = await J2534Transport.devices();
+      if (mounted) setState(() {
+        _devs = d;
+        _err = '';
+      });
+    } catch (e) {
+      if (mounted) setState(() {
+        _devs = const [];
+        _err = errText(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.settings;
+    final d = _devs;
+    final cur = d == null || !d.any((x) => x.dll == s.j2534Dll) ? '' : s.j2534Dll;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const _Header('สาย J2534'),
+      ListTile(
+        dense: true,
+        leading: const Icon(Icons.cable),
+        title: d == null
+            ? const Text('กำลังหาไดรเวอร์...')
+            : d.isEmpty
+                ? Text(_err.isNotEmpty ? _err : 'ไม่พบไดรเวอร์ J2534 ในเครื่อง — ลงไดรเวอร์ Tactrix (tactrix.com) ก่อน')
+                : DropdownButton<String>(
+                    isExpanded: true,
+                    value: cur,
+                    items: [
+                      const DropdownMenuItem(value: '', child: Text('อัตโนมัติ (เลือก OpenPort / Tactrix ก่อน)')),
+                      for (final x in d) DropdownMenuItem(value: x.dll, child: Text(x.vendor.isEmpty ? x.name : '${x.name} · ${x.vendor}', overflow: TextOverflow.ellipsis)),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => s.j2534Dll = v);
+                    },
+                  ),
+        trailing: IconButton(tooltip: 'หาใหม่', icon: const Icon(Icons.refresh), onPressed: () {
+          setState(() => _devs = null);
+          _load();
+        }),
+      ),
+      const _Hint('ลงไดรเวอร์ Tactrix (EcuFlash / OpenPort driver) → เสียบสายเข้าคอมและเข้ารถ → เปิดสวิตช์กุญแจ\n'
+          'อ่านอย่างเดียว ไม่มีคำสั่งแฟลชกล่อง · ใช้กับสาย J2534 ยี่ห้ออื่นที่ลงไดรเวอร์ไว้ได้ด้วย\n'
+          'รถ Honda CAN: ใช้หน้าสแกนค่า Honda ได้เหมือนตอนใช้ Superlink'),
+    ]);
   }
 }

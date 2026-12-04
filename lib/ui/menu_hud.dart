@@ -254,6 +254,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
           SourceType.esp32 => 'ESP32',
           SourceType.c3 => 'Superlink',
           SourceType.comElm => 'USB',
+          SourceType.j2534 => 'OpenPort',
         };
         final fa = s.live('fuelA'), fk = s.live('fuelKmA');
         final avg = fa > 0.02 && fk > 0.2 ? ' · ${(fk / fa).toStringAsFixed(1)} km/L' : '';

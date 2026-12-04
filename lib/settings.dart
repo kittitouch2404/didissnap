@@ -9,7 +9,7 @@ import 'data/gif_cfg.dart';
 import 'platform_info.dart';
 
 /// แหล่งข้อมูลรถ
-enum SourceType { demo, btElm, wifiElm, esp32, c3, comElm }
+enum SourceType { demo, btElm, wifiElm, esp32, c3, comElm, j2534 }
 
 /// หน้าปัดทั้งหมดตามลำดับ (id, ชื่อที่แสดงในเมนู)
 const List<(String, String)> kPages = [
@@ -60,7 +60,7 @@ class AppSettings extends ChangeNotifier {
   // ---------- การเชื่อมต่อ ----------
   SourceType get source {
     final i = _i('source', 0);
-    if (kDesktop) return i == SourceType.c3.index ? SourceType.c3 : SourceType.demo;   // คอม: Demo / Superlink เท่านั้น
+    if (kDesktop) return i == SourceType.c3.index ? SourceType.c3 : i == SourceType.j2534.index ? SourceType.j2534 : SourceType.demo;   // คอม: Demo / Superlink / J2534
     return (i >= 0 && i < SourceType.values.length)
         ? SourceType.values[i]
         : SourceType.demo;
@@ -414,6 +414,13 @@ class AppSettings extends ChangeNotifier {
   String get elmComPort => _s('elmComPort', '');
   set elmComPort(String v) {
     _p.setString('elmComPort', v);
+    notifyListeners();
+  }
+
+  /// สาย J2534 (OpenPort 2.0 ฯลฯ): DLL ไดรเวอร์ที่เลือก · ว่าง = เลือก OpenPort/Tactrix ให้เอง
+  String get j2534Dll => _s('j2534Dll', '');
+  set j2534Dll(String v) {
+    _p.setString('j2534Dll', v);
     notifyListeners();
   }
 

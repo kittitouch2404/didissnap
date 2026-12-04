@@ -125,7 +125,7 @@ class DataHub extends ChangeNotifier {
   bool _disposed = false;
 
   String _signature() => '${settings.source.index}|${settings.btAddress}|${settings.elmComPort}@${settings.elmBaud}|${settings.c3ComPort}|'
-      '${settings.elmHost}:${settings.elmPort}|'
+      '${settings.elmHost}:${settings.elmPort}|${settings.j2534Dll}|'
       '${settings.espHost}:${settings.espPort}';
 
   void _onSettings() {
@@ -149,6 +149,7 @@ class DataHub extends ChangeNotifier {
       SourceType.esp32 => Esp32Source(settings.espHost, settings.espPort),
       SourceType.c3 => C3Source(),
       SourceType.comElm => ElmSource('USB', () => SerialTransport(settings.elmComPort, settings.elmBaud)),
+      SourceType.j2534 => ElmSource('OpenPort', () => J2534Transport(settings.j2534Dll), honda: true),
     };
     _src = s;
     s.start(this);
@@ -200,18 +201,23 @@ class DataHub extends ChangeNotifier {
     }
   }
 
-  /// ถามกล่องที่เลือกเอง (header 16 บิตแบบ encodeHdr) — ตอนนี้ทำได้เฉพาะ C3 · null = ทำไม่ได้
+  /// ถามกล่องที่เลือกเอง (header 16 บิตแบบ encodeHdr) — Superlink หรือสาย J2534 · null = ทำไม่ได้
   Future<String?> rawHdr(int hdr, String hex) async {
     final s = _src;
-    if (s is! C3Source || state != LinkState.connected) return null;
+    if (state != LinkState.connected) return null;
     try {
+      if (s is ElmSource && s.honda) return await s.raw(hdr, hex);
+      if (s is! C3Source) return null;
       return await s.raw(hdr, hex);
     } catch (_) {
       return null;
     }
   }
 
-  bool get canRawHdr => _src is C3Source;
+  bool get canRawHdr {
+    final s = _src;
+    return s is C3Source || (s is ElmSource && s.honda);
+  }
 
   /// เตือนเฟิร์มแวร์ไม่ตรงกัน (โชว์ในเมนูการเชื่อมต่อ)
   List<String> get fwWarnings {

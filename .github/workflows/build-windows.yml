@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [cyd-wifi-link]
-    paths: ['lib/**', 'pubspec.yaml', 'assets/**', 'installer.iss', '.github/workflows/build-windows.yml']
+    paths: ['lib/**', 'pubspec.yaml', 'assets/**', 'installer.iss', 'tools/j2534bridge/**', '.github/workflows/build-windows.yml']
 
 permissions:
   contents: write
@@ -52,6 +52,16 @@ jobs:
 
       - name: Build
         run: flutter build windows --release --build-name=${{ env.VER }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+
+      # ตัวกลาง 32 บิตสำหรับสาย J2534 (Tactrix OpenPort 2.0 ฯลฯ) — ไดรเวอร์ J2534 เป็น DLL 32 บิต โปรแกรมเป็น 64 บิต
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: J2534 bridge (32-bit)
+        run: |
+          cl /nologo /O2 /MT /W3 /utf-8 /D_CRT_SECURE_NO_WARNINGS tools\j2534bridge\j2534bridge.c /Fe:build\windows\x64\runner\Release\j2534bridge.exe advapi32.lib
+          Get-Item build\windows\x64\runner\Release\j2534bridge.exe
 
       # ใส่ไฟล์ Visual C++ runtime ไปด้วย (เครื่องที่ไม่เคยลงจะเปิดไม่ขึ้น)
       - name: Package
