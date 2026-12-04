@@ -95,40 +95,150 @@ double? _metricVal(Frame f, int m) => switch (m) {
       _ => (0, 100),
     };
 
-/// เฟรมของ GIF ที่ถอดไว้แล้ว
+/// GIF ที่ถอดแล้ว — 2 แบบ
+///  · แบบเก็บเฟรม: ถอดทีละเฟรมต่อเนื่อง (เล่นได้ตั้งแต่เฟรมแรก) เก็บในแคช ปัดไปหน้าอื่นแล้วกลับมาไม่ต้องโหลดใหม่
+///  · แบบสตรีม (GIF ยาว / ใหญ่): ถอดทีละเฟรมระหว่างเล่น ใช้แรมแค่ 1-2 เฟรม (โหมดลากตามรอบต้องใช้แบบเก็บเฟรม)
 class _Gif {
-  _Gif(this.frames, this.ms);
-  final List<ui.Image> frames;
-  final List<int> ms;
+  _Gif(this.key);
+  final String key;
+  final List<ui.Image> frames = [];
+  final List<int> ms = [];
+  bool done = false;
+  int users = 0;
+  int bytes = 0;
+  bool disposed = false;
+  // ---- สตรีม
+  ui.Codec? codec;
+  ui.Image? cur;
+  int curMs = 80;
+  bool pending = false;
+  bool get stream => codec != null;
+  int get count => stream ? (cur == null ? 0 : 1) : frames.length;
+  ui.Image? frameAt(int i) => stream ? cur : (frames.isEmpty ? null : frames[i.clamp(0, frames.length - 1)]);
+
+  /// สตรีม: ขอเฟรมถัดไป (ไม่รอ) · codec วนกลับเฟรมแรกเองเมื่อจบ
+  void next() {
+    final c = codec;
+    if (c == null || pending || disposed) return;
+    pending = true;
+    c.getNextFrame().then((fr) {
+      pending = false;
+      if (disposed) {
+        fr.image.dispose();
+        return;
+      }
+      final old = cur;
+      cur = fr.image;
+      final d = fr.duration.inMilliseconds;
+      curMs = d <= 10 ? 80 : d;
+      old?.dispose();
+    }, onError: (_) => pending = false);
+  }
+
   void dispose() {
+    disposed = true;
     for (final f in frames) {
       f.dispose();
     }
+    frames.clear();
+    cur?.dispose();
+    cur = null;
+    codec?.dispose();
+    codec = null;
   }
 }
 
-Future<_Gif?> _loadGif(String path, int targetW) async {
+/// แคช GIF แบบเก็บเฟรม (เรียงตามใช้ล่าสุด) · เกินงบแรม = ทิ้งตัวที่ไม่มีหน้าไหนใช้
+final Map<String, _Gif> _gifCache = {};
+const _kGifCacheBytes = 96 << 20; // 96 MB
+const _kGifStreamFrames = 60; // ยาวกว่านี้ = สตรีม
+const _kGifMaxBytes = 48 << 20; // ภาพรวมทุกเฟรมเกินนี้ = สตรีม
+const _kGifScrubFrames = 90; // โหมดลากตามรอบ: เก็บไม่เกินนี้ (ข้ามเฟรมเท่า ๆ กัน)
+
+void _gifTrim() {
+  var total = 0;
+  for (final g in _gifCache.values) {
+    total += g.bytes;
+  }
+  for (final k in _gifCache.keys.toList()) {
+    if (total <= _kGifCacheBytes) break;
+    final g = _gifCache[k]!;
+    if (g.users > 0) continue;
+    total -= g.bytes;
+    _gifCache.remove(k)!.dispose();
+  }
+}
+
+/// โหลด GIF ให้พอดีช่อง (availW × availH) · onFirst = มีเฟรมแรกแล้ว (เริ่มเล่นได้)
+Future<_Gif?> _loadGif(String path, double availW, double availH, bool scrub, void Function(_Gif) onFirst) async {
   final file = File(path);
   if (!await file.exists()) return null;
   final bytes = await file.readAsBytes();
-  final probe = await ui.instantiateImageCodec(bytes);
-  final first = await probe.getNextFrame();
-  final w = first.image.width;
-  first.image.dispose();
-  final n = math.min(probe.frameCount, 150);
-  probe.dispose();
-  final codec = await ui.instantiateImageCodec(bytes,
-      targetWidth: w > targetW ? targetW : null);
-  final frames = <ui.Image>[];
-  final ms = <int>[];
-  for (var i = 0; i < n; i++) {
+  // ขนาดภาพจากหัวไฟล์ (ไม่ต้องถอดเฟรม)
+  final buf = await ui.ImmutableBuffer.fromUint8List(bytes);
+  final desc = await ui.ImageDescriptor.encoded(buf);
+  final w = desc.width, h = desc.height;
+  desc.dispose();
+  buf.dispose();
+  if (w <= 0 || h <= 0) return null;
+  // ย่อให้พอดีช่องที่โชว์จริง (ไม่ขยาย)
+  final sc = math.min(1.0, math.min(availW / w, availH / h));
+  final tw = math.max(16, (w * sc).round());
+  final th = math.max(16, (h * sc).round());
+  final key = '$path|$tw|${scrub ? 's' : 'p'}';
+  final hit = _gifCache.remove(key);
+  if (hit != null && !hit.disposed) {
+    _gifCache[key] = hit; // ย้ายไปท้าย = ใช้ล่าสุด
+    hit.users++;
+    if (hit.frames.isNotEmpty) onFirst(hit);
+    return hit;
+  }
+  final codec = await ui.instantiateImageCodec(bytes, targetWidth: tw, targetHeight: th);
+  final n = codec.frameCount;
+  final per = tw * th * 4;
+  final g = _Gif(key)..users = 1;
+  if (!scrub && n > 1 && (n > _kGifStreamFrames || n * per > _kGifMaxBytes)) {
+    // GIF ยาว: สตรีม (ไม่เข้าแคช)
+    g.codec = codec;
     final fr = await codec.getNextFrame();
-    frames.add(fr.image);
+    g.cur = fr.image;
     final d = fr.duration.inMilliseconds;
-    ms.add(d <= 10 ? 80 : d);
+    g.curMs = d <= 10 ? 80 : d;
+    g.done = true;
+    onFirst(g);
+    return g;
+  }
+  _gifCache[key] = g;
+  final keep = math.min(n, scrub ? _kGifScrubFrames : 150);
+  final step = n / math.max(1, keep);
+  var nextPick = 0.0;
+  var accMs = 0;
+  for (var i = 0; i < n && !g.disposed; i++) {
+    final fr = await codec.getNextFrame();
+    if (g.disposed) {
+      fr.image.dispose();
+      break;
+    }
+    final d = fr.duration.inMilliseconds;
+    accMs += d <= 10 ? 80 : d;
+    if (i >= nextPick.floor() && g.frames.length < keep) {
+      g.frames.add(fr.image);
+      g.ms.add(accMs);
+      g.bytes += per;
+      accMs = 0;
+      nextPick += step;
+      if (g.frames.length == 1) onFirst(g);
+    } else {
+      fr.image.dispose();
+      if (g.ms.isNotEmpty) g.ms[g.ms.length - 1] += accMs;
+      accMs = 0;
+    }
+    if (i % 4 == 3) await Future<void>.delayed(Duration.zero); // ให้จอได้วาดระหว่างถอด
   }
   codec.dispose();
-  return _Gif(frames, ms);
+  g.done = true;
+  _gifTrim();
+  return g;
 }
 
 Color _hsv(double h, double s, double v) =>
@@ -146,8 +256,6 @@ class GifPage extends StatefulWidget {
 
 class _GifPageState extends State<GifPage> {
   _Gif? _gif;
-  String _loaded = '';
-  int _loadedW = 0;
   bool _loading = false;
 
   // สถานะเล่นภาพ
@@ -184,28 +292,64 @@ class _GifPageState extends State<GifPage> {
     super.dispose();
   }
 
-  void _ensureLoaded(GifCfg c) {
-    final tw = c.style == 1 ? 1100 : 760;
-    if (_loading || (c.path == _loaded && tw == _loadedW)) return;
+  String _want = '';
+
+  void _release() {
+    final g = _gif;
+    if (g == null) return;
+    if (g.stream) {
+      g.dispose();
+    } else {
+      g.users--;
+      _gifTrim();
+    }
+  }
+
+  void _ensureLoaded(GifCfg c, Size box) {
+    // ช่องภาพ: แบบ B = เต็มจอ · แบบ A = ฝั่งซ้าย ~63% (ภาพจริงตามความละเอียดจอ)
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    final aw = box.width * dpr * (c.style == 1 ? 1.0 : 0.63), ah = box.height * dpr;
+    final scrub = c.mode == 1;
+    final want = '${c.path}|${(aw / 40).round()}|${(ah / 40).round()}|$scrub';
+    if (_loading || want == _want) return;
     _loading = true;
     final path = c.path;
     () async {
       _Gif? g;
+      var shown = false;
+      void first(_Gif x) {
+        if (!mounted || shown) return;
+        shown = true;
+        setState(() {
+          if (!identical(_gif, x)) _release();
+          _gif = x;
+          _idx = 0;
+          _acc = 0;
+        });
+      }
+
       try {
-        if (path.isNotEmpty) g = await _loadGif(path, tw);
+        if (path.isNotEmpty) g = await _loadGif(path, aw, ah, scrub, first);
       } catch (_) {
         g = null;
       }
       if (!mounted) {
-        g?.dispose();
+        if (g != null) {
+          if (g.stream) {
+            g.dispose();
+          } else {
+            g.users--;
+          }
+        }
         return;
       }
       setState(() {
-        _gif?.dispose();
-        _gif = g;
-        _idx = 0;
-        _loaded = path;
-        _loadedW = tw;
+        if (!identical(_gif, g)) {
+          _release();
+          _gif = g;
+          _idx = 0;
+        }
+        _want = want;
         _loading = false;
       });
     }();
@@ -214,12 +358,12 @@ class _GifPageState extends State<GifPage> {
   /// เลือกเฟรมที่จะแสดงตามโหมด
   void _advance(Frame f, GifCfg c) {
     final g = _gif;
-    if (g == null || g.frames.isEmpty) return;
-    final n = g.frames.length;
+    if (g == null || g.count == 0) return;
+    final n = g.count;
     final t = f.time;
     final dtMs = _lastT < 0 ? 0.0 : (t - _lastT) * 1000;
     _lastT = t;
-    if (c.mode == 1) {
+    if (c.mode == 1 && !g.stream) {
       final hi = c.hi > 0 ? c.hi : f.redline;
       final span = math.max(500, hi - c.lo);
       final pos = ((f.rpm - c.lo) / span).clamp(0.0, 1.0) * (n - 1);
@@ -239,6 +383,14 @@ class _GifPageState extends State<GifPage> {
       rate = 0.6 + 1.8 * r;
     }
     _acc += dtMs * rate;
+    if (g.stream) {
+      // สตรีม: ถึงเวลาเฟรมถัดไป → ขอถอดเฟรมใหม่ (เฟรมเดียวในแรม)
+      if (_acc >= g.curMs && !g.pending) {
+        _acc = math.min(_acc - g.curMs, g.curMs.toDouble());
+        g.next();
+      }
+      return;
+    }
     var guard = 0;
     while (_acc >= g.ms[_idx] && guard < n) {
       _acc -= g.ms[_idx];
@@ -324,7 +476,7 @@ class _GifPageState extends State<GifPage> {
           hub: widget.hub,
           builder: (_, f) {
             final c = cfg;
-            _ensureLoaded(c);
+            _ensureLoaded(c, size);
             // ให้ ELM อ่านค่าที่โชว์ในหน้านี้ถี่ขึ้น (แบบ B ไม่มีช่องค่า)
             widget.hub.focusPids = c.style == 1
                 ? const <String>[]
@@ -332,11 +484,9 @@ class _GifPageState extends State<GifPage> {
             _advance(f, c);
             _trackPeaks(f, c);
             final g = _gif;
-            final img = (g != null && g.frames.isNotEmpty)
-                ? g.frames[_idx.clamp(0, g.frames.length - 1)]
-                : null;
+            final img = g?.frameAt(_idx);
             final paint = CustomPaint(
-              painter: _GifDashPainter(f, c.rnd ? _rndCfg(c) : c, img, Map.of(_pk), _loading,
+              painter: _GifDashPainter(f, c.rnd ? _rndCfg(c) : c, img, Map.of(_pk), _loading && img == null,
                   widget.index),
               child: const SizedBox.expand(),
             );
