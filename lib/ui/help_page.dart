@@ -231,7 +231,7 @@ class HelpPage extends StatelessWidget {
       'ชื่อซ้ำกันหลายตัว (เช่น ICMD / ICMD_QIDL) = รุ่นต่างกันใช้คนละแบบ ดูตัวที่ค่าสมเหตุสมผล · ต้องอัปเดตเฟิร์มแวร์ Superlink 2026.12.04a ขึ้นไป · โหมด DEMO มีค่าจำลองให้ลอง',
     ]),
     (Icons.palette_outlined, 'หน้าตาโปรแกรม (ปุ่มจานสี แถบด้านบน)', [
-      'ธีม 6 แบบ: Classic (เดิม) · Carbon (แบบ MoTeC ตัวเลข monospace) · HTS Blue · Racing Red · กลางแดด (ตัวใหญ่ ขอบชัด อ่านง่ายตอนแดดสะท้อน) · สว่าง (พื้นขาว)',
+      'ธีม 6 แบบ: Classic (เดิม) · Carbon (ตัวเลข monospace) · HTS Blue · Racing Red · กลางแดด (ตัวใหญ่ ขอบชัด อ่านง่ายตอนแดดสะท้อน) · Light (พื้นขาว)',
       'ตัวหนังสือ: ฟอนต์ ปกติ / Kanit / Prompt / Sarabun · ตัวเลขตามธีม / ปกติ / Monospace · ขนาดทั้งโปรแกรม 80–140 %',
       'หัวข้อแผง: เต็มแถบ หรือ เส้นใต้ · เลือกสีหัวข้อ · พื้นหลัง · พื้นแผง · สีเน้น · สีตัวหนังสือ ทับธีมได้ (กด "ตามธีม" = กลับ)',
       'สีในตาราง Live data / ตารางน้ำมัน-ไฟ / XY: ฟ้า-เขียว-เหลือง-แดง · น้ำเงิน-ขาว-แดง · เขียว-เหลือง-แดง · สีเดียวไล่เข้ม (ตาราง AFR − เป้า ใช้สีตามความหมายเสมอ)',
@@ -402,7 +402,7 @@ class HelpPage extends StatelessWidget {
       'Duplicate names (e.g. ICMD / ICMD_QIDL) = different models use different ones, pick the one that looks right · needs Superlink firmware 2026.12.04a or newer · DEMO has simulated values',
     ]),
     (Icons.palette_outlined, 'Appearance (palette button in the top bar)', [
-      '6 themes: Classic (original) · Carbon (MoTeC style, monospace numbers) · HTS Blue · Racing Red · Sunlight (bigger text, strong borders) · Light (white background)',
+      '6 themes: Classic (original) · Carbon (monospace numbers) · HTS Blue · Racing Red · Sunlight (bigger text, strong borders) · Light (white background)',
       'Text: font Normal / Kanit / Prompt / Sarabun · numbers by theme / normal / monospace · overall size 80–140 %',
       'Panel headers: full bar or underline · header color · background · panel · accent · text color can override the theme ("Theme default" = back)',
       'Table colors for Live data / fuel-ignition table / XY: blue-green-yellow-red · blue-white-red · green-yellow-red · single color ramp (AFR − target always keeps its meaning colors)',

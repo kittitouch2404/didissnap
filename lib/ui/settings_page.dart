@@ -3286,7 +3286,7 @@ class _C3OtaSection extends StatelessWidget {
             ? (ota.linked ? 'ไม่ทราบ (เฟิร์มแวร์เก่า ยังไม่รองรับ — แฟลชผ่าน USB ครั้งแรกก่อน)' : 'ยังไม่ได้ต่อ Superlink')
             : '${ota.fwVer}  ·  ลงได้สูงสุด ${(ota.freeSpace / 1024).round()} KB';
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _Header(ota.fwVer.startsWith('sl ') ? 'อัปเดตเฟิร์มแวร์ Superlink (ทาง Bluetooth)' : 'อัปเดตเฟิร์มแวร์ Superlink (ทาง Bluetooth)'),
+          _Header(kDesktop ? 'อัปเดตเฟิร์มแวร์ Superlink (สาย USB / Bluetooth)' : 'อัปเดตเฟิร์มแวร์ Superlink (ทาง Bluetooth)'),
           ListTile(
             dense: true,
             leading: const Icon(Icons.memory),
