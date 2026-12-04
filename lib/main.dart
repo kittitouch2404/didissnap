@@ -104,11 +104,15 @@ class _DashAppState extends State<DashApp> {
       _uiSig = sig;
       if (!first && mounted) setState(() {});
     }
-    if (_flip != s.flip) {
+    // กลับจอ: สั่งเฉพาะตอนเปิด FLIP หรือเพิ่งปิด FLIP · ค่าปกติใช้แนวนอนจาก manifest
+    // (สั่งล็อกแนวจอตอนแอปเพิ่งเปิดในแบ่งจอ → จอวิทยุยกเลิกแบ่งจอ แล้วให้แอปนี้เต็มจอ)
+    if (_flip != s.flip && (s.flip || _flip == true)) {
       _flip = s.flip;
       SystemChrome.setPreferredOrientations(s.flip
           ? [DeviceOrientation.landscapeRight]
           : [DeviceOrientation.landscapeLeft]);
+    } else {
+      _flip = s.flip;
     }
     if (_keepOn != s.keepScreenOn) {
       _keepOn = s.keepScreenOn;
