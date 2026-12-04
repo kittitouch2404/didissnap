@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../i18n.dart' show langEn;
 import '../settings.dart';
 import 'car_data.dart';
 import 'honda_ext.dart' show hondaModel;
@@ -63,6 +64,8 @@ class HSig {
 
   /// ชื่อที่โชว์: ไทย (ถ้ามี) ไม่งั้นคำอธิบาย HDS
   String get label {
+    // อังกฤษ: ใช้คำอธิบาย HDS + รหัส · ไทย: ชื่อไทยถ้ามี
+    if (langEn.value) return desc.isEmpty ? sym : (desc.toUpperCase() == sym ? desc : '$desc ($sym)');
     final t = kHondaThai[sym];
     return t ?? (desc.isEmpty ? sym : desc);
   }
@@ -340,7 +343,7 @@ class HondaLive {
         }
       } else {
         final send = sender;
-        if (send == null) throw Exception('ยังไม่ได้ต่อ Superlink');
+        if (send == null) throw Exception(langEn.value ? 'Superlink is not connected' : 'ยังไม่ได้ต่อ Superlink');
         _gotBlk = false;
         for (var i = 0; i < all.length; i += 12) {
           final part = all.sublist(i, math.min(all.length, i + 12));
@@ -351,8 +354,9 @@ class HondaLive {
           if (!_gotBlk) {
             // ชุดแรกเงียบหมด = เฟิร์มแวร์ Superlink ยังไม่รองรับคำสั่งสแกน (ไม่ใช่รถไม่ตอบ)
             scan.value = const {};
-            throw Exception('Superlink ไม่ตอบคำสั่งสแกน — อัปเดตเฟิร์มแวร์ Superlink เป็น 2026.12.04a ขึ้นไป '
-                '(MENU → อัปเดต / log → เฟิร์มแวร์ Superlink) แล้วสแกนใหม่');
+            throw Exception(langEn.value
+                ? 'Superlink did not answer the scan command — update Superlink firmware to 2026.12.04a or newer (MENU → Update / log → Superlink firmware) and scan again'
+                : 'Superlink ไม่ตอบคำสั่งสแกน — อัปเดตเฟิร์มแวร์ Superlink เป็น 2026.12.04a ขึ้นไป (MENU → อัปเดต / log → เฟิร์มแวร์ Superlink) แล้วสแกนใหม่');
           }
           for (final did in part) {
             if (!scan.value.containsKey(did)) scan.value = {...scan.value, did: (-1, null)};

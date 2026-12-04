@@ -20,6 +20,8 @@ class HondaScanPage extends StatefulWidget {
   State<HondaScanPage> createState() => _HondaScanPageState();
 }
 
+String _l(String th, String en) => langEn.value ? en : th;
+
 class _HondaScanPageState extends State<HondaScanPage> {
   Timer? _t;
   String _q = '';
@@ -60,7 +62,8 @@ class _HondaScanPageState extends State<HondaScanPage> {
     if (!HondaLive.demo && fw.isNotEmpty && RegExp(r'^\d{4}\.\d{2}\.\d{2}').hasMatch(fw) && fw.compareTo('2026.12.04a') < 0) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           duration: const Duration(seconds: 8),
-          content: Text('เฟิร์มแวร์ Superlink ตอนนี้ $fw ยังสแกนไม่ได้ — อัปเดตเป็น 2026.12.04a ขึ้นไปก่อน (MENU → อัปเดต / log → เฟิร์มแวร์ Superlink)')));
+          content: Text(_l('เฟิร์มแวร์ Superlink ตอนนี้ $fw ยังสแกนไม่ได้ — อัปเดตเป็น 2026.12.04a ขึ้นไปก่อน (MENU → อัปเดต / log → เฟิร์มแวร์ Superlink)',
+              'Superlink firmware $fw cannot scan yet — update to 2026.12.04a or newer first (MENU → Update / log → Superlink firmware)'))));
       return;
     }
     try {
@@ -68,8 +71,9 @@ class _HondaScanPageState extends State<HondaScanPage> {
       if (s.hondaAddr.isEmpty) {
         final a = await HondaLive.detectEcu(widget.hub.rawHdr);
         if (a == null && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('หากล่องเครื่องไม่เจอ — เช็กว่าเครื่องติด / ต่อ Superlink / เป็นรถ CAN (Jazz GD เป็น K-Line ใช้ไม่ได้) · ลองสแกนด้วย 18DA10F1')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(_l('หากล่องเครื่องไม่เจอ — เช็กว่าเครื่องติด / ต่อ Superlink / เป็นรถ CAN (Jazz GD เป็น K-Line ใช้ไม่ได้) · ลองสแกนด้วย 18DA10F1',
+                  'Engine ECU not found — check engine running / Superlink connected / CAN car (Jazz GD is K-Line) · trying 18DA10F1'))));
         }
       }
       await HondaLive.runScan();
@@ -82,18 +86,23 @@ class _HondaScanPageState extends State<HondaScanPage> {
         if (a != null && a != before) {
           await HondaLive.runScan();
           ok = HondaLive.scan.value.values.where((v) => v.$1 > 0).length;
-          moved = ' (18DA${before.isEmpty ? '10' : before}F1 ไม่ตอบ → เจอที่ 18DA${a}F1 ${HondaLive.ecuNote[a] ?? ''})';
+          moved = _l(' (18DA${before.isEmpty ? '10' : before}F1 ไม่ตอบ → เจอที่ 18DA${a}F1 ${HondaLive.ecuNote[a] ?? ''})',
+              ' (18DA${before.isEmpty ? '10' : before}F1 silent → found 18DA${a}F1 ${HondaLive.ecuNote[a] ?? ''})');
         }
       }
       final cur = s.hondaAddr.isEmpty ? '10' : s.hondaAddr;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(ok == 0
-                ? 'กล่อง 18DA${cur}F1 ไม่ตอบ และหาที่ 10 / 11 / 0E ก็ไม่เจอ — เช็กว่าเครื่องติด / เป็นรถ Honda CAN (Jazz GD เป็น K-Line ใช้ไม่ได้)'
-                : 'สแกนเสร็จ: กล่อง 18DA${cur}F1 ตอบ $ok ก้อน$moved')));
+                ? _l('กล่อง 18DA${cur}F1 ไม่ตอบ และหาที่ 10 / 11 / 0E ก็ไม่เจอ — เช็กว่าเครื่องติด / เป็นรถ Honda CAN (Jazz GD เป็น K-Line ใช้ไม่ได้)',
+                    'ECU 18DA${cur}F1 did not answer and nothing found at 10 / 11 / 0E — check engine running / Honda CAN car (Jazz GD is K-Line)')
+                : _l('สแกนเสร็จ: กล่อง 18DA${cur}F1 ตอบ $ok ก้อน$moved', 'Scan done: ECU 18DA${cur}F1 answered $ok blocks$moved'))));
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(duration: const Duration(seconds: 8), content: Text('$e'.replaceFirst('Exception: ', ''))));
+      }
     }
   }
 
@@ -102,7 +111,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
     if (on) {
       if (l.contains(key)) return;
       if (l.length >= AppSettings.nHonda) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('เลือกได้สูงสุด ${AppSettings.nHonda} ค่า')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_l('เลือกได้สูงสุด ${AppSettings.nHonda} ค่า', 'Up to ${AppSettings.nHonda} values'))));
         return;
       }
       l.add(key);
@@ -152,16 +161,16 @@ class _HondaScanPageState extends State<HondaScanPage> {
     final String txt;
     final Color col;
     if (n == null) {
-      txt = 'ยังไม่สแกน';
+      txt = _l('ยังไม่สแกน', 'not scanned');
       col = Ui.text3;
     } else if (n > 0) {
-      txt = '$n ไบต์ · ${HondaDb.ofDid(did).length} ค่า';
+      txt = _l('$n ไบต์ · ${HondaDb.ofDid(did).length} ค่า', '$n bytes · ${HondaDb.ofDid(did).length} values');
       col = const Color(0xFF34C759);
     } else if (n == -3) {
-      txt = 'ปฏิเสธ';
+      txt = _l('ปฏิเสธ', 'rejected');
       col = const Color(0xFFFF8A00);
     } else {
-      txt = 'ไม่ตอบ';
+      txt = _l('ไม่ตอบ', 'no answer');
       col = Ui.text3;
     }
     final sel = _did == did;
@@ -250,7 +259,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
                         icon: busy
                             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5))
                             : const Icon(Icons.manage_search),
-                        label: Text(busy ? 'กำลังสแกน ${sc.length} / ${dids.length}' : (scanned ? 'สแกนใหม่' : 'สแกนรถ')),
+                        label: Text(busy ? _l('กำลังสแกน ${sc.length} / ${dids.length}', 'Scanning ${sc.length} / ${dids.length}') : (scanned ? 'สแกนใหม่' : 'สแกนรถ')),
                         onPressed: busy ? null : _scan,
                       ),
                     ),
@@ -258,9 +267,10 @@ class _HondaScanPageState extends State<HondaScanPage> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
                     child: Text(
-                        'เครื่องติด · ต่อ Superlink · ใช้เวลาไม่กี่วินาที · อ่านอย่างเดียว\n'
-                        'กล่อง 18DA${(HondaLive.hdr16 & 0xFF).toRadixString(16).padLeft(2, '0').toUpperCase()}F1 '
-                        '(${s.hondaAddr.isEmpty ? 'Auto scan ตอนกดสแกน' : 'ใช้อยู่'})',
+                        _l('เครื่องติด · ต่อ Superlink · ใช้เวลาไม่กี่วินาที · อ่านอย่างเดียว\n'
+                            'กล่อง ${s.hondaAddr.isEmpty ? 'หาเองตอนกดสแกน (Auto scan)' : '18DA${s.hondaAddr}F1 (${HondaLive.ecuNote[s.hondaAddr] ?? ''})'}',
+                            'Engine running · Superlink connected · takes a few seconds · read-only\n'
+                            'ECU ${s.hondaAddr.isEmpty ? 'found automatically when scanning' : '18DA${s.hondaAddr}F1 (${HondaLive.ecuNote[s.hondaAddr] ?? ''})'}'),
                         style: TextStyle(fontSize: 12, color: Ui.text3)),
                   ),
                   const Divider(height: 1),
@@ -268,8 +278,9 @@ class _HondaScanPageState extends State<HondaScanPage> {
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
                     child: Text(
                         scanned
-                            ? 'ก้อนที่ตอบ ${sc.values.where((v) => v.$1 > 0).length} / ${dids.length} (คลิก = ดูเฉพาะก้อนนั้น)'
-                            : 'ก้อนข้อมูลของกล่องเครื่อง (${dids.length})',
+                            ? _l('ก้อนที่ตอบ ${sc.values.where((v) => v.$1 > 0).length} / ${dids.length} (คลิก = ดูเฉพาะก้อนนั้น)',
+                                'Blocks answered ${sc.values.where((v) => v.$1 > 0).length} / ${dids.length} (click = that block only)')
+                            : _l('ก้อนข้อมูลของกล่องเครื่อง (${dids.length})', 'Engine ECU data blocks (${dids.length})'),
                         style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Ui.text2)),
                   ),
                   Expanded(
@@ -290,7 +301,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
                       SizedBox(
                         width: 260,
                         child: TextField(
-                          decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 20), hintText: 'ค้นชื่อ เช่น knock, VTC, ECT'),
+                          decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search, size: 20), hintText: _l('ค้นชื่อ เช่น knock, VTC, ECT', 'Search, e.g. knock, VTC, ECT')),
                           onChanged: (v) => setState(() => _q = v),
                         ),
                       ),
@@ -300,7 +311,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
                         onSelected: (v) => setState(() => _onlyOk = v),
                       ),
                       FilterChip(
-                        label: Text('ที่เลือก (${sel.length}/${AppSettings.nHonda})'),
+                        label: Text(_l('ที่เลือก (${sel.length}/${AppSettings.nHonda})', 'Selected (${sel.length}/${AppSettings.nHonda})')),
                         selected: _onlySel,
                         onSelected: (v) => setState(() => _onlySel = v),
                       ),
@@ -311,8 +322,10 @@ class _HondaScanPageState extends State<HondaScanPage> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
                     child: Text(
-                        'ติ๊ก = ใช้ค่านี้ (ช่อง HONDA 1-${AppSettings.nHonda}) · ค่าเดียวกันหลายชื่อ = รุ่นต่างกันใช้คนละแบบ ดูว่าตัวไหนค่าสมเหตุสมผล · '
-                        'ถามวนเฉพาะก้อนที่มีค่าถูกเลือก (ตอนนี้ ${HondaLive.neededDids(s).length} ก้อน)',
+                        _l('ติ๊ก = ใช้ค่านี้ (ช่อง HONDA 1-${AppSettings.nHonda}) · ชื่อซ้ำกันหลายตัว = รุ่นต่างกันใช้คนละแบบ ดูตัวที่ค่าสมเหตุสมผล · '
+                            'ถามวนเฉพาะก้อนที่มีค่าถูกเลือก (ตอนนี้ ${HondaLive.neededDids(s).length} ก้อน)',
+                            'Tick = use it (slots HONDA 1-${AppSettings.nHonda}) · duplicate names = different models, pick the one that looks right · '
+                            'only blocks with ticked values are polled (now ${HondaLive.neededDids(s).length})'),
                         style: TextStyle(fontSize: 12, color: Ui.text3)),
                   ),
                   const Divider(height: 1),
@@ -345,7 +358,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
                                     ),
                                   ]),
                                   subtitle: Text(
-                                      '${h.parts.isEmpty ? 'คำนวณ' : hex4(h.did)} · ${h.sym}${h.desc.isNotEmpty && h.desc != h.label ? ' · ${h.desc}' : ''}${on ? ' · ช่อง HONDA ${sel.indexOf(key) + 1}' : ''}',
+                                      '${h.parts.isEmpty ? _l('คำนวณ', 'calculated') : hex4(h.did)} · ${h.sym}${h.desc.isNotEmpty && !h.label.contains(h.desc) ? ' · ${h.desc}' : ''}${on ? ' · ${_l('ช่อง', 'slot')} HONDA ${sel.indexOf(key) + 1}' : ''}',
                                       style: TextStyle(fontSize: 11.5, color: Ui.text3)),
                                 ),
                               );

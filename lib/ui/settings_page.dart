@@ -38,6 +38,7 @@ import 'shift_alert.dart';
 import '../data/winserial.dart';
 import '../data/c3_link.dart' show C3SerialLink;
 import '../platform_info.dart';
+import 'ui_theme.dart';
 
 part 'settings_more.dart';
 part 'menu_hud.dart';
@@ -2502,17 +2503,17 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
             label: const Text('Auto scan หากล่องเครื่อง'),
             onPressed: _ecuBusy ? null : () => _autoEcu(s),
           ),
-          const Text('ECU', style: TextStyle(color: Colors.white60)),
+          Text('ECU', style: TextStyle(color: Ui.text3)),
           DropdownButton<String>(
             value: s.hondaAddr,
             items: [
               for (final a in HondaLive.ecuAddrs)
                 DropdownMenuItem(value: a, child: Text('18DA${a}F1 (${HondaLive.ecuNote[a]})')),
-              DropdownMenuItem(value: '', child: Text('ค่าเริ่มต้น (${m.addr})')),
+              DropdownMenuItem(value: '', child: Text('Auto scan (${m.addr})')),
             ],
             onChanged: (v) => s.hondaAddr = v ?? '',
           ),
-          if (_ecuMsg.isNotEmpty) Text(_ecuMsg, style: const TextStyle(fontSize: 12.5, color: Colors.white70)),
+          if (_ecuMsg.isNotEmpty) Text(_ecuMsg, style: TextStyle(fontSize: 12.5, color: Ui.text2)),
         ]),
       ),
       if (kDesktop)
@@ -2537,13 +2538,13 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
         child: Row(children: [
           FilledButton.icon(
             icon: const Icon(Icons.download_done),
-            label: Text('ใส่ลง Custom PID 1-${sel.isEmpty ? 1 : sel.length}'),
+            label: Text(sel.length <= 1 ? 'ใส่ลง Custom PID 1' : 'ใส่ลง Custom PID 1-${sel.length}'),
             onPressed: sel.isEmpty ? null : () => _applyHonda(s, m, addr, sel),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Text('เลือกได้สูงสุด ${AppSettings.nCustom} ค่า (${sel.length}/${AppSettings.nCustom}) · ECU 18DA${addr}F1',
-                style: const TextStyle(fontSize: 12, color: Colors.white54)),
+                style: TextStyle(fontSize: 12, color: Ui.text3)),
           ),
         ]),
       ),
