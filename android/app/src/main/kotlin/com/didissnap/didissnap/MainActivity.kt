@@ -587,7 +587,8 @@ class MainActivity : FlutterActivity() {
     // ---------------- เปิดอัตโนมัติ / หน้าล็อก ----------------
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        BleAutoStart.log(this, "เปิดแอป (${intent?.getStringExtra("autoStartReason") ?: "กดเปิดเอง / ระบบเปิด"})" + (if (BleAutoStart.svcAlive) "" else " · service ไม่ได้ทำงานอยู่ก่อนเปิด") + (if (inMulti()) " · อยู่ในแบ่งจอ" else ""))
+        live++
+        BleAutoStart.log(this, "เปิดแอป (${intent?.getStringExtra("autoStartReason") ?: "กดเปิดเอง / ระบบเปิด"})" + (if (BleAutoStart.svcAlive) "" else " · แอปเพิ่งเริ่มใหม่ทั้งหมด (โดนปิดไปก่อน)") + (if (inMulti()) " · อยู่ในแบ่งจอ" else "") + (if (live > 1) " · ⚠ ซ้อน $live หน้า" else ""))
         applyLockScreen()
         AutoStart.syncService(this)
     }
@@ -887,6 +888,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        live--
         BleAutoStart.log(this, "แอปถูกปิด (onDestroy)" + (if (isFinishing) " · ปิดเอง" else " · ระบบปิด/สร้างใหม่"))
         closeSocket()
         io.shutdownNow()
@@ -894,6 +896,8 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
+        /** จำนวนหน้าแอปที่เปิดอยู่ในโปรเซสนี้ (ควรเป็น 1 เสมอ) */
+        @JvmStatic var live = 0
         private const val REQ_BT = 4711
         private const val REQ_NOTIF = 4712
         private const val REQ_AUDIO = 4713
