@@ -590,8 +590,32 @@ class MainActivity : FlutterActivity() {
         AutoStart.syncService(this)
     }
 
+    // ---------------- แบ่งจอ: ปลดล็อกแนวจอระหว่างแบ่งจอ
+    // แอปอีกฝั่ง (เช่น YouTube ตอนกดเล่นคลิป) ขอหมุน/เปลี่ยนแนวจอ แล้วชนกับแนวนอนที่แอปนี้ล็อกไว้ → จอวิทยุยกเลิกแบ่งจอ
+    // ออกจากแบ่งจอ = ล็อกแนวนอนเหมือนเดิม
+    private var savedOrient: Int? = null
+
+    private fun applySplitOrient(multi: Boolean) {
+        try {
+            if (multi) {
+                if (savedOrient == null) savedOrient = requestedOrientation
+                requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            } else {
+                savedOrient?.let { requestedOrientation = it }
+                savedOrient = null
+            }
+        } catch (e: Exception) {}
+    }
+
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        BleAutoStart.log(this, if (isInMultiWindowMode) "เข้าแบ่งจอ" else "ออกจากแบ่งจอ")
+        applySplitOrient(isInMultiWindowMode)
+    }
+
     override fun onResume() {
         super.onResume()
+        applySplitOrient(inMulti())
         if (!AutoStart.inFront) BleAutoStart.log(this, "แอปขึ้นหน้าจอ")
         AutoStart.inFront = true
         applyLockScreen()
