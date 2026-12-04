@@ -11,7 +11,7 @@ import 'desk_tools.dart' show knockNow, customNamed;
 import 'live_data_page.dart' show LiveGraph;
 import 'live_table_page.dart' show LiveTableStore;
 import 'metric_colors.dart';
-import 'styled_tile.dart' show zoneColor;
+import 'styled_tile.dart' show zoneColor, StyledTile, tileMenu;
 
 /// หน้าที่ 5 (คอม): แดชบอร์ดจูน — ตาราง AFR สด (MAP × รอบ) · ข้อมูลช่อง · รายการค่า · Engine Protection · TPS · กราฟ · ค่าตัวใหญ่
 class TunePage extends StatefulWidget {
@@ -308,6 +308,47 @@ class _TunePageState extends State<TunePage> {
       ('STFT (%)', _f(_g('F.TRIM'), 1), z('F.TRIM'), const Color(0xFF20D4FF)),
       ('AFR', _f(afr, 2), afr == null ? null : _afrCol(afr, tgt), Colors.white),
     ];
+    if (s.tileStyleOn) {
+      // สไตล์ช่อง A–F (คลิกขวาที่ช่อง = เลือกแบบ / เกณฑ์สี / สี)
+      const keys = ['RPM', 'MAP', 'TPS', 'COOLANT', 'IAT', 'TIMING', 'F.TRIM', 'AFR'];
+      return LayoutBuilder(builder: (context, box) {
+        final w = box.maxWidth / keys.length - 4;
+        return Row(children: [
+          for (var k = 0; k < keys.length; k++)
+            Padding(
+              padding: const EdgeInsets.all(2),
+              child: Builder(builder: (context) {
+                final key = keys[k];
+                final i = _ix(key);
+                final val = key == 'MAP' ? _map : _g(key);
+                final (lo, hi) = key == 'MAP' ? (0.0, 250.0) : (gInfo(kGMetrics[i], s).$3, gInfo(kGMetrics[i], s).$4);
+                final col = key == 'MAP' ? tiles[k].$4 : metricColor(i, s);
+                return GestureDetector(
+                  onSecondaryTapDown: (d) => tileMenu(context, d.globalPosition, s, key, tiles[k].$1,
+                      () => i < 0 ? null : pickMetricColor(context, i, s, tiles[k].$1)),
+                  onLongPressStart: (d) => tileMenu(context, d.globalPosition, s, key, tiles[k].$1,
+                      () => i < 0 ? null : pickMetricColor(context, i, s, tiles[k].$1)),
+                  child: StyledTile(
+                    s: s,
+                    name: key,
+                    label: tiles[k].$1,
+                    unit: '',
+                    value: val,
+                    text: tiles[k].$2,
+                    color: key == 'AFR' && tiles[k].$3 != null ? tiles[k].$3! : col,
+                    lo: lo,
+                    hi: hi,
+                    minMax: '',
+                    history: i >= 0 ? widget.hub.history.v[i] : null,
+                    width: w,
+                    height: box.maxHeight - 4,
+                  ),
+                );
+              }),
+            ),
+        ]);
+      });
+    }
     return Row(children: [
       for (final (n, v, bg, lc) in tiles)
         Expanded(
@@ -387,7 +428,7 @@ class _TunePageState extends State<TunePage> {
           ]),
         ),
         const SizedBox(height: 6),
-        SizedBox(height: 84, child: _runtime()),
+        SizedBox(height: s.tileStyleOn ? 104 : 84, child: _runtime()),
       ]),
     );
   }

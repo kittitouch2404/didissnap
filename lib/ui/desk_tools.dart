@@ -104,7 +104,7 @@ Future<void> showDeskSettings(BuildContext context, AppSettings s) async {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('แจ้งเตือนบนจอ'),
-                subtitle: const Text('แถบแดงกะพริบด้านบน'),
+                subtitle: const Text('แถบข้อความมุมขวาล่าง · หายเองหลังพ้นเงื่อนไข 10 วินาที'),
                 value: s.dAlertOn,
                 onChanged: (v) => s.dAlertOn = v,
               ),
@@ -131,6 +131,14 @@ Future<void> showDeskSettings(BuildContext context, AppSettings s) async {
                 alignment: Alignment.centerLeft,
                 child: Text('Knock / Injector Duty / Injector PW ใช้ค่าจาก Custom PID ชื่อ KNOCK RTD / INJ DUTY / INJ MS (ช่องเลือกรุ่น Honda)',
                     style: TextStyle(fontSize: 12, color: Colors.white54)),
+              ),
+              const Divider(),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('สไตล์ช่องตัวเลขแบบใหม่ (A–F)'),
+                subtitle: const Text('ใช้กับหน้า Live data · แดชบอร์ดจูน · MegaLog — คลิกขวาที่ช่อง = เลือกแบบ / เกณฑ์สี / สี'),
+                value: s.tileStyleOn,
+                onChanged: (v) => s.tileStyleOn = v,
               ),
             ]),
           ),

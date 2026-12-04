@@ -514,6 +514,11 @@ class _DeskBar extends StatelessWidget {
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogViewerPage(hub: hub))),
             ),
             IconButton(
+              tooltip: 'MegaLog (Quick Views + มาตรวัดทุกค่า + เล่นย้อน log)',
+              icon: const Icon(Icons.stacked_line_chart, color: Colors.white70),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogViewerPage(hub: hub, mega: true))),
+            ),
+            IconButton(
               tooltip: 'XY plot',
               icon: const Icon(Icons.scatter_plot_outlined, color: Colors.white70),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => XyPlotPage(hub: hub))),

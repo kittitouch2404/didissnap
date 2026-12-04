@@ -57,7 +57,8 @@ class StyledTile extends StatelessWidget {
     final zc = zoneColor(value, z);
     final bgD = st == 'D' && zc != null;
     final fg = bgD ? Colors.white : (zc ?? color);
-    final size = [40.0, 52.0, 64.0][s.tileNumSize.clamp(0, 2)];
+    final small = height < 110; // ช่องเตี้ย (แดชบอร์ดจูน / MegaLog) — ย่อทุกอย่าง
+    final size = [40.0, 52.0, 64.0][s.tileNumSize.clamp(0, 2)] * (small ? 0.7 : 1);
     final font = s.tileNumFont;
     final numStyle = TextStyle(
       fontSize: size,
@@ -69,12 +70,12 @@ class StyledTile extends StatelessWidget {
     Widget? extra;
     switch (st) {
       case 'B':
-        if (history != null) extra = SizedBox(height: 22, child: CustomPaint(painter: _Spark(history!, color), size: Size.infinite));
+        if (history != null) extra = SizedBox(height: small ? 12 : 22, child: CustomPaint(painter: _Spark(history!, color), size: Size.infinite));
       case 'C':
         extra = ClipRRect(
           borderRadius: BorderRadius.circular(3),
           child: SizedBox(
-            height: 8,
+            height: small ? 5 : 8,
             child: Stack(children: [
               Container(color: const Color(0xFF2A2F3A)),
               FractionallySizedBox(widthFactor: frac, child: Container(color: zc ?? color)),
@@ -87,15 +88,15 @@ class StyledTile extends StatelessWidget {
         final a = f(low), b = warn == null ? (danger == null ? 1.0 : f(danger)) : f(warn), c = danger == null ? 1.0 : f(danger);
         extra = LayoutBuilder(
           builder: (_, bx) => SizedBox(
-            height: 16,
+            height: small ? 9 : 16,
             child: Stack(children: [
-              Row(children: [
-                if (a > 0) Expanded(flex: (a * 1000).round().clamp(1, 1000), child: Container(height: 10, color: const Color(0xFF2F7DE1))),
-                Expanded(flex: (math.max(0.001, b - a) * 1000).round().clamp(1, 1000), child: Container(height: 10, color: const Color(0xFF2EC46D))),
-                if (c > b) Expanded(flex: ((c - b) * 1000).round().clamp(1, 1000), child: Container(height: 10, color: const Color(0xFFF4C430))),
-                if (c < 1) Expanded(flex: ((1 - c) * 1000).round().clamp(1, 1000), child: Container(height: 10, color: const Color(0xFFE5383B))),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (a > 0) Expanded(flex: (a * 1000).round().clamp(1, 1000), child: Container(height: small ? 6 : 10, color: const Color(0xFF2F7DE1))),
+                Expanded(flex: (math.max(0.001, b - a) * 1000).round().clamp(1, 1000), child: Container(height: small ? 6 : 10, color: const Color(0xFF2EC46D))),
+                if (c > b) Expanded(flex: ((c - b) * 1000).round().clamp(1, 1000), child: Container(height: small ? 6 : 10, color: const Color(0xFFF4C430))),
+                if (c < 1) Expanded(flex: ((1 - c) * 1000).round().clamp(1, 1000), child: Container(height: small ? 6 : 10, color: const Color(0xFFE5383B))),
               ]),
-              Positioned(left: (bx.maxWidth - 3) * frac, top: 0, child: Container(width: 3, height: 16, color: Colors.white)),
+              Positioned(left: (bx.maxWidth - 3) * frac, top: 0, child: Container(width: 3, height: small ? 9 : 16, color: Colors.white)),
             ]),
           ),
         );
@@ -106,7 +107,7 @@ class StyledTile extends StatelessWidget {
           for (var k = 0; k < n; k++)
             Expanded(
               child: Container(
-                height: 12,
+                height: small ? 7 : 12,
                 margin: const EdgeInsets.symmetric(horizontal: 1.5),
                 color: k >= on
                     ? const Color(0xFF30353F)
@@ -118,17 +119,20 @@ class StyledTile extends StatelessWidget {
     return Container(
       width: width,
       height: height,
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      padding: small ? const EdgeInsets.fromLTRB(8, 4, 8, 4) : const EdgeInsets.fromLTRB(12, 10, 12, 8),
       decoration: BoxDecoration(
         color: bgD ? zc : const Color(0xFF242424),
         border: st == 'A' || st == 'D' ? Border(left: BorderSide(color: bgD ? Colors.white54 : fg, width: 4)) : null,
         borderRadius: st == 'B' ? BorderRadius.circular(8) : null,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: TextStyle(fontSize: 13, color: bgD ? Colors.white : fg, fontWeight: FontWeight.w700)),
+        Text(small && unit.isNotEmpty && !label.contains('(') ? '$label ($unit)' : label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: small ? 11.5 : 13, color: bgD ? Colors.white : fg, fontWeight: FontWeight.w700)),
         Expanded(child: Center(child: FittedBox(child: Text(text, style: numStyle)))),
-        if (extra != null) ...[extra, const SizedBox(height: 4)],
-        Row(children: [
+        if (extra != null) ...[extra, SizedBox(height: small ? 2 : 4)],
+        if (!small) Row(children: [
           Text(unit, style: TextStyle(fontSize: 12, color: bgD ? Colors.white70 : Colors.white54)),
           const Spacer(),
           Text(minMax, style: TextStyle(fontSize: 11.5, color: bgD ? Colors.white70 : Colors.white54)),
