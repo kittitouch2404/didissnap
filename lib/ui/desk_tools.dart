@@ -199,6 +199,28 @@ class DeskAlert extends StatefulWidget {
   State<DeskAlert> createState() => _DeskAlertState();
 }
 
+/// การ์ดข้อความทั่วไป (เช่น บันทึกรอบวิ่งแล้ว) มุมขวาล่าง แบบเดียวกับแจ้งเตือน
+class DeskInfo {
+  DeskInfo(this.title, this.msg, this.icon, this.action, this.onAction, this.sec) : born = DateTime.now();
+  final String title, msg;
+  final IconData icon;
+  final String? action;
+  final VoidCallback? onAction;
+  final int sec;
+  final DateTime born;
+
+  static final ValueNotifier<List<DeskInfo>> items = ValueNotifier(const []);
+
+  /// โชว์การ์ดข้อความ · sec = วินาทีก่อนหายเอง
+  static void show(String title, String msg,
+      {IconData icon = Icons.check_circle_outline, String? action, VoidCallback? onAction, int sec = 8}) {
+    final l = [...items.value, DeskInfo(title, msg, icon, action, onAction, sec)];
+    items.value = l.length > 4 ? l.sublist(l.length - 4) : l;
+  }
+
+  static void remove(DeskInfo i) => items.value = [for (final x in items.value) if (!identical(x, i)) x];
+}
+
 class _DeskAlertState extends State<DeskAlert> {
   Timer? _t;
   final List<_Toast> _toasts = [];
@@ -253,6 +275,11 @@ class _DeskAlertState extends State<DeskAlert> {
     }
     final before = _toasts.length;
     _toasts.removeWhere((t) => now.difference(t.at).inMilliseconds > 10000);
+    final info = DeskInfo.items.value;
+    if (info.any((i) => now.difference(i.born).inSeconds >= i.sec)) {
+      DeskInfo.items.value = [for (final i in info) if (now.difference(i.born).inSeconds < i.sec) i];
+    }
+    if (info.isNotEmpty && mounted) setState(() {});
     if (fresh && s.dAlertSound) SystemSound.play(SystemSoundType.alert);
     if (mounted && (hits.isNotEmpty || before != _toasts.length || fresh)) setState(() {});
   }
@@ -265,11 +292,62 @@ class _DeskAlertState extends State<DeskAlert> {
         _ => Icons.warning_amber_rounded,
       };
 
+  Widget _infoCard(DeskInfo i, DateTime now) {
+    final left = (i.sec - now.difference(i.born).inMilliseconds / 1000).clamp(0.0, 99.0);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Material(
+        color: const Color(0xF21E1E22),
+        elevation: 10,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          width: 340,
+          padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: const Border(left: BorderSide(color: Color(0xFF34C759), width: 5)),
+          ),
+          child: Row(children: [
+            Icon(i.icon, color: const Color(0xFF34C759), size: 30),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text('Didislivelog · ${i.title}', style: TextStyle(fontSize: 11, color: Ui.text3)),
+                Text(i.msg, maxLines: 3, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: Ui.text)),
+                Row(children: [
+                  Text('หายใน ${left.toStringAsFixed(0)} วิ', style: TextStyle(fontSize: 11, color: Ui.text3)),
+                  const Spacer(),
+                  if (i.action != null)
+                    TextButton(
+                      style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
+                      onPressed: () {
+                        DeskInfo.remove(i);
+                        i.onAction?.call();
+                      },
+                      child: Text(i.action!),
+                    ),
+                ]),
+              ]),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.close, size: 18, color: Ui.text3),
+              onPressed: () => setState(() => DeskInfo.remove(i)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_toasts.isEmpty) return const SizedBox.shrink();
+    final info = DeskInfo.items.value;
+    if (_toasts.isEmpty && info.isEmpty) return const SizedBox.shrink();
     final now = DateTime.now();
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+      for (final i in info) _infoCard(i, now),
       for (final t in _toasts)
         Builder(builder: (_) {
           final active = now.difference(t.at).inMilliseconds < 600;
@@ -292,7 +370,7 @@ class _DeskAlertState extends State<DeskAlert> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text('Didissnap · แจ้งเตือน', style: TextStyle(fontSize: 11, color: Ui.text3)),
+                      Text('Didislivelog · แจ้งเตือน', style: TextStyle(fontSize: 11, color: Ui.text3)),
                       Text(t.msg, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Ui.text)),
                       Text(active ? 'กำลังเกิดอยู่' : 'หายใน ${left.toStringAsFixed(0)} วิ',
                           style: TextStyle(fontSize: 11, color: active ? const Color(0xFFFF8A8A) : Ui.text3)),

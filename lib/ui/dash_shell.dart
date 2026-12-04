@@ -174,17 +174,12 @@ class _DashShellState extends State<DashShell> {
       final f = await Runs.save(s, path, note: note, auto: auto);
       await _refreshNext();
       if (f == null || !mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        duration: const Duration(seconds: 6),
-        content: Text('${auto ? 'อัดอัตโนมัติ · ' : ''}บันทึกแล้ว: ${LogRun.base(f.path)}'),
-        action: SnackBarAction(
-          label: tr('ดูรายงาน'),
-          onPressed: () async {
-            final r = await RunReport.build(f, s);
-            if (r != null) await RunReport.open(r);
-          },
-        ),
-      ));
+      // คอม: การ์ดมุมขวาล่าง (แบบเดียวกับแจ้งเตือน) · กดดูรายงานได้
+      DeskInfo.show(auto ? 'อัดอัตโนมัติ' : 'บันทึกรอบวิ่ง', 'บันทึกแล้ว: ${LogRun.base(f.path)}',
+          icon: Icons.save_alt, action: tr('ดูรายงาน'), sec: 10, onAction: () async {
+        final r = await RunReport.build(f, s);
+        if (r != null) await RunReport.open(r);
+      });
     } catch (_) {}
   }
 
