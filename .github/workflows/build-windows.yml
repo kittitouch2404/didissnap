@@ -30,10 +30,10 @@ jobs:
         shell: pwsh
         run: |
           $f = "windows/runner/main.cpp"
-          (Get-Content $f -Raw) -replace 'L"didissnap"', 'L"Didissnap"' -replace 'Win32Window::Size size\(\d+, \d+\)', 'Win32Window::Size size(1280, 760)' | Set-Content $f
-          Select-String -Path $f -Pattern 'Didissnap|Size size'
+          (Get-Content $f -Raw) -replace 'L"didissnap"', 'L"Didislivelog OBD2"' -replace 'Win32Window::Size size\(\d+, \d+\)', 'Win32Window::Size size(1280, 760)' | Set-Content $f
+          Select-String -Path $f -Pattern 'Didislivelog|Size size'
           $r = "windows/runner/Runner.rc"
-          (Get-Content $r -Raw) -replace '"didissnap"', '"Didissnap"' | Set-Content $r
+          (Get-Content $r -Raw) -replace '"didissnap"', '"Didislivelog OBD2"' | Set-Content $r
 
       - name: App icon
         shell: pwsh
