@@ -14,6 +14,7 @@ import '../data/c3_cal.dart';
 import '../data/car_data.dart';
 import '../data/custom_pid.dart';
 import '../data/honda_ext.dart';
+import '../data/honda_db.dart';
 import '../data/skin.dart';
 import '../data/torque_import.dart';
 import '../data/dtc_th.dart';
@@ -2464,38 +2465,57 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
   }
 
   // ---- รุ่นรถ Honda: เลือกรุ่น + ค่าเฉพาะ Honda (สูงสุด 4) → ใส่ลง Custom PID 1-4 ----
+  String _ecuMsg = '';
+  bool _ecuBusy = false;
+
+  /// หากล่องเครื่องเอง (ลอง 18DA10F1 / 11 / 0E)
+  Future<void> _autoEcu(AppSettings s) async {
+    setState(() {
+      _ecuBusy = true;
+      _ecuMsg = 'กำลังหากล่องเครื่อง...';
+    });
+    final a = await HondaLive.detectEcu(widget.hub.rawHdr);
+    if (!mounted) return;
+    setState(() {
+      _ecuBusy = false;
+      _ecuMsg = a == null
+          ? (widget.hub.canRawHdr
+              ? 'ไม่เจอ — เช็กว่าเครื่องติด / เป็นรถ CAN (Jazz GD เป็น K-Line ใช้ไม่ได้)'
+              : 'ต้องต่อ Superlink ก่อน')
+          : 'เจอกล่องเครื่องที่ 18DA${a}F1';
+    });
+  }
+
   Widget _hondaCard(AppSettings s) {
     final m = hondaModel(s.hondaModel);
     final addr = s.hondaAddr.isEmpty ? m.addr : s.hondaAddr;
     final sel = s.hondaParams;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const _Header('รุ่นรถ Honda (ค่าที่ OBD ทั่วไปไม่มี)'),
+      const _Header('รถ Honda (ค่าที่ OBD ทั่วไปไม่มี)'),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Wrap(spacing: 14, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          const Text('รุ่น', style: TextStyle(color: Colors.white60)),
-          DropdownButton<String>(
-            value: m.id,
-            items: [for (final x in kHondaModels) DropdownMenuItem(value: x.id, child: Text(x.name))],
-            onChanged: (v) => s.hondaModel = v ?? m.id,
+          FilledButton.icon(
+            icon: _ecuBusy
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.radar),
+            label: const Text('Auto scan หากล่องเครื่อง'),
+            onPressed: _ecuBusy ? null : () => _autoEcu(s),
           ),
           const Text('ECU', style: TextStyle(color: Colors.white60)),
           DropdownButton<String>(
             value: s.hondaAddr,
             items: [
-              DropdownMenuItem(value: '', child: Text('ตามรุ่น (${m.addr})')),
-              for (final a in const ['10', '11', '0E']) DropdownMenuItem(value: a, child: Text('18DA${a}F1')),
+              for (final a in HondaLive.ecuAddrs)
+                DropdownMenuItem(value: a, child: Text('18DA${a}F1 (${HondaLive.ecuNote[a]})')),
+              DropdownMenuItem(value: '', child: Text('ค่าเริ่มต้น (${m.addr})')),
             ],
             onChanged: (v) => s.hondaAddr = v ?? '',
           ),
+          if (_ecuMsg.isNotEmpty) Text(_ecuMsg, style: const TextStyle(fontSize: 12.5, color: Colors.white70)),
         ]),
       ),
-      if (!m.can)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-          child: Text(m.note, style: const TextStyle(color: Colors.orangeAccent)),
-        ),
-      if (kDesktop && m.can)
+      if (kDesktop)
         const _Hint('แนะนำ: ใช้ "สแกนค่า Honda" (ไอคอนแว่นขยาย แถบด้านบน) แทนช่อง Custom PID — สแกนรถครั้งเดียวรู้ว่าอ่านอะไรได้บ้าง '
             'เลือกได้ 24 ค่า และถาม 1 ครั้งได้หลายค่า ไวกว่ามาก'),
       Padding(
@@ -2506,7 +2526,7 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
               label: Text(p.name),
               tooltip: p.desc,
               selected: sel.contains(p.id),
-              onSelected: !m.can || (!sel.contains(p.id) && sel.length >= AppSettings.nCustom)
+              onSelected: (!sel.contains(p.id) && sel.length >= AppSettings.nCustom)
                   ? null
                   : (v) => s.hondaParams = v ? [...sel, p.id] : sel.where((x) => x != p.id).toList(),
             ),
@@ -2518,7 +2538,7 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
           FilledButton.icon(
             icon: const Icon(Icons.download_done),
             label: Text('ใส่ลง Custom PID 1-${sel.isEmpty ? 1 : sel.length}'),
-            onPressed: !m.can || sel.isEmpty ? null : () => _applyHonda(s, m, addr, sel),
+            onPressed: sel.isEmpty ? null : () => _applyHonda(s, m, addr, sel),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -2528,7 +2548,7 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
         ]),
       ),
       const _Hint('Knock retard / หัวฉีด / Injector duty / VTEC / VTC อ่านด้วยคำสั่งเฉพาะ Honda (UDS 22) ผ่าน Superlink\n'
-          'ใช้ได้กับรุ่นที่กล่องคุยผ่าน CAN (ปี 2006 ขึ้นไป) · ถ้าขึ้น -- ตลอด ลองเปลี่ยน ECU เป็น 11 หรือ 0E\n'
+          'ใช้ได้กับรุ่นที่กล่องคุยผ่าน CAN (ปี 2006 ขึ้นไป) · ถ้าขึ้น -- ตลอด กด Auto scan หรือลองเปลี่ยน ECU เป็น 11 / 0E\n'
           'ค่าจะไปอยู่ใน Custom PID 1-4 ด้านล่าง → เลือกโชว์ในหน้า Live data / ตาราง Live data / กราฟได้'),
     ]);
   }

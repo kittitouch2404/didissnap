@@ -1211,4 +1211,10 @@ const Map<String, String> _en = {
   'คำนวณ': 'Calculated',
   'แนะนำ: ใช้ "สแกนค่า Honda" (ไอคอนแว่นขยาย แถบด้านบน) แทนช่อง Custom PID — สแกนรถครั้งเดียวรู้ว่าอ่านอะไรได้บ้าง เลือกได้ 24 ค่า และถาม 1 ครั้งได้หลายค่า ไวกว่ามาก': 'Tip: use "Honda scan" (magnifier icon in the top bar) instead of Custom PIDs — one scan shows everything the car can give, pick up to 24 values, one request returns many values, much faster',
   'โลโก้ของฉัน (เล่นต่อจากหน้าเปิด Didislivelog)': 'My logo (plays after the Didislivelog intro)',
+  'Auto scan หากล่องเครื่อง': 'Auto scan for the engine ECU',
+  'รถ Honda (ค่าที่ OBD ทั่วไปไม่มี)': 'Honda (values plain OBD does not have)',
+  'กำลังหากล่องเครื่อง...': 'Looking for the engine ECU...',
+  'ต้องต่อ Superlink ก่อน': 'Connect Superlink first',
+  'ไม่เจอ — เช็กว่าเครื่องติด / เป็นรถ CAN (Jazz GD เป็น K-Line ใช้ไม่ได้)': 'Not found — check the engine is running / the car is CAN (Jazz GD is K-Line, not supported)',
+  'หากล่องเครื่องไม่เจอ — เช็กว่าเครื่องติด / ต่อ Superlink / เป็นรถ CAN (Jazz GD เป็น K-Line ใช้ไม่ได้) · ลองสแกนด้วย 18DA10F1': 'Engine ECU not found — check engine running / Superlink connected / CAN car (Jazz GD is K-Line) · scanning with 18DA10F1',
 };

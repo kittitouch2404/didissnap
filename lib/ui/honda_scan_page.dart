@@ -9,7 +9,6 @@ import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
 
 import '../data/honda_db.dart';
-import '../data/honda_ext.dart';
 import '../data/hub.dart';
 import '../settings.dart';
 import 'ui_theme.dart';
@@ -57,6 +56,14 @@ class _HondaScanPageState extends State<HondaScanPage> {
 
   Future<void> _scan() async {
     try {
+      // ยังไม่ได้ตั้งกล่อง = หาเองก่อน (ลอง 18DA10F1 / 11 / 0E)
+      if (s.hondaAddr.isEmpty) {
+        final a = await HondaLive.detectEcu(widget.hub.rawHdr);
+        if (a == null && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('หากล่องเครื่องไม่เจอ — เช็กว่าเครื่องติด / ต่อ Superlink / เป็นรถ CAN (Jazz GD เป็น K-Line ใช้ไม่ได้) · ลองสแกนด้วย 18DA10F1')));
+        }
+      }
       await HondaLive.runScan();
       final ok = HondaLive.scan.value.values.where((v) => v.$1 > 0).length;
       if (mounted) {
@@ -157,7 +164,6 @@ class _HondaScanPageState extends State<HondaScanPage> {
   Widget build(BuildContext context) {
     final sc = HondaLive.scan.value;
     final sel = s.hondaSel;
-    final model = hondaModel(s.hondaModel);
     final scanned = sc.isNotEmpty;
     final dids = HondaDb.dids.keys.toList()..sort();
     final q = _q.trim().toLowerCase();
@@ -177,12 +183,16 @@ class _HondaScanPageState extends State<HondaScanPage> {
       appBar: AppBar(
         title: const Text('สแกนค่า Honda (อ่านจากกล่องโดยตรง)'),
         actions: [
-          const Text('รุ่น ', style: TextStyle(fontSize: 13)),
+          // กล่องเครื่อง: Auto scan ตอนกดสแกน (ถ้ายังไม่ได้ตั้ง) หรือเลือกเอง
+          const Text('ECU ', style: TextStyle(fontSize: 13)),
           DropdownButton<String>(
-            value: model.id,
+            value: s.hondaAddr,
             underline: const SizedBox(),
-            items: [for (final m in kHondaModels) DropdownMenuItem(value: m.id, child: Text(m.name))],
-            onChanged: (v) => setState(() => s.hondaModel = v ?? model.id),
+            items: [
+              for (final a in HondaLive.ecuAddrs) DropdownMenuItem(value: a, child: Text('18DA${a}F1 (${HondaLive.ecuNote[a]})')),
+              const DropdownMenuItem(value: '', child: Text('Auto scan')),
+            ],
+            onChanged: (v) => setState(() => s.hondaAddr = v ?? ''),
           ),
           const SizedBox(width: 12),
           Tooltip(
@@ -206,11 +216,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
           const SizedBox(width: 12),
         ],
       ),
-      body: !model.can
-          ? Center(
-              child: Text('${model.name}: กล่องคุยผ่าน K-Line — สแกนค่า Honda แบบนี้ใช้ได้เฉพาะรถ CAN (GE / GK / FC / FK ฯลฯ)',
-                  style: TextStyle(color: Ui.text2)))
-          : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               // ---- ซ้าย: ปุ่มสแกน + ก้อนข้อมูล
               SizedBox(
                 width: 290,
@@ -234,7 +240,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
                     child: Text(
                         'เครื่องติด · ต่อ Superlink · ใช้เวลาไม่กี่วินาที · อ่านอย่างเดียว\n'
                         'กล่อง 18DA${(HondaLive.hdr16 & 0xFF).toRadixString(16).padLeft(2, '0').toUpperCase()}F1 '
-                        '(${s.hondaAddr.isEmpty ? 'ตามรุ่น' : 'ตั้งเอง'})',
+                        '(${s.hondaAddr.isEmpty ? 'Auto scan ตอนกดสแกน' : 'ใช้อยู่'})',
                         style: TextStyle(fontSize: 12, color: Ui.text3)),
                   ),
                   const Divider(height: 1),

@@ -254,6 +254,25 @@ class HondaLive {
     return 0xF000 | (int.tryParse(a, radix: 16) ?? 0x10);
   }
 
+  /// address กล่องเครื่องที่ลอง (Honda): 10 = ส่วนมาก / เกียร์ธรรมดา · 11 = บางรุ่นเกียร์ออโต้ · 0E = บางรุ่น CVT
+  static const ecuAddrs = ['10', '11', '0E'];
+  static const ecuNote = {'10': 'MT', '11': 'AT', '0E': 'CVT'};
+
+  /// หากล่องเครื่องอัตโนมัติ: ถาม 22 2600 (แบบ HDS) แล้ว 22 2610 ทีละ address · คืน address ที่ตอบ หรือ null
+  static Future<String?> detectEcu(Future<String?> Function(int hdr, String hex) raw) async {
+    if (demo) return '10';
+    for (final did in const ['2600', '2610']) {
+      for (final a in ecuAddrs) {
+        final r = await raw(0xF000 | int.parse(a, radix: 16), '22$did');
+        if (r != null && r.startsWith('62$did')) {
+          s?.hondaAddr = a;
+          return a;
+        }
+      }
+    }
+    return null;
+  }
+
   /// DID ที่ต้องถามวน (จากค่าที่เลือก)
   static List<int> neededDids(AppSettings st) {
     final out = <int>{};

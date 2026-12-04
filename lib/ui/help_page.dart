@@ -224,7 +224,7 @@ class HelpPage extends StatelessWidget {
     ]),
     (Icons.manage_search, 'สแกนค่า Honda (ไอคอนแว่นขยาย แถบด้านบน)', [
       'ใช้กับ Honda ที่เป็น CAN (GE · GK · FC · FK · City · CR-V ฯลฯ) ต่อผ่าน Superlink · Jazz GD (K-Line) ใช้ไม่ได้ · อ่านอย่างเดียว ไม่เขียนลงกล่อง',
-      'เลือกรุ่นรถ → เครื่องติด → กด "สแกนรถ" (ไม่กี่วินาที) → ทางซ้ายบอกว่ากล่องตอบก้อนไหนบ้าง · ทางขวา = ทุกค่าที่อ่านได้ + ค่าตอนนี้',
+      'เครื่องติด → กด "สแกนรถ" (หากล่องเครื่องเองอัตโนมัติ 18DA10F1 MT / 11 AT / 0E CVT · ไม่กี่วินาที) → ทางซ้ายบอกว่ากล่องตอบก้อนไหนบ้าง · ทางขวา = ทุกค่าที่อ่านได้ + ค่าตอนนี้',
       'ติ๊กค่าที่อยากดู (สูงสุด 24) หรือกด "ใส่ชุดแนะนำ (จูน)" = รอบ MAP คันเร่ง องศาไฟ หัวฉีด Duty น้ำ อากาศ แบต MAF AFR Trim VTEC VTC Knock',
       'ค่าที่เลือก = ช่อง HONDA 1-24 ใช้ได้ทุกหน้า: Live data · กราฟ · ตาราง · แดชบอร์ดจูน · บันทึก log (คอลัมน์ H.xxxx) · MegaLog',
       '1 ก้อน (เช่น 2610) = หลายสิบค่าในคำถามเดียว · Superlink ถามวนเฉพาะก้อนที่มีค่าถูกเลือก · "ถามก้อนทุก" 100 ms แนะนำ (ถี่กว่า = ค่า Honda ไวขึ้น ค่า OBD หลักช้าลงนิดหน่อย)',
@@ -395,7 +395,7 @@ class HelpPage extends StatelessWidget {
     ]),
     (Icons.manage_search, 'Honda scan (magnifier icon in the top bar)', [
       'For CAN Hondas (GE · GK · FC · FK · City · CR-V etc.) through Superlink · Jazz GD (K-Line) is not supported · read-only, nothing is written to the ECU',
-      'Pick the model → engine running → "Scan car" (a few seconds) → left: which blocks the ECU answers · right: every readable value + its current value',
+      'Engine running → "Scan car" (finds the engine ECU automatically: 18DA10F1 MT / 11 AT / 0E CVT · a few seconds) → left: which blocks the ECU answers · right: every readable value + its current value',
       'Tick the values you want (up to 24) or "Add tuning preset" = RPM, MAP, throttle, timing, injector, duty, ECT, IAT, battery, MAF, AFR, trims, VTEC, VTC, knock',
       'Chosen values = HONDA 1-24 slots usable on every page: Live data · graphs · tables · tuning dashboard · logging (H.xxxx columns) · MegaLog',
       'One block (e.g. 2610) = dozens of values in one request · Superlink only polls blocks with chosen values · "Ask a block every" 100 ms recommended',
