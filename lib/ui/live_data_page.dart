@@ -12,6 +12,7 @@ import '../settings.dart';
 import 'metric_colors.dart';
 import 'graph_style.dart';
 import 'styled_tile.dart';
+import 'ui_theme.dart';
 
 /// หน้า Live data (Windows) — รายการค่าทางซ้าย: Pin = โชว์เป็นช่องตัวเลขใหญ่ · ✓ = โชว์ในตาราง Value / Min / Avg / Max
 class LiveDataPage extends StatefulWidget {
@@ -67,7 +68,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
   /// สีตัวหนังสือ/ตัวเลขหน้านี้: เริ่มต้นสีขาว · คลิกขวาตั้งเองได้
   Color _tc(int i, AppSettings s) {
     final c = s.liveColors[kGMetrics[i].name];
-    return c == null ? Colors.white : Color(c);
+    return c == null ? Ui.text : Color(c);
   }
 
   /// สีเส้นกราฟ: สีที่ตั้งเองในหน้านี้ ไม่งั้นใช้สีประจำค่า (เส้นแยกกันออก)
@@ -120,13 +121,13 @@ class _LiveDataPageState extends State<LiveDataPage> {
           width: 300,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Container(
-              color: const Color(0xFF242424),
+              color: Ui.tile,
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-              child: const Row(children: [
-                SizedBox(width: 36, child: Text('Pin', style: TextStyle(fontSize: 12, color: Colors.white60))),
-                SizedBox(width: 36, child: Text('✓', style: TextStyle(fontSize: 12, color: Colors.white60))),
-                SizedBox(width: 36, child: Text('กราฟ', style: TextStyle(fontSize: 11, color: Colors.white60))),
-                Text('Parameter', style: TextStyle(fontSize: 12, color: Colors.white60)),
+              child: Row(children: [
+                SizedBox(width: 36, child: Text('Pin', style: TextStyle(fontSize: 12, color: Ui.text3))),
+                SizedBox(width: 36, child: Text('✓', style: TextStyle(fontSize: 12, color: Ui.text3))),
+                SizedBox(width: 36, child: Text('กราฟ', style: TextStyle(fontSize: 11, color: Ui.text3))),
+                Text('Parameter', style: TextStyle(fontSize: 12, color: Ui.text3)),
               ]),
             ),
             Expanded(
@@ -134,7 +135,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
                 for (final i in all)
                   Container(
                     height: 30,
-                    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFF2A2A2A)))),
+                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Ui.border))),
                     child: Row(children: [
                       SizedBox(
                         width: 36,
@@ -170,7 +171,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
                               child: Container(
                                 width: 16,
                                 height: 16,
-                                decoration: BoxDecoration(color: _tc(i, s), shape: BoxShape.circle, border: Border.all(color: Colors.white30)),
+                                decoration: BoxDecoration(color: _tc(i, s), shape: BoxShape.circle, border: Border.all(color: Ui.text3)),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -184,17 +185,17 @@ class _LiveDataPageState extends State<LiveDataPage> {
             ),
           ]),
         ),
-        const VerticalDivider(width: 1, color: Color(0xFF333333)),
+        VerticalDivider(width: 1, color: Ui.border),
         // ---- ช่องใหญ่ + ตาราง
         Expanded(
           child: ListView(padding: const EdgeInsets.all(10), children: [
             Row(children: [
               Text(conn ? 'Live Data' : 'Live Data · ยังไม่ได้ต่อรถ',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white70)),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Ui.text2)),
               const Spacer(),
               PopupMenuButton<int>(
                 tooltip: tr('สีตัวเลข'),
-                icon: const Icon(Icons.palette_outlined, color: Colors.white70),
+                icon: Icon(Icons.palette_outlined, color: Ui.text2),
                 itemBuilder: (_) => [
                   const PopupMenuItem(value: 2, child: Text('คืนค่าเป็นสีขาวทั้งหมด')),
                   const PopupMenuDivider(),
@@ -256,7 +257,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
                         height: 140,
                         padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF242424),
+                          color: Ui.tile,
                           border: Border(left: BorderSide(color: _tc(i, s), width: 4)),
                         ),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -265,15 +266,15 @@ class _LiveDataPageState extends State<LiveDataPage> {
                             child: Center(
                               child: FittedBox(
                                 child: Text(_f(_v(i), i),
-                                    style: TextStyle(fontSize: 52, fontWeight: FontWeight.w900, fontFamily: 'monospace', color: _tc(i, s))),
+                                    style: TextStyle(fontSize: 52, fontWeight: FontWeight.w900, fontFamily: Ui.numFont ?? 'monospace', color: _tc(i, s))),
                               ),
                             ),
                           ),
                           Row(children: [
-                            Text(_unit(i), style: const TextStyle(fontSize: 12, color: Colors.white54)),
+                            Text(_unit(i), style: TextStyle(fontSize: 12, color: Ui.text3)),
                             const Spacer(),
                             Text('▼ ${_f(_st[i]?.lo, i)}  ▲ ${_f(_st[i]?.hi, i)}',
-                                style: const TextStyle(fontSize: 11.5, color: Colors.white54)),
+                                style: TextStyle(fontSize: 11.5, color: Ui.text3)),
                           ]),
                         ]),
                       ),
@@ -294,19 +295,19 @@ class _LiveDataPageState extends State<LiveDataPage> {
                     columnWidths: const {0: FlexColumnWidth(2.2), 1: FlexColumnWidth(1.2), 2: FlexColumnWidth(1), 3: FlexColumnWidth(1), 4: FlexColumnWidth(1)},
                     children: [
                       TableRow(
-                        decoration: const BoxDecoration(color: Color(0xFF242424)),
+                        decoration: BoxDecoration(color: Ui.tile),
                         children: [
                           for (final h in const ['Parameter', 'Value', 'Min', 'Avg', 'Max'])
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                              child: Text(h, style: const TextStyle(fontSize: 12.5, color: Colors.white60)),
+                              child: Text(h, style: TextStyle(fontSize: 12.5, color: Ui.text3)),
                             ),
                         ],
                       ),
                       for (final (k, n) in rows.indexed)
                         if (kGMetrics.indexWhere((m) => m.name == n) case final i when i >= 0)
                           TableRow(
-                            decoration: BoxDecoration(color: k.isEven ? const Color(0xFF1E1E1E) : const Color(0xFF222222)),
+                            decoration: BoxDecoration(color: k.isEven ? Ui.tile : Ui.stripe),
                             children: [
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -336,9 +337,9 @@ class _LiveDataPageState extends State<LiveDataPage> {
                 ),
               ),
             if (pins.isEmpty && rows.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.all(24),
-                child: Text('ติ๊ก Pin = ช่องตัวเลขใหญ่ · ติ๊ก ✓ = แสดงในตาราง (ทางซ้าย)', style: TextStyle(color: Colors.white54)),
+                child: Text('ติ๊ก Pin = ช่องตัวเลขใหญ่ · ติ๊ก ✓ = แสดงในตาราง (ทางซ้าย)', style: TextStyle(color: Ui.text3)),
               ),
           ]),
         ),
@@ -465,11 +466,11 @@ class LiveGraphState extends State<LiveGraph> {
     Widget btn(IconData ic, String tip, VoidCallback on, {Color? c}) => IconButton(
           tooltip: tr(tip),
           visualDensity: VisualDensity.compact,
-          icon: Icon(ic, size: 20, color: c ?? Colors.white70),
+          icon: Icon(ic, size: 20, color: c ?? Ui.text2),
           onPressed: on,
         );
     return Container(
-      decoration: BoxDecoration(color: const Color(0xFF151515), border: Border.all(color: const Color(0xFF2A2A2A))),
+      decoration: BoxDecoration(color: Ui.panel, border: Border.all(color: Ui.border)),
       padding: const EdgeInsets.fromLTRB(10, 4, 6, 6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
@@ -485,7 +486,7 @@ class LiveGraphState extends State<LiveGraph> {
           ),
           Text(
             cur != null ? _ago(cur.toDouble() + 1) : (_pause ? 'หยุดอยู่ · ${_ago(_e)}' : 'สด'),
-            style: TextStyle(fontSize: 12, color: _pause ? const Color(0xFFFFD200) : Colors.white54),
+            style: TextStyle(fontSize: 12, color: _pause ? const Color(0xFFFFD200) : Ui.text3),
           ),
           const SizedBox(width: 6),
           btn(_pause ? Icons.play_arrow : Icons.pause, _pause ? 'กลับไปดูสด' : 'หยุดกราฟ', () {
@@ -498,7 +499,7 @@ class LiveGraphState extends State<LiveGraph> {
           GraphStyleButton(s: _s, compact: true),
           btn(Icons.zoom_in, 'ซูมเข้า', () => _zoom(0.5, _e - _n / 2)),
           btn(Icons.zoom_out, 'ซูมออก', () => _zoom(2, _e - _n / 2)),
-          Text('${_s.liveGraphSec} วิ', style: const TextStyle(fontSize: 12, color: Colors.white54)),
+          Text('${_s.liveGraphSec} วิ', style: TextStyle(fontSize: 12, color: Ui.text3)),
         ]),
         SizedBox(
           height: widget.height,
@@ -543,8 +544,8 @@ class LiveGraphState extends State<LiveGraph> {
             );
           }),
         ),
-        const Text('ลากซ้าย-ขวา = เลื่อนย้อนดู · ลูกกลิ้ง = ซูม · คลิก = หยุด + ปักเส้น · ← → = เลื่อนเส้นเหลือง (Shift = 10 จุด) · ▶ = กลับไปดูสด',
-            style: TextStyle(fontSize: 11, color: Colors.white38)),
+        Text('ลากซ้าย-ขวา = เลื่อนย้อนดู · ลูกกลิ้ง = ซูม · คลิก = หยุด + ปักเส้น · ← → = เลื่อนเส้นเหลือง (Shift = 10 จุด) · ▶ = กลับไปดูสด',
+            style: TextStyle(fontSize: 11, color: Ui.text3)),
       ]),
     );
   }
@@ -561,7 +562,7 @@ class _GraphPainter extends CustomPainter {
 
   @override
   void paint(Canvas c, Size size) {
-    final grid = Paint()..color = const Color(0xFF262626);
+    final grid = Paint()..color = Ui.grid;
     for (var k = 1; k < 4; k++) {
       final y = size.height * k / 4;
       c.drawLine(Offset(0, y), Offset(size.width, y), grid);

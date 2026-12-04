@@ -10,6 +10,7 @@ import '../data/hub.dart';
 import '../data/log_run.dart';
 import 'log_groups.dart';
 import '../data/services.dart';
+import 'ui_theme.dart';
 
 /// XY plot (แบบจุด): แต่ละแถวใน log = 1 จุด · เลือกแกน X / แกน Y / สีจุด เอง
 ///  หลายไฟล์ = รูปทรงจุดต่างกัน · ลากกรอบ = ซูม · ดับเบิลคลิก = กลับ · ชี้จุด = ดูค่าทั้งแถว
@@ -35,10 +36,7 @@ const _shapes = ['●', '■', '▲', '◆', '✚', '✖'];
 
 Color heat(double t) {
   t = t.clamp(0.0, 1.0);
-  const s = [Color(0xFF2F7DE1), Color(0xFF2EC4B6), Color(0xFF8BD346), Color(0xFFF4D03F), Color(0xFFF08A24), Color(0xFFE5383B)];
-  final p = t * (s.length - 1);
-  final i = p.floor().clamp(0, s.length - 2);
-  return Color.lerp(s[i], s[i + 1], p - i)!;
+  return Ui.heat(t, const [Color(0xFF2F7DE1), Color(0xFF2EC4B6), Color(0xFF8BD346), Color(0xFFF4D03F), Color(0xFFF08A24), Color(0xFFE5383B)]);
 }
 
 class _XyPlotPageState extends State<XyPlotPage> {
@@ -208,7 +206,7 @@ class _XyPlotPageState extends State<XyPlotPage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-              child: Text('เลือกไฟล์ (สูงสุด ${_fileColors.length} · รูปจุดต่างกัน)', style: const TextStyle(color: Colors.white70)),
+              child: Text('เลือกไฟล์ (สูงสุด ${_fileColors.length} · รูปจุดต่างกัน)', style: TextStyle(color: Ui.text2)),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -245,7 +243,7 @@ class _XyPlotPageState extends State<XyPlotPage> {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                const Text('ชุดสำเร็จ:', style: TextStyle(color: Colors.white60)),
+                Text('ชุดสำเร็จ:', style: TextStyle(color: Ui.text3)),
                 ActionChip(label: const Text('RPM × AFR · สี MAP'), onPressed: () => _preset('RPM', 'AFR', 'MAP')),
                 ActionChip(label: const Text('MAP × ไฟ · สี knock'), onPressed: () => _preset('MAP', 'TIMING', 'KNOCK')),
                 ActionChip(label: const Text('RPM × หัวฉีด% · สี MAP'), onPressed: () => _preset('RPM', 'DUTY', 'MAP')),
@@ -259,7 +257,7 @@ class _XyPlotPageState extends State<XyPlotPage> {
                 const Text('สี', style: TextStyle(fontWeight: FontWeight.w900)),
                 dd(_c, (v) => _c = v, none: true),
                 const SizedBox(width: 8),
-                const Text('คันเร่ง ≥', style: TextStyle(color: Colors.white60)),
+                Text('คันเร่ง ≥', style: TextStyle(color: Ui.text3)),
                 DropdownButton<int>(
                   value: _tpsMin,
                   items: [for (final v in const [0, 30, 50, 70, 80, 90]) DropdownMenuItem(value: v, child: Text(v == 0 ? 'ทั้งหมด' : '$v%'))],
@@ -268,7 +266,7 @@ class _XyPlotPageState extends State<XyPlotPage> {
                     _ver++;
                   }),
                 ),
-                const Text('รอบ ≥', style: TextStyle(color: Colors.white60)),
+                Text('รอบ ≥', style: TextStyle(color: Ui.text3)),
                 DropdownButton<int>(
                   value: _rpmMin,
                   items: [for (final v in const [0, 1000, 2000, 3000, 4000, 5000]) DropdownMenuItem(value: v, child: Text(v == 0 ? 'ทั้งหมด' : '$v'))],
@@ -278,7 +276,7 @@ class _XyPlotPageState extends State<XyPlotPage> {
                   }),
                 ),
                 if (_statuses().isNotEmpty) ...[
-                  const Text('Fuel Status', style: TextStyle(color: Colors.white60)),
+                  Text('Fuel Status', style: TextStyle(color: Ui.text3)),
                   DropdownButton<String>(
                     value: _statuses().contains(_st) ? _st : '',
                     items: [
@@ -304,9 +302,9 @@ class _XyPlotPageState extends State<XyPlotPage> {
               const SizedBox(height: 6),
               Expanded(
                 child: _runs.isEmpty
-                    ? const Center(child: Text('เลือกไฟล์ทางซ้าย', style: TextStyle(color: Colors.white54)))
+                    ? Center(child: Text('เลือกไฟล์ทางซ้าย', style: TextStyle(color: Ui.text3)))
                     : pts.isEmpty
-                        ? const Center(child: Text('ไม่มีจุดที่ตรงเงื่อนไข — ลองเปลี่ยนค่า / ตัวกรอง', style: TextStyle(color: Colors.white54)))
+                        ? Center(child: Text('ไม่มีจุดที่ตรงเงื่อนไข — ลองเปลี่ยนค่า / ตัวกรอง', style: TextStyle(color: Ui.text3)))
                         : LayoutBuilder(builder: (context, box) {
                             final sz = Size(box.maxWidth, box.maxHeight);
                             final geo = _Geo(sz, view);
@@ -362,7 +360,7 @@ class _XyPlotPageState extends State<XyPlotPage> {
               ),
               const SizedBox(height: 4),
               Text('${pts.length} จุด · ลากกรอบ = ซูม · ดับเบิลคลิก = กลับ · ชี้จุด = ดูค่าทั้งแถว',
-                  style: const TextStyle(fontSize: 12, color: Colors.white54)),
+                  style: TextStyle(fontSize: 12, color: Ui.text3)),
             ]),
           ),
         ),
@@ -458,7 +456,8 @@ class _DotsPainter extends CustomPainter {
   final int xDec, yDec, cDec, ver;
   final double Function(double) nice;
 
-  void _txt(Canvas c, String s, Offset at, {Color col = Colors.white54, double size = 11, TextAlign al = TextAlign.left}) {
+  void _txt(Canvas c, String s, Offset at, {Color? col, double size = 11, TextAlign al = TextAlign.left}) {
+    col ??= Ui.text3;
     final tp = TextPainter(text: TextSpan(text: s, style: TextStyle(color: col, fontSize: size)), textDirection: TextDirection.ltr)
       ..layout();
     final dx = al == TextAlign.right ? -tp.width : (al == TextAlign.center ? -tp.width / 2 : 0.0);
@@ -470,7 +469,7 @@ class _DotsPainter extends CustomPainter {
     final g = geo, v = g.view;
     c.drawRect(Rect.fromLTWH(_Geo.l, _Geo.t, g.w, g.h), Paint()..color = const Color(0xFF0B0B0B));
     final grid = Paint()
-      ..color = const Color(0xFF262626)
+      ..color = Ui.grid
       ..strokeWidth = 1;
     final sx = nice(v.right - v.left), sy = nice(v.bottom - v.top);
     for (var x = (v.left / sx).ceil() * sx; x <= v.right; x += sx) {
@@ -483,8 +482,8 @@ class _DotsPainter extends CustomPainter {
       c.drawLine(Offset(_Geo.l, p.dy), Offset(_Geo.l + g.w, p.dy), grid);
       _txt(c, y.toStringAsFixed(sy < 1 ? (sy < 0.1 ? 2 : 1) : 0), Offset(_Geo.l - 6, p.dy - 7), al: TextAlign.right);
     }
-    _txt(c, xLab, Offset(_Geo.l + g.w / 2, size.height - 16), col: Colors.white, size: 13, al: TextAlign.center);
-    _txt(c, yLab, const Offset(_Geo.l + 6, _Geo.t + 4), col: Colors.white, size: 13);
+    _txt(c, xLab, Offset(_Geo.l + g.w / 2, size.height - 16), col: Ui.text, size: 13, al: TextAlign.center);
+    _txt(c, yLab, const Offset(_Geo.l + 6, _Geo.t + 4), col: Ui.text, size: 13);
 
     c.save();
     c.clipRect(Rect.fromLTWH(_Geo.l, _Geo.t, g.w, g.h));
@@ -548,7 +547,7 @@ class _DotsPainter extends CustomPainter {
       c.drawRect(r, Paint()..shader = shader);
       _txt(c, c1.toStringAsFixed(cDec), Offset(r.right + 4, r.top - 6));
       _txt(c, c0.toStringAsFixed(cDec), Offset(r.right + 4, r.bottom - 6));
-      _txt(c, cLab, Offset(size.width - _Geo.r + 4, _Geo.t), col: Colors.white70, size: 11);
+      _txt(c, cLab, Offset(size.width - _Geo.r + 4, _Geo.t), col: Ui.text2, size: 11);
     }
   }
 
@@ -568,11 +567,11 @@ class _OverlayPainter extends CustomPainter {
     if (h != null) {
       final o = geo.toPx(h.x, h.y);
       final p = Paint()
-        ..color = Colors.white
+        ..color = Ui.text
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2;
       c.drawCircle(o, 7, p);
-      final cross = Paint()..color = Colors.white24;
+      final cross = Paint()..color = Ui.border;
       c.drawLine(Offset(o.dx, _Geo.t), Offset(o.dx, _Geo.t + geo.h), cross);
       c.drawLine(Offset(_Geo.l, o.dy), Offset(_Geo.l + geo.w, o.dy), cross);
     }

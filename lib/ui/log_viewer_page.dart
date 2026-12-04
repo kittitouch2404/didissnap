@@ -16,6 +16,7 @@ import 'graph_style.dart';
 import '../data/run_report.dart';
 import '../data/services.dart';
 import 'styled_tile.dart' show StyledTile, tileMenu;
+import 'ui_theme.dart';
 
 class LogViewerPage extends StatefulWidget {
   const LogViewerPage({super.key, required this.hub, this.mega = false});
@@ -279,13 +280,13 @@ class _LogViewerPageState extends State<LogViewerPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               TextField(controller: name, decoration: const InputDecoration(labelText: 'ชื่อ Layout', hintText: 'เช่น GK Turbo ไดโน')),
               const SizedBox(height: 8),
-              const Text('แต่ละแถบ = 1 กราฟ ใส่ได้หลายค่า (ซ้อนกันคนละสเกล)', style: TextStyle(fontSize: 12, color: Colors.white54)),
+              Text('แต่ละแถบ = 1 กราฟ ใส่ได้หลายค่า (ซ้อนกันคนละสเกล)', style: TextStyle(fontSize: 12, color: Ui.text3)),
               const SizedBox(height: 4),
               Expanded(
                 child: ListView(children: [
                   for (var k = 0; k < panels.length; k++)
                     Card(
-                      color: const Color(0xFF1A1F28),
+                      color: Ui.cellHas,
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
                         child: Row(children: [
@@ -437,7 +438,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
               },
             ),
           if (r != null) ...[
-            const Text('← → ก้าวละ', style: TextStyle(color: Colors.white60, fontSize: 13)),
+            Text('← → ก้าวละ', style: TextStyle(color: Ui.text3, fontSize: 13)),
             const SizedBox(width: 6),
             DropdownButton<int>(
               value: _stepMs,
@@ -476,14 +477,14 @@ class _LogViewerPageState extends State<LogViewerPage> {
               ? Center(
                   child: _loading
                       ? const CircularProgressIndicator()
-                      : const Text('เลือกไฟล์ทางซ้าย', style: TextStyle(color: Colors.white54)),
+                      : Text('เลือกไฟล์ทางซ้าย', style: TextStyle(color: Ui.text3)),
                 )
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   // Logger Layout
                   Padding(
                     padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
                     child: Row(children: [
-                      const Text('Logger Layout', style: TextStyle(color: Colors.white60, fontSize: 13)),
+                      Text('Logger Layout', style: TextStyle(color: Ui.text3, fontSize: 13)),
                       const SizedBox(width: 8),
                       DropdownButton<String>(
                         value: LogLayouts.all(s).any((x) => x.name == s.logLayout) ? s.logLayout : kLogLayoutsBuiltIn.first.name,
@@ -534,15 +535,15 @@ class _LogViewerPageState extends State<LogViewerPage> {
                   ),
                   Expanded(
                     child: _chan.isEmpty
-                        ? const Center(child: Text('เลือกค่าที่จะดูด้านบน', style: TextStyle(color: Colors.white54)))
+                        ? Center(child: Text('เลือกค่าที่จะดูด้านบน', style: TextStyle(color: Ui.text3)))
                         : _plot(r, s)
                   ),
                   // Navigator
                   _nav(r, 64),
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.fromLTRB(8, 2, 8, 6),
                     child: Text('ชี้ = ดูค่า · คลิก = ปักเคอร์เซอร์/ปลด · ลูกกลิ้ง = ซูม · ลากซ้ายขวา = เลื่อน · Navigator ด้านล่าง = กระโดดไปช่วงนั้น',
-                        style: TextStyle(fontSize: 11.5, color: Colors.white54)),
+                        style: TextStyle(fontSize: 11.5, color: Ui.text3)),
                   ),
                 ]),
         ),
@@ -650,7 +651,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
     final layouts = LogLayouts.all(s);
     final curL = layouts.any((x) => x.name == s.logLayout) ? s.logLayout : kLogLayoutsBuiltIn.first.name;
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Ui.bg,
       appBar: AppBar(
         toolbarHeight: 44,
         title: Text(r == null ? 'MegaLog' : 'MegaLog · ${r.name} (${r.source})', style: const TextStyle(fontSize: 16)),
@@ -670,7 +671,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
               },
             ),
           if (r != null) ...[
-            const Text('← → ก้าวละ', style: TextStyle(color: Colors.white60, fontSize: 13)),
+            Text('← → ก้าวละ', style: TextStyle(color: Ui.text3, fontSize: 13)),
             const SizedBox(width: 6),
             DropdownButton<int>(
               value: _stepMs,
@@ -689,7 +690,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // ---- แท็บ Logger Layout (Default · Tuning · L-Series ...)
         Container(
-          color: const Color(0xFF15181E),
+          color: Ui.panel,
           padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
           child: Row(children: [
             Expanded(
@@ -704,14 +705,14 @@ class _LogViewerPageState extends State<LogViewerPage> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                           decoration: BoxDecoration(
-                            color: l.name == curL ? const Color(0xFF2E3644) : const Color(0xFF1C2028),
+                            color: l.name == curL ? Ui.sel : Ui.tile,
                             border: Border(top: BorderSide(color: l.name == curL ? const Color(0xFF3D8BFF) : Colors.transparent, width: 3)),
                           ),
                           child: Text(l.name,
                               style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
-                                  color: l.name == curL ? Colors.white : Colors.white60)),
+                                  color: l.name == curL ? Ui.text : Ui.text3)),
                         ),
                       ),
                     ),
@@ -743,10 +744,10 @@ class _LogViewerPageState extends State<LogViewerPage> {
                   ? Center(
                       child: _loading
                           ? const CircularProgressIndicator()
-                          : const Text('เลือกไฟล์ทางซ้าย', style: TextStyle(color: Colors.white54)),
+                          : Text('เลือกไฟล์ทางซ้าย', style: TextStyle(color: Ui.text3)),
                     )
                   : _chan.isEmpty
-                      ? const Center(child: Text('เพิ่มค่าใน Quick Views ทางซ้าย', style: TextStyle(color: Colors.white54)))
+                      ? Center(child: Text('เพิ่มค่าใน Quick Views ทางซ้าย', style: TextStyle(color: Ui.text3)))
                       : _plot(r, s),
             ),
           ]),
@@ -769,13 +770,13 @@ class _LogViewerPageState extends State<LogViewerPage> {
             child: Container(
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(vertical: 7),
-              color: on ? const Color(0xFF2E3644) : const Color(0xFF15181E),
-              child: Text(t, style: TextStyle(fontWeight: FontWeight.w800, color: on ? Colors.white : Colors.white54)),
+              color: on ? Ui.sel : Ui.panel,
+              child: Text(t, style: TextStyle(fontWeight: FontWeight.w800, color: on ? Ui.text : Ui.text3)),
             ),
           ),
         );
     return Container(
-      color: const Color(0xFF101318),
+      color: Ui.panel,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           tab('ไฟล์', files, () => setState(() => _showFiles = true)),
@@ -829,7 +830,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
         for (var j = 0; j < _panels[k].length; j++)
           Container(
             margin: const EdgeInsets.only(bottom: 3),
-            decoration: BoxDecoration(color: const Color(0xFF1E232C), border: Border.all(color: const Color(0xFF303846))),
+            decoration: BoxDecoration(color: Ui.tile, border: Border.all(color: Ui.border)),
             child: Row(children: [
               Expanded(
                 child: pick(
@@ -842,7 +843,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
                       ),
-                      const Icon(Icons.arrow_drop_down, size: 20, color: Colors.white54),
+                      Icon(Icons.arrow_drop_down, size: 20, color: Ui.text3),
                     ]),
                   ),
                   (m) => setState(() => _panels[k][j] = m),
@@ -861,17 +862,17 @@ class _LogViewerPageState extends State<LogViewerPage> {
                   _panels[k].removeAt(j);
                   if (_panels[k].isEmpty) _panels.removeAt(k);
                 }),
-                child: const Padding(padding: EdgeInsets.all(4), child: Icon(Icons.close, size: 16, color: Colors.white38)),
+                child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.close, size: 16, color: Ui.text3)),
               ),
             ]),
           ),
         pick(
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 4, horizontal: 6),
             child: Row(children: [
-              Icon(Icons.add, size: 16, color: Colors.white54),
+              Icon(Icons.add, size: 16, color: Ui.text3),
               SizedBox(width: 4),
-              Text('เพิ่มค่าในกราฟนี้', style: TextStyle(fontSize: 12.5, color: Colors.white54)),
+              Text('เพิ่มค่าในกราฟนี้', style: TextStyle(fontSize: 12.5, color: Ui.text3)),
             ]),
           ),
           (m) => setState(() => _panels[k].add(m)),
@@ -901,7 +902,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
     Widget b(IconData ic, String tip, VoidCallback f) =>
         IconButton(visualDensity: VisualDensity.compact, iconSize: 20, tooltip: tip, icon: Icon(ic), onPressed: f);
     return Container(
-      color: const Color(0xFF15181E),
+      color: Ui.panel,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(children: [
         Text('Record $i of ${n - 1}  ·  Zoom: ${zoom.toStringAsFixed(2)}x  ·  ${tr('เวลา')} ${_fmtMs(_cur ?? _t0)}',
@@ -911,7 +912,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
         b(_play != null ? Icons.pause : Icons.play_arrow, tr('เล่น / หยุด (Space)'), _togglePlay),
         b(Icons.last_page, tr('ไปท้ายไฟล์'), () => _jump(1)),
         const SizedBox(width: 6),
-        const Text('Play speed', style: TextStyle(color: Colors.white60, fontSize: 13)),
+        Text('Play speed', style: TextStyle(color: Ui.text3, fontSize: 13)),
         const SizedBox(width: 6),
         DropdownButton<int>(
           value: _speed,
@@ -945,7 +946,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
       final cols = math.max(1, (box.maxWidth / (tiles ? 200 : 300)).floor());
       final w = (box.maxWidth - 8) / cols - 4;
       return Container(
-        color: const Color(0xFF0B0D11),
+        color: Ui.panel,
         padding: const EdgeInsets.all(4),
         child: SingleChildScrollView(
           child: Wrap(spacing: 4, runSpacing: 4, children: [
@@ -977,7 +978,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                     width: w,
                     height: 44,
                     padding: const EdgeInsets.symmetric(horizontal: 6),
-                    decoration: BoxDecoration(color: const Color(0xFF161A21), border: Border.all(color: const Color(0xFF2A303B))),
+                    decoration: BoxDecoration(color: Ui.tile, border: Border.all(color: Ui.border)),
                     child: Row(children: [
                       SizedBox(
                         width: 62,
@@ -996,7 +997,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                             textAlign: TextAlign.right,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _chan.contains(m) ? _colOf(m) : Colors.white)),
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _chan.contains(m) ? _colOf(m) : Ui.text)),
                       ),
                     ]),
                   ),
@@ -1080,12 +1081,12 @@ class _LogViewerPageState extends State<LogViewerPage> {
     final keys = r.cols.keys.toList()..sort((a, b) => (a < 0 ? 1000 - a : a).compareTo(b < 0 ? 1000 - b : b));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
-        color: const Color(0xFF1A1A1A),
+        color: Ui.head,
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Parameter List', style: TextStyle(fontWeight: FontWeight.w900)),
           Text(i == null ? 'เลื่อนเมาส์บนกราฟ' : 'เวลา ${_fmtMs(_cur ?? r.t[i])}${_pinned ? '  (ปักไว้)' : ''}',
-              style: const TextStyle(fontSize: 12, color: Colors.white60)),
+              style: TextStyle(fontSize: 12, color: Ui.text3)),
           if (i != null && r.status.length > i && r.status[i].isNotEmpty)
             Text(r.status[i], style: const TextStyle(fontSize: 12, color: Color(0xFFFFD200))),
         ]),
@@ -1106,7 +1107,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                   ),
                 Expanded(
                   child: Text(mLabel(m, widget.hub.settings),
-                      style: TextStyle(fontSize: 12.5, color: _chan.contains(m) ? _colOf(m) : Colors.white70)),
+                      style: TextStyle(fontSize: 12.5, color: _chan.contains(m) ? _colOf(m) : Ui.text2)),
                 ),
                 Text(
                   i == null || r.cols[m]!.length <= i || r.cols[m]![i].isNaN
@@ -1154,7 +1155,8 @@ class _StripsPainter extends CustomPainter {
 
   static const l = 8.0, r = 8.0, axisH = 18.0;
 
-  void _txt(Canvas c, String t, Offset at, {Color col = Colors.white54, double size = 11, bool bold = false, Color? bg}) {
+  void _txt(Canvas c, String t, Offset at, {Color? col, double size = 11, bool bold = false, Color? bg}) {
+    col ??= Ui.text3;
     final tp = TextPainter(
       text: TextSpan(text: t, style: TextStyle(color: col, fontSize: size, fontWeight: bold ? FontWeight.w800 : FontWeight.w400)),
       textDirection: TextDirection.ltr,
@@ -1245,9 +1247,9 @@ class _StripsPainter extends CustomPainter {
     final i0 = math.max(0, _lower(ts, t0) - 1), i1 = math.min(ts.length, _lower(ts, t1) + 1);
     final n = panels.length;
     final hh = (size.height - axisH) / n;
-    final grid = Paint()..color = const Color(0xFF242424);
-    final sep = Paint()..color = const Color(0xFF3A3A3A);
-    c.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), Paint()..color = mega ? Colors.black : const Color(0xFF0D0F14));
+    final grid = Paint()..color = Ui.grid;
+    final sep = Paint()..color = Ui.border;
+    c.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), Paint()..color = mega ? Ui.bg : Ui.bg);
     // เส้นเวลา
     final span = t1 - t0;
     final step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600].firstWhere((x) => span / x <= 12, orElse: () => 1200).toDouble();
@@ -1354,7 +1356,7 @@ class _StripsPainter extends CustomPainter {
           }
         } else if (ly < top + hh - 14) {
           _txt(c, '${mLabel(m, s)}${unit.isEmpty ? '' : ' ($unit)'}   ${val(raw)}', Offset(l + 6, ly),
-              col: col, size: 12, bold: true, bg: const Color(0xCC0D0F14));
+              col: col, size: 12, bold: true, bg: Ui.labelBg);
           var mn = double.infinity, mx = -double.infinity, sum = 0.0, cnt = 0;
           for (var i = i0; i < i1 && i < raw.length; i++) {
             final x = raw[i];
@@ -1375,12 +1377,12 @@ class _StripsPainter extends CustomPainter {
               textDirection: TextDirection.ltr,
             )..layout();
             final at = Offset(size.width - r - stat.width - 6, ly);
-            c.drawRect(Rect.fromLTWH(at.dx - 3, at.dy - 1, stat.width + 6, stat.height + 2), Paint()..color = const Color(0xCC0D0F14));
+            c.drawRect(Rect.fromLTWH(at.dx - 3, at.dy - 1, stat.width + 6, stat.height + 2), Paint()..color = Ui.labelBg);
             stat.paint(c, at);
           }
           ly += 16;
           if (over != null && ly < top + hh - 14) {
-            _txt(c, 'AFR เป้าหมาย   ${val(over)}', Offset(l + 6, ly), col: const Color(0xFF6E9BFF), size: 11.5, bg: const Color(0xCC0D0F14));
+            _txt(c, 'AFR เป้าหมาย   ${val(over)}', Offset(l + 6, ly), col: const Color(0xFF6E9BFF), size: 11.5, bg: Ui.labelBg);
             ly += 15;
           }
         }
@@ -1424,7 +1426,7 @@ class _NavPainter extends CustomPainter {
   void paint(Canvas c, Size size) {
     const l = 8.0;
     final w = size.width - 16, h = size.height - 16;
-    c.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), Paint()..color = const Color(0xFF101822));
+    c.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), Paint()..color = Ui.panel);
     final v = run.col('RPM').isNotEmpty ? run.col('RPM') : (run.cols.values.isEmpty ? const <double>[] : run.cols.values.first);
     final ts = run.t;
     var hi = 1.0;
@@ -1453,11 +1455,11 @@ class _NavPainter extends CustomPainter {
     c.drawRect(
         Rect.fromLTRB(a, 2, math.max(b, a + 3), size.height - 12),
         Paint()
-          ..color = Colors.white
+          ..color = Ui.text
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5);
     final tp = TextPainter(
-      text: TextSpan(text: 'Navigator · ${fmt(tMin)} – ${fmt(tMax)}', style: const TextStyle(color: Colors.white54, fontSize: 10)),
+      text: TextSpan(text: 'Navigator · ${fmt(tMin)} – ${fmt(tMax)}', style: TextStyle(color: Ui.text3, fontSize: 10)),
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(c, Offset(l + 4, size.height - 13));

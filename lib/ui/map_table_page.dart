@@ -9,6 +9,7 @@ import '../data/native.dart';
 import '../data/services.dart';
 import '../data/log_run.dart';
 import 'log_groups.dart';
+import 'ui_theme.dart';
 
 /// ตารางน้ำมัน / ไฟ จากรอบวิ่งที่บันทึกไว้ (ดูอย่างเดียว ไม่ได้แก้กล่อง ECU)
 ///  แถว = รอบเครื่อง · คอลัมน์ = MAP (kPa) / LOAD / TPS · ช่อง = ค่าเฉลี่ยที่วัดได้จริงตอนเครื่องอยู่ในช่องนั้น
@@ -124,10 +125,7 @@ class _MapTablePageState extends State<MapTablePage> {
   /// สีช่อง: ต่ำ = ฟ้า → เขียว → เหลือง → สูง = แดง (แบบโปรแกรมจูน)
   Color _heat(double t) {
     t = t.clamp(0.0, 1.0);
-    const stops = [Color(0xFF2F7DE1), Color(0xFF2EC4B6), Color(0xFF8BD346), Color(0xFFF4D03F), Color(0xFFF08A24), Color(0xFFE5383B)];
-    final p = t * (stops.length - 1);
-    final i = p.floor().clamp(0, stops.length - 2);
-    return Color.lerp(stops[i], stops[i + 1], p - i)!;
+    return Ui.heat(t, const [Color(0xFF2F7DE1), Color(0xFF2EC4B6), Color(0xFF8BD346), Color(0xFFF4D03F), Color(0xFFF08A24), Color(0xFFE5383B)]);
   }
 
   Future<void> _export(({List<int> rows, List<int> cols, Map<(int, int), _Cell> cells, int dec}) t) async {
@@ -169,9 +167,9 @@ class _MapTablePageState extends State<MapTablePage> {
         SizedBox(
           width: 280,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(12, 10, 12, 4),
-              child: Text('เลือกรอบวิ่ง (รวมกันได้หลายไฟล์)', style: TextStyle(color: Colors.white70)),
+              child: Text('เลือกรอบวิ่ง (รวมกันได้หลายไฟล์)', style: TextStyle(color: Ui.text2)),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -183,9 +181,9 @@ class _MapTablePageState extends State<MapTablePage> {
             ),
             Expanded(
               child: _files.isEmpty
-                  ? const Padding(
+                  ? Padding(
                       padding: EdgeInsets.all(16),
-                      child: Text('ยังไม่มีไฟล์ — กด REC ที่หน้าปัดตอนวิ่ง', style: TextStyle(color: Colors.white54)),
+                      child: Text('ยังไม่มีไฟล์ — กด REC ที่หน้าปัดตอนวิ่ง', style: TextStyle(color: Ui.text3)),
                     )
                   : LogGroups(
                       files: _files,
@@ -210,7 +208,7 @@ class _MapTablePageState extends State<MapTablePage> {
                 for (final (k, l) in _vals)
                   if (k == 'AFR' || k == 'TIMING' || _runs.isEmpty || _runs.any((r) => r.has(k)))
                     ChoiceChip(label: Text(l), selected: _val == k, onSelected: (_) => setState(() => _val = k)),
-                const Text('แกนนอน', style: TextStyle(color: Colors.white60)),
+                Text('แกนนอน', style: TextStyle(color: Ui.text3)),
                 DropdownButton<String>(
                   value: _x,
                   items: const [
@@ -220,20 +218,20 @@ class _MapTablePageState extends State<MapTablePage> {
                   ],
                   onChanged: (v) => setState(() => _x = v ?? 'MAP'),
                 ),
-                const Text('ช่วงรอบ', style: TextStyle(color: Colors.white60)),
+                Text('ช่วงรอบ', style: TextStyle(color: Ui.text3)),
                 DropdownButton<int>(
                   value: _rpmStep,
                   items: [for (final s in const [250, 500, 1000]) DropdownMenuItem(value: s, child: Text('$s rpm'))],
                   onChanged: (v) => setState(() => _rpmStep = v ?? 500),
                 ),
-                const Text('ขั้นต่ำ', style: TextStyle(color: Colors.white60)),
+                Text('ขั้นต่ำ', style: TextStyle(color: Ui.text3)),
                 DropdownButton<int>(
                   value: _minN,
                   items: [for (final s in const [1, 3, 5, 10, 20]) DropdownMenuItem(value: s, child: Text('$s จุด'))],
                   onChanged: (v) => setState(() => _minN = v ?? 3),
                 ),
                 if (_statuses().isNotEmpty) ...[
-                  const Text('Fuel Status', style: TextStyle(color: Colors.white60)),
+                  Text('Fuel Status', style: TextStyle(color: Ui.text3)),
                   DropdownButton<String>(
                     value: _statuses().contains(_st) ? _st : '',
                     items: [
@@ -257,9 +255,9 @@ class _MapTablePageState extends State<MapTablePage> {
               const SizedBox(height: 8),
               Expanded(
                 child: _runs.isEmpty
-                    ? const Center(child: Text('เลือกไฟล์รอบวิ่งทางซ้าย', style: TextStyle(color: Colors.white54)))
+                    ? Center(child: Text('เลือกไฟล์รอบวิ่งทางซ้าย', style: TextStyle(color: Ui.text3)))
                     : t.cells.isEmpty
-                        ? Center(child: Text('ไฟล์ที่เลือกไม่มีค่า $_val หรือ $xName', style: const TextStyle(color: Colors.white54)))
+                        ? Center(child: Text('ไฟล์ที่เลือกไม่มีค่า $_val หรือ $xName', style: TextStyle(color: Ui.text3)))
                         : _grid(t, lo, hi, xName),
               ),
               const SizedBox(height: 6),
@@ -275,7 +273,7 @@ class _MapTablePageState extends State<MapTablePage> {
                     : _val == 'F.TRIM'
                         ? 'Fuel trim: + = ECU เติมน้ำมันเพิ่ม (ตารางบาง) · − = ECU ตัดน้ำมัน (ตารางหนา)'
                         : 'AFR ต่ำ = หนา · สูง = บาง · คันเร่งสุดส่วนใหญ่ ~12.5-13 · เซนเซอร์เดิมของรถอาจไม่แม่นช่วงคันเร่งสุด (wideband แม่นกว่า)',
-                style: const TextStyle(fontSize: 12, color: Colors.white54),
+                style: TextStyle(fontSize: 12, color: Ui.text3),
               ),
             ]),
           ),
@@ -290,8 +288,8 @@ class _MapTablePageState extends State<MapTablePage> {
           width: w,
           height: ch,
           alignment: Alignment.center,
-          color: const Color(0xFF1E1E1E),
-          child: Text(s, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white70)),
+          color: Ui.tile,
+          child: Text(s, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Ui.text2)),
         );
     return Scrollbar(
       child: SingleChildScrollView(
@@ -307,7 +305,7 @@ class _MapTablePageState extends State<MapTablePage> {
                     final cell = t.cells[(r, c)];
                     final ok = cell != null && cell.n >= _minN;
                     final bg = !ok
-                        ? (cell == null ? const Color(0xFF0E0E0E) : const Color(0xFF1A1A1A))
+                        ? (cell == null ? Ui.cellEmpty : Ui.cellHas)
                         : _heat(hi > lo ? (cell.avg - lo) / (hi - lo) : 0.5);
                     final txt = cell == null ? '' : (_showN ? '${cell.n}' : (ok ? cell.avg.toStringAsFixed(t.dec) : '·'));
                     final box = Container(
@@ -319,7 +317,7 @@ class _MapTablePageState extends State<MapTablePage> {
                           style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              color: ok ? Colors.black : Colors.white38)),
+                              color: ok ? Colors.black : Ui.text3)),
                     );
                     if (cell == null) return box;
                     return Tooltip(

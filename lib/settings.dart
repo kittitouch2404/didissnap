@@ -171,6 +171,29 @@ class AppSettings extends ChangeNotifier {
 
   // ---------- สไตล์ช่องตัวเลข (หน้า Live data / แดชบอร์ดจูน) ----------
   /// เปิดใช้สไตล์ช่องแบบใหม่ (ปิด = แบบเดิม)
+  // ---------- ธีมหน้าตาโปรแกรม (คอม) — ดู lib/ui/ui_theme.dart ----------
+  int get uiTheme => _i('uiTheme', 0);
+  set uiTheme(int v) => _setI('uiTheme', v);
+  int get uiScale => _i('uiScale', 100); // % ขนาดตัวหนังสือทั้งโปรแกรม
+  set uiScale(int v) => _setI('uiScale', v);
+  int get uiFont => _i('uiFont', 0); // 0 ปกติ · 1 Kanit · 2 Prompt · 3 Sarabun
+  set uiFont(int v) => _setI('uiFont', v);
+  int get uiNum => _i('uiNum', 0); // ตัวเลข: 0 ตามธีม · 1 ปกติ · 2 monospace
+  set uiNum(int v) => _setI('uiNum', v);
+  int get uiHead => _i('uiHead', 0); // หัวข้อแผง: 0 เต็มแถบ · 1 เส้นใต้
+  set uiHead(int v) => _setI('uiHead', v);
+  int get uiHeat => _i('uiHeat', 0); // สีตาราง: 0 ฟ้า-เขียว-เหลือง-แดง · 1 น้ำเงิน-ขาว-แดง · 2 เขียว-เหลือง-แดง · 3 สีเดียวไล่เข้ม
+  set uiHeat(int v) => _setI('uiHeat', v);
+  /// สีที่ตั้งเอง (ทับธีม) · 0 = ตามธีม · key: bg panel head accent text
+  int uiColor(String k) => _i('uiC_$k', 0);
+  void setUiColor(String k, int v) => _setI('uiC_$k', v);
+  void resetUiColors() {
+    for (final k in const ['bg', 'panel', 'head', 'accent', 'text']) {
+      _p.remove('uiC_$k');
+    }
+    notifyListeners();
+  }
+
   bool get tileStyleOn => _b('tileStyleOn', false);
   set tileStyleOn(bool v) => _setB('tileStyleOn', v);
   /// ขนาดตัวเลข 0 เล็ก · 1 ปกติ · 2 ใหญ่ · ฟอนต์ 0 หนา · 1 ตัวเลขดิจิทัล (monospace) · 2 บาง

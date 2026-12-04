@@ -8,6 +8,7 @@ import '../data/hub.dart';
 import '../data/pids.dart';
 import '../settings.dart';
 import 'paint_utils.dart';
+import 'ui_theme.dart';
 
 /// หน้าตาราง: แสดงทุกค่าที่รถรองรับผ่าน OBD2 (Mode 01)
 class PidsPage extends StatefulWidget {
@@ -81,7 +82,7 @@ class _PidsPageState extends State<PidsPage> {
           children: [for (final r in list) _cell(r)],
         );
     return Container(
-      color: Colors.black,
+      color: Ui.bg,
       padding: const EdgeInsets.fromLTRB(12, 36, 12, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -90,7 +91,7 @@ class _PidsPageState extends State<PidsPage> {
           const SizedBox(width: 12),
           Expanded(
               child: Text(note,
-                  style: const TextStyle(fontSize: 11.5, color: Colors.white54),
+                  style: TextStyle(fontSize: 11.5, color: Ui.text3),
                   overflow: TextOverflow.ellipsis)),
         ]),
         const SizedBox(height: 6),
@@ -110,8 +111,8 @@ class _PidsPageState extends State<PidsPage> {
   Widget _cell((String, String, String, String) r) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 6),
-      decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: Color(0xFF242424)))),
+      decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: Ui.tile))),
       child: Row(children: [
         SizedBox(
           width: 30,
@@ -120,7 +121,7 @@ class _PidsPageState extends State<PidsPage> {
         ),
         Expanded(
           child: Text(r.$2,
-              style: const TextStyle(fontSize: 13, color: Colors.white70),
+              style: TextStyle(fontSize: 13, color: Ui.text2),
               overflow: TextOverflow.ellipsis),
         ),
         Text(r.$3,

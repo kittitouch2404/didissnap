@@ -9,6 +9,7 @@ import '../data/hub.dart';
 import '../data/runs.dart';
 import '../data/services.dart';
 import '../settings.dart';
+import 'ui_theme.dart';
 
 /// ข้อมูลรถ / งานจูน: รุ่น · ทะเบียน · ลูกค้า · ของที่แต่ง → ใช้ตั้งชื่อโฟลเดอร์ ไฟล์ และหัวรายงาน
 Future<void> showSessionDialog(BuildContext context, AppSettings s) async {
@@ -40,7 +41,7 @@ Future<void> showSessionDialog(BuildContext context, AppSettings s) async {
             alignment: Alignment.centerLeft,
             child: Text(
               'รอบวิ่งจะเก็บในโฟลเดอร์ทะเบียน และนับรอบต่อเอง (ถัดไป = รอบที่ $next)',
-              style: const TextStyle(fontSize: 12, color: Colors.white54),
+              style: TextStyle(fontSize: 12, color: Ui.text3),
             ),
           ),
         ]),
@@ -127,10 +128,10 @@ Future<void> showDeskSettings(BuildContext context, AppSettings s) async {
               row('Injector PW ≥ (ms)', s.dAlertInjMs10, const [0, 80, 100, 120, 150, 180, 200], (v) => s.dAlertInjMs10 = v,
                   fmt: (v) => off(v, (x) => (x / 10).toStringAsFixed(1))),
               row('IAT ≥ (°C)', s.dAlertIat, const [0, 45, 50, 55, 60, 70], (v) => s.dAlertIat = v, fmt: (v) => off(v, (x) => '$x')),
-              const Align(
+              Align(
                 alignment: Alignment.centerLeft,
                 child: Text('Knock / Injector Duty / Injector PW ใช้ค่าจาก Custom PID ชื่อ KNOCK RTD / INJ DUTY / INJ MS (ช่องเลือกรุ่น Honda)',
-                    style: TextStyle(fontSize: 12, color: Colors.white54)),
+                    style: TextStyle(fontSize: 12, color: Ui.text3)),
               ),
               const Divider(),
               SwitchListTile(
@@ -291,15 +292,15 @@ class _DeskAlertState extends State<DeskAlert> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text('Didissnap · แจ้งเตือน', style: const TextStyle(fontSize: 11, color: Colors.white54)),
-                      Text(t.msg, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white)),
+                      Text('Didissnap · แจ้งเตือน', style: TextStyle(fontSize: 11, color: Ui.text3)),
+                      Text(t.msg, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Ui.text)),
                       Text(active ? 'กำลังเกิดอยู่' : 'หายใน ${left.toStringAsFixed(0)} วิ',
-                          style: TextStyle(fontSize: 11, color: active ? const Color(0xFFFF8A8A) : Colors.white38)),
+                          style: TextStyle(fontSize: 11, color: active ? const Color(0xFFFF8A8A) : Ui.text3)),
                     ]),
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close, size: 18, color: Colors.white54),
+                    icon: Icon(Icons.close, size: 18, color: Ui.text3),
                     onPressed: () => setState(() => _toasts.remove(t)),
                   ),
                 ]),
@@ -325,14 +326,14 @@ Future<void> showAlertLog(BuildContext context, AppSettings s) async {
           width: 420,
           height: 380,
           child: l.isEmpty
-              ? const Center(child: Text('ยังไม่มีแจ้งเตือน', style: TextStyle(color: Colors.white54)))
+              ? Center(child: Text('ยังไม่มีแจ้งเตือน', style: TextStyle(color: Ui.text3)))
               : ListView(children: [
                   for (final (t, m) in l)
                     ListTile(
                       dense: true,
                       leading: const Icon(Icons.warning_amber_rounded, color: Color(0xFFFFB000)),
                       title: Text(m),
-                      trailing: Text('${two(t.hour)}:${two(t.minute)}:${two(t.second)}', style: const TextStyle(color: Colors.white54)),
+                      trailing: Text('${two(t.hour)}:${two(t.minute)}:${two(t.second)}', style: TextStyle(color: Ui.text3)),
                     ),
                 ]),
         ),

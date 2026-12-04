@@ -60,3 +60,18 @@ flutter:
       fonts: [{asset: assets/fonts/Bungee-Regular.ttf}]
     - family: DSEG7
       fonts: [{asset: assets/fonts/DSEG7Classic-BoldItalic.ttf}]
+    # ฟอนต์หน้าตาโปรแกรม (ธีม · คอม) — OFL
+    - family: KanitUI
+      fonts:
+        - {asset: assets/fonts/Kanit-Regular.ttf}
+        - {asset: assets/fonts/Kanit-Bold.ttf, weight: 700}
+    - family: PromptUI
+      fonts:
+        - {asset: assets/fonts/Prompt-Regular.ttf}
+        - {asset: assets/fonts/Prompt-Bold.ttf, weight: 700}
+    - family: SarabunUI
+      fonts:
+        - {asset: assets/fonts/Sarabun-Regular.ttf}
+        - {asset: assets/fonts/Sarabun-Bold.ttf, weight: 700}
+    - family: RobotoMono
+      fonts: [{asset: assets/fonts/RobotoMono-VF.ttf}]

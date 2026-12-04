@@ -12,6 +12,7 @@ import 'live_data_page.dart' show LiveGraph;
 import 'live_table_page.dart' show LiveTableStore;
 import 'metric_colors.dart';
 import 'styled_tile.dart' show zoneColor, StyledTile, tileMenu;
+import 'ui_theme.dart';
 
 /// หน้าที่ 5 (คอม): แดชบอร์ดจูน — ตาราง AFR สด (MAP × รอบ) · ข้อมูลช่อง · รายการค่า · Engine Protection · TPS · กราฟ · ค่าตัวใหญ่
 class TunePage extends StatefulWidget {
@@ -70,16 +71,9 @@ class _TunePageState extends State<TunePage> {
   String _f(double? v, int d) => v == null || !v.isFinite ? '-' : v.toStringAsFixed(d);
 
   Widget _panel(String title, Widget child, {Widget? action}) => Container(
-        decoration: BoxDecoration(color: const Color(0xFF10141A), border: Border.all(color: const Color(0xFF263040))),
+        decoration: BoxDecoration(color: Ui.panel, border: Border.all(color: Ui.border)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            color: const Color(0xFF1A2230),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            child: Row(children: [
-              Expanded(child: Text(title, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Colors.white70))),
-              if (action != null) action,
-            ]),
-          ),
+          Ui.header(title, action: action),
           Expanded(child: child),
         ]),
       );
@@ -103,8 +97,8 @@ class _TunePageState extends State<TunePage> {
             width: w,
             height: h,
             alignment: Alignment.center,
-            color: on ? const Color(0xFF2D3A50) : const Color(0xFF161C26),
-            child: Text(t, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Colors.white70)),
+            color: on ? Ui.sel : Ui.head,
+            child: Text(t, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Ui.text2)),
           );
       return SingleChildScrollView(
         child: Column(children: [
@@ -128,8 +122,8 @@ class _TunePageState extends State<TunePage> {
                       height: ch,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: ok ? _afrCol(c.avg, _tgt(m)) : (c == null ? const Color(0xFF0B0E13) : const Color(0xFF1A1F28)),
-                        border: Border.all(color: here ? Colors.white : Colors.black, width: here ? 2.5 : 0.5),
+                        color: ok ? _afrCol(c.avg, _tgt(m)) : (c == null ? Ui.cellEmpty : Ui.cellHas),
+                        border: Border.all(color: here ? Ui.text : Ui.bg, width: here ? 2.5 : 0.5),
                       ),
                       child: ok
                           ? FittedBox(
@@ -165,14 +159,17 @@ class _TunePageState extends State<TunePage> {
     Widget l(String a, String b, {Color? c}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(children: [
-            Expanded(child: Text(a, style: const TextStyle(fontSize: 13, color: Colors.white60))),
-            Text(b, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: c ?? Colors.white)),
+            Expanded(child: Text(a, style: TextStyle(fontSize: 13, color: Ui.text3))),
+            Text(b, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: c ?? Ui.text)),
           ]),
         );
     final afrNow = _g('AFR');
     return Padding(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // จอเตี้ย (โน้ตบุ๊ก) = เลื่อนดูได้ ปุ่มด้านล่างไม่โดนตัด
+        Expanded(
+          child: ListView(padding: EdgeInsets.zero, children: [
         l('MAP (kPa)', _f(_map, 0), c: const Color(0xFFFFD200)),
         l('รอบ (rpm)', _f(_g('RPM'), 0), c: const Color(0xFF5AB0FF)),
         l('AFR ตอนนี้', _f(afrNow, 2), c: afrNow == null || tgt == null ? null : _afrCol(afrNow, tgt)),
@@ -185,17 +182,18 @@ class _TunePageState extends State<TunePage> {
         l('AFR บางสุด @โหลด', lean < 0 ? '-' : lean.toStringAsFixed(1), c: lean > 13.2 ? const Color(0xFFFF5A5A) : null),
         l('AFR หนาสุด @โหลด', rich > 50 ? '-' : rich.toStringAsFixed(1)),
         l('ครอบคลุมตาราง', '${total == 0 ? 0 : (ok / total * 100).clamp(0, 100).toStringAsFixed(0)}%', c: const Color(0xFF34C759)),
-        const Spacer(),
+          ]),
+        ),
         Row(children: [
           Container(
             width: 10,
             height: 10,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: st.recNow ? const Color(0xFFE5383B) : Colors.white24),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: st.recNow ? const Color(0xFFE5383B) : Ui.border),
           ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(st.recNow ? 'กำลังเก็บลงตาราง' : (st.manual ? 'กดอัดเอง' : 'รอเงื่อนไข (รอบ ≥ ${st.aRpm})'),
-                style: const TextStyle(fontSize: 12, color: Colors.white54)),
+                style: TextStyle(fontSize: 12, color: Ui.text3)),
           ),
           TextButton(onPressed: () => st.set(() => st.manual = !st.manual), child: Text(st.manual ? 'หยุดอัด' : 'กดอัดเอง')),
           TextButton(onPressed: st.clear, child: const Text('ล้าง')),
@@ -222,7 +220,7 @@ class _TunePageState extends State<TunePage> {
     return ListView(padding: const EdgeInsets.symmetric(vertical: 2), children: [
       for (final (k, (n, v, d)) in rows.indexed)
         Container(
-          color: k.isEven ? const Color(0xFF142034) : Colors.transparent,
+          color: k.isEven ? Ui.stripe : Colors.transparent,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
           child: Row(children: [
             Expanded(child: Text(n, style: const TextStyle(fontSize: 12.5, color: Color(0xFF7FC4FF)))),
@@ -258,13 +256,13 @@ class _TunePageState extends State<TunePage> {
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          color: on ? const Color(0xFF7A1010) : const Color(0xFF142034),
+          color: on ? const Color(0xFF7A1010) : Ui.stripe,
           child: Row(children: [
             Expanded(
               child: Text(n,
                   style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? const Color(0xFFFF8A8A) : const Color(0xFFFF6B6B))),
             ),
-            Text(v, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+            Text(v, style: TextStyle(fontSize: 12, color: Ui.text2)),
             const SizedBox(width: 8),
             Text(on ? 'Active' : 'Inactive',
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: on ? const Color(0xFFFFD200) : const Color(0xFFE0B000))),
@@ -284,7 +282,7 @@ class _TunePageState extends State<TunePage> {
         Expanded(
           child: Container(
             width: 26,
-            decoration: BoxDecoration(border: Border.all(color: Colors.white24), color: const Color(0xFF0B0E13)),
+            decoration: BoxDecoration(border: Border.all(color: Ui.border), color: Ui.cellEmpty),
             alignment: Alignment.bottomCenter,
             child: FractionallySizedBox(heightFactor: v / 100, child: Container(color: const Color(0xFFE8E8E8))),
           ),
@@ -300,13 +298,13 @@ class _TunePageState extends State<TunePage> {
     Color? z(String n) => s.tileStyleOn ? zoneColor(_g(n), s.tileZone(n)) : null;
     final tiles = <(String, String, Color?, Color)>[
       ('Engine Speed (RPM)', _f(_g('RPM'), 0), z('RPM'), const Color(0xFF34C759)),
-      ('MAP (kPa)', _f(_map, 0), null, Colors.white70),
-      ('TP (%)', _f(_g('TPS'), 1), z('TPS'), Colors.white70),
+      ('MAP (kPa)', _f(_map, 0), null, Ui.text2),
+      ('TP (%)', _f(_g('TPS'), 1), z('TPS'), Ui.text2),
       ('ECT (°C)', _f(_g('COOLANT'), 0), z('COOLANT'), const Color(0xFFFF5A5A)),
-      ('IAT (°C)', _f(_g('IAT'), 0), z('IAT'), Colors.white70),
+      ('IAT (°C)', _f(_g('IAT'), 0), z('IAT'), Ui.text2),
       ('IG (°BTDC)', _g('TIMING') == null ? '-' : '${_g('TIMING')! >= 0 ? '+' : ''}${_g('TIMING')!.toStringAsFixed(1)}', z('TIMING'), const Color(0xFFFF7AE0)),
       ('STFT (%)', _f(_g('F.TRIM'), 1), z('F.TRIM'), const Color(0xFF20D4FF)),
-      ('AFR', _f(afr, 2), afr == null ? null : _afrCol(afr, tgt), Colors.white),
+      ('AFR', _f(afr, 2), afr == null ? null : _afrCol(afr, tgt), Ui.text),
     ];
     if (s.tileStyleOn) {
       // สไตล์ช่อง A–F (คลิกขวาที่ช่อง = เลือกแบบ / เกณฑ์สี / สี)
@@ -354,12 +352,12 @@ class _TunePageState extends State<TunePage> {
         Expanded(
           child: Container(
             margin: const EdgeInsets.all(2),
-            decoration: BoxDecoration(color: bg ?? const Color(0xFF10141A), border: Border.all(color: const Color(0xFF263040))),
+            decoration: BoxDecoration(color: bg ?? Ui.panel, border: Border.all(color: Ui.border)),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Text(n, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: bg == null ? lc : Colors.black87)),
               FittedBox(
                 child: Text(v,
-                    style: TextStyle(fontSize: 36, fontWeight: FontWeight.w900, color: bg == null ? Colors.white : Colors.black)),
+                    style: TextStyle(fontSize: 36, fontWeight: FontWeight.w900, fontFamily: Ui.numFont, color: bg == null ? Ui.text : Colors.black)),
               ),
             ]),
           ),
@@ -375,7 +373,7 @@ class _TunePageState extends State<TunePage> {
     ];
     final name = (int i) => gInfo(kGMetrics[i], s).$1;
     return Container(
-      color: Colors.black,
+      color: Ui.bg,
       padding: const EdgeInsets.fromLTRB(6, 36, 6, 14),
       child: Column(children: [
         Expanded(

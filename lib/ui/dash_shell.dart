@@ -34,6 +34,7 @@ import 'log_viewer_page.dart';
 import 'live_table_page.dart';
 import 'live_data_page.dart';
 import 'tune_page.dart';
+import 'ui_theme.dart';
 import 'desk_tools.dart';
 import '../data/runs.dart';
 import '../data/run_report.dart';
@@ -401,7 +402,7 @@ class _DashShellState extends State<DashShell> {
         ],
       );
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Ui.bg,
       body: !kDesktop
           ? stack
           : Column(children: [
@@ -451,7 +452,7 @@ class _DeskBar extends StatelessWidget {
   final VoidCallback onPrev, onNext, onRec, onPeak, onPeakReset, onSession, onDeskSettings;
 
   Widget _b(String t, IconData ic, VoidCallback on, {Color? c, bool active = false, VoidCallback? onLong, String? tip}) {
-    final col = c ?? Colors.white;
+    final col = c ?? Ui.text;
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -464,7 +465,7 @@ class _DeskBar extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                 foregroundColor: col,
                 backgroundColor: active ? col.withValues(alpha: 0.18) : Colors.transparent,
-                side: BorderSide(color: active ? col : Colors.white24),
+                side: BorderSide(color: active ? col : Ui.border),
                 minimumSize: const Size(0, 38),
               ),
               onPressed: on,
@@ -482,7 +483,7 @@ class _DeskBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = hub.settings;
     return Container(
-      color: const Color(0xFF0B0B0B),
+      color: Ui.panel,
       padding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
       child: ListenableBuilder(
         listenable: Listenable.merge([s, WinWindow.full]),
@@ -493,7 +494,7 @@ class _DeskBar extends StatelessWidget {
             Tooltip(
               message: tr('ข้อมูลรถ / เริ่มงาน (รุ่น · ทะเบียน · ลูกค้า)'),
               child: TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: car.isEmpty ? Colors.white54 : color),
+                style: TextButton.styleFrom(foregroundColor: car.isEmpty ? Ui.text3 : color),
                 icon: const Icon(Icons.directions_car, size: 20),
                 label: Text(car.isEmpty ? 'ใส่ข้อมูลรถ' : '$car · รอบ $next',
                     style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
@@ -510,23 +511,28 @@ class _DeskBar extends StatelessWidget {
             const SizedBox(width: 6),
             IconButton(
               tooltip: 'ดู log (Time plot)',
-              icon: const Icon(Icons.timeline, color: Colors.white70),
+              icon: Icon(Icons.timeline, color: Ui.text2),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogViewerPage(hub: hub))),
             ),
             IconButton(
               tooltip: 'MegaLog (Quick Views + มาตรวัดทุกค่า + เล่นย้อน log)',
-              icon: const Icon(Icons.stacked_line_chart, color: Colors.white70),
+              icon: Icon(Icons.stacked_line_chart, color: Ui.text2),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogViewerPage(hub: hub, mega: true))),
             ),
             IconButton(
               tooltip: 'XY plot',
-              icon: const Icon(Icons.scatter_plot_outlined, color: Colors.white70),
+              icon: Icon(Icons.scatter_plot_outlined, color: Ui.text2),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => XyPlotPage(hub: hub))),
             ),
             IconButton(
               tooltip: 'ตารางน้ำมัน / ไฟ',
-              icon: const Icon(Icons.grid_on, color: Colors.white70),
+              icon: Icon(Icons.grid_on, color: Ui.text2),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MapTablePage(hub: hub))),
+            ),
+            IconButton(
+              tooltip: 'หน้าตาโปรแกรม (ธีม · ฟอนต์ · ขนาดตัวหนังสือ · สี)',
+              icon: Icon(Icons.palette_outlined, color: Ui.text2),
+              onPressed: () => showUiThemeDialog(context, hub.settings),
             ),
             IconButton(
               tooltip: 'แจ้งเตือน (ตัวเลข = ยังไม่ได้ดู) · ตั้งค่าเตือน / อัดอัตโนมัติ',
@@ -535,14 +541,14 @@ class _DeskBar extends StatelessWidget {
                 builder: (_, n, __) => Badge(
                   isLabelVisible: n > 0,
                   label: Text(n > 99 ? '99+' : '$n'),
-                  child: Icon(Icons.notifications_active_outlined, color: n > 0 ? const Color(0xFFFF5A5A) : (autoOn ? color : Colors.white70)),
+                  child: Icon(Icons.notifications_active_outlined, color: n > 0 ? const Color(0xFFFF5A5A) : (autoOn ? color : Ui.text2)),
                 ),
               ),
               onPressed: onDeskSettings,
             ),
             IconButton(
               tooltip: WinWindow.full.value ? 'ออกจากเต็มจอ (F11 / Esc)' : 'เต็มจอ (F11)',
-              icon: Icon(WinWindow.full.value ? Icons.fullscreen_exit : Icons.fullscreen, color: Colors.white70),
+              icon: Icon(WinWindow.full.value ? Icons.fullscreen_exit : Icons.fullscreen, color: Ui.text2),
               onPressed: WinWindow.toggle,
             ),
           ]);

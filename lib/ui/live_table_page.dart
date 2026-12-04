@@ -8,6 +8,7 @@ import '../i18n.dart';
 import '../data/hub.dart';
 import '../data/native.dart';
 import '../data/services.dart';
+import 'ui_theme.dart';
 
 /// ตาราง Live data (Windows) — หน้าที่ 3 ของหน้าปัด
 ///  เก็บค่าจากรถสด ๆ ลงตาราง รอบ × MAP หรือ รอบ × TPS ตลอดเวลา (แม้ไม่ได้เปิดหน้านี้)
@@ -191,10 +192,7 @@ class _LiveTablePageState extends State<LiveTablePage> {
 
   Color _heat(double t) {
     t = t.clamp(0.0, 1.0);
-    const stops = [Color(0xFF2F7DE1), Color(0xFF2EC4B6), Color(0xFF8BD346), Color(0xFFF4D03F), Color(0xFFF08A24), Color(0xFFE5383B)];
-    final p = t * (stops.length - 1);
-    final i = p.floor().clamp(0, stops.length - 2);
-    return Color.lerp(stops[i], stops[i + 1], p - i)!;
+    return Ui.heat(t, const [Color(0xFF2F7DE1), Color(0xFF2EC4B6), Color(0xFF8BD346), Color(0xFFF4D03F), Color(0xFFF08A24), Color(0xFFE5383B)]);
   }
 
   String _vName(int v) => gInfo(kGMetrics[v], widget.hub.settings).$1;
@@ -245,7 +243,7 @@ class _LiveTablePageState extends State<LiveTablePage> {
   }
 
   Widget _num(String label, int v, List<int> opts, ValueChanged<int> on) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Text(label, style: const TextStyle(color: Colors.white60)),
+        Text(label, style: TextStyle(color: Ui.text3)),
         const SizedBox(width: 4),
         DropdownButton<int>(
           value: opts.contains(v) ? v : opts.first,
@@ -276,10 +274,10 @@ class _LiveTablePageState extends State<LiveTablePage> {
       TextButton.icon(icon: const Icon(Icons.delete_outline), label: const Text('ล้างตาราง'), onPressed: st.clear),
     ];
     return Scaffold(
-      backgroundColor: widget.embedded ? Colors.black : null,
+      backgroundColor: widget.embedded ? Ui.bg : null,
       appBar: widget.embedded ? null : AppBar(title: const Text('ตาราง Live data'), actions: acts),
       body: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        padding: EdgeInsets.fromLTRB(12, widget.embedded ? 34 : 8, 12, 8), // คอม: เว้นที่ป้าย DEMO / Superlink มุมซ้ายบน
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (widget.embedded)
             Row(children: [
@@ -303,7 +301,7 @@ class _LiveTablePageState extends State<LiveTablePage> {
                 selected: _err,
                 onSelected: (_) => setState(() => _err = true),
               ),
-            const Text('แกนนอน', style: TextStyle(color: Colors.white60)),
+            Text('แกนนอน', style: TextStyle(color: Ui.text3)),
             DropdownButton<String>(
               value: _x,
               items: const [
@@ -319,10 +317,10 @@ class _LiveTablePageState extends State<LiveTablePage> {
           // ---- การบันทึก
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: const Color(0xFF15181E), borderRadius: BorderRadius.circular(8)),
+            decoration: BoxDecoration(color: Ui.panel, borderRadius: BorderRadius.circular(8)),
             child: Wrap(spacing: 12, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: st.manual ? const Color(0xFFE5383B) : const Color(0xFF333A44)),
+                style: FilledButton.styleFrom(backgroundColor: st.manual ? const Color(0xFFE5383B) : Ui.sel),
                 icon: Icon(st.manual ? Icons.stop : Icons.fiber_manual_record),
                 label: Text(st.manual ? 'หยุดอัด' : 'กดอัดเอง'),
                 onPressed: () => st.set(() => st.manual = !st.manual),
@@ -333,11 +331,11 @@ class _LiveTablePageState extends State<LiveTablePage> {
                 onSelected: (v) => st.set(() => st.auto = v),
               ),
               _num('รอบ ≥', st.aRpm, const [2000, 2500, 3000, 3500, 4000, 5000], (v) => st.aRpm = v),
-              const Text('และ', style: TextStyle(color: Colors.white60)),
+              Text('และ', style: TextStyle(color: Ui.text3)),
               _num('คันเร่ง ≥', st.aTps, const [50, 70, 80, 90, 95, 99], (v) => st.aTps = v),
-              const Text('หรือ', style: TextStyle(color: Colors.white60)),
+              Text('หรือ', style: TextStyle(color: Ui.text3)),
               _num('MAP ≥', st.aMap, const [80, 90, 95, 100, 120, 150], (v) => st.aMap = v),
-              const Text('kPa', style: TextStyle(color: Colors.white60)),
+              Text('kPa', style: TextStyle(color: Ui.text3)),
             ]),
           ),
           const SizedBox(height: 6),
@@ -347,7 +345,7 @@ class _LiveTablePageState extends State<LiveTablePage> {
               height: 12,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: !conn ? Colors.white24 : (st.recNow ? const Color(0xFFE5383B) : const Color(0xFF3A3A3A)),
+                color: !conn ? Ui.border : (st.recNow ? const Color(0xFFE5383B) : Ui.border),
               ),
             ),
             const SizedBox(width: 8),
@@ -355,15 +353,15 @@ class _LiveTablePageState extends State<LiveTablePage> {
               !conn
                   ? 'ยังไม่ได้ต่อรถ'
                   : '${st.recNow ? 'กำลังอัด' : 'รอเงื่อนไข'} · รอบ ${f(st.rpm, 0)} · MAP ${f(st.map, 0)} kPa · TPS ${f(st.tps, 0)}% · ${_vName(_val)} ${f(_val < 0 ? null : kGMetrics[_val].get(h.data, h.settings), _dec(_val))} · เก็บแล้ว ${st.pts} จุด',
-              style: const TextStyle(fontSize: 13, color: Colors.white70),
+              style: TextStyle(fontSize: 13, color: Ui.text2),
             ),
           ]),
           const SizedBox(height: 6),
           Expanded(child: _grid(cells, a, lo, hi)),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'ช่อง = ค่าเฉลี่ยที่วัดได้ตอนเครื่องอยู่ในช่องนั้น · กรอบขาว = ตำแหน่งตอนนี้ · VVT/VTC ไม่มีใน OBD มาตรฐาน: ตั้งเป็น Custom PID ก่อน แล้วจะมีให้เลือกด้านบน',
-            style: TextStyle(fontSize: 12, color: Colors.white54),
+            style: TextStyle(fontSize: 12, color: Ui.text3),
           ),
         ]),
       ),
@@ -376,8 +374,8 @@ class _LiveTablePageState extends State<LiveTablePage> {
           width: w,
           height: ch,
           alignment: Alignment.center,
-          color: on ? const Color(0xFF3A3F4A) : const Color(0xFF1E1E1E),
-          child: Text(s, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white70)),
+          color: on ? Ui.sel : Ui.tile,
+          child: Text(s, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Ui.text2)),
         );
     return Scrollbar(
       child: SingleChildScrollView(
@@ -400,7 +398,7 @@ class _LiveTablePageState extends State<LiveTablePage> {
                           style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w800,
-                              color: widget.hub.settings.afrTargets(_x).containsKey(c) ? const Color(0xFF8FC7FF) : Colors.white60)),
+                              color: widget.hub.settings.afrTargets(_x).containsKey(c) ? const Color(0xFF8FC7FF) : Ui.text3)),
                     ),
                   ),
               ]),
@@ -413,7 +411,7 @@ class _LiveTablePageState extends State<LiveTablePage> {
                     final ok = cell != null && cell.n >= _minN;
                     final here = r == st.curR && c == _curC;
                     final bg = !ok
-                        ? (cell == null ? const Color(0xFF0E0E0E) : const Color(0xFF1A1A1A))
+                        ? (cell == null ? Ui.cellEmpty : Ui.cellHas)
                         : (_err ? _errCol(_cv(cell, c)) : _heat(hi > lo ? (cell.avg - lo) / (hi - lo) : 0.5));
                     final cv = cell == null ? 0.0 : _cv(cell, c);
                     final txt = cell == null
@@ -425,10 +423,10 @@ class _LiveTablePageState extends State<LiveTablePage> {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: bg,
-                        border: Border.all(color: here ? Colors.white : Colors.black, width: here ? 2.5 : 0.5),
+                        border: Border.all(color: here ? Ui.text : Ui.bg, width: here ? 2.5 : 0.5),
                       ),
                       child: Text(txt,
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: ok ? Colors.black : Colors.white38)),
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: ok ? Colors.black : Ui.text3)),
                     );
                     if (cell == null) return box;
                     final d = _dec(_val);

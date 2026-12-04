@@ -166,7 +166,7 @@ class HelpPage extends StatelessWidget {
       'Prev / Next = เปลี่ยนหน้า (หรือ ← → / Page Up-Down / ลากเมาส์)',
       'REC (หรือกด R) = เริ่ม/หยุดบันทึก · "REC (AUTO)" = เปิดอัดอัตโนมัติอยู่',
       'PEAK Hi/Lo (หรือกด P) = โชว์ค่าสูงสุด/ต่ำสุด · คลิกขวาหรือกดค้างที่ปุ่ม = ล้างค่า',
-      'ไอคอนท้ายแถบ: ดู log · MegaLog · XY plot · ตารางน้ำมัน/ไฟ · กระดิ่ง (อัดอัตโนมัติ / แจ้งเตือน) · เต็มจอ',
+      'ไอคอนท้ายแถบ: ดู log · MegaLog · XY plot · ตารางน้ำมัน/ไฟ · จานสี (ธีม) · กระดิ่ง (อัดอัตโนมัติ / แจ้งเตือน) · เต็มจอ',
       'F11 = เต็มจอ / หน้าต่าง · Esc = ออกจากเต็มจอ · ปุ่ม MENU มุมขวาบน = เมนูตั้งค่า',
     ]),
     (Icons.table_rows_outlined, 'หน้า 1 — ตารางค่า OBD2', [
@@ -221,6 +221,13 @@ class HelpPage extends StatelessWidget {
       'เมาส์: ชี้ = ดูค่า · คลิก = ปักเส้นเหลือง · ลูกกลิ้ง = ซูม · ลาก = เลื่อน · Navigator ล่าง = กระโดดไปช่วงนั้น',
       'คีย์บอร์ด: ← → = เลื่อนเส้นเหลือง กราฟนิ่ง (ก้าวละ 1 แถว หรือ 5-1000 ms ตั้งที่มุมขวาบน · Shift = ×10) · Ctrl + ← → = เลื่อนกราฟ · ↑ ↓ = ซูม · Home = ทั้งไฟล์',
       'Parameter List ด้านขวา = ทุกค่า ณ เวลาเส้นเหลือง (ละเอียดถึง ms) · ปุ่ม รายงาน = สรุปรอบนี้ 1 หน้า',
+    ]),
+    (Icons.palette_outlined, 'หน้าตาโปรแกรม (ปุ่มจานสี แถบด้านบน)', [
+      'ธีม 6 แบบ: Classic (เดิม) · Carbon (แบบ MoTeC ตัวเลข monospace) · HTS Blue · Racing Red · กลางแดด (ตัวใหญ่ ขอบชัด อ่านง่ายตอนแดดสะท้อน) · สว่าง (พื้นขาว)',
+      'ตัวหนังสือ: ฟอนต์ ปกติ / Kanit / Prompt / Sarabun · ตัวเลขตามธีม / ปกติ / Monospace · ขนาดทั้งโปรแกรม 80–140 %',
+      'หัวข้อแผง: เต็มแถบ หรือ เส้นใต้ · เลือกสีหัวข้อ · พื้นหลัง · พื้นแผง · สีเน้น · สีตัวหนังสือ ทับธีมได้ (กด "ตามธีม" = กลับ)',
+      'สีในตาราง Live data / ตารางน้ำมัน-ไฟ / XY: ฟ้า-เขียว-เหลือง-แดง · น้ำเงิน-ขาว-แดง · เขียว-เหลือง-แดง · สีเดียวไล่เข้ม (ตาราง AFR − เป้า ใช้สีตามความหมายเสมอ)',
+      'คืนค่าเริ่มต้น = ล้างที่ปรับย่อยทั้งหมด (ธีมที่เลือกยังอยู่) · มีผลกับโปรแกรมบนคอมเท่านั้น',
     ]),
     (Icons.stacked_line_chart, 'MegaLog (หน้าตาแบบ MegaLogViewer HD)', [
       'เปิดจากไอคอนกราฟซ้อน ท้ายแถบด้านบน (ข้างปุ่มดู log) · ใช้ไฟล์ชุดเดียวกับหน้าดู log',
@@ -322,7 +329,7 @@ class HelpPage extends StatelessWidget {
       'Prev / Next = change page (or ← → / Page Up-Down / drag)',
       'REC (or R) = start/stop logging · "REC (AUTO)" = auto record on',
       'PEAK Hi/Lo (or P) = peaks · right-click / long-press = reset',
-      'Icons at the end: log viewer · MegaLog · XY plot · fuel/ignition table · bell (auto record / alerts) · full screen',
+      'Icons at the end: log viewer · MegaLog · XY plot · fuel/ignition table · palette (theme) · bell (auto record / alerts) · full screen',
       'F11 = full screen / window · Esc = leave full screen · MENU top right = settings',
     ]),
     (Icons.table_rows_outlined, 'Page 1 — OBD2 table', [
@@ -377,6 +384,13 @@ class HelpPage extends StatelessWidget {
       'Mouse: hover = values · click = pin cursor · wheel = zoom · drag = pan · navigator at the bottom = jump',
       'Keyboard: ← → = move the cursor, graph still (step 1 row or 5-1000 ms, top right · Shift = ×10) · Ctrl + ← → = pan · ↑ ↓ = zoom · Home = whole file',
       'Parameter list on the right = every value at the cursor (ms resolution) · Report button = one-page summary of this run',
+    ]),
+    (Icons.palette_outlined, 'Appearance (palette button in the top bar)', [
+      '6 themes: Classic (original) · Carbon (MoTeC style, monospace numbers) · HTS Blue · Racing Red · Sunlight (bigger text, strong borders) · Light (white background)',
+      'Text: font Normal / Kanit / Prompt / Sarabun · numbers by theme / normal / monospace · overall size 80–140 %',
+      'Panel headers: full bar or underline · header color · background · panel · accent · text color can override the theme ("Theme default" = back)',
+      'Table colors for Live data / fuel-ignition table / XY: blue-green-yellow-red · blue-white-red · green-yellow-red · single color ramp (AFR − target always keeps its meaning colors)',
+      'Reset clears all fine-tuning (the chosen theme stays) · applies to the PC program only',
     ]),
     (Icons.stacked_line_chart, 'MegaLog (MegaLogViewer HD style)', [
       'Open it with the stacked-graph icon at the end of the top bar (next to the log viewer) · uses the same files as the log viewer',

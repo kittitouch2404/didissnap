@@ -20,6 +20,8 @@ import 'ui/custom_logo.dart';
 import 'ui/boot_video.dart';
 import 'ui/dash_shell.dart';
 import 'ui/paint_utils.dart';
+import 'ui/ui_theme.dart';
+import 'platform_info.dart';
 
 Future<void> main() async {
   runZonedGuarded(() async {
@@ -54,10 +56,18 @@ class DashApp extends StatefulWidget {
 class _DashAppState extends State<DashApp> {
   bool? _flip;
   bool? _keepOn;
+  String _uiSig = '';
+
+  /// ค่าธีม (คอม) — เปลี่ยนเมื่อไหร่ค่อยสร้างธีมใหม่
+  String _sig() {
+    final s = widget.settings;
+    return [s.uiTheme, s.uiScale, s.uiFont, s.uiNum, s.uiHead, s.uiHeat, for (final k in const ['bg', 'panel', 'head', 'accent', 'text']) s.uiColor(k)].join(',');
+  }
 
   @override
   void initState() {
     super.initState();
+    Ui.s = widget.settings;
     widget.settings.addListener(_applySystem);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _applySystem();
@@ -78,6 +88,12 @@ class _DashAppState extends State<DashApp> {
 
   void _applySystem() {
     final s = widget.settings;
+    final sig = _sig();
+    if (sig != _uiSig) {
+      final first = _uiSig.isEmpty;
+      _uiSig = sig;
+      if (!first && mounted) setState(() {});
+    }
     if (_flip != s.flip) {
       _flip = s.flip;
       SystemChrome.setPreferredOrientations(s.flip
@@ -105,16 +121,13 @@ class _DashAppState extends State<DashApp> {
       // คอม: ลากด้วยเมาส์เลื่อนหน้าปัด / รายการได้เหมือนปัดนิ้ว
       scrollBehavior: const MaterialScrollBehavior().copyWith(
           dragDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.trackpad, PointerDeviceKind.stylus}),
-      builder: (context, child) => LangScope(child: child ?? const SizedBox()),
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: kAccent,
-          brightness: Brightness.dark,
-        ),
-        scaffoldBackgroundColor: const Color(0xFF0B0B0B),
-      ),
+      builder: (context, child) {
+        final c = LangScope(child: child ?? const SizedBox());
+        if (!kDesktop || Ui.scale == 1) return c;
+        // คอม: ขนาดตัวหนังสือทั้งโปรแกรม (ตั้งในหน้าตาโปรแกรม)
+        return MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(Ui.scale)), child: c);
+      },
+      theme: Ui.theme(kAccent),
       home: !widget.settings.unlocked
           ? LockPage(
               settings: widget.settings,

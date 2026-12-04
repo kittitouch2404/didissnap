@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
 
 import '../settings.dart';
+import 'ui_theme.dart';
 
 /// สีตามเกณฑ์: ต่ำกว่า low = ฟ้า · ≥ warn = เหลือง · ≥ danger = แดง · null = ไม่เข้าเกณฑ์
 Color? zoneColor(double? v, (double?, double?, double?) z) {
@@ -63,7 +64,7 @@ class StyledTile extends StatelessWidget {
     final numStyle = TextStyle(
       fontSize: size,
       fontWeight: font == 2 ? FontWeight.w300 : FontWeight.w900,
-      fontFamily: font == 1 ? 'monospace' : null,
+      fontFamily: font == 1 ? 'RobotoMono' : Ui.numFont,
       color: bgD ? Colors.white : fg,
     );
     final frac = value == null || !value!.isFinite || hi <= lo ? 0.0 : ((value! - lo) / (hi - lo)).clamp(0.0, 1.0);
@@ -77,7 +78,7 @@ class StyledTile extends StatelessWidget {
           child: SizedBox(
             height: small ? 5 : 8,
             child: Stack(children: [
-              Container(color: const Color(0xFF2A2F3A)),
+              Container(color: Ui.border),
               FractionallySizedBox(widthFactor: frac, child: Container(color: zc ?? color)),
             ]),
           ),
@@ -110,7 +111,7 @@ class StyledTile extends StatelessWidget {
                 height: small ? 7 : 12,
                 margin: const EdgeInsets.symmetric(horizontal: 1.5),
                 color: k >= on
-                    ? const Color(0xFF30353F)
+                    ? Ui.border
                     : (k >= n * 0.85 ? const Color(0xFFE5383B) : (k >= n * 0.65 ? const Color(0xFFF4C430) : const Color(0xFF2EC46D))),
               ),
             ),
@@ -121,7 +122,7 @@ class StyledTile extends StatelessWidget {
       height: height,
       padding: small ? const EdgeInsets.fromLTRB(8, 4, 8, 4) : const EdgeInsets.fromLTRB(12, 10, 12, 8),
       decoration: BoxDecoration(
-        color: bgD ? zc : const Color(0xFF242424),
+        color: bgD ? zc : Ui.tile,
         border: st == 'A' || st == 'D' ? Border(left: BorderSide(color: bgD ? Colors.white54 : fg, width: 4)) : null,
         borderRadius: st == 'B' ? BorderRadius.circular(8) : null,
       ),
@@ -133,9 +134,9 @@ class StyledTile extends StatelessWidget {
         Expanded(child: Center(child: FittedBox(child: Text(text, style: numStyle)))),
         if (extra != null) ...[extra, SizedBox(height: small ? 2 : 4)],
         if (!small) Row(children: [
-          Text(unit, style: TextStyle(fontSize: 12, color: bgD ? Colors.white70 : Colors.white54)),
+          Text(unit, style: TextStyle(fontSize: 12, color: bgD ? Colors.white70 : Ui.text3)),
           const Spacer(),
-          Text(minMax, style: TextStyle(fontSize: 11.5, color: bgD ? Colors.white70 : Colors.white54)),
+          Text(minMax, style: TextStyle(fontSize: 11.5, color: bgD ? Colors.white70 : Ui.text3)),
         ]),
       ]),
     );
@@ -223,7 +224,7 @@ Future<void> _zoneDialog(BuildContext context, AppSettings s, String name, Strin
           TextField(controller: w, decoration: const InputDecoration(labelText: 'ตั้งแต่ = เหลือง (เตือน)')),
           TextField(controller: d, decoration: const InputDecoration(labelText: 'ตั้งแต่ = แดง (อันตราย)')),
           const SizedBox(height: 8),
-          const Text('ใช้กับแบบ C D E (สีแถบ / สีพื้น) และสีตัวเลข', style: TextStyle(fontSize: 12, color: Colors.white54)),
+          Text('ใช้กับแบบ C D E (สีแถบ / สีพื้น) และสีตัวเลข', style: TextStyle(fontSize: 12, color: Ui.text3)),
         ]),
       ),
       actions: [
