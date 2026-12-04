@@ -22,7 +22,6 @@ import 'ui/dash_shell.dart';
 import 'ui/paint_utils.dart';
 import 'ui/ui_theme.dart';
 import 'ui/desk_intro.dart';
-import 'ui/gif_pages.dart' show gifFreeUnused;
 import 'platform_info.dart';
 
 Future<void> main() async {
@@ -55,7 +54,7 @@ class DashApp extends StatefulWidget {
   State<DashApp> createState() => _DashAppState();
 }
 
-class _DashAppState extends State<DashApp> with WidgetsBindingObserver {
+class _DashAppState extends State<DashApp> {
   bool? _flip;
   bool? _keepOn;
   String _uiSig = '';
@@ -71,11 +70,6 @@ class _DashAppState extends State<DashApp> with WidgetsBindingObserver {
     super.initState();
     Ui.s = widget.settings;
     widget.settings.addListener(_applySystem);
-    if (!kDesktop) {
-      // จอวิทยุแรมน้อย: จำรูปไว้ไม่เกิน 32 MB (ค่าเดิมของ Flutter 100 MB) · ถูกซ่อน / แรมใกล้หมด = คืนแรม
-      PaintingBinding.instance.imageCache.maximumSizeBytes = 32 << 20;
-      WidgetsBinding.instance.addObserver(this);
-    }
     // เต็มจอ (ซ่อนแถบ) · ระหว่างแบ่งจอไม่ซ่อน — จอวิทยุบางรุ่นตีความว่า "ขอเต็มจอ" แล้วยกเลิกแบ่งจอ
     if (kDesktop) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
@@ -98,19 +92,6 @@ class _DashAppState extends State<DashApp> with WidgetsBindingObserver {
       if (r != null || widget.settings.keySoundAlways) KeySound.play(widget.settings);
     });
   }
-
-  void _freeRam() {
-    PaintingBinding.instance.imageCache.clear();
-    gifFreeUnused();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) _freeRam();
-  }
-
-  @override
-  void didHaveMemoryPressure() => _freeRam();
 
   void _split(bool on) =>
       SystemChrome.setEnabledSystemUIMode(on ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky);
