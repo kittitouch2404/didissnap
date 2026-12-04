@@ -70,7 +70,12 @@ class _DashAppState extends State<DashApp> {
     super.initState();
     Ui.s = widget.settings;
     widget.settings.addListener(_applySystem);
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    // เต็มจอ (ซ่อนแถบ) · ระหว่างแบ่งจอไม่ซ่อน — จอวิทยุบางรุ่นตีความว่า "ขอเต็มจอ" แล้วยกเลิกแบ่งจอ
+    if (kDesktop) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      Native.m.invokeMethod<bool>('inSplit').then((v) => _split(v == true), onError: (_) => _split(false));
+    }
     _applySystem();
     if (widget.settings.unlocked) {
       widget.hub.start();
@@ -80,12 +85,16 @@ class _DashAppState extends State<DashApp> {
     Native.m.setMethodCallHandler((call) async {
       if (call.method == 'carWake') unawaited(KeySound.play(widget.settings));
       if (call.method == 'screenProgress' && call.arguments is int) ScreenSend.progress.value = call.arguments as int;
+      if (call.method == 'split') _split(call.arguments == true);
       return null;
     });
     Native.launchReason().then((r) {
       if (r != null || widget.settings.keySoundAlways) KeySound.play(widget.settings);
     });
   }
+
+  void _split(bool on) =>
+      SystemChrome.setEnabledSystemUIMode(on ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky);
 
   void _applySystem() {
     final s = widget.settings;

@@ -91,6 +91,7 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "mapSplit" -> mapSplit(call.argument<Boolean>("exit") == true, result)
+                "inSplit" -> result.success(inMulti())
                 "splitHelperOn" -> result.success(SplitService.inst != null)
                 "openAccessibility" -> {
                     try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {}
@@ -585,7 +586,7 @@ class MainActivity : FlutterActivity() {
     // ---------------- เปิดอัตโนมัติ / หน้าล็อก ----------------
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        BleAutoStart.log(this, "เปิดแอป (${intent?.getStringExtra("autoStartReason") ?: "กดเปิดเอง / ระบบเปิด"})" + if (BleAutoStart.svcAlive) "" else " · service ไม่ได้ทำงานอยู่ก่อนเปิด")
+        BleAutoStart.log(this, "เปิดแอป (${intent?.getStringExtra("autoStartReason") ?: "กดเปิดเอง / ระบบเปิด"})" + (if (BleAutoStart.svcAlive) "" else " · service ไม่ได้ทำงานอยู่ก่อนเปิด") + (if (inMulti()) " · อยู่ในแบ่งจอ" else ""))
         applyLockScreen()
         AutoStart.syncService(this)
     }
@@ -594,6 +595,7 @@ class MainActivity : FlutterActivity() {
     override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
         BleAutoStart.log(this, if (isInMultiWindowMode) "เข้าแบ่งจอ" else "ออกจากแบ่งจอ")
+        chan?.invokeMethod("split", isInMultiWindowMode)   // แบ่งจอ = ไม่ซ่อนแถบ (กันจอวิทยุยกเลิกแบ่งจอ)
     }
 
     override fun onResume() {
