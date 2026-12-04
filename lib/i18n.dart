@@ -1210,4 +1210,5 @@ const Map<String, String> _en = {
   'รุ่น ': 'Model ',
   'คำนวณ': 'Calculated',
   'แนะนำ: ใช้ "สแกนค่า Honda" (ไอคอนแว่นขยาย แถบด้านบน) แทนช่อง Custom PID — สแกนรถครั้งเดียวรู้ว่าอ่านอะไรได้บ้าง เลือกได้ 24 ค่า และถาม 1 ครั้งได้หลายค่า ไวกว่ามาก': 'Tip: use "Honda scan" (magnifier icon in the top bar) instead of Custom PIDs — one scan shows everything the car can give, pick up to 24 values, one request returns many values, much faster',
+  'โลโก้ของฉัน (เล่นต่อจากหน้าเปิด Didislivelog)': 'My logo (plays after the Didislivelog intro)',
 };

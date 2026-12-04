@@ -142,7 +142,11 @@ class _DashAppState extends State<DashApp> {
   /// หน้าแรกหลังปลดล็อก: โลโก้ / คลิป -> หน้าปัด
   Widget _home() {
     // คอม: หน้าเปิด Didislivelog OBD2 (ไม่มีเสียง) แล้วเข้าหน้าปัด
-    if (kDesktop) return DeskIntro(next: () => DashShell(settings: widget.settings, hub: widget.hub));
+    if (kDesktop) {
+      Widget dash() => DashShell(settings: widget.settings, hub: widget.hub);
+      return DeskIntro(
+          next: () => CustomLogoPage.has(widget.settings) ? CustomLogoPage(settings: widget.settings, next: dash) : dash());
+    }
     return switch (widget.settings.bootMode) {
         1 => BootVideoPage(
             settings: widget.settings,

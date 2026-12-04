@@ -509,7 +509,7 @@ class _DisplayTabState extends State<DisplayTab> {
             (1, 'คลิปวิดีโอ', 'เล่นจนจบ → จอดำ → เข้าหน้าปัด (แตะจอเพื่อข้าม)'),
             (0, 'ไม่มี (เข้าหน้าปัดทันที)', ''),
           ])
-            if (!kDesktop || v != 1)
+            if (!kDesktop) // คอม: มีหน้าเปิด Didislivelog เสมอ → เหลือแค่โลโก้ของฉัน
             RadioListTile<int>(
               dense: true,
               title: Text(t),
@@ -518,10 +518,10 @@ class _DisplayTabState extends State<DisplayTab> {
               groupValue: s.bootMode,
               onChanged: (x) => s.bootMode = x ?? 2,
             ),
-          if (s.bootMode == 2) ...[
+          if (kDesktop || s.bootMode == 2) ...[
             SwitchListTile(
               dense: true,
-              title: const Text('โลโก้ของฉัน (เล่นต่อจากโลโก้สุ่ม)'),
+              title: Text(kDesktop ? 'โลโก้ของฉัน (เล่นต่อจากหน้าเปิด Didislivelog)' : 'โลโก้ของฉัน (เล่นต่อจากโลโก้สุ่ม)'),
               subtitle: Text(s.myLogoPath.isEmpty
                   ? 'ยังไม่ได้เลือก — รูป / GIF / วิดีโอ'
                   : '${CustomLogoPage.isVideo(s.myLogoPath) ? 'วิดีโอ' : 'รูป/GIF'}: ${s.myLogoPath.split('/').last}'),
