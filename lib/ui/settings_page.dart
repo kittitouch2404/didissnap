@@ -1646,8 +1646,9 @@ class _AutoStartTabState extends State<AutoStartTab>
           if (s.autoBle && '${_ble['log'] ?? ''}'.isNotEmpty)
             ExpansionTile(
               dense: true,
+              initiallyExpanded: true,
               tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-              title: const Text('บันทึกเหตุการณ์ Superlink (ล่าสุดอยู่บน)', style: TextStyle(fontSize: 13)),
+              title: const Text('บันทึกเหตุการณ์ Superlink / หน้าจอ (ล่าสุดอยู่บน · แตะเพื่อพับ)', style: TextStyle(fontSize: 13)),
               trailing: IconButton(icon: const Icon(Icons.refresh, size: 18), onPressed: _bleCheck),
               children: [
                 Padding(

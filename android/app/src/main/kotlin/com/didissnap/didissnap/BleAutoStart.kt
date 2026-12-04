@@ -164,7 +164,7 @@ object BleAutoStart {
             val p = ctx.applicationContext.getSharedPreferences(P, Context.MODE_PRIVATE)
             val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
             val old = (p.getString("log", "") ?: "").split('\n').filter { it.isNotEmpty() }
-            val l = (listOf("$t $msg") + old).take(15)
+            val l = (listOf("$t $msg") + old).take(40)
             p.edit().putString("log", l.joinToString("\n")).apply()
         } catch (e: Exception) {}
     }

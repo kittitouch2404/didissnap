@@ -870,7 +870,24 @@ class MainActivity : FlutterActivity() {
         return false
     }
 
+    // ---- บันทึกเหตุการณ์หน้าจอ (ไว้ดูว่าแอปโดนปิด / แบ่งจอหลุดตอนไหน)
+    override fun onStop() {
+        BleAutoStart.log(this, "แอปถูกซ่อน (onStop)" + (if (inMulti()) " · แบ่งจอ" else ""))
+        super.onStop()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= 15) BleAutoStart.log(this, "ระบบเตือนแรมใกล้หมด (ระดับ $level)")
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (inMulti()) BleAutoStart.log(this, if (hasFocus) "แบ่งจอ: แตะฝั่งแอปนี้" else "แบ่งจอ: แตะอีกฝั่ง")
+    }
+
     override fun onDestroy() {
+        BleAutoStart.log(this, "แอปถูกปิด (onDestroy)" + (if (isFinishing) " · ปิดเอง" else " · ระบบปิด/สร้างใหม่"))
         closeSocket()
         io.shutdownNow()
         super.onDestroy()
