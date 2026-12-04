@@ -1245,4 +1245,6 @@ const Map<String, String> _en = {
   'รถ Honda CAN: หน้าสแกนค่า Honda ใช้ได้เหมือน Superlink (อ่านก้อนข้อมูลของกล่องเครื่องตรงจากสาย)': 'Honda CAN cars: the Honda scan page works the same as with Superlink (reads ECU blocks straight through the cable)',
   'อ่านอย่างเดียว ไม่มีคำสั่งแฟลชกล่อง · ปิด EcuFlash / RomRaider ก่อน (ใช้สายพร้อมกันไม่ได้)': 'Read-only, no ECU flashing · close EcuFlash / RomRaider first (only one program can use the cable)',
   'สาย J2534 ยี่ห้ออื่นที่ลงไดรเวอร์ไว้ก็เลือกได้ในหน้าการเชื่อมต่อ': 'Other J2534 cables with an installed driver can be picked on the Connection page',
+  'มีอะไรใหม่': 'What\'s new',
+  'มีอะไรใหม่ใน': 'What\'s new in',
 };

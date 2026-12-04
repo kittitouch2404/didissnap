@@ -24,7 +24,7 @@ import 'round_gauge.dart';
 import 'settings_page.dart';
 import 'shift_alert.dart';
 import 'dart:io';
-import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
+import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey, rootBundle;
 import '../data/services.dart' show kGMetrics, gInfo, DataLogger, metricDec;
 import '../data/winwindow.dart';
 import '../platform_info.dart';
@@ -72,7 +72,34 @@ class _DashShellState extends State<DashShell> {
       LiveTableStore.of(widget.hub);   // ตาราง Live data เก็บค่าตลอด (แม้ไม่ได้เปิดหน้านั้น)
       _autoT = Timer.periodic(const Duration(milliseconds: 100), (_) => _autoTick());
       _refreshNext();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _whatsNew());
     }
+  }
+
+  /// คอม: เปิดเวอร์ชันใหม่ครั้งแรก → โชว์ "มีอะไรใหม่" (จาก assets/changes_win.md) ครั้งเดียว
+  Future<void> _whatsNew() async {
+    final st = widget.settings;
+    if (kBuild <= 0 || st.notesSeen >= kBuild) return;
+    st.notesSeen = kBuild;
+    String md;
+    try {
+      md = await rootBundle.loadString('assets/changes_win.md');
+    } catch (_) {
+      return;
+    }
+    final (_, items) = Updater.topNotes(md);
+    if (items.isEmpty || !mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('มีอะไรใหม่ · $kVersion'),
+        content: SizedBox(
+          width: 560,
+          child: SingleChildScrollView(child: Text(items, style: const TextStyle(height: 1.5))),
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('ตกลง'))],
+      ),
+    );
   }
 
   // ---- คอม: คีย์ลัด ← → เลื่อนหน้า · F11 เต็มจอ · Esc ออกจากเต็มจอ · R บันทึก · P peak ----

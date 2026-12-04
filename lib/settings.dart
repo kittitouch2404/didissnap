@@ -934,6 +934,10 @@ class AppSettings extends ChangeNotifier {
   bool get updateAuto => _b('updateAuto', true);
   set updateAuto(bool v) => _setB('updateAuto', v);
   int get updateLast => _i('updateLast', 0);
+  /// เลข build ที่โชว์หน้าต่าง "มีอะไรใหม่" ไปแล้ว
+  int get notesSeen => _i('notesSeen', 0);
+  set notesSeen(int v) => _p.setInt('notesSeen', v);
+
   int get updateSeen => _i('updateSeen', 0);
   String get updateUrl => _s('updateUrl', '');
   void setUpdateSeen(int b, String url) {

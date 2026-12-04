@@ -93,15 +93,26 @@ jobs:
             Didissnap_Setup.exe
 
       # prerelease = ไม่กลายเป็น "ล่าสุด" (แอปแอนดรอยด์เช็กอัปเดตจาก release ของ APK)
+      # คำอธิบาย release = ส่วนบนสุดของ assets/changes_win.md (แอปอ่านไปโชว์ในหน้าอัปเดต)
+      - name: Release notes
+        shell: pwsh
+        run: |
+          $t = Get-Content assets/changes_win.md -Raw -Encoding utf8
+          $parts = $t -split '(?m)^## '
+          $top = ($parts | Where-Object { $_.Trim() -ne '' } | Select-Object -First 1)
+          $lines = $top -split "`n"
+          $items = ($lines | Select-Object -Skip 1) -join "`n"
+          $body = "### มีอะไรใหม่`n$($items.Trim())`n`n---`nDidissnap_Setup.exe = ตัวติดตั้ง (แนะนำ) · Didissnap_Windows.zip = แบบพกพา แตกไฟล์แล้วเปิด Didissnap.exe`nWindows 10/11 64-bit · โปรแกรมอัปเดตตัวเองจาก release นี้"
+          [IO.File]::WriteAllText("$PWD/notes.md", $body, (New-Object Text.UTF8Encoding $false))
+          Get-Content notes.md
+
       - name: Publish to Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: win-${{ github.run_number }}
           name: Didissnap Windows ${{ env.VER }}
           prerelease: true
-          body: |
-            Didissnap_Setup.exe = ตัวติดตั้ง (แนะนำ) · Didissnap_Windows.zip = แบบพกพา แตกไฟล์แล้วเปิด Didissnap.exe
-            Windows 10/11 64-bit · โปรแกรมอัปเดตตัวเองจาก release นี้ (ใช้ไฟล์ .zip)
+          body_path: notes.md
           files: |
             Didissnap_Windows.zip
             Didissnap_Setup.exe

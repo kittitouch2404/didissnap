@@ -67,6 +67,27 @@ class Updater extends ChangeNotifier {
 
   bool get hasNew => kBuild > 0 && latest > kBuild;
 
+  /// คอม: ของใหม่ในเวอร์ชันล่าสุด (จากคำอธิบาย release บน GitHub)
+  String notes = '';
+
+  /// ส่วน "มีอะไรใหม่" ของคำอธิบาย release (ถึงเส้น ---)
+  static String notesOf(String body) {
+    var t = body.replaceAll('\r', '');
+    final i = t.indexOf('มีอะไรใหม่');
+    if (i >= 0) t = t.substring(t.indexOf('\n', i) < 0 ? t.length : t.indexOf('\n', i) + 1);
+    final j = t.indexOf('\n---');
+    if (j >= 0) t = t.substring(0, j);
+    return t.trim();
+  }
+
+  /// ส่วนบนสุดของ assets/changes_win.md (ที่ติดมากับโปรแกรม) → (เวอร์ชัน, รายการ)
+  static (String, String) topNotes(String md) {
+    final parts = md.replaceAll('\r', '').split(RegExp(r'^## ', multiLine: true)).where((p) => p.trim().isNotEmpty).toList();
+    if (parts.isEmpty) return ('', '');
+    final l = parts.first.split('\n');
+    return (l.first.trim(), l.skip(1).join('\n').trim());
+  }
+
   /// แอปผูกเน็ตไว้กับ WiFi ตอนต่อ ESP32 / ELM327 WiFi / ส่งรูปเข้าจอ (WiFi พวกนั้นไม่มีอินเทอร์เน็ต)
   ///  → ตอนเช็ก/โหลดจาก GitHub ปลดออกก่อน แล้วผูกกลับถ้าโหมดที่ใช้อยู่ต้องใช้
   Future<void> _netOpen() async => Native.unbindWifi();
@@ -150,6 +171,7 @@ class Updater extends ChangeNotifier {
           final rs2 = await rq2.close().timeout(const Duration(seconds: 12));
           final b2 = await rs2.transform(utf8.decoder).join();
           if (rs2.statusCode == 200) {
+            notes = notesOf('${(jsonDecode(b2) as Map)['body'] ?? ''}');
             // ใช้ตัวติดตั้ง (Setup.exe) ก่อน — Windows ยอมให้ติดตั้งทับแบบเงียบ · ไม่มีค่อยใช้ zip
             final all = (((jsonDecode(b2) as Map)['assets'] as List?) ?? []).cast<Map>();
             final setup = all.where((a) => '${a['name']}'.toLowerCase().endsWith('setup.exe'));

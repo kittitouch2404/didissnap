@@ -498,6 +498,14 @@ class _HudMenuPageState extends State<HudMenuPage> {
                 const SizedBox(height: 6),
                 Text(u.status, style: TextStyle(color: u.hasNew ? kGreen : Colors.white70, fontWeight: FontWeight.w700)),
                 if (u.progress >= 0) Padding(padding: const EdgeInsets.only(top: 8), child: LinearProgressIndicator(value: u.progress)),
+                if (u.hasNew && u.notes.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text('มีอะไรใหม่ใน ${verName(u.latest)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 180),
+                    child: SingleChildScrollView(child: Text(u.notes, style: const TextStyle(fontSize: 13, height: 1.4))),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 TextField(
                   controller: tok,
