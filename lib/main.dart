@@ -21,6 +21,7 @@ import 'ui/boot_video.dart';
 import 'ui/dash_shell.dart';
 import 'ui/paint_utils.dart';
 import 'ui/ui_theme.dart';
+import 'ui/desk_intro.dart';
 import 'platform_info.dart';
 
 Future<void> main() async {
@@ -140,6 +141,8 @@ class _DashAppState extends State<DashApp> {
 
   /// หน้าแรกหลังปลดล็อก: โลโก้ / คลิป -> หน้าปัด
   Widget _home() {
+    // คอม: หน้าเปิด Didislivelog OBD2 (ไม่มีเสียง) แล้วเข้าหน้าปัด
+    if (kDesktop) return DeskIntro(next: () => DashShell(settings: widget.settings, hub: widget.hub));
     return switch (widget.settings.bootMode) {
         1 => BootVideoPage(
             settings: widget.settings,
