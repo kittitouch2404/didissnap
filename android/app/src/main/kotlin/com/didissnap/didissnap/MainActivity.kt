@@ -872,8 +872,20 @@ class MainActivity : FlutterActivity() {
     }
 
     // ---- บันทึกเหตุการณ์หน้าจอ (ไว้ดูว่าแอปโดนปิด / แบ่งจอหลุดตอนไหน)
+    /** แรมที่แอปใช้ตอนนี้ (MB) */
+    private fun ramMb(): Int = try {
+        (getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager)
+            .getProcessMemoryInfo(intArrayOf(android.os.Process.myPid()))[0].totalPss / 1024
+    } catch (e: Exception) { -1 }
+
+    private fun ramFree(): String = try {
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val mi = android.app.ActivityManager.MemoryInfo(); am.getMemoryInfo(mi)
+        "เครื่องเหลือ ${mi.availMem / 1048576} / ${mi.totalMem / 1048576} MB"
+    } catch (e: Exception) { "" }
+
     override fun onStop() {
-        BleAutoStart.log(this, "แอปถูกซ่อน (onStop)" + (if (inMulti()) " · แบ่งจอ" else ""))
+        BleAutoStart.log(this, "แอปถูกซ่อน (onStop) · แอปใช้แรม ${ramMb()} MB · ${ramFree()}" + (if (inMulti()) " · แบ่งจอ" else ""))
         super.onStop()
     }
 
@@ -884,7 +896,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (inMulti()) BleAutoStart.log(this, if (hasFocus) "แบ่งจอ: แตะฝั่งแอปนี้" else "แบ่งจอ: แตะอีกฝั่ง")
+        if (inMulti()) BleAutoStart.log(this, (if (hasFocus) "แบ่งจอ: แตะฝั่งแอปนี้" else "แบ่งจอ: แตะอีกฝั่ง") + " · แอปใช้แรม ${ramMb()} MB · ${ramFree()}")
     }
 
     override fun onDestroy() {

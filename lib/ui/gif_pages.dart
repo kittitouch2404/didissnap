@@ -150,10 +150,17 @@ class _Gif {
 
 /// แคช GIF แบบเก็บเฟรม (เรียงตามใช้ล่าสุด) · เกินงบแรม = ทิ้งตัวที่ไม่มีหน้าไหนใช้
 final Map<String, _Gif> _gifCache = {};
-const _kGifCacheBytes = 96 << 20; // 96 MB
-const _kGifStreamFrames = 60; // ยาวกว่านี้ = สตรีม
-const _kGifMaxBytes = 48 << 20; // ภาพรวมทุกเฟรมเกินนี้ = สตรีม
-const _kGifScrubFrames = 90; // โหมดลากตามรอบ: เก็บไม่เกินนี้ (ข้ามเฟรมเท่า ๆ กัน)
+final _kGifCacheBytes = (Platform.isAndroid ? 24 : 96) << 20; // จอวิทยุแรมน้อย: 24 MB
+final _kGifStreamFrames = Platform.isAndroid ? 40 : 60; // ยาวกว่านี้ = สตรีม
+final _kGifMaxBytes = (Platform.isAndroid ? 20 : 48) << 20; // ภาพรวมทุกเฟรมเกินนี้ = สตรีม
+final _kGifScrubFrames = Platform.isAndroid ? 60 : 90; // โหมดลากตามรอบ: เก็บไม่เกินนี้ (ข้ามเฟรมเท่า ๆ กัน)
+
+/// คืนแรม: ทิ้ง GIF ที่ไม่มีหน้าไหนโชว์อยู่ (ตอนแอปถูกซ่อน / ระบบเตือนแรม)
+void gifFreeUnused() {
+  for (final k in _gifCache.keys.toList()) {
+    if (_gifCache[k]!.users <= 0) _gifCache.remove(k)!.dispose();
+  }
+}
 
 void _gifTrim() {
   var total = 0;
