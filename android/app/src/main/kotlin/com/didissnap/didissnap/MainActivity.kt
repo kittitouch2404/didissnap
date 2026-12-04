@@ -580,6 +580,7 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        BleAutoStart.log(this, "ถูกเรียกเปิดซ้ำ → ใช้หน้าเดิม (ไม่เริ่มใหม่)" + (if (inMulti()) " · อยู่ในแบ่งจอ" else ""))
         intent.getStringExtra("autoStartReason")?.let { chan?.invokeMethod("carWake", it) }
     }
 
