@@ -31,7 +31,7 @@ class _TunePageState extends State<TunePage> {
   @override
   void initState() {
     super.initState();
-    _t = Timer.periodic(const Duration(milliseconds: 150), (_) {
+    _t = Timer.periodic(const Duration(milliseconds: 66), (_) {
       if (mounted) setState(() {});
     });
   }

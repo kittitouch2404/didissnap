@@ -41,7 +41,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
   @override
   void initState() {
     super.initState();
-    _t = Timer.periodic(const Duration(milliseconds: 200), (_) => _tick());
+    _t = Timer.periodic(const Duration(milliseconds: 66), (_) => _tick());   // ~15 ครั้ง/วิ ตัวเลขไม่หน่วง
   }
 
   @override

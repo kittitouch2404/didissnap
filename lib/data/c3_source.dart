@@ -546,7 +546,10 @@ class C3Source implements CarSource {
     out.add(_custPkt(4, s.cvtTempOn && s.cvtReq.length >= 4 && h != null, h ?? 0, s.cvtReq, 0, 40,
         120, 'CVT TEMP', 'C', _cvtFml(s.cvtFml, s.cvtByte)));
     // ก้อนข้อมูล Honda ที่ต้องถามวน (จากค่าที่เลือกในหน้าสแกน) · ว่าง = หยุดถาม
-    out.add(HondaLive.packet(HondaLive.neededDids(s), gapMs: s.hondaGap));
+    //  ถี่สุด (0) ต้องเฟิร์มแวร์ 2026.12.06a ขึ้นไป (สลับกับ OBD 1:1) · ตัวเก่า gap 0 = ถามแต่ก้อน รอบ/ความเร็วหยุด → ใช้ 50 ms แทน
+    final fw = (_hub?.c3ota.fwVer ?? '').split(' ').last;
+    final oldFw = RegExp(r'^\d{4}\.\d{2}\.\d{2}').hasMatch(fw) && fw.compareTo('2026.12.06a') < 0;
+    out.add(HondaLive.packet(HondaLive.neededDids(s), gapMs: s.hondaGap == 0 && (oldFw || fw.isEmpty) ? 50 : s.hondaGap));
     return out;
   }
 

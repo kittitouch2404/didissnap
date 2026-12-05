@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.04a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.06a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.04a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.06a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -785,9 +785,16 @@ static bool pollBlk() {
   }
   static uint32_t lastAsk = 0;
   static uint8_t bi = 0;
+  static bool prevBlk = false;
   if (!blkN) return false;
   if (millis() - blkSeen > 45000) { blkN = 0; return false; }   // แอปไม่อยู่แล้ว → หยุด ค่าหลักกลับมาเร็วเท่าเดิม
-  if (millis() - lastAsk < blkGap) return false;
+  // ถี่สุด (gap 0): ก้อน Honda สลับกับคำถาม OBD 1:1 — ก้อนไวที่สุดโดยรอบ/ความเร็วจาก OBD ยังมาต่อเนื่อง
+  if (blkGap == 0) {
+    prevBlk = !prevBlk;
+    if (!prevBlk) return false;
+  } else if (millis() - lastAsk < blkGap) {
+    return false;
+  }
   lastAsk = millis();
   uint16_t d, h;
   portENTER_CRITICAL(&blkMux);

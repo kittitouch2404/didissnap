@@ -1261,4 +1261,6 @@ const Map<String, String> _en = {
   'พับกราฟเก็บ': 'Hide graph',
   'เปิดกราฟ': 'Show graph',
   'F11 = เต็มจอ / หน้าต่าง · Esc = ออกจากเต็มจอ · ปุ่ม MENU ขวาสุดของแถบล่าง = เมนูตั้งค่า': 'F11 = full screen / window · Esc = leave full screen · MENU button at the right end of the bottom bar = settings menu',
+  'ถี่สุด (แนะนำ)': 'Fastest (recommended)',
+  '100 ms': '100 ms',
 };

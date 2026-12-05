@@ -229,16 +229,16 @@ class _HondaScanPageState extends State<HondaScanPage> {
             child: Row(children: [
               const Text('ถามก้อนทุก ', style: TextStyle(fontSize: 13)),
               DropdownButton<int>(
-                value: const [0, 50, 100, 200, 400].contains(s.hondaGap) ? s.hondaGap : 100,
+                value: const [0, 50, 100, 200, 400].contains(s.hondaGap) ? s.hondaGap : 0,
                 underline: const SizedBox(),
                 items: const [
-                  DropdownMenuItem(value: 0, child: Text('ถี่สุด')),
+                  DropdownMenuItem(value: 0, child: Text('ถี่สุด (แนะนำ)')),
                   DropdownMenuItem(value: 50, child: Text('50 ms')),
-                  DropdownMenuItem(value: 100, child: Text('100 ms (แนะนำ)')),
+                  DropdownMenuItem(value: 100, child: Text('100 ms')),
                   DropdownMenuItem(value: 200, child: Text('200 ms')),
                   DropdownMenuItem(value: 400, child: Text('400 ms')),
                 ],
-                onChanged: (v) => setState(() => s.hondaGap = v ?? 100),
+                onChanged: (v) => setState(() => s.hondaGap = v ?? 0),
               ),
             ]),
           ),

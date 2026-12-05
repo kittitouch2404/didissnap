@@ -580,8 +580,9 @@ class AppSettings extends ChangeNotifier {
   }
 
   /// เว้นระหว่างคำถามก้อน (ms) · ยิ่งน้อย ค่า Honda ยิ่งไว แต่ค่า OBD หลักช้าลง
-  int get hondaGap => _i('hondaGap', 100);
-  set hondaGap(int v) => _setI('hondaGap', v);
+  //  'hondaGap2': ค่าเริ่มต้นใหม่ = ถี่สุด (0) — เฟิร์มแวร์ 2026.12.06a ขึ้นไปสลับกับ OBD 1:1 ไม่แย่งรอบ/ความเร็ว
+  int get hondaGap => _i('hondaGap2', 0);
+  set hondaGap(int v) => _setI('hondaGap2', v);
 
   /// ผลสแกนล่าสุด (JSON: DID → จำนวนไบต์ / -1 ไม่ตอบ)
   String get hondaScan => _s('hondaScan', '');
