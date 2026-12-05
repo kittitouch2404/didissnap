@@ -78,6 +78,42 @@ class _TunePageState extends State<TunePage> {
         ]),
       );
 
+  /// ปุ่มพับเล็ก ๆ ที่หัวแผง
+  Widget _fold(IconData ic, String tip, VoidCallback onTap) => InkWell(
+        onTap: onTap,
+        child: Tooltip(message: tr(tip), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: Icon(ic, size: 18, color: Ui.headText))),
+      );
+
+  /// แถบแคบตอนพับ: คลิกเพื่อเปิด
+  Widget _foldBar(String title, IconData ic, VoidCallback onTap, {bool vertical = false}) => Material(
+        color: Ui.head,
+        child: InkWell(
+          onTap: onTap,
+          child: Tooltip(
+            message: tr('คลิกเพื่อเปิด'),
+            child: vertical
+                ? SizedBox(
+                    width: 26,
+                    child: Column(children: [
+                      const SizedBox(height: 6),
+                      Icon(ic, size: 18, color: Ui.headText),
+                      const SizedBox(height: 8),
+                      RotatedBox(quarterTurns: 1, child: Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Ui.headText))),
+                    ]),
+                  )
+                : SizedBox(
+                    height: 24,
+                    child: Row(children: [
+                      const SizedBox(width: 8),
+                      Icon(ic, size: 18, color: Ui.headText),
+                      const SizedBox(width: 6),
+                      Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Ui.headText)),
+                    ]),
+                  ),
+          ),
+        ),
+      );
+
   // ---------------- ตาราง AFR สด (แถว MAP · คอลัมน์ รอบ)
   Widget _table() {
     final cells = st.cells[LiveTableStore.key('MAP', LiveTableStore.iAfr)] ?? {};
@@ -384,22 +420,39 @@ class _TunePageState extends State<TunePage> {
               child: _panel(
                 _err ? 'ตาราง AFR − เป้า (MAP × รอบ) · สด' : 'ตาราง AFR (MAP × รอบ) · สด',
                 _table(),
-                action: TextButton(
-                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 6)),
-                  onPressed: () => setState(() => _err = !_err),
-                  child: Text(_err ? 'โชว์ AFR' : 'โชว์ AFR − เป้า', style: const TextStyle(fontSize: 12)),
-                ),
+                action: Row(mainAxisSize: MainAxisSize.min, children: [
+                  TextButton(
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 6)),
+                    onPressed: () => setState(() => _err = !_err),
+                    child: Text(_err ? 'โชว์ AFR' : 'โชว์ AFR − เป้า', style: const TextStyle(fontSize: 12)),
+                  ),
+                  if (!s.tuneSideOpen) _fold(Icons.chevron_left, 'เปิดแผงช่องปัจจุบัน', () => setState(() => s.tuneSideOpen = true)),
+                ]),
               ),
             ),
             const SizedBox(width: 6),
-            Expanded(flex: 5, child: _panel('ช่องปัจจุบัน / สรุปตาราง', _cellInfo())),
+            if (s.tuneSideOpen)
+              Expanded(
+                flex: 5,
+                child: _panel('ช่องปัจจุบัน / สรุปตาราง', _cellInfo(),
+                    action: _fold(Icons.chevron_right, 'พับแผงเก็บ', () => setState(() => s.tuneSideOpen = false))),
+              )
+            else
+              _foldBar('ช่องปัจจุบัน / สรุปตาราง', Icons.chevron_left, () => setState(() => s.tuneSideOpen = true), vertical: true),
           ]),
         ),
         const SizedBox(height: 6),
+        if (!s.tuneLowOpen)
+          _foldBar('Tuning · Engine Protection · TPS · Live Time Plot', Icons.expand_less, () => setState(() => s.tuneLowOpen = true))
+        else
         Expanded(
           flex: 9,
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(width: 240, child: _panel('Tuning', _tuning())),
+            SizedBox(
+              width: 240,
+              child: _panel('Tuning', _tuning(),
+                  action: _fold(Icons.expand_more, 'พับแผงล่างเก็บ', () => setState(() => s.tuneLowOpen = false))),
+            ),
             const SizedBox(width: 6),
             SizedBox(width: 300, child: _panel('Engine Protection', _protect())),
             const SizedBox(width: 6),
@@ -426,7 +479,20 @@ class _TunePageState extends State<TunePage> {
           ]),
         ),
         const SizedBox(height: 6),
-        SizedBox(height: s.tileStyleOn ? 104 : 84, child: _runtime()),
+        if (s.tuneStripOpen)
+          Stack(children: [
+            SizedBox(height: s.tileStyleOn ? 104 : 84, child: _runtime()),
+            Positioned(
+              right: 2,
+              top: 0,
+              child: Material(
+                color: Ui.head,
+                child: _fold(Icons.expand_more, 'พับแถบตัวเลขเก็บ', () => setState(() => s.tuneStripOpen = false)),
+              ),
+            ),
+          ])
+        else
+          _foldBar('แถบตัวเลข', Icons.expand_less, () => setState(() => s.tuneStripOpen = true)),
       ]),
     );
   }

@@ -1249,4 +1249,10 @@ const Map<String, String> _en = {
   'มีอะไรใหม่ใน': 'What\'s new in',
   'เปิดแถบเลือกค่า': 'Show parameter list',
   'พับแถบเก็บ': 'Hide list',
+  'คลิกเพื่อเปิด': 'Click to open',
+  'เปิดแผงช่องปัจจุบัน': 'Show current-cell panel',
+  'พับแผงเก็บ': 'Hide panel',
+  'พับแผงล่างเก็บ': 'Hide bottom panels',
+  'พับแถบตัวเลขเก็บ': 'Hide number strip',
+  'แถบตัวเลข': 'Number strip',
 };

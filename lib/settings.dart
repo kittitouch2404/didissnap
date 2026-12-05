@@ -194,6 +194,13 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// หน้าจูน: พับแผงขวา (ช่องปัจจุบัน) · แผงล่าง (Tuning / Protection / TPS / กราฟ) · แถบตัวเลขล่างสุด
+  bool get tuneSideOpen => _b('tuneSideOpen', true);
+  set tuneSideOpen(bool v) => _setB('tuneSideOpen', v);
+  bool get tuneLowOpen => _b('tuneLowOpen', true);
+  set tuneLowOpen(bool v) => _setB('tuneLowOpen', v);
+  bool get tuneStripOpen => _b('tuneStripOpen', true);
+  set tuneStripOpen(bool v) => _setB('tuneStripOpen', v);
   /// หน้า Live Data: แถบเลือกค่าด้านซ้าย เปิด / พับเก็บ
   bool get liveSideOpen => _b('liveSideOpen', true);
   set liveSideOpen(bool v) => _setB('liveSideOpen', v);
