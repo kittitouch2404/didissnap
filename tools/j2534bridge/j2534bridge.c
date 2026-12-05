@@ -286,10 +286,12 @@ static int canReq(unsigned long tx, int is29, const unsigned char *d, int n, int
 
 // ---------------------------------------------------------------- K-Line (ISO9141 / ISO14230)
 static int kb1 = -1, kb2 = -1;
+static int kCks = -1;   // ISO9141: คำตอบมี checksum ติดมาไหม (-1 = ยังไม่รู้)
 
 // K-Line: proto = ISO9141 / ISO14230 · slow = 5 baud (ที่อยู่ 0x33) · ไม่ใช่ = fast init (KWP เท่านั้น)
 static int kOpen(int proto, int slow) {
   chClose();
+  kCks = -1;
   Sleep(350);   // สาย K ต้องว่าง ≥ 300 ms ก่อนเริ่มคุยใหม่ (W5)
   long r = pConnect(dev, proto, 0, 10400, &ch);
   if (r != 0) {
@@ -385,9 +387,9 @@ static int kReq(const unsigned char *d, int n, int maxResp) {
     } else {
       hl = 3;
       ln = bn - 3;
-      unsigned s = 0;
-      for (int i = 0; i < bn - 1; i++) s += b[i];
-      if ((s & 0xFF) == b[bn - 1]) ln--;   // ตัด checksum ถ้าไดรเวอร์ส่งมาด้วย
+      // ไดรเวอร์บางยี่ห้อส่ง checksum ติดมา บางยี่ห้อตัดให้ (Tactrix ตัดให้) → ดูจากคำตอบ 41 00 (ยาวตายตัว 6 ไบต์) ครั้งแรก
+      if (kCks < 0 && bn >= 9 && b[3] == 0x41 && b[4] == 0x00) kCks = (bn == 3 + 6 + 1);
+      if (kCks > 0) ln--;
     }
     if (ln <= 0) continue;
     const unsigned char *pl = b + hl;
