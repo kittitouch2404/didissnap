@@ -323,11 +323,14 @@ class _LapViewState extends State<LapView> {
 
     return Container(
       color: Colors.black,
-      padding: const EdgeInsets.fromLTRB(16, 40, 16, 14),
+      // แผนที่ด้านขวาสูงเต็มจอ (บน 4 · ล่าง 0) · ฝั่งซ้ายเว้นบนไว้ให้ป้ายสถานะ/ปุ่มโหมดเหมือนเดิม
+      padding: const EdgeInsets.fromLTRB(16, 4, 12, 0),
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // ---------------- ซ้าย ----------------
         Expanded(
           flex: 5,
+          child: Padding(
+          padding: const EdgeInsets.only(top: 36, bottom: 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Flexible(
@@ -448,6 +451,7 @@ class _LapViewState extends State<LapView> {
               ),
             ]),
           ]),
+          ),
         ),
         const SizedBox(width: 16),
         // ---------------- ขวา: แผนที่ + รายการรอบ ----------------
@@ -455,7 +459,7 @@ class _LapViewState extends State<LapView> {
           flex: 6,
           child: Column(children: [
             Expanded(
-              flex: 3,
+              flex: 5,
               child: Container(
                 decoration: BoxDecoration(
                   color: const Color(0xFF0B0B0B),
@@ -482,18 +486,30 @@ class _LapViewState extends State<LapView> {
                           ),
                   ),
                   Positioned(
-                    top: 6,
+                    top: 52,
                     left: 6,
                     child: MapStyleButton(
                       value: widget.hub.settings.lapMap,
                       onChanged: (v) => setState(() => widget.hub.settings.lapMap = v),
                     ),
                   ),
+                  if (s == null || s.laps.isEmpty)
+                    const Positioned(
+                      left: 8,
+                      right: 8,
+                      bottom: 6,
+                      child: Text('วิ่งในสนามหรือพื้นที่ปิดเท่านั้น · GPS ของจอ/มือถือส่วนใหญ่ 1 Hz เวลาคลาดเคลื่อนราว ±0.1 วินาที',
+                          textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.white70, shadows: [Shadow(blurRadius: 3)])),
+                    ),
                 ]),
               ),
             ),
-            const SizedBox(height: 6),
-            Expanded(flex: 2, child: _lapList(s)),
+            // รายการรอบ: มีเมื่อวิ่งครบรอบแล้ว (ยังไม่มี = แผนที่เต็มกรอบ)
+            if (s != null && s.laps.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Expanded(flex: 2, child: _lapList(s)),
+            ],
+            const SizedBox(height: 18),   // เว้นจุดบอกหน้าด้านล่าง
           ]),
         ),
       ]),
