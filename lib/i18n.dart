@@ -1848,7 +1848,7 @@ const Map<String, String> _en = {
   'ชื่อผู้ใช้': 'Username',
   'รหัสผ่าน': 'Password',
   'รหัสรถ (ใส่ให้ตรงกันทั้งรถและพิท)': 'Car code (same in the car and the pit)',
-  'วิธีเตรียม (ครั้งเดียว): สมัคร HiveMQ Cloud แบบฟรี → สร้าง Cluster → Access Management เพิ่มชื่อผู้ใช้/รหัสผ่าน\nเอา "Cluster URL" มาใส่ช่องที่อยู่ · พอร์ต 8883 (เข้ารหัส TLS) · ใช้ข้อมูลชุดเดียวกันทั้งรถและพิท\nค่ารถใช้เน็ตประมาณ 5–10 MB ต่อชั่วโมง · log เต็มยังบันทึกในรถครบ แม้สัญญาณหลุดบางช่วง': 'Setup (once): sign up for HiveMQ Cloud free → create a Cluster → Access Management: add a username/password\nPut the "Cluster URL" in the address box · port 8883 (TLS) · use the same details in the car and the pit\nUses about 5–10 MB of data per hour · the full log is still recorded in the car even if the signal drops',
+  'วิธีเตรียม (ครั้งเดียว): สมัคร EMQX Cloud → สร้าง Deployment แบบ Serverless (ฟรี)\nAccess Control → Authentication เพิ่มชื่อผู้ใช้/รหัสผ่าน · เอา "Address" จากหน้า Overview มาใส่ช่องที่อยู่ (xxxx.emqxsl.com) · พอร์ต 8883\nใช้ข้อมูลชุดเดียวกันทั้งรถและพิท · ฟรีเดือนละ 1 GB (ส่ง 5 ครั้ง/วิ ≈ 7 MB/ชม.) · log เต็มยังบันทึกในรถครบ แม้สัญญาณหลุด': 'Setup (once): sign up for EMQX Cloud → create a Serverless deployment (free)\nAccess Control → Authentication: add a username/password · put the "Address" from the Overview page in the address box (xxxx.emqxsl.com) · port 8883\nUse the same details in the car and the pit · 1 GB free per month (5 times/s ≈ 7 MB/h) · the full log is still recorded in the car even if the signal drops',
   'บันทึก + เชื่อมต่อ': 'Save + connect',
   'ล้างกราฟ / เส้นทาง': 'Clear graph / path',
   'กราฟ (ล่าสุด 60 วินาที · คลิกชื่อค่าทางขวาเพื่อเลือก)': 'Graph (last 60 s · click a value name on the right to pick)',

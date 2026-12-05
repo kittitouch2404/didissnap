@@ -41,7 +41,7 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
               Row(children: [
                 Expanded(
                   flex: 3,
-                  child: TextField(controller: host, decoration: InputDecoration(labelText: tr('ที่อยู่ broker (MQTT)'), hintText: 'xxxx.s1.eu.hivemq.cloud')),
+                  child: TextField(controller: host, decoration: InputDecoration(labelText: tr('ที่อยู่ broker (MQTT)'), hintText: 'xxxx.ala.asia-southeast1.emqxsl.com')),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -68,9 +68,9 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
                   style: TextStyle(fontWeight: FontWeight.w700, color: hub.tele.connected ? const Color(0xFF4CD964) : Colors.orangeAccent)),
               const SizedBox(height: 8),
               const Text(
-                  'วิธีเตรียม (ครั้งเดียว): สมัคร HiveMQ Cloud แบบฟรี → สร้าง Cluster → Access Management เพิ่มชื่อผู้ใช้/รหัสผ่าน\n'
-                  'เอา "Cluster URL" มาใส่ช่องที่อยู่ · พอร์ต 8883 (เข้ารหัส TLS) · ใช้ข้อมูลชุดเดียวกันทั้งรถและพิท\n'
-                  'ค่ารถใช้เน็ตประมาณ 5–10 MB ต่อชั่วโมง · log เต็มยังบันทึกในรถครบ แม้สัญญาณหลุดบางช่วง',
+                  'วิธีเตรียม (ครั้งเดียว): สมัคร EMQX Cloud → สร้าง Deployment แบบ Serverless (ฟรี)\n'
+                  'Access Control → Authentication เพิ่มชื่อผู้ใช้/รหัสผ่าน · เอา "Address" จากหน้า Overview มาใส่ช่องที่อยู่ (xxxx.emqxsl.com) · พอร์ต 8883\n'
+                  'ใช้ข้อมูลชุดเดียวกันทั้งรถและพิท · ฟรีเดือนละ 1 GB (ส่ง 5 ครั้ง/วิ ≈ 7 MB/ชม.) · log เต็มยังบันทึกในรถครบ แม้สัญญาณหลุด',
                   style: TextStyle(fontSize: 12, color: Colors.white60)),
             ]),
           ),
