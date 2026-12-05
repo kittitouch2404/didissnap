@@ -11,6 +11,7 @@ import '../data/hub.dart';
 import '../data/laptimer.dart';
 import '../data/native.dart';
 import '../i18n.dart';
+import 'lap_data_page.dart';
 import 'map_tiles.dart';
 import 'paint_utils.dart';
 
@@ -775,6 +776,11 @@ class _LapSessionPageState extends State<LapSessionPage> {
               setState(() {});
             },
           ),
+          TextButton.icon(
+            icon: const Icon(Icons.show_chart),
+            label: const Text('ค่ารถ / กราฟ'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LapDataPage(s: s, lap: sel))),
+          ),
           TextButton(onPressed: () => _export(true), child: const Text('GPX')),
           TextButton(onPressed: () => _export(false), child: const Text('CSV')),
           IconButton(
@@ -793,6 +799,9 @@ class _LapSessionPageState extends State<LapSessionPage> {
               );
               if (ok == true) {
                 await widget.file.delete();
+                try {
+                  if (s.dataFile.isNotEmpty) await File(s.dataFile).delete();
+                } catch (_) {}
                 if (context.mounted) Navigator.pop(context);
               }
             },

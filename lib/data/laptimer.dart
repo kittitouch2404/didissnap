@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'app_log.dart';
 import 'hub.dart';
 import 'native.dart';
+import 'services.dart' show GMetric, kGMetrics, metricOn, gInfo;
 
 // ======================================================================
 //  จับเวลาสนาม (GPS Lap Timer)
@@ -117,6 +118,9 @@ class LapSession {
   final pts = <LapPt>[];
   final laps = <Lap>[];
   String file = '';
+
+  /// ไฟล์ค่ารถทุกตัวระหว่าง session (10 ครั้ง/วิ) — คู่กับไฟล์ .json
+  String get dataFile => file.isEmpty ? '' : file.replaceAll(RegExp(r'\.json$'), '_data.csv');
 
   Lap? get best => laps.isEmpty ? null : laps.reduce((a, b) => a.ms <= b.ms ? a : b);
   int get nSplits => line?.splits.length ?? 0;
@@ -444,6 +448,71 @@ class LapTimer extends ChangeNotifier {
     return (t - (t0 + (t1 - t0) * f)) / 1000;
   }
 
+  // ---------------- บันทึกค่ารถระหว่างวิ่ง (ไว้ดูย้อนหลังรายรอบ) ----------------
+  Timer? _logT;
+  IOSink? _log;
+  List<GMetric> _logCols = const [];
+  int _logRows = 0;
+  bool _opening = false;
+
+  void _logStart() {
+    _logT?.cancel();
+    _logRows = 0;
+    _logCols = [for (final m in kGMetrics) if (metricOn(m, hub.settings)) m];
+    _logT = Timer.periodic(const Duration(milliseconds: 100), (_) => _logTick());
+  }
+
+  Future<void> _logOpen() async {
+    final s = cur;
+    if (s == null) return;
+    if (s.file.isEmpty) await _save();
+    if (s.dataFile.isEmpty) return;
+    _log = File(s.dataFile).openWrite();
+    String head(GMetric m) {
+      final (n, u, _, _) = gInfo(m, hub.settings);
+      final x = n.replaceAll(',', ' ');
+      return u.isEmpty ? x : '$x ($u)';
+    }
+    _log!.writeln(['t_s', 'lap', 'lat', 'lon', for (final m in _logCols) head(m)].join(','));
+  }
+
+  void _logTick() {
+    final s = cur;
+    if (s == null || s.pts.isEmpty) return;   // ยังไม่มี GPS = ยังไม่รู้เวลา session
+    if (_log == null) {
+      if (!_opening) {
+        _opening = true;
+        _logOpen().whenComplete(() => _opening = false);
+      }
+      return;
+    }
+    final t = DateTime.now().millisecondsSinceEpoch - _wallOff - _gpsT0;
+    final d = hub.data, st = hub.settings;
+    final conn = hub.state == LinkState.connected;
+    String f(double? v, int dec) => v == null || !v.isFinite ? '' : v.toStringAsFixed(dec + 1);
+    _log!.writeln([
+      (t / 1000).toStringAsFixed(2),
+      _curT0 == null ? 0 : (s.laps.length + 1),
+      lat?.toStringAsFixed(7) ?? '',
+      lon?.toStringAsFixed(7) ?? '',
+      for (final m in _logCols) conn ? f(m.get(d, st), m.dec) : '',
+    ].join(','));
+    if (++_logRows % 50 == 0) _log!.flush();
+  }
+
+  Future<void> _logStop() async {
+    _logT?.cancel();
+    _logT = null;
+    final o = _log;
+    _log = null;
+    if (o != null) {
+      try {
+        await o.flush();
+        await o.close();
+      } catch (_) {}
+    }
+  }
+
   // ---------------- คำสั่ง ----------------
   Future<void> startSession() async {
     if (active) return;
@@ -454,13 +523,24 @@ class LapTimer extends ChangeNotifier {
     lastLapMs = null;
     lastLapDelta = null;
     await _syncGps();
+    _logStart();
     notifyListeners();
   }
 
   Future<void> stopSession() async {
     final s = cur;
     if (s == null) return;
-    if (s.pts.length > 5) await _save();
+    await _logStop();
+    if (s.pts.length > 5) {
+      await _save();
+    } else if (s.file.isNotEmpty) {
+      // สั้นเกินไม่เก็บ: ลบไฟล์ที่เปิดไว้ระหว่างวิ่ง
+      for (final f in [s.file, s.dataFile]) {
+        try {
+          await File(f).delete();
+        } catch (_) {}
+      }
+    }
     cur = null;
     _curT0 = null;
     await _syncGps();
@@ -602,7 +682,11 @@ class LapTimer extends ChangeNotifier {
   /// รายการ session ที่บันทึกไว้ (ใหม่สุดก่อน)
   static Future<List<File>> sessions() async {
     final d = await dir();
-    final l = d.listSync().whereType<File>().where((f) => f.path.split('/').last.startsWith('lap_')).toList()
+    final l = d
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.split('/').last.startsWith('lap_') && f.path.endsWith('.json'))
+        .toList()
       ..sort((a, b) => b.path.compareTo(a.path));
     return l;
   }

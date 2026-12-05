@@ -1829,4 +1829,12 @@ const Map<String, String> _en = {
   'ไม่ถูก': 'is wrong',
   'ไม่ทำงาน': 'not running',
   'ไม่ปรับ': 'not adjusted',
+  'session นี้ไม่มีบันทึกค่ารถ (บันทึกได้ตั้งแต่เวอร์ชันนี้ขึ้นไป · ต้องต่อรถอยู่ตอนวิ่ง)': 'This session has no car data (recorded from this version on · the car must be connected while driving)',
+  'ทั้ง session': 'Whole session',
+  'แตะ / ลากบนกราฟ = ดูค่า ณ จุดนั้น': 'Tap / drag on the graph = values at that point',
+  'ค่ารถ / กราฟ': 'Car data / graph',
+  'ค่ารถรายรอบ': 'car data per lap',
+  'ดูค่า ณ จุดนั้น': 'values at that point',
+  'ลากบนกราฟ': 'drag on the graph',
+  'เส้นจาง': 'faint line',
 };
