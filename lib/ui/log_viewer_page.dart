@@ -284,7 +284,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
             width: 640,
             height: 460,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              TextField(controller: name, decoration: const InputDecoration(labelText: 'ชื่อ Layout', hintText: 'เช่น GK Turbo ไดโน')),
+              TextField(controller: name, decoration: InputDecoration(labelText: tr('ชื่อ Layout'), hintText: tr('เช่น GK Turbo ไดโน'))),
               const SizedBox(height: 8),
               Text('แต่ละแถบ = 1 กราฟ ใส่ได้หลายค่า (ซ้อนกันคนละสเกล)', style: TextStyle(fontSize: 12, color: Ui.text3)),
               const SizedBox(height: 4),
@@ -1164,7 +1164,7 @@ class _StripsPainter extends CustomPainter {
   void _txt(Canvas c, String t, Offset at, {Color? col, double size = 11, bool bold = false, Color? bg}) {
     col ??= Ui.text3;
     final tp = TextPainter(
-      text: TextSpan(text: t, style: TextStyle(color: col, fontSize: size, fontWeight: bold ? FontWeight.w800 : FontWeight.w400)),
+      text: TextSpan(text: tr(t), style: TextStyle(color: col, fontSize: size, fontWeight: bold ? FontWeight.w800 : FontWeight.w400)),
       textDirection: TextDirection.ltr,
     )..layout();
     if (bg != null) c.drawRect(Rect.fromLTWH(at.dx - 3, at.dy - 1, tp.width + 6, tp.height + 2), Paint()..color = bg);

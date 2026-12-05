@@ -220,9 +220,9 @@ Future<void> _zoneDialog(BuildContext context, AppSettings s, String name, Strin
       content: SizedBox(
         width: 320,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: lo, decoration: const InputDecoration(labelText: 'ต่ำกว่า = ฟ้า (ว่าง = ไม่ใช้)')),
-          TextField(controller: w, decoration: const InputDecoration(labelText: 'ตั้งแต่ = เหลือง (เตือน)')),
-          TextField(controller: d, decoration: const InputDecoration(labelText: 'ตั้งแต่ = แดง (อันตราย)')),
+          TextField(controller: lo, decoration: InputDecoration(labelText: tr('ต่ำกว่า = ฟ้า (ว่าง = ไม่ใช้)'))),
+          TextField(controller: w, decoration: InputDecoration(labelText: tr('ตั้งแต่ = เหลือง (เตือน)'))),
+          TextField(controller: d, decoration: InputDecoration(labelText: tr('ตั้งแต่ = แดง (อันตราย)'))),
           const SizedBox(height: 8),
           Text('ใช้กับแบบ C D E (สีแถบ / สีพื้น) และสีตัวเลข', style: TextStyle(fontSize: 12, color: Ui.text3)),
         ]),

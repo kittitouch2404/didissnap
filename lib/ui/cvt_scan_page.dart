@@ -320,12 +320,12 @@ class _CvtScanPageState extends State<CvtScanPage> {
               child: TextField(
                   controller: _from,
                   enabled: !_run,
-                  decoration: const InputDecoration(labelText: 'จาก', isDense: true))),
+                  decoration: InputDecoration(labelText: tr('จาก'), isDense: true))),
           const SizedBox(width: 10),
           SizedBox(
               width: 90,
               child: TextField(
-                  controller: _to, enabled: !_run, decoration: const InputDecoration(labelText: 'ถึง', isDense: true))),
+                  controller: _to, enabled: !_run, decoration: InputDecoration(labelText: tr('ถึง'), isDense: true))),
           const SizedBox(width: 10),
           if (_mode == 0x22)
             Expanded(

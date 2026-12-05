@@ -2251,7 +2251,7 @@ class _CvtTempSectionState extends State<_CvtTempSection> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('ตั้งชื่อ (รุ่นรถ)'),
-        content: TextField(controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'เช่น Jazz GK 2017')),
+        content: TextField(controller: c, autofocus: true, decoration: InputDecoration(hintText: tr('เช่น Jazz GK 2017'))),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ยกเลิก')),
           FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('บันทึก')),
@@ -2870,7 +2870,7 @@ class _C3CalSection extends StatelessWidget {
           final changed = gi != 1000 || oi != 0;
           final undo = changed
               ? IconButton(
-                  tooltip: 'คืนค่าเดิม',
+                  tooltip: tr('คืนค่าเดิม'),
                   icon: const Icon(Icons.undo, size: 20),
                   onPressed: () {
                     cal.g[i] = 1;
@@ -3079,7 +3079,7 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
                 width: 220,
                 child: TextField(
                   controller: _ssid,
-                  decoration: const InputDecoration(labelText: 'ชื่อฮอตสปอต (WiFi)', isDense: true),
+                  decoration: InputDecoration(labelText: tr('ชื่อฮอตสปอต (WiFi)'), isDense: true),
                 ),
               ),
               SizedBox(
@@ -3088,7 +3088,7 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
                   controller: _pass,
                   obscureText: !_show,
                   decoration: InputDecoration(
-                    labelText: 'รหัส WiFi',
+                    labelText: tr('รหัส WiFi'),
                     isDense: true,
                     suffixIcon: IconButton(
                       icon: Icon(_show ? Icons.visibility_off : Icons.visibility),
@@ -3478,7 +3478,7 @@ Future<void> _picDashEditor(BuildContext context, AppSettings s) {
                   Expanded(
                     child: TextField(
                       controller: ctrls[i],
-                      decoration: const InputDecoration(isDense: true, hintText: 'ว่าง = ไม่แสดงข้อความ'),
+                      decoration: InputDecoration(isDense: true, hintText: tr('ว่าง = ไม่แสดงข้อความ')),
                       onChanged: (v) {
                         cfg.slots[i].label = v;
                         save();
@@ -3591,7 +3591,7 @@ class _ComPortPickerState extends State<ComPortPicker> {
       subtitle: Text(_ports.isEmpty
           ? 'ไม่เจอพอร์ต COM — เสียบสาย / ติดตั้งไดรเวอร์ (CP210x / CH340)'
           : (widget.auto && cur.isNotEmpty ? 'ต่ออยู่ที่ $cur' : 'เจอ ${_ports.length} พอร์ต')),
-      trailing: IconButton(icon: const Icon(Icons.refresh), tooltip: 'ค้นหาใหม่', onPressed: _scan),
+      trailing: IconButton(icon: const Icon(Icons.refresh), tooltip: tr('ค้นหาใหม่'), onPressed: _scan),
     );
   }
 }
@@ -3656,7 +3656,7 @@ class _J2534SectionState extends State<_J2534Section> {
                       if (v != null) setState(() => s.j2534Dll = v);
                     },
                   ),
-        trailing: IconButton(tooltip: 'หาใหม่', icon: const Icon(Icons.refresh), onPressed: () {
+        trailing: IconButton(tooltip: tr('หาใหม่'), icon: const Icon(Icons.refresh), onPressed: () {
           setState(() => _devs = null);
           _load();
         }),

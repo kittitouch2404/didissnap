@@ -194,6 +194,7 @@ class HelpPage extends StatelessWidget {
       'กรอบขาว = ตำแหน่งเครื่องตอนนี้ · ชี้ช่อง = เฉลี่ย/ต่ำสุด/สูงสุด/จำนวนจุด · Export CSV ไป Downloads · ล้างตาราง',
     ]),
     (Icons.dashboard_outlined, 'หน้า 4 — Live data (แบบ HTS)', [
+      'พับได้ 3 ส่วน: แถบเลือกค่าซ้าย (‹) · ตาราง Min / Avg / Max ขวา (›) · กราฟล่างสุด (˅) — คลิกแถบแคบเพื่อเปิด · จำไว้ให้ครั้งหน้า',
       'รายการซ้าย: ติ๊ก Pin = ช่องตัวเลขใหญ่ · ✓ = ตาราง Value / Min / Avg / Max · กราฟ = เส้นในกราฟ',
       'ตัวเลขเริ่มต้นสีขาว · คลิกขวาที่ช่อง/จุดสี = เลือกสีเอง · ปุ่มจานสี = คืนเป็นสีขาวทั้งหมด',
       'รีเซ็ต Min / Max = เริ่มนับค่าต่ำสุด/สูงสุดใหม่',
@@ -203,6 +204,7 @@ class HelpPage extends StatelessWidget {
       'ปุ่มปรับ (⚙ เส้น) = Smooth/Filter (ปิด · เบา · กลาง · มาก) · ความหนาเส้นกราฟ · ความหนาเส้นเหลือง',
     ]),
     (Icons.speed_outlined, 'หน้า 5 — แดชบอร์ดจูน', [
+      'พับได้ทีละส่วน: แผงช่องปัจจุบันขวา (›) · แผงล่าง Tuning / Protection / TPS / กราฟ (˅ ที่หัว Tuning) · แถบตัวเลขล่างสุด (˅) → ตาราง AFR ขยายเต็มที่',
       'ตาราง AFR สด (แถว MAP · คอลัมน์ รอบ) ใช้ข้อมูลเดียวกับหน้า 3 · สีเทียบเป้า · ปุ่มสลับ AFR / AFR − เป้า',
       'ช่องปัจจุบัน: MAP · รอบ · AFR ตอนนี้ · ค่าช่อง/เป้า/Δ · AFR บาง/หนาสุดตอนโหลด · % ตารางที่วิ่งครบ · กดอัดเอง / ล้าง',
       'Tuning = รายการค่า · Engine Protection = Knock / Lean @ Load / Fuel Trim / Water temp / IAT / Over Rev / แบต / Injector Duty / PW (Active = แดง)',
@@ -238,8 +240,9 @@ class HelpPage extends StatelessWidget {
       '1 ก้อน (เช่น 2610) = หลายสิบค่าในคำถามเดียว · Superlink ถามวนเฉพาะก้อนที่มีค่าถูกเลือก · "ถามก้อนทุก" 100 ms แนะนำ (ถี่กว่า = ค่า Honda ไวขึ้น ค่า OBD หลักช้าลงนิดหน่อย)',
       'ชื่อซ้ำกันหลายตัว (เช่น ICMD / ICMD_QIDL) = รุ่นต่างกันใช้คนละแบบ ดูตัวที่ค่าสมเหตุสมผล · ต้องอัปเดตเฟิร์มแวร์ Superlink 2026.12.04a ขึ้นไป · โหมด DEMO มีค่าจำลองให้ลอง',
     ]),
-    (Icons.palette_outlined, 'หน้าตาโปรแกรม (ปุ่มจานสี แถบด้านบน)', [
-      'ธีม 6 แบบ: Classic (เดิม) · Carbon (ตัวเลข monospace) · HTS Blue · Racing Red · กลางแดด (ตัวใหญ่ ขอบชัด อ่านง่ายตอนแดดสะท้อน) · Light (พื้นขาว)',
+    (Icons.palette_outlined, 'หน้าตาโปรแกรม (MENU → อัปเดต / log → หน้าตาโปรแกรม (ขั้นสูง))', [
+      'ค่าเริ่มต้น: Didislivelog — ดำคาร์บอน หัวข้อ/ปุ่มส้ม ตัวเลขขาว ฟอนต์ Kanit · สีในตารางแบบเดิม (ไม่ต้องตั้งอะไร)',
+      'ธีมอื่นให้เลือก: Classic (เดิม) · Carbon (ตัวเลข monospace) · HTS Blue · Racing Red · กลางแดด (ตัวใหญ่ ขอบชัด อ่านง่ายตอนแดดสะท้อน) · Light (พื้นขาว)',
       'ตัวหนังสือ: ฟอนต์ ปกติ / Kanit / Prompt / Sarabun · ตัวเลขตามธีม / ปกติ / Monospace · ขนาดทั้งโปรแกรม 80–140 %',
       'หัวข้อแผง: เต็มแถบ หรือ เส้นใต้ · เลือกสีหัวข้อ · พื้นหลัง · พื้นแผง · สีเน้น · สีตัวหนังสือ ทับธีมได้ (กด "ตามธีม" = กลับ)',
       'สีในตาราง Live data / ตารางน้ำมัน-ไฟ / XY: ฟ้า-เขียว-เหลือง-แดง · น้ำเงิน-ขาว-แดง · เขียว-เหลือง-แดง · สีเดียวไล่เข้ม (ตาราง AFR − เป้า ใช้สีตามความหมายเสมอ)',
@@ -340,13 +343,21 @@ class HelpPage extends StatelessWidget {
       'WiFi: set Superlink WiFi over USB first, then put the PC and Superlink on the same hotspot',
       'Top-left of the dashboard (dot + name) click = connection status',
     ]),
+    (Icons.cable, 'Connect a Tactrix OpenPort 2.0 (J2534) cable', [
+      'Install the Tactrix driver first (comes with EcuFlash) → plug the cable into the PC and the car → ignition ON',
+      'MENU → Connection → "Tactrix OpenPort 2.0 · J2534 cable" · no Superlink needed · pick the official Tactrix driver (not OPTA)',
+      'Tries CAN first, then K-Line (KWP / ISO9141, incl. 5-baud for Jazz GD) · works on every page: dashboards, graphs, tables, logging, MegaLog, Custom PID, read/clear codes',
+      'Honda CAN cars: the Honda scan page works the same as with Superlink (reads ECU blocks straight through the cable)',
+      'Read-only, no ECU flashing · close EcuFlash / RomRaider first (only one program can use the cable)',
+      'Other J2534 cables with an installed driver can be picked on the Connection page',
+    ]),
     (Icons.keyboard_outlined, 'Bottom bar / shortcuts', [
       'Car button (far left) = car info / start job · shows "model · plate · next run"',
       'Prev / Next = change page (or ← → / Page Up-Down / drag)',
       'REC (or R) = start/stop logging · "REC (AUTO)" = auto record on',
       'PEAK Hi/Lo (or P) = peaks · right-click / long-press = reset',
       'Icons at the end: log viewer · MegaLog · XY plot · fuel/ignition table · magnifier (Honda scan) · palette (theme) · bell (auto record / alerts) · full screen',
-      'F11 = full screen / window · Esc = leave full screen · MENU top right = settings',
+      'F11 = full screen / window · Esc = leave full screen · MENU button at the right end of the bottom bar = settings menu',
     ]),
     (Icons.table_rows_outlined, 'Page 1 — OBD2 table', [
       'Every PID the car supports · values Superlink already streams (RPM, speed, coolant, IAT, MAP, TPS, load, MAF, timing, battery) update instantly',
@@ -365,6 +376,7 @@ class HelpPage extends StatelessWidget {
       'White frame = where the engine is now · hover = avg/min/max/count · Export CSV to Downloads · clear',
     ]),
     (Icons.dashboard_outlined, 'Page 4 — Live data (HTS style)', [
+      'Three parts fold away: parameter list on the left (‹) · Min / Avg / Max table on the right (›) · graph at the bottom (˅) — click the thin bar to open · remembered',
       'Left list: Pin = big number tile · ✓ = Value / Min / Avg / Max table · Graph = line in the graph',
       'Numbers start white · right-click a tile/dot = pick a color · palette button = back to all white',
       'Reset Min / Max = start min/max again',
@@ -374,6 +386,7 @@ class HelpPage extends StatelessWidget {
       'Tune button = smooth/filter (off · light · medium · heavy) · line thickness · cursor thickness',
     ]),
     (Icons.speed_outlined, 'Page 5 — tuning dashboard', [
+      'Fold parts one by one: current-cell panel on the right (›) · bottom panels Tuning / Protection / TPS / graph (˅ on the Tuning header) · number strip at the bottom (˅) → the AFR table fills the page',
       'Live AFR table (rows MAP · columns RPM), same data as page 3 · colored vs target · toggle AFR / AFR − target',
       'Current cell: MAP · RPM · AFR now · cell/target/Δ · leanest/richest at load · % of table covered · record / clear',
       'Tuning = value list · Engine Protection = knock / lean @ load / fuel trim / water temp / IAT / over rev / battery / injector duty / PW (Active = red)',
@@ -409,8 +422,9 @@ class HelpPage extends StatelessWidget {
       'One block (e.g. 2610) = dozens of values in one request · Superlink only polls blocks with chosen values · "Ask a block every" 100 ms recommended',
       'Duplicate names (e.g. ICMD / ICMD_QIDL) = different models use different ones, pick the one that looks right · needs Superlink firmware 2026.12.04a or newer · DEMO has simulated values',
     ]),
-    (Icons.palette_outlined, 'Appearance (palette button in the top bar)', [
-      '6 themes: Classic (original) · Carbon (monospace numbers) · HTS Blue · Racing Red · Sunlight (bigger text, strong borders) · Light (white background)',
+    (Icons.palette_outlined, 'Appearance (MENU → Update / log → Appearance (advanced))', [
+      'Default: Didislivelog — carbon black, orange headers/buttons, white numbers, Kanit font · original table colors (nothing to set)',
+      'Other themes: Classic (original) · Carbon (monospace numbers) · HTS Blue · Racing Red · Sunlight (bigger text, strong borders) · Light (white background)',
       'Text: font Normal / Kanit / Prompt / Sarabun · numbers by theme / normal / monospace · overall size 80–140 %',
       'Panel headers: full bar or underline · header color · background · panel · accent · text color can override the theme ("Theme default" = back)',
       'Table colors for Live data / fuel-ignition table / XY: blue-green-yellow-red · blue-white-red · green-yellow-red · single color ramp (AFR − target always keeps its meaning colors)',

@@ -458,7 +458,7 @@ class _DotsPainter extends CustomPainter {
 
   void _txt(Canvas c, String s, Offset at, {Color? col, double size = 11, TextAlign al = TextAlign.left}) {
     col ??= Ui.text3;
-    final tp = TextPainter(text: TextSpan(text: s, style: TextStyle(color: col, fontSize: size)), textDirection: TextDirection.ltr)
+    final tp = TextPainter(text: TextSpan(text: tr(s), style: TextStyle(color: col, fontSize: size)), textDirection: TextDirection.ltr)
       ..layout();
     final dx = al == TextAlign.right ? -tp.width : (al == TextAlign.center ? -tp.width / 2 : 0.0);
     tp.paint(c, at + Offset(dx, 0));

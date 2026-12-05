@@ -1,3 +1,10 @@
+## 1.1.31
+- โหมด EN: แปลข้อความที่ยังเป็นไทยปนอยู่ทั้งโปรแกรม (~580 ข้อความ) — ปุ่ม คำอธิบาย ช่องกรอก tooltip ข้อความเตือน/สถานะ หน้าตั้งค่า ไดโน สนาม ตารางน้ำมัน/ไฟ อัปเดตเฟิร์มแวร์ ฯลฯ
+- โหมด EN: คำอธิบายโค้ดเครื่องยนต์ (DTC) เป็นภาษาอังกฤษ · คู่มือมีหัวข้อ OpenPort และวิธีพับแผง (ไทย + อังกฤษ)
+### EN
+- EN mode: translated the Thai text still mixed in across the program (~580 strings) — buttons, descriptions, input boxes, tooltips, warnings/status, settings, dyno, lap timer, fuel/ignition table, firmware update and more
+- EN mode: engine code (DTC) descriptions in English · the manual has the OpenPort section and how to fold panels (Thai + English)
+
 ## 1.1.30
 - ค่า Honda (สแกนค่า) ไวขึ้น: ค่าเริ่มต้น "ถามก้อนทุก" = ถี่สุด · เฟิร์มแวร์ Superlink 2026.12.06a สลับถามก้อน Honda กับ OBD 1:1 (เดิมถามก้อนละ 100 ms → ค่ามาช้า/ไม่พร้อมกัน) — อัปเดตเฟิร์มแวร์ Superlink ด้วย
 - บันทึก CSV / log รอบวิ่ง ถี่ได้ถึง 25 ครั้ง/วินาที (เรียลไทม์ · เดิมสูงสุด 10) ค่าเริ่มต้นบนคอม = 25 · ปรับได้ที่ตั้งค่า → บันทึก

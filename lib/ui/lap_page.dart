@@ -239,7 +239,7 @@ class MapStyleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<int>(
-        tooltip: 'แผนที่',
+        tooltip: tr('แผนที่'),
         initialValue: value,
         onSelected: onChanged,
         itemBuilder: (_) => [
@@ -621,7 +621,7 @@ class _TracksDialog extends StatelessWidget {
                           ),
                           if (t.splits.isNotEmpty)
                             IconButton(
-                              tooltip: 'ลบจุดแบ่งช่วง',
+                              tooltip: tr('ลบจุดแบ่งช่วง'),
                               icon: const Icon(Icons.content_cut, size: 20),
                               onPressed: () => lt.clearSplits(t),
                             ),
@@ -764,7 +764,7 @@ class _LapSessionPageState extends State<LapSessionPage> {
         title: Text(s.trackName),
         actions: [
           IconButton(
-            tooltip: 'แก้ชื่อสนาม',
+            tooltip: tr('แก้ชื่อสนาม'),
             icon: const Icon(Icons.edit),
             onPressed: () async {
               final n = await _ask(context, s.line?.name ?? '');
@@ -778,7 +778,7 @@ class _LapSessionPageState extends State<LapSessionPage> {
           TextButton(onPressed: () => _export(true), child: const Text('GPX')),
           TextButton(onPressed: () => _export(false), child: const Text('CSV')),
           IconButton(
-            tooltip: 'ลบ',
+            tooltip: tr('ลบ'),
             icon: const Icon(Icons.delete_outline),
             onPressed: () async {
               final ok = await showDialog<bool>(

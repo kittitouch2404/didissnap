@@ -392,7 +392,7 @@ class _DynoPainter extends CustomPainter {
   final int stockPs;
 
   void _txt(Canvas cv, String s, Offset at, {double size = 12, Color color = Colors.white60, bool right = false, bool center = false}) {
-    final tp = TextPainter(text: TextSpan(text: s, style: TextStyle(fontSize: size, color: color)), textDirection: TextDirection.ltr)..layout();
+    final tp = TextPainter(text: TextSpan(text: tr(s), style: TextStyle(fontSize: size, color: color)), textDirection: TextDirection.ltr)..layout();
     tp.paint(cv, at - Offset(right ? tp.width : (center ? tp.width / 2 : 0), tp.height / 2));
   }
 

@@ -1,3 +1,4 @@
+import '../i18n.dart' show langEn;
 /// ======================================================================
 ///  คำอธิบายรหัส DTC ภาษาไทย (รหัสมาตรฐาน SAE + รหัสที่พบบ่อยของ Honda / Toyota)
 ///  รหัสที่ไม่มีในตาราง → บอกระบบที่เกี่ยวจากหมวดของรหัส
@@ -117,7 +118,130 @@ const Map<String, String> _fixed = {
   'U0155': 'ขาดการสื่อสารกับหน้าปัด',
 };
 
+/// คำอธิบายภาษาอังกฤษ (โหมด EN)
+const Map<String, String> _fixedEn = {
+  'P0100': 'MAF sensor circuit malfunction',
+  'P0101': 'MAF sensor range/performance',
+  'P0102': 'MAF sensor low input',
+  'P0103': 'MAF sensor high input',
+  'P0105': 'MAP sensor circuit malfunction',
+  'P0106': 'MAP sensor range/performance',
+  'P0107': 'MAP sensor low input',
+  'P0108': 'MAP sensor high input',
+  'P0110': 'IAT sensor circuit malfunction',
+  'P0111': 'IAT sensor range/performance',
+  'P0112': 'IAT sensor low input',
+  'P0113': 'IAT sensor high input (often unplugged / broken wire)',
+  'P0115': 'Coolant temp (ECT) sensor circuit malfunction',
+  'P0116': 'Coolant temp sensor range/performance',
+  'P0117': 'Coolant temp sensor low input',
+  'P0118': 'Coolant temp sensor high input (often unplugged / broken wire)',
+  'P0120': 'Throttle position (TPS) sensor circuit malfunction',
+  'P0121': 'Throttle position sensor range/performance',
+  'P0122': 'Throttle position sensor low input',
+  'P0123': 'Throttle position sensor high input',
+  'P0125': 'Engine not warm enough for closed-loop fuel control',
+  'P0128': 'Engine warms up too slowly (thermostat stuck open)',
+  'P0170': 'Fuel trim malfunction',
+  'P0171': 'System too lean (vacuum leak / weak fuel pump / clogged injector / dirty MAF)',
+  'P0172': 'System too rich (leaking injector / high fuel pressure / clogged air filter)',
+  'P0174': 'System too lean, bank 2',
+  'P0175': 'System too rich, bank 2',
+  'P0190': 'Fuel rail pressure sensor circuit malfunction',
+  'P0191': 'Fuel rail pressure sensor range/performance',
+  'P0193': 'Fuel rail pressure sensor high input',
+  'P0217': 'Engine overheating',
+  'P0219': 'Engine overspeed',
+  'P0230': 'Fuel pump circuit malfunction',
+  'P0234': 'Turbo overboost',
+  'P0299': 'Turbo underboost — leaking hose / wastegate stuck',
+  'P0300': 'Random / multiple cylinder misfire',
+  'P0325': 'Knock sensor circuit malfunction',
+  'P0327': 'Knock sensor low input',
+  'P0328': 'Knock sensor high input',
+  'P0335': 'Crankshaft position (CKP) sensor malfunction',
+  'P0336': 'Crankshaft position sensor range/performance',
+  'P0339': 'Crankshaft position sensor intermittent',
+  'P0340': 'Camshaft position (CMP) sensor malfunction',
+  'P0341': 'Camshaft position sensor range/performance',
+  'P0344': 'Camshaft position sensor intermittent',
+  'P0010': 'Camshaft actuator (VVT) circuit malfunction',
+  'P0011': 'Intake cam timing over-advanced (VVT / engine oil)',
+  'P0012': 'Intake cam timing over-retarded (VVT / engine oil)',
+  'P0016': 'Crank / cam position correlation (stretched timing chain / jumped tooth)',
+  'P0400': 'EGR system malfunction',
+  'P0401': 'EGR flow insufficient (clogged EGR passage)',
+  'P0402': 'EGR flow excessive',
+  'P0420': 'Catalyst efficiency below threshold, bank 1 (worn cat / bad rear O2)',
+  'P0430': 'Catalyst efficiency below threshold, bank 2',
+  'P0440': 'EVAP system malfunction',
+  'P0441': 'EVAP incorrect purge flow (purge valve)',
+  'P0442': 'EVAP small leak (fuel cap not tight)',
+  'P0443': 'EVAP purge valve circuit malfunction',
+  'P0446': 'EVAP vent valve circuit malfunction',
+  'P0455': 'EVAP large leak (fuel cap loose / missing)',
+  'P0456': 'EVAP very small leak',
+  'P0457': 'EVAP leak (fuel cap loose / missing)',
+  'P0500': 'Vehicle speed sensor (VSS) malfunction',
+  'P0501': 'Vehicle speed sensor range/performance',
+  'P0505': 'Idle air control (IAC) system malfunction',
+  'P0506': 'Idle rpm lower than expected (dirty throttle body)',
+  'P0507': 'Idle rpm higher than expected (vacuum leak / dirty throttle body)',
+  'P0560': 'System voltage malfunction',
+  'P0562': 'System voltage low (battery / alternator)',
+  'P0563': 'System voltage high (alternator regulator)',
+  'P0600': 'ECU internal communication fault',
+  'P0601': 'ECU memory checksum error',
+  'P0603': 'ECU keep-alive memory error (often after disconnecting the battery)',
+  'P0700': 'Transmission control system fault (read codes from the TCM)',
+  'P0705': 'Transmission range (PRNDL) switch malfunction',
+  'P0715': 'Transmission input speed sensor malfunction',
+  'P0720': 'Transmission output speed sensor malfunction',
+  'P0730': 'Incorrect gear ratio (transmission slipping)',
+  'P0740': 'Torque converter clutch (lock-up) malfunction',
+  'P0741': 'Torque converter clutch stuck off / slipping',
+  'P0746': 'Transmission pressure control solenoid malfunction',
+  'P0841': 'Transmission fluid pressure switch range/performance',
+  'P0868': 'Transmission fluid pressure low',
+  'P1259': '(Honda) VTEC system malfunction (low oil / VTEC solenoid / pressure switch)',
+  'P1297': '(Honda) Electrical load detector (ELD) low input',
+  'P1298': '(Honda) Electrical load detector (ELD) high input',
+  'P1361': '(Honda) TDC sensor intermittent',
+  'P1362': '(Honda) TDC sensor no signal',
+  'P1381': '(Honda) Cylinder position (CYP) sensor intermittent',
+  'P1382': '(Honda) Cylinder position (CYP) sensor no signal',
+  'P1456': '(Honda) EVAP leak, fuel tank side (fuel cap)',
+  'P1457': '(Honda) EVAP leak, canister side',
+  'P1491': '(Honda) EGR valve lift insufficient (clogged EGR passage)',
+  'P1607': '(Honda) ECM internal circuit malfunction',
+  'P1349': '(Toyota) VVT-i system malfunction (engine oil / OCV valve)',
+  'P1130': '(Toyota) A/F sensor range/performance',
+  'P1135': '(Toyota) A/F sensor heater malfunction',
+  'U0001': 'High-speed CAN communication bus fault',
+  'U0073': 'CAN bus off (communication line fault)',
+  'U0100': 'Lost communication with engine ECU (ECM)',
+  'U0101': 'Lost communication with transmission (TCM)',
+  'U0121': 'Lost communication with ABS module',
+  'U0155': 'Lost communication with instrument cluster',
+};
+
 const _ord = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+
+String? _patternEn(String c) {
+  if (c.length != 5 || c[0] != 'P') return null;
+  final v = int.tryParse(c.substring(1)) ?? -1;
+  if (v >= 301 && v <= 312) return 'Cylinder ${v - 300} misfire — spark plug / coil / injector of that cylinder';
+  if (v >= 201 && v <= 212) return 'Cylinder ${v - 200} injector circuit malfunction';
+  if (v >= 351 && v <= 362) return 'Ignition coil ${v - 350} circuit malfunction';
+  if ((v >= 130 && v <= 147) || (v >= 150 && v <= 167)) {
+    final bank = v < 150 ? 1 : 2;
+    final i = v - (bank == 1 ? 130 : 150), sensor = i ~/ 6 + 1, k = i % 6;
+    const what = ['circuit malfunction', 'low voltage', 'high voltage', 'slow response', 'no activity', 'heater circuit malfunction'];
+    final pos = sensor == 1 ? 'front (before cat)' : (sensor == 2 ? 'rear (after cat)' : 'sensor 3');
+    return 'O2 sensor bank $bank $pos — ${what[k]}';
+  }
+  return null;
+}
 
 String? _pattern(String c) {
   if (c.length != 5) return null;
@@ -144,6 +268,7 @@ String? _pattern(String c) {
 /// คำอธิบายภาษาไทย (ไม่มีในตาราง = บอกหมวดของระบบ)
 String dtcThai(String code) {
   final c = code.toUpperCase().trim();
+  if (langEn.value) return _dtcEn(c);
   final f = _fixed[c] ?? _pattern(c);
   if (f != null) return f;
   if (c.length < 4) return '';
@@ -167,6 +292,32 @@ String dtcThai(String code) {
         }
       : '';
   return '$sys${sub.isEmpty ? '' : ' · $sub'} · ${std ? 'รหัสมาตรฐาน' : 'รหัสเฉพาะยี่ห้อ (ค้นในเว็บพร้อมรุ่นรถ)'}';
+}
+
+String _dtcEn(String c) {
+  final f = _fixedEn[c] ?? _patternEn(c);
+  if (f != null) return f;
+  if (c.length < 4) return '';
+  final sys = switch (c[0]) {
+    'P' => 'Engine/transmission',
+    'C' => 'Chassis/brakes/ABS',
+    'B' => 'Body/electrical/airbag',
+    _ => 'Network between modules',
+  };
+  final std = c[1] == '0' || c[1] == '2';
+  final sub = c[0] == 'P'
+      ? switch (c[2]) {
+          '0' || '1' || '2' => 'air/fuel mixture',
+          '3' => 'ignition / misfire',
+          '4' => 'emission control',
+          '5' => 'speed / idle / switches',
+          '6' => 'ECU / internal circuits',
+          '7' || '8' || '9' => 'transmission',
+          'A' || 'B' || 'C' => 'hybrid system',
+          _ => '',
+        }
+      : '';
+  return '$sys${sub.isEmpty ? '' : ' · $sub'} · ${std ? 'generic code' : 'manufacturer code (search the web with your model)'}';
 }
 
 /// ความรุนแรงคร่าว ๆ: 2 = ควรรีบตรวจ, 1 = ตรวจเมื่อสะดวก, 0 = ไม่ทราบ

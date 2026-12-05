@@ -172,14 +172,14 @@ class _DashShellState extends State<DashShell> {
               TextField(
                 controller: car,
                 autofocus: true,
-                decoration: const InputDecoration(labelText: 'ทะเบียน / ชื่อรถ', hintText: 'เช่น ชธ 6666 / Jazz GK'),
+                decoration: InputDecoration(labelText: tr('ทะเบียน / ชื่อรถ'), hintText: tr('เช่น ชธ 6666 / Jazz GK')),
               ),
               const SizedBox(height: 8),
             ],
             TextField(
               controller: note,
               autofocus: hasCar,
-              decoration: const InputDecoration(labelText: 'หมายเหตุ (ไม่ใส่ก็ได้)', hintText: 'เช่น ก่อนจูน / หัวฉีด 440 / ไฟ +2°'),
+              decoration: InputDecoration(labelText: tr('หมายเหตุ (ไม่ใส่ก็ได้)'), hintText: tr('เช่น ก่อนจูน / หัวฉีด 440 / ไฟ +2°')),
               onSubmitted: (_) => Navigator.pop(ctx, true),
             ),
           ]),
@@ -536,12 +536,12 @@ class _DeskBar extends StatelessWidget {
             _b('Next', Icons.chevron_right, onNext, tip: '→ / Page Down'),
             const SizedBox(width: 6),
             IconButton(
-              tooltip: 'ดู log (Time plot)',
+              tooltip: tr('ดู log (Time plot)'),
               icon: Icon(Icons.timeline, color: Ui.text2),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogViewerPage(hub: hub))),
             ),
             IconButton(
-              tooltip: 'MegaLog (Quick Views + มาตรวัดทุกค่า + เล่นย้อน log)',
+              tooltip: tr('MegaLog (Quick Views + มาตรวัดทุกค่า + เล่นย้อน log)'),
               icon: Icon(Icons.stacked_line_chart, color: Ui.text2),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogViewerPage(hub: hub, mega: true))),
             ),
@@ -551,17 +551,17 @@ class _DeskBar extends StatelessWidget {
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => XyPlotPage(hub: hub))),
             ),
             IconButton(
-              tooltip: 'ตารางน้ำมัน / ไฟ',
+              tooltip: tr('ตารางน้ำมัน / ไฟ'),
               icon: Icon(Icons.grid_on, color: Ui.text2),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MapTablePage(hub: hub))),
             ),
             IconButton(
-              tooltip: 'สแกนค่า Honda (อ่านค่าจากกล่องเครื่องโดยตรง · เลือกได้ 24 ค่า)',
+              tooltip: tr('สแกนค่า Honda (อ่านค่าจากกล่องเครื่องโดยตรง · เลือกได้ 24 ค่า)'),
               icon: Icon(Icons.manage_search, color: Ui.text2),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HondaScanPage(hub: hub))),
             ),
             IconButton(
-              tooltip: 'แจ้งเตือน (ตัวเลข = ยังไม่ได้ดู) · ตั้งค่าเตือน / อัดอัตโนมัติ',
+              tooltip: tr('แจ้งเตือน (ตัวเลข = ยังไม่ได้ดู) · ตั้งค่าเตือน / อัดอัตโนมัติ'),
               icon: ValueListenableBuilder<int>(
                 valueListenable: DeskAlertLog.unread,
                 builder: (_, n, __) => Badge(

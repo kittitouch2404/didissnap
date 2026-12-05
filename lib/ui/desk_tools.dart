@@ -25,17 +25,17 @@ Future<void> showSessionDialog(BuildContext context, AppSettings s) async {
       content: SizedBox(
         width: 460,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: model, autofocus: true, decoration: const InputDecoration(labelText: 'รุ่นรถ', hintText: 'เช่น Jazz GK / Civic FD 2.0')),
+          TextField(controller: model, autofocus: true, decoration: InputDecoration(labelText: tr('รุ่นรถ'), hintText: tr('เช่น Jazz GK / Civic FD 2.0'))),
           const SizedBox(height: 8),
-          TextField(controller: plate, decoration: const InputDecoration(labelText: 'ทะเบียน', hintText: 'เช่น ชธ 6666')),
+          TextField(controller: plate, decoration: InputDecoration(labelText: tr('ทะเบียน'), hintText: tr('เช่น ชธ 6666'))),
           const SizedBox(height: 8),
-          TextField(controller: cust, decoration: const InputDecoration(labelText: 'ลูกค้า / เจ้าของ (ไม่ใส่ก็ได้)')),
+          TextField(controller: cust, decoration: InputDecoration(labelText: tr('ลูกค้า / เจ้าของ (ไม่ใส่ก็ได้)'))),
           const SizedBox(height: 8),
           TextField(
             controller: note,
             minLines: 2,
             maxLines: 4,
-            decoration: const InputDecoration(labelText: 'ของที่แต่ง / หมายเหตุรถ (ไม่ใส่ก็ได้)', hintText: 'เช่น หัวฉีด 440cc · ท่อ 2 นิ้ว · กล่อง Hondata'),
+            decoration: InputDecoration(labelText: tr('ของที่แต่ง / หมายเหตุรถ (ไม่ใส่ก็ได้)'), hintText: tr('เช่น หัวฉีด 440cc · ท่อ 2 นิ้ว · กล่อง Hondata')),
           ),
           const SizedBox(height: 10),
           Align(

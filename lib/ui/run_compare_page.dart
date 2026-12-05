@@ -321,7 +321,7 @@ class _ChartPainter extends CustomPainter {
 
   void _txt(Canvas c, String t, Offset at, {Color col = Colors.white54, double size = 11, bool right = false}) {
     final tp = TextPainter(
-      text: TextSpan(text: t, style: TextStyle(color: col, fontSize: size)),
+      text: TextSpan(text: tr(t), style: TextStyle(color: col, fontSize: size)),
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(c, right ? at - Offset(tp.width, 0) : at);
