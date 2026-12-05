@@ -123,6 +123,7 @@ static unsigned long hdrTx = 0;   // 0 = ค่าเริ่มต้น (ก�
 static int hdr29 = 0;
 static unsigned cp = 0x18;
 static int kFails = 0;
+static int vlog = 0;   // ช่วงหาโปรโตคอล: log ทุกขั้น (ดูใน log เหตุการณ์ของแอป บรรทัด J2534:)
 
 typedef struct { unsigned long id, rx; int is29; } Flt;
 static Flt flt[10];
@@ -139,6 +140,7 @@ static void chClose(void) {
 static int canOpen(unsigned long baud, unsigned long flags) {
   chClose();
   long r = pConnect(dev, P_ISO15765, flags, baud, &ch);
+  if (vlog) logf_("connect ISO15765 %lu flags %lX -> %ld %s", baud, flags, r, r ? lastErr() : "");
   if (r != 0) return 0;
   chOpen = 1;
   chProto = P_ISO15765;
@@ -244,10 +246,11 @@ static int canReq(unsigned long tx, int is29, const unsigned char *d, int n, int
   unsigned long c = 1;
   long r = pWrite(ch, &m, &c, 200);
   if (r != 0) {
-    logf_("write failed: %ld %s", r, lastErr());
+    logf_("write %08lX failed: %ld %s", tx, r, lastErr());
     return -1;
   }
-  int got = 0;
+  if (vlog) logf_("sent %08lX (%d bytes) wait %08lX", tx, n, rx);
+  int got = 0, seen = 0;
   DWORD end = now() + wait;
   while ((long)(end - now()) > 0) {
     PASSTHRU_MSG in;
@@ -258,6 +261,9 @@ static int canReq(unsigned long tx, int is29, const unsigned char *d, int n, int
       return -1;
     }
     if (k == 0 || (r != 0 && r != 0x10 && r != 0x09)) continue;
+    if (vlog && seen++ < 8)
+      logf_("  rx status %lX size %lu id %02X%02X%02X%02X data %02X %02X %02X", in.RxStatus, in.DataSize, in.Data[0], in.Data[1], in.Data[2], in.Data[3],
+            in.Data[4], in.Data[5], in.Data[6]);
     if (in.RxStatus & (RX_TX_MSG | RX_START | RX_TX_DONE)) continue;
     if (in.DataSize < 5) continue;
     unsigned long id = ((unsigned long)in.Data[0] << 24) | ((unsigned long)in.Data[1] << 16) | ((unsigned long)in.Data[2] << 8) | in.Data[3];
@@ -340,6 +346,7 @@ static int kReq(const unsigned char *d, int n, int maxResp) {
     logf_("K write failed: %ld %s", r, lastErr());
     return -1;
   }
+  if (vlog) logf_("K sent %d bytes", n);
   int got = 0;
   DWORD end = now() + 400;
   while ((long)(end - now()) > 0) {
@@ -382,7 +389,50 @@ static int kReq(const unsigned char *d, int n, int maxResp) {
 // ---------------------------------------------------------------- หาโปรโตคอล (แบบ ATSP0)
 static const unsigned char kTest[] = {0x01, 0x00};
 
+// ฟังบัส CAN ดิบ ๆ ครู่หนึ่ง (ไม่ส่งอะไร) → log ว่ามีเฟรมวิ่งไหม = สาย/ความเร็วถูกหรือเปล่า
+static void sniff(unsigned long baud) {
+  chClose();
+  unsigned long c2;
+  long r = pConnect(dev, 5 /* CAN */, F_CAN_BOTH, baud, &c2);
+  if (r != 0) r = pConnect(dev, 5, 0, baud, &c2);
+  if (r != 0) {
+    logf_("sniff: connect CAN %lu failed: %ld %s", baud, r, lastErr());
+    return;
+  }
+  PASSTHRU_MSG m, p;
+  memset(&m, 0, sizeof(m));
+  m.ProtocolID = 5;
+  m.DataSize = 4;
+  p = m;
+  unsigned long id;
+  r = pStartF(c2, PASS_FILTER, &m, &p, NULL, &id);
+  if (r != 0) logf_("sniff: filter failed: %ld %s", r, lastErr());
+  int cnt = 0;
+  char ids[160] = {0};
+  DWORD end = now() + 600;
+  while ((long)(end - now()) > 0) {
+    PASSTHRU_MSG in;
+    unsigned long k = 1;
+    pRead(c2, &in, &k, 20);
+    if (k == 0 || in.DataSize < 4) continue;
+    if (cnt++ < 8) {
+      size_t l = strlen(ids);
+      if (l < sizeof(ids) - 12) sprintf(ids + l, " %lX", ((unsigned long)in.Data[0] << 24) | ((unsigned long)in.Data[1] << 16) | ((unsigned long)in.Data[2] << 8) | in.Data[3]);
+    }
+  }
+  pDisconnect(c2);
+  logf_("sniff CAN %lu: %d frames in 0.6s%s%s", baud, cnt, cnt ? " ids" : " (bus silent / wrong speed / ignition off?)", ids);
+}
+
+static int detect2(int sp);
 static int detect(int sp) {
+  vlog = 1;
+  int ok = detect2(sp);
+  vlog = 0;
+  return ok;
+}
+
+static int detect2(int sp) {
   // ลองตามลำดับ: CAN 500k 11 บิต → 29 บิต → CAN 250k → KWP fast → ISO9141
   struct { int dpn; unsigned long baud; int is29; } can[] = {{6, 500000, 0}, {7, 500000, 1}, {8, 250000, 0}, {9, 250000, 1}};
   for (int i = 0; i < 4; i++) {
@@ -393,8 +443,13 @@ static int detect(int sp) {
         continue;
       }
     }
+    unsigned long tx = can[i].is29 ? 0x18DA10F1UL : 0x7E0;
     outN = 0;
-    int r = canReq(can[i].is29 ? 0x18DA10F1UL : 0x7E0, can[i].is29, kTest, 2, 1, 300);
+    int r = canReq(tx, can[i].is29, kTest, 2, 1, 500);
+    if (r <= 0 && (chFlags & F_CAN_BOTH)) {
+      // บางไดรเวอร์รับ CAN_ID_BOTH แต่ส่ง/รับไม่ได้จริง → เปิดแบบ ID เดียวแล้วลองซ้ำ
+      if (canOpen(can[i].baud, can[i].is29 ? F_CAN_29BIT : 0)) r = canReq(tx, can[i].is29, kTest, 2, 1, 500);
+    }
     outN = 0;
     out[0] = 0;
     if (r > 0) {
@@ -403,6 +458,7 @@ static int detect(int sp) {
       return 1;
     }
   }
+  sniff(500000);
   int ks[] = {5, 3};
   for (int i = 0; i < 2; i++) {
     if (sp && sp != ks[i] && !(sp == 4 && ks[i] == 5)) continue;
