@@ -167,7 +167,14 @@ class _HudMenuPageState extends State<HudMenuPage> {
                 big(Icons.bug_report_outlined, 'ส่ง log ปัญหา', 'ดู / บันทึกไว้ส่งให้ช่วยดู', _logDialog),
               ]),
             ),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ปิด'))],
+            actions: [
+              if (kDesktop)
+                TextButton(
+                  onPressed: () => showUiThemeDialog(context, s),
+                  child: const Text('หน้าตาโปรแกรม (ขั้นสูง)'),
+                ),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ปิด')),
+            ],
           ),
         );
       },

@@ -393,7 +393,7 @@ class _LiveTablePageState extends State<LiveTablePage> {
                       width: cw,
                       height: ch,
                       alignment: Alignment.center,
-                      color: const Color(0xFF16243A),
+                      color: Ui.head,
                       child: Text(_tgt(c).toStringAsFixed(1),
                           style: TextStyle(
                               fontSize: 12.5,

@@ -33,6 +33,10 @@ class UiPal {
 }
 
 const kUiThemes = [
+  UiPal('Didislivelog (ค่าเริ่มต้น)', 'ดำคาร์บอน หัวข้อ/ปุ่มส้ม ตัวเลขขาว',
+      bg: 0xFF0E0E0E, panel: 0xFF161616, tile: 0xFF1A1A1A, head: 0xFF202020, headText: 0xFFFF7A1A,
+      text: 0xFFEDEDED, text2: 0xFFB0B0B0, text3: 0xFF9A9A9A, border: 0xFF2A2A2A, grid: 0xFF2A2A2A,
+      accent: 0xFFFF7A1A, cellEmpty: 0xFF111111, cellHas: 0xFF1C1C1C, stripe: 0xFF151515, sel: 0xFF333333),
   UiPal('Classic (เดิม)', 'แบบที่ใช้อยู่',
       bg: 0xFF000000, panel: 0xFF10141A, tile: 0xFF242424, head: 0xFF1A2230, headText: 0xB3FFFFFF,
       text: 0xFFFFFFFF, text2: 0x99FFFFFF, text3: 0x8AFFFFFF, border: 0xFF263040, grid: 0xFF242424,

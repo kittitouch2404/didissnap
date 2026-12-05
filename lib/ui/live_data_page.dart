@@ -114,7 +114,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
     ];
     final conn = widget.hub.state == LinkState.connected;
     return Container(
-      color: const Color(0xFF1B1B1B),
+      color: Ui.bg,
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // ---- เลือกค่า (พับเก็บได้ → เหลือแถบแคบ คลิกเพื่อเปิด)
         if (!s.liveSideOpen)

@@ -172,24 +172,25 @@ class AppSettings extends ChangeNotifier {
   // ---------- สไตล์ช่องตัวเลข (หน้า Live data / แดชบอร์ดจูน) ----------
   /// เปิดใช้สไตล์ช่องแบบใหม่ (ปิด = แบบเดิม)
   // ---------- ธีมหน้าตาโปรแกรม (คอม) — ดู lib/ui/ui_theme.dart ----------
-  int get uiTheme => _i('uiTheme', 0);
-  set uiTheme(int v) => _setI('uiTheme', v);
+  //  คีย์ชุดใหม่ (…2): ทุกเครื่องเริ่มที่หน้าตา Didislivelog (ดำคาร์บอน + ส้ม · Kanit · สีตารางเดิม) ไม่ติดค่าที่เคยลองตั้ง
+  int get uiTheme => _i('uiTheme2', 0);
+  set uiTheme(int v) => _setI('uiTheme2', v);
   int get uiScale => _i('uiScale', 100); // % ขนาดตัวหนังสือทั้งโปรแกรม
   set uiScale(int v) => _setI('uiScale', v);
-  int get uiFont => _i('uiFont', 0); // 0 ปกติ · 1 Kanit · 2 Prompt · 3 Sarabun
-  set uiFont(int v) => _setI('uiFont', v);
+  int get uiFont => _i('uiFont2', 1); // 0 ปกติ · 1 Kanit · 2 Prompt · 3 Sarabun
+  set uiFont(int v) => _setI('uiFont2', v);
   int get uiNum => _i('uiNum', 0); // ตัวเลข: 0 ตามธีม · 1 ปกติ · 2 monospace
   set uiNum(int v) => _setI('uiNum', v);
   int get uiHead => _i('uiHead', 0); // หัวข้อแผง: 0 เต็มแถบ · 1 เส้นใต้
   set uiHead(int v) => _setI('uiHead', v);
-  int get uiHeat => _i('uiHeat', 0); // สีตาราง: 0 ฟ้า-เขียว-เหลือง-แดง · 1 น้ำเงิน-ขาว-แดง · 2 เขียว-เหลือง-แดง · 3 สีเดียวไล่เข้ม
-  set uiHeat(int v) => _setI('uiHeat', v);
+  int get uiHeat => _i('uiHeat2', 0); // สีตาราง: 0 ฟ้า-เขียว-เหลือง-แดง · 1 น้ำเงิน-ขาว-แดง · 2 เขียว-เหลือง-แดง · 3 สีเดียวไล่เข้ม
+  set uiHeat(int v) => _setI('uiHeat2', v);
   /// สีที่ตั้งเอง (ทับธีม) · 0 = ตามธีม · key: bg panel head accent text
-  int uiColor(String k) => _i('uiC_$k', 0);
-  void setUiColor(String k, int v) => _setI('uiC_$k', v);
+  int uiColor(String k) => _i('uiC2_$k', 0);
+  void setUiColor(String k, int v) => _setI('uiC2_$k', v);
   void resetUiColors() {
     for (final k in const ['bg', 'panel', 'head', 'accent', 'text']) {
-      _p.remove('uiC_$k');
+      _p.remove('uiC2_$k');
     }
     notifyListeners();
   }
