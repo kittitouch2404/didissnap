@@ -1256,4 +1256,8 @@ const Map<String, String> _en = {
   'พับแถบตัวเลขเก็บ': 'Hide number strip',
   'แถบตัวเลข': 'Number strip',
   'หน้าตาโปรแกรม (ขั้นสูง)': 'Appearance (advanced)',
+  'พับตารางเก็บ': 'Hide table',
+  'ตาราง Min / Max': 'Min / Max table',
+  'พับกราฟเก็บ': 'Hide graph',
+  'เปิดกราฟ': 'Show graph',
 };

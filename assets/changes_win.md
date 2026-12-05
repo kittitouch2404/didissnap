@@ -1,3 +1,12 @@
+## 1.1.29
+- หน้า Live Data: ย้ายตาราง Parameter / Min / Avg / Max ไปด้านขวา พับเก็บได้ (ปุ่ม › ที่หัวตาราง · คลิกแถบแคบเพื่อเปิด)
+- หน้า Live Data: กราฟย้ายไปล่างสุด พับเก็บได้ (ปุ่ม ˅ ที่หัวกราฟ) · จำไว้ให้ครั้งหน้า
+- รายการ "มีอะไรใหม่" มีทั้งภาษาไทยและอังกฤษ ขึ้นตามภาษาที่ตั้ง
+### EN
+- Live Data page: the Parameter / Min / Avg / Max table moved to the right and folds away (› button on its header · click the thin bar to open)
+- Live Data page: the graph moved to the bottom and folds away (˅ button on its header) · remembered next time
+- "What's new" list now comes in Thai and English, shown in the language you picked
+
 ## 1.1.28
 - หน้าตาใหม่เป็นค่าเริ่มต้นทุกหน้า: ดำคาร์บอน + หัวข้อ/ปุ่มส้ม ตัวเลขขาว ฟอนต์ Kanit · สีในตารางคงแบบเดิม
 - เอาปุ่มจานสีออกจากแถบล่าง (ยังปรับเองได้ที่ MENU → อัปเดต / log → หน้าตาโปรแกรม (ขั้นสูง))

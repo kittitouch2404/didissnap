@@ -204,6 +204,11 @@ class AppSettings extends ChangeNotifier {
   set tuneStripOpen(bool v) => _setB('tuneStripOpen', v);
   /// หน้า Live Data: แถบเลือกค่าด้านซ้าย เปิด / พับเก็บ
   bool get liveSideOpen => _b('liveSideOpen', true);
+  /// หน้า Live Data: ตาราง Min/Avg/Max ด้านขวา · กราฟด้านล่าง เปิด / พับ
+  bool get liveTableOpen => _b('liveTableOpen', true);
+  set liveTableOpen(bool v) => _setB('liveTableOpen', v);
+  bool get liveGraphOpen => _b('liveGraphOpen', true);
+  set liveGraphOpen(bool v) => _setB('liveGraphOpen', v);
   set liveSideOpen(bool v) => _setB('liveSideOpen', v);
   bool get tileStyleOn => _b('tileStyleOn', false);
   set tileStyleOn(bool v) => _setB('tileStyleOn', v);

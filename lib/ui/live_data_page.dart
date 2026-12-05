@@ -217,8 +217,12 @@ class _LiveDataPageState extends State<LiveDataPage> {
           ]),
         ),
         VerticalDivider(width: 1, color: Ui.border),
-        // ---- ช่องใหญ่ + ตาราง
+        // ---- ช่องใหญ่ (กลาง) · ตาราง Min/Avg/Max (ขวา พับได้) · กราฟ (ล่างสุด พับได้)
         Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
           child: ListView(padding: const EdgeInsets.all(10), children: [
             Row(children: [
               Text(conn ? 'Live Data' : 'Live Data · ยังไม่ได้ต่อรถ',
@@ -312,17 +316,79 @@ class _LiveDataPageState extends State<LiveDataPage> {
                       ),
                 ]);
               }),
-            const SizedBox(height: 12),
-            if (s.liveGraph.isNotEmpty) ...[
-              _graph(s),
-              const SizedBox(height: 12),
-            ],
-            if (rows.isNotEmpty)
-              Align(
-                alignment: Alignment.topLeft,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  child: Table(
+            const SizedBox(height: 8),
+            if (pins.isEmpty && rows.isEmpty)
+              Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('ติ๊ก Pin = ช่องตัวเลขใหญ่ · ติ๊ก ✓ = แสดงในตาราง (ทางซ้าย)', style: TextStyle(color: Ui.text3)),
+              ),
+          ]),
+          ),
+          if (rows.isNotEmpty) ...[
+            VerticalDivider(width: 1, color: Ui.border),
+            if (s.liveTableOpen)
+              SizedBox(
+                width: 380,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  _bar('Parameter · Min / Avg / Max', Icons.chevron_right, 'พับตารางเก็บ', () => setState(() => s.liveTableOpen = false)),
+                  Expanded(child: SingleChildScrollView(child: _table(s, rows))),
+                ]),
+              )
+            else
+              _vbar('ตาราง Min / Max', () => setState(() => s.liveTableOpen = true)),
+          ],
+          ]),
+          ),
+          if (s.liveGraph.isNotEmpty) ...[
+            Divider(height: 1, color: Ui.border),
+            if (s.liveGraphOpen) ...[
+              _bar('กราฟ', Icons.expand_more, 'พับกราฟเก็บ', () => setState(() => s.liveGraphOpen = false)),
+              Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 6), child: _graph(s)),
+            ] else
+              _bar('กราฟ', Icons.expand_less, 'เปิดกราฟ', () => setState(() => s.liveGraphOpen = true), whole: true),
+          ],
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  /// หัวแผงพับได้ · whole = ทั้งแถบกดได้ (ตอนพับอยู่)
+  Widget _bar(String title, IconData ic, String tip, VoidCallback onTap, {bool whole = false}) {
+    final row = Container(
+      color: Ui.head,
+      height: 26,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(children: [
+        Expanded(child: Text(title, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Ui.headText))),
+        Tooltip(message: tr(tip), child: InkWell(onTap: onTap, child: Icon(ic, size: 20, color: Ui.headText))),
+      ]),
+    );
+    return whole ? InkWell(onTap: onTap, child: row) : row;
+  }
+
+  /// แถบแนวตั้งตอนพับตารางขวา · คลิกเพื่อเปิด
+  Widget _vbar(String title, VoidCallback onTap) => Material(
+        color: Ui.head,
+        child: InkWell(
+          onTap: onTap,
+          child: Tooltip(
+            message: tr('คลิกเพื่อเปิด'),
+            child: SizedBox(
+              width: 26,
+              child: Column(children: [
+                const SizedBox(height: 6),
+                Icon(Icons.chevron_left, size: 20, color: Ui.headText),
+                const SizedBox(height: 8),
+                RotatedBox(quarterTurns: 1, child: Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Ui.headText))),
+              ]),
+            ),
+          ),
+        ),
+      );
+
+  /// ตาราง Parameter / Value / Min / Avg / Max (ค่าที่ติ๊ก ✓)
+  Widget _table(AppSettings s, List<String> rows) => Table(
                     columnWidths: const {0: FlexColumnWidth(2.2), 1: FlexColumnWidth(1.2), 2: FlexColumnWidth(1), 3: FlexColumnWidth(1), 4: FlexColumnWidth(1)},
                     children: [
                       TableRow(
@@ -364,19 +430,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
                             ],
                           ),
                     ],
-                  ),
-                ),
-              ),
-            if (pins.isEmpty && rows.isEmpty)
-              Padding(
-                padding: EdgeInsets.all(24),
-                child: Text('ติ๊ก Pin = ช่องตัวเลขใหญ่ · ติ๊ก ✓ = แสดงในตาราง (ทางซ้าย)', style: TextStyle(color: Ui.text3)),
-              ),
-          ]),
-        ),
-      ]),
-    );
-  }
+                  );
 }
 
 
