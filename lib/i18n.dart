@@ -1875,4 +1875,12 @@ const Map<String, String> _en = {
   'ต่อไม่ได้: broker ไม่พร้อม (deployment หยุดอยู่? เปิดในเว็บ EMQX)': 'Can\'t connect: broker unavailable (deployment stopped? start it on the EMQX website)',
   'ต่อไม่ได้: ใบรับรอง TLS ไม่ผ่าน': 'Can\'t connect: TLS certificate check failed',
   'ต่อไม่ได้: หา broker ไม่เจอ / ไม่มีเน็ต — เช็กที่อยู่และพอร์ต 8883': 'Can\'t connect: broker not found / no internet — check the address and port 8883',
+  'ตรวจชื่อผู้ใช้/รหัสผ่าน ให้ตรงกับที่ตั้งใน EMQX → Access Control → Authentication': 'Check the username/password match EMQX → Access Control → Authentication',
+  'ต่อไม่ได้: รหัสผ่านไม่ถูก': 'Can\'t connect: wrong password',
+  'deployment อาจหยุดอยู่ — เปิดในเว็บ EMQX': 'The deployment may be stopped — start it on the EMQX website',
+  'ต่อไม่ได้: broker ไม่พร้อม': 'Can\'t connect: broker unavailable',
+  'ต่อไม่ได้: ใบรับรอง TLS': 'Can\'t connect: TLS certificate',
+  'เช็กที่อยู่ broker / พอร์ต 8883 / เน็ต': 'Check the broker address / port 8883 / internet',
+  'ต่อไม่ได้: ไม่มีเน็ต / หาไม่เจอ': 'Can\'t connect: no internet / not found',
+  'กำลังต่อ...': 'Connecting...',
 };

@@ -124,7 +124,8 @@ class Telemetry extends ChangeNotifier {
       }
     };
     _c = c;
-    status = 'กำลังต่อ ${s.teleHost}...';
+    hint = '';
+    status = 'กำลังต่อ...';
     notifyListeners();
     try {
       await c.connect(s.teleUser.isEmpty ? null : s.teleUser, s.telePass.isEmpty ? null : s.telePass);
@@ -151,25 +152,34 @@ class Telemetry extends ChangeNotifier {
   }
 
   /// เหตุผลที่ต่อไม่ได้ แบบอ่านเข้าใจ (ตามรหัสที่ broker ตอบกลับ)
-  static String _why(MqttServerClient c, Object e) {
+  /// คำอธิบายเพิ่มของสถานะ (โชว์ในหน้าตั้งค่า · แถบบนโชว์แค่ status สั้น ๆ)
+  String hint = '';
+
+  /// เหตุผลที่ต่อไม่ได้ แบบสั้น (ตามรหัสที่ broker ตอบกลับ) · รายละเอียดเก็บใน hint
+  String _why(MqttServerClient c, Object e) {
     final rc = c.connectionStatus?.returnCode;
+    final t = e.toString();
     switch (rc) {
       case MqttConnectReturnCode.badUsernameOrPassword:
-        return 'ต่อไม่ได้: ชื่อผู้ใช้/รหัสผ่านไม่ถูก (ตั้งใน EMQX → Access Control → Authentication)';
       case MqttConnectReturnCode.notAuthorized:
-        return 'ต่อไม่ได้: broker ไม่อนุญาต — ยังไม่ได้ใส่ชื่อผู้ใช้/รหัสผ่าน หรือไม่ตรงกับที่ตั้งใน EMQX';
-      case MqttConnectReturnCode.identifierRejected:
-        return 'ต่อไม่ได้: broker ไม่รับรหัสอุปกรณ์ — ลองใหม่อีกครั้ง';
+        hint = 'ตรวจชื่อผู้ใช้/รหัสผ่าน ให้ตรงกับที่ตั้งใน EMQX → Access Control → Authentication';
+        return 'ต่อไม่ได้: รหัสผ่านไม่ถูก';
       case MqttConnectReturnCode.brokerUnavailable:
-        return 'ต่อไม่ได้: broker ไม่พร้อม (deployment หยุดอยู่? เปิดในเว็บ EMQX)';
+        hint = 'deployment อาจหยุดอยู่ — เปิดในเว็บ EMQX';
+        return 'ต่อไม่ได้: broker ไม่พร้อม';
       default:
         break;
     }
-    final t = e.toString();
-    if (t.contains('HandshakeException') || t.contains('CERTIFICATE')) return 'ต่อไม่ได้: ใบรับรอง TLS ไม่ผ่าน';
-    if (t.contains('SocketException') || t.contains('Failed host lookup')) return 'ต่อไม่ได้: หา broker ไม่เจอ / ไม่มีเน็ต — เช็กที่อยู่และพอร์ต 8883';
-    final one = t.split('\n').first;
-    return 'ต่อไม่ได้: ${one.length > 140 ? '${one.substring(0, 140)}…' : one}';
+    if (t.contains('HandshakeException') || t.contains('CERTIFICATE')) {
+      hint = t.split('\n').first;
+      return 'ต่อไม่ได้: ใบรับรอง TLS';
+    }
+    if (t.contains('SocketException') || t.contains('Failed host lookup')) {
+      hint = 'เช็กที่อยู่ broker / พอร์ต 8883 / เน็ต';
+      return 'ต่อไม่ได้: ไม่มีเน็ต / หาไม่เจอ';
+    }
+    hint = t.split('\n').first;
+    return 'ต่อไม่ได้';
   }
 
   void _send(String topic, Object j, {MqttQos q = MqttQos.atMostOnce, bool retain = false}) {

@@ -66,6 +66,8 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
               const SizedBox(height: 10),
               Text('${tr('สถานะ')}: ${tr(hub.tele.status)}${!kDesktop && hub.tele.connected ? ' · ${tr('ส่งแล้ว')} ${hub.tele.sent}' : ''}',
                   style: TextStyle(fontWeight: FontWeight.w700, color: hub.tele.connected ? const Color(0xFF4CD964) : Colors.orangeAccent)),
+              if (hub.tele.hint.isNotEmpty)
+                Text(tr(hub.tele.hint), style: const TextStyle(fontSize: 12, color: Colors.orangeAccent)),
               const SizedBox(height: 8),
               const Text(
                   'วิธีเตรียม (ครั้งเดียว): สมัคร EMQX Cloud → สร้าง Deployment แบบ Serverless (ฟรี)\n'
@@ -198,7 +200,7 @@ class _PitPageState extends State<PitPage> {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Center(
               child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+              constraints: const BoxConstraints(maxWidth: 320),
               child: Text(
                 f == null
                     ? tr(t.status)
