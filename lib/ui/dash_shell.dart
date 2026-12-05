@@ -36,6 +36,7 @@ import 'live_data_page.dart';
 import 'tune_page.dart';
 import 'ui_theme.dart';
 import 'honda_scan_page.dart';
+import 'telemetry_ui.dart';
 import 'desk_tools.dart';
 import '../data/runs.dart';
 import '../data/run_report.dart';
@@ -409,6 +410,8 @@ class _DashShellState extends State<DashShell> {
           // หน้าเตือนเต็มจอ (แดงกะพริบ) แตะ = ปิด + เงียบ 2 นาที
           if (!kDesktop)
           Positioned.fill(child: _AlertFull(hub: hub)),
+          // ข้อความจากพิท (Telemetry)
+          if (!kDesktop) const Positioned(top: 0, left: 0, right: 0, child: PitMessageOverlay()),
           // คอม: ปุ่ม MENU อยู่ท้ายแถบปุ่มล่าง (ไม่บังหัวแผงมุมขวาบน)
           if (!kDesktop) Positioned(top: 6, right: 8, child: _MenuButton(onTap: _openMenu, color: Color(widget.settings.menuColor))),
           Positioned(
@@ -554,6 +557,11 @@ class _DeskBar extends StatelessWidget {
               tooltip: tr('ตารางน้ำมัน / ไฟ'),
               icon: Icon(Icons.grid_on, color: Ui.text2),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MapTablePage(hub: hub))),
+            ),
+            IconButton(
+              tooltip: tr('PIT · ดูค่าสดจากรถในสนาม (Telemetry)'),
+              icon: Icon(Icons.podcasts, color: Ui.text2),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PitPage(hub: hub))),
             ),
             IconButton(
               tooltip: tr('สแกนค่า Honda (อ่านค่าจากกล่องเครื่องโดยตรง · เลือกได้ 24 ค่า)'),

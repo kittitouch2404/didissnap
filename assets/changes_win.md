@@ -1,3 +1,10 @@
+## 1.1.33
+- ใหม่: หน้า PIT (ไอคอนคลื่นสัญญาณ แถบด้านบน) — ดูค่าสดจากรถที่วิ่งในสนามผ่านอินเทอร์เน็ต (Telemetry · MQTT): เวลารอบสด ต่าง/เร็วกว่ารอบดีสุด รายการรอบ แผนที่เส้นทาง ค่ารถทุกตัว กราฟ 60 วินาที · บันทึก log ฝั่งพิท
+- ส่งข้อความถึงคนขับ (BOX / PUSH / SLOW / พิมพ์เอง) ขึ้นตัวใหญ่บนจอในรถ · ต้องใช้แอปแอนดรอยด์เวอร์ชันใหม่ฝั่งรถ
+### EN
+- New: PIT page (signal icon in the top bar) — live data from the car on track over the internet (Telemetry · MQTT): live lap time, delta to best, lap list, track path, every car value, 60 s graph · pit-side log
+- Send messages to the driver (BOX / PUSH / SLOW / custom) shown big on the car screen · needs the new Android app in the car
+
 ## 1.1.31
 - โหมด EN: แปลข้อความที่ยังเป็นไทยปนอยู่ทั้งโปรแกรม (~580 ข้อความ) — ปุ่ม คำอธิบาย ช่องกรอก tooltip ข้อความเตือน/สถานะ หน้าตั้งค่า ไดโน สนาม ตารางน้ำมัน/ไฟ อัปเดตเฟิร์มแวร์ ฯลฯ
 - โหมด EN: คำอธิบายโค้ดเครื่องยนต์ (DTC) เป็นภาษาอังกฤษ · คู่มือมีหัวข้อ OpenPort และวิธีพับแผง (ไทย + อังกฤษ)

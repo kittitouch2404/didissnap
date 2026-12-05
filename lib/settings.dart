@@ -1096,6 +1096,46 @@ class AppSettings extends ChangeNotifier {
   int get dayLevel => _i('dayLevel', 0); // 0 = ตามระบบ
   set dayLevel(int v) => _setI('dayLevel', v);
 
+  // ---------- ส่งค่าสดไปพิท (Telemetry ผ่าน MQTT) ----------
+  //  รถ (แอปแอนดรอยด์) ส่ง · โปรแกรม Windows ที่พิทรับ · ใช้รหัสรถเดียวกัน
+  bool get teleOn => _b('teleOn', false);
+  set teleOn(bool v) => _setB('teleOn', v);
+  String get teleHost => _s('teleHost', '');
+  set teleHost(String v) {
+    _p.setString('teleHost', v.trim());
+    notifyListeners();
+  }
+  int get telePort => _i('telePort', 8883);
+  set telePort(int v) => _setI('telePort', v);
+  String get teleUser => _s('teleUser', '');
+  set teleUser(String v) {
+    _p.setString('teleUser', v.trim());
+    notifyListeners();
+  }
+  String get telePass => _s('telePass', '');
+  set telePass(String v) {
+    _p.setString('telePass', v);
+    notifyListeners();
+  }
+  /// รหัสรถ (หัวข้อ MQTT) — สุ่มให้ครั้งแรก · ฝั่งพิทใส่รหัสเดียวกัน
+  String get teleCar {
+    var v = _s('teleCar', '');
+    if (v.isEmpty) {
+      const a = 'abcdefghjkmnpqrstuvwxyz23456789';
+      final r = DateTime.now().microsecondsSinceEpoch;
+      v = List.generate(8, (i) => a[(r ~/ (i * 7 + 3) + i * 13) % a.length]).join();
+      _p.setString('teleCar', v);
+    }
+    return v;
+  }
+  set teleCar(String v) {
+    _p.setString('teleCar', v.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_-]'), ''));
+    notifyListeners();
+  }
+  /// ครั้ง/วินาที ที่ส่ง (1–10)
+  int get teleHz => _i('teleHz', 5).clamp(1, 10);
+  set teleHz(int v) => _setI('teleHz', v);
+
   // ---------- บันทึกค่า (CSV) ----------
   bool get logOn => _b('logOn', false);
   set logOn(bool v) => _setB('logOn', v);

@@ -16,6 +16,7 @@ import 'elm_source.dart';
 import 'esp32_source.dart';
 import 'perf.dart';
 import 'laptimer.dart';
+import 'telemetry.dart';
 import 'services.dart';
 import 'updater.dart';
 import 'app_log.dart';
@@ -56,6 +57,7 @@ class DataHub extends ChangeNotifier {
     cyd = CydLink(settings, this)..start();
     gps.on; // เริ่ม GPS ถ้าตั้งโหมดอัตโนมัติไว้
     Timer(const Duration(seconds: 15), () => updater.check(auto: true));
+    Timer(const Duration(seconds: 2), () => tele);   // เริ่มส่งค่าสด ถ้าเปิดไว้
   }
 
   late final AlertEngine alerts = AlertEngine(settings);
@@ -112,6 +114,8 @@ class DataHub extends ChangeNotifier {
   /// ตัวจับเวลาออกตัว
   late final PerfRecorder perf = PerfRecorder(this);
   late final LapTimer lap = LapTimer(this);
+  /// ส่งค่าสดไปพิท (รถ) / รับค่าสดจากรถ (พิท) ผ่าน MQTT
+  late final Telemetry tele = Telemetry(this);
   late final C3Pair c3pair = C3Pair(settings);
   late final C3Wifi c3wifi = C3Wifi();
 

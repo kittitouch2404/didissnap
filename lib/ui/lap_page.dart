@@ -13,6 +13,7 @@ import '../data/native.dart';
 import '../i18n.dart';
 import 'lap_data_page.dart';
 import 'map_tiles.dart';
+import 'telemetry_ui.dart';
 import 'paint_utils.dart';
 
 const _mono = [FontFeature.tabularFigures()];
@@ -436,6 +437,14 @@ class _LapViewState extends State<LapView> {
                 label: const Text('ประวัติ'),
                 onPressed: () => Navigator.of(context)
                     .push(MaterialPageRoute<void>(builder: (_) => LapHistoryPage(mapStyle: widget.hub.settings.lapMap))),
+              ),
+              ListenableBuilder(
+                listenable: widget.hub.tele,
+                builder: (context, _) => TextButton.icon(
+                  icon: Icon(Icons.podcasts, size: 18, color: widget.hub.tele.connected ? const Color(0xFF4CD964) : null),
+                  label: Text(widget.hub.tele.connected ? 'ส่งสด: ต่อแล้ว' : 'ส่งสดไปพิท'),
+                  onPressed: () => showTeleSettings(context, widget.hub),
+                ),
               ),
             ]),
           ]),
