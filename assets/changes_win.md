@@ -1,3 +1,14 @@
+## 1.1.38
+- ใหม่: Lap log composition (ปุ่มลูกศรสองทาง แถบล่าง · หรือปุ่ม "เทียบรอบ" ในหน้า PIT) — เปิด log จากพิท (pit_….csv) หรือ log ในรถ (lap_…_data.csv) แล้วติ๊กรอบมาเทียบกัน
+- แกน X ตามระยะทาง (ปรับทุกรอบให้ยาวเท่ารอบอ้างอิง) หรือเวลา · กราฟ Gap ช้า/เร็วกว่ารอบอ้างอิงตลอดรอบ · เลือกได้สูงสุด 4 ค่า + ความเร็ว GPS · ล้อเมาส์ซูม
+- ตารางเวลารอบ, Gap, S1–S3, ระยะ, V max/min, RPM max, คันเร่งสุด % · แถบ คันเร่งสุด / เบรกหนัก / เข้าโค้ง · แผนที่ดาวเทียม จุดรถทุกรอบตามเคอร์เซอร์
+- หน้า PIT เก็บรายการรอบจากรถคู่กับไฟล์ log (เวลารอบ / sector แม่นยำ)
+### EN
+- New: Lap log composition (double-arrow button in the bottom bar · or "Compare laps" on the PIT page) — open a pit log (pit_….csv) or an in-car log (lap_…_data.csv) and tick laps to compare
+- X axis by distance (every lap scaled to the reference lap) or time · gap-to-reference graph across the lap · up to 4 values + GPS speed · mouse wheel zoom
+- Table of lap time, gap, S1–S3, distance, V max/min, RPM max, full throttle % · full throttle / heavy braking / cornering bars · satellite map with each lap's car at the cursor
+- The PIT page saves the car's lap list next to the log file (exact lap / sector times)
+
 ## 1.1.37
 - หน้า PIT: แถบบันทึก log ด้านบน — ไฟ ● REC, ชื่อไฟล์, จำนวนแถว, ปุ่มเริ่ม/หยุดบันทึก (จำไว้), ปุ่ม "ไฟล์ใหม่" และ "เปิดโฟลเดอร์"
 - หน้า PIT: ขึ้นไฟล์ใหม่เองเมื่อรถเงียบเกิน 30 วินาที (เซสชันใหม่) หรือเมื่อชุดค่าที่รถส่งมาเปลี่ยน — ค่าที่เพิ่มมาไม่หาย · ไฟล์ว่างไม่เก็บ
