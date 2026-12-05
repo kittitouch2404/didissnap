@@ -12,6 +12,7 @@ import '../settings.dart';
 import 'app_log.dart';
 import 'native.dart';
 import '../platform_info.dart';
+import '../i18n.dart' show langEn;
 
 /// เลข build ของแอปนี้ (ใส่ตอน build บน GitHub: --dart-define=BUILD=<run_number>)
 const int kBuild = int.fromEnvironment('BUILD');
@@ -70,14 +71,24 @@ class Updater extends ChangeNotifier {
   /// คอม: ของใหม่ในเวอร์ชันล่าสุด (จากคำอธิบาย release บน GitHub)
   String notes = '';
 
-  /// ส่วน "มีอะไรใหม่" ของคำอธิบาย release (ถึงเส้น ---)
+  /// ส่วน "มีอะไรใหม่" (ไทย) / "What's new" (อังกฤษ) ของคำอธิบาย release ตามภาษาที่ตั้ง
   static String notesOf(String body) {
     var t = body.replaceAll('\r', '');
-    final i = t.indexOf('มีอะไรใหม่');
-    if (i >= 0) t = t.substring(t.indexOf('\n', i) < 0 ? t.length : t.indexOf('\n', i) + 1);
     final j = t.indexOf('\n---');
     if (j >= 0) t = t.substring(0, j);
-    return t.trim();
+    String sec(String head) {
+      final i = t.indexOf(head);
+      if (i < 0) return '';
+      final nl = t.indexOf('\n', i);
+      var x = nl < 0 ? '' : t.substring(nl + 1);
+      final k = x.indexOf('\n###');
+      if (k >= 0) x = x.substring(0, k);
+      return x.trim();
+    }
+
+    final th = sec('มีอะไรใหม่'), en = sec("What's new");
+    if (langEn.value && en.isNotEmpty) return en;
+    return th.isNotEmpty ? th : en;
   }
 
   /// ส่วนบนสุดของ assets/changes_win.md (ที่ติดมากับโปรแกรม) → (เวอร์ชัน, รายการ)
@@ -85,7 +96,9 @@ class Updater extends ChangeNotifier {
     final parts = md.replaceAll('\r', '').split(RegExp(r'^## ', multiLine: true)).where((p) => p.trim().isNotEmpty).toList();
     if (parts.isEmpty) return ('', '');
     final l = parts.first.split('\n');
-    return (l.first.trim(), l.skip(1).join('\n').trim());
+    final two = l.skip(1).join('\n').split(RegExp(r'^### EN\s*$', multiLine: true));
+    final th = two.first.trim(), en = two.length > 1 ? two[1].trim() : '';
+    return (l.first.trim(), langEn.value && en.isNotEmpty ? en : th);
   }
 
   /// แอปผูกเน็ตไว้กับ WiFi ตอนต่อ ESP32 / ELM327 WiFi / ส่งรูปเข้าจอ (WiFi พวกนั้นไม่มีอินเทอร์เน็ต)

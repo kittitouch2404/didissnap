@@ -100,9 +100,13 @@ jobs:
           $t = Get-Content assets/changes_win.md -Raw -Encoding utf8
           $parts = $t -split '(?m)^## '
           $top = ($parts | Where-Object { $_.Trim() -ne '' } | Select-Object -First 1)
+          # แต่ละเวอร์ชัน: รายการไทย แล้ว "### EN" + รายการอังกฤษ (แอปเลือกตามภาษาที่ตั้ง)
           $lines = $top -split "`n"
           $items = ($lines | Select-Object -Skip 1) -join "`n"
-          $body = "### มีอะไรใหม่`n$($items.Trim())`n`n---`nDidissnap_Setup.exe = ตัวติดตั้ง (แนะนำ) · Didissnap_Windows.zip = แบบพกพา แตกไฟล์แล้วเปิด Didissnap.exe`nWindows 10/11 64-bit · โปรแกรมอัปเดตตัวเองจาก release นี้"
+          $two = $items -split '(?m)^### EN\s*$'
+          $th = $two[0].Trim()
+          $en = if ($two.Count -gt 1) { $two[1].Trim() } else { '' }
+          $body = "### มีอะไรใหม่`n$th`n`n### What's new`n$en`n`n---`nDidissnap_Setup.exe = ตัวติดตั้ง (แนะนำ) · Didissnap_Windows.zip = แบบพกพา แตกไฟล์แล้วเปิด Didissnap.exe`nWindows 10/11 64-bit · โปรแกรมอัปเดตตัวเองจาก release นี้"
           [IO.File]::WriteAllText("$PWD/notes.md", $body, (New-Object Text.UTF8Encoding $false))
           Get-Content notes.md
 

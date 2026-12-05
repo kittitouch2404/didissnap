@@ -3,10 +3,18 @@
 - เอาปุ่มจานสีออกจากแถบล่าง (ยังปรับเองได้ที่ MENU → อัปเดต / log → หน้าตาโปรแกรม (ขั้นสูง))
 - หน้า Live Data: แถบเลือกค่าด้านซ้ายพับเก็บได้ (ปุ่ม ‹ ที่หัวแถบ · คลิกแถบแคบเพื่อเปิด) จำไว้ให้ครั้งหน้า
 - หน้าจูน AFR: พับแผงขวา (ช่องปัจจุบัน) · แผงล่าง (Tuning / Engine Protection / TPS / กราฟ) · แถบตัวเลขล่างสุด ได้ทีละส่วน → ตาราง AFR ขยายเต็มที่
+### EN
+- New default look on every page: carbon black + orange headers/buttons, white numbers, Kanit font · table colors unchanged
+- Palette button removed from the bottom bar (still under MENU → Update / log → Appearance (advanced))
+- Live Data page: the parameter list on the left folds away (‹ button on its header · click the thin bar to open) and is remembered
+- AFR tune page: fold the right panel (current cell), the bottom panels (Tuning / Engine Protection / TPS / graph) and the number strip one by one → the AFR table grows to fill the page
 
 ## 1.1.27
 - สาย OpenPort + K-Line (Jazz GD): แก้ค่าไม่ขึ้น / ขึ้นสลับช่อง — ไม่ init ใหม่เพราะค่าที่กล่องไม่รองรับ (init ใหม่เฉพาะตอนไม่ได้คุยเกิน 4.5 วิ) · รอคำตอบนานขึ้น
 - ISO9141: ดูจากคำตอบแรกว่าไดรเวอร์ส่ง checksum มาไหม แทนการเดาทีละข้อความ
+### EN
+- OpenPort + K-Line (Jazz GD): fixed values not showing / landing in the wrong row — no re-init when the ECU skips an unsupported value (re-init only after 4.5 s idle) · longer reply wait
+- ISO9141: learns from the first reply whether the driver includes the checksum instead of guessing per message
 
 ## 1.1.26
 - สาย OpenPort / J2534: ถ้า CAN ไม่ตอบ ลองเปิดสายอีกแบบ (ID 11 บิตอย่างเดียว) ก่อนไปหา K-Line · รอคำตอบนานขึ้นตอนหาโปรโตคอล
@@ -14,6 +22,12 @@
 - สาย OpenPort + K-Line: เว้นจังหวะ ≥ 60 ms ระหว่างคำถาม (ตามมาตรฐาน ISO9141) · เขียนไม่ผ่านครั้งเดียวไม่ตัดสายแล้วหาโปรโตคอลใหม่ทั้งรอบ · log 40 คำขอแรกหลังต่อติด
 - แก้สายค้าง "Tactrix not found": ปิดตัวกลางรอบก่อนที่ค้างให้เอง · ปิดโปรแกรม/เชื่อมต่อใหม่ระหว่างหาโปรโตคอล ปล่อยสายเรียบร้อย
 - บันทึกขั้นตอนการหาโปรโตคอลละเอียดใน log เหตุการณ์ (บรรทัด J2534:) + ฟังบัส CAN ว่ามีข้อมูลวิ่งไหม ช่วยหาสาเหตุต่อไม่ติด
+### EN
+- OpenPort / J2534: if CAN doesn't answer, retries with an 11-bit-only channel before trying K-Line · longer wait while detecting
+- OpenPort on K-Line cars (e.g. Jazz GD): KWP 5-baud init (keybytes pick ISO9141 / ISO14230) · waits for an idle line before re-init · asks again if the first request is silent
+- OpenPort + K-Line: ≥ 60 ms gap between requests (ISO9141) · a single failed write no longer drops the link and re-detects · logs the first 40 requests after connecting
+- Fixed a stuck cable ("Tactrix not found"): closes a leftover bridge from the last run · closing / reconnecting during detection releases the cable cleanly
+- Detailed detection steps in the event log (J2534: lines) + listens to the CAN bus to show whether data is flowing
 
 ## 1.1.25
 - ใหม่: ต่อสาย Tactrix OpenPort 2.0 (J2534) ตรงเข้าคอมได้ ไม่ต้องมี Superlink — MENU → การเชื่อมต่อ → "Tactrix OpenPort 2.0 · สาย J2534"
@@ -22,9 +36,21 @@
 - หน้าสแกนค่า Honda ใช้กับสาย OpenPort ได้ (รถ Honda CAN) · Custom PID ใส่ header 18DAxxF1 ได้
 - อ่านอย่างเดียว ไม่มีคำสั่งแฟลชกล่อง · เลือกไดรเวอร์ J2534 ยี่ห้ออื่นที่ลงไว้ได้
 - หน้าต่าง "มีอะไรใหม่" หลังอัปเดต + รายการของใหม่ในหน้าอัปเดต
+### EN
+- New: Tactrix OpenPort 2.0 (J2534) straight to the PC, no Superlink needed — MENU → Connection → "Tactrix OpenPort 2.0 · J2534 cable"
+- Finds the protocol itself: CAN 500k / 250k (11 and 29-bit), then K-Line (KWP / ISO9141)
+- Works on every page: dashboards, graphs, tables, logging, MegaLog, Custom PID, read/clear codes, battery voltage
+- Honda scan page works with OpenPort (Honda CAN cars) · Custom PID accepts 18DAxxF1 headers
+- Read-only, no ECU flashing · other installed J2534 drivers can be picked
+- "What's new" window after updating + new-items list on the update page
 
 ## 1.1.15 – 1.1.24
 - หน้า MegaLog · สไตล์ช่อง A–F · ธีมหน้าตา (สี / ฟอนต์ / ขนาดตัวอักษร)
 - สแกนค่า Honda ครั้งเดียวเห็นทุกค่าที่อ่านได้ (Auto scan หากล่องเครื่อง MT / AT / CVT)
 - โลโก้เปิดโปรแกรม Didislivelog OBD2 · ชื่อหน้าต่าง + ไอคอนใหม่
 - แจ้งบันทึกรอบวิ่งเป็นการ์ดมุมขวาล่าง · แก้คำและหน้าสแกน Honda
+### EN
+- MegaLog page · tile styles A–F · appearance themes (colors / fonts / text size)
+- Honda scan: one scan shows every readable value (auto-finds the engine ECU, MT / AT / CVT)
+- Didislivelog OBD2 startup logo · new window title + icon
+- Run-saved message as a bottom-right card · wording and Honda scan page fixes

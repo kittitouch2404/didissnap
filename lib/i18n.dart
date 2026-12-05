@@ -1255,4 +1255,5 @@ const Map<String, String> _en = {
   'พับแผงล่างเก็บ': 'Hide bottom panels',
   'พับแถบตัวเลขเก็บ': 'Hide number strip',
   'แถบตัวเลข': 'Number strip',
+  'หน้าตาโปรแกรม (ขั้นสูง)': 'Appearance (advanced)',
 };
