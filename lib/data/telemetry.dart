@@ -275,9 +275,19 @@ class Telemetry extends ChangeNotifier {
         laps
           ..clear()
           ..addAll([for (final x in (j['laps'] as List? ?? [])) (x as Map).cast<String, dynamic>()]);
+        _lapJson = j;
+        _saveLaps();
         notifyListeners();
       } else if (m.topic.endsWith('/live')) {
         final f = TeleFrame(DateTime.now(), j);
+        final ln = f.lap?['ln'];
+        if (ln is List && ln.length >= 2) {
+          final e = jsonEncode(ln);
+          if (e != _lapLine) {
+            _lapLine = e;
+            _saveLaps();
+          }
+        }
         last = f;
         frames.add(f);
         if (frames.length > 6000) frames.removeRange(0, frames.length - 6000);
@@ -333,6 +343,7 @@ class Telemetry extends ChangeNotifier {
       _logCols = const [];
       logRows = 0;
       _t0 = null;
+      _saveLaps();
     } catch (e) {
       _log = null;
       logFile = '';
@@ -412,6 +423,21 @@ class Telemetry extends ChangeNotifier {
 
   DateTime? _t0;
 
+  /// รายการรอบล่าสุดจากรถ (เวลารอบ / sector แม่น ๆ) — เก็บคู่ไฟล์ log เป็น <ชื่อไฟล์>_laps.json
+  Map<String, dynamic>? _lapJson;
+  String? _lapLine; // ตำแหน่งเส้นสตาร์ต [lat, lon] จากค่าสด
+
+  void _saveLaps() {
+    final f = logFile, j = _lapJson;
+    if (f.isEmpty || j == null) return;
+    try {
+      File(f.replaceAll(RegExp(r'\.csv$'), '_laps.json'))
+          .writeAsStringSync(jsonEncode({...j, if (_lapLine != null) 'ln': jsonDecode(_lapLine!)}));
+    } catch (e) {
+      AppLog.e('Pit laps', e);
+    }
+  }
+
   Future<void> _closeLog() async {
     final o = _log;
     final path = logFile;
@@ -446,6 +472,10 @@ class Telemetry extends ChangeNotifier {
       if (wrote == 0 && rows == 0 && path.isNotEmpty) {
         try {
           await File(path).delete();
+        } catch (_) {}
+        try {
+          final lj = File(path.replaceAll(RegExp(r'\.csv$'), '_laps.json'));
+          if (lj.existsSync()) await lj.delete();
         } catch (_) {}
         if (lastLogFile == path) lastLogFile = '';
       }

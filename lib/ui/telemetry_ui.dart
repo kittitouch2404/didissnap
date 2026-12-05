@@ -9,6 +9,7 @@ import '../data/telemetry.dart';
 import '../i18n.dart';
 import '../platform_info.dart';
 import 'lap_page.dart' show MapStyleButton;
+import 'lap_compose_page.dart';
 import 'map_tiles.dart';
 import 'ui_theme.dart';
 
@@ -249,6 +250,11 @@ class _PitPageState extends State<PitPage> {
             icon: const Icon(Icons.note_add_outlined, size: 18),
             label: Text(tr('ไฟล์ใหม่')),
           ),
+        TextButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LapComposePage(hub: widget.hub))),
+          icon: const Icon(Icons.compare_arrows, size: 18),
+          label: Text(tr('เทียบรอบ')),
+        ),
         TextButton.icon(
           onPressed: t.openLogFolder,
           icon: const Icon(Icons.folder_open, size: 18),

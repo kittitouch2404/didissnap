@@ -37,6 +37,7 @@ import 'tune_page.dart';
 import 'ui_theme.dart';
 import 'honda_scan_page.dart';
 import 'telemetry_ui.dart';
+import 'lap_compose_page.dart';
 import 'desk_tools.dart';
 import '../data/runs.dart';
 import '../data/run_report.dart';
@@ -562,6 +563,11 @@ class _DeskBar extends StatelessWidget {
               tooltip: tr('PIT · ดูค่าสดจากรถในสนาม (Telemetry)'),
               icon: Icon(Icons.podcasts, color: Ui.text2),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PitPage(hub: hub))),
+            ),
+            IconButton(
+              tooltip: tr('Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)'),
+              icon: Icon(Icons.compare_arrows, color: Ui.text2),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LapComposePage(hub: hub))),
             ),
             IconButton(
               tooltip: tr('สแกนค่า Honda (อ่านค่าจากกล่องเครื่องโดยตรง · เลือกได้ 24 ค่า)'),
