@@ -323,7 +323,7 @@ class _MapTablePageState extends State<MapTablePage> {
                     return Tooltip(
                       message: tr('$r rpm · $c ${xName.split(' ').last}\n'
                           'เฉลี่ย ${cell.avg.toStringAsFixed(t.dec)} · ต่ำสุด ${cell.lo.toStringAsFixed(t.dec)} · สูงสุด ${cell.hi.toStringAsFixed(t.dec)}\n'
-                          '${cell.n} จุด${ok ? '' : ') (น้อยกว่าขั้นต่ำ)'}',
+                          '${cell.n} จุด${ok ? '' : ' (น้อยกว่าขั้นต่ำ)'}'),
                       waitDuration: const Duration(milliseconds: 300),
                       child: box,
                     );
