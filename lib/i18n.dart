@@ -1247,4 +1247,6 @@ const Map<String, String> _en = {
   'สาย J2534 ยี่ห้ออื่นที่ลงไดรเวอร์ไว้ก็เลือกได้ในหน้าการเชื่อมต่อ': 'Other J2534 cables with an installed driver can be picked on the Connection page',
   'มีอะไรใหม่': 'What\'s new',
   'มีอะไรใหม่ใน': 'What\'s new in',
+  'เปิดแถบเลือกค่า': 'Show parameter list',
+  'พับแถบเก็บ': 'Hide list',
 };

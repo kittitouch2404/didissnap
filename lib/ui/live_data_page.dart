@@ -116,7 +116,30 @@ class _LiveDataPageState extends State<LiveDataPage> {
     return Container(
       color: const Color(0xFF1B1B1B),
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // ---- เลือกค่า
+        // ---- เลือกค่า (พับเก็บได้ → เหลือแถบแคบ คลิกเพื่อเปิด)
+        if (!s.liveSideOpen)
+          Material(
+            color: Ui.tile,
+            child: InkWell(
+              onTap: () => setState(() => s.liveSideOpen = true),
+              child: Tooltip(
+                message: tr('เปิดแถบเลือกค่า'),
+                child: SizedBox(
+                  width: 26,
+                  child: Column(children: [
+                    const SizedBox(height: 8),
+                    Icon(Icons.chevron_right, size: 20, color: Ui.text2),
+                    const SizedBox(height: 10),
+                    RotatedBox(
+                      quarterTurns: 1,
+                      child: Text('Parameter', style: TextStyle(fontSize: 12, color: Ui.text3)),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          )
+        else
         SizedBox(
           width: 300,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -128,6 +151,14 @@ class _LiveDataPageState extends State<LiveDataPage> {
                 SizedBox(width: 36, child: Text('✓', style: TextStyle(fontSize: 12, color: Ui.text3))),
                 SizedBox(width: 36, child: Text('กราฟ', style: TextStyle(fontSize: 11, color: Ui.text3))),
                 Text('Parameter', style: TextStyle(fontSize: 12, color: Ui.text3)),
+                const Spacer(),
+                InkWell(
+                  onTap: () => setState(() => s.liveSideOpen = false),
+                  child: Tooltip(
+                    message: tr('พับแถบเก็บ'),
+                    child: Icon(Icons.chevron_left, size: 20, color: Ui.text2),
+                  ),
+                ),
               ]),
             ),
             Expanded(

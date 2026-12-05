@@ -194,6 +194,9 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// หน้า Live Data: แถบเลือกค่าด้านซ้าย เปิด / พับเก็บ
+  bool get liveSideOpen => _b('liveSideOpen', true);
+  set liveSideOpen(bool v) => _setB('liveSideOpen', v);
   bool get tileStyleOn => _b('tileStyleOn', false);
   set tileStyleOn(bool v) => _setB('tileStyleOn', v);
   /// ขนาดตัวเลข 0 เล็ก · 1 ปกติ · 2 ใหญ่ · ฟอนต์ 0 หนา · 1 ตัวเลขดิจิทัล (monospace) · 2 บาง
