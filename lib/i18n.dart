@@ -1869,4 +1869,10 @@ const Map<String, String> _en = {
   'ส่งถึงคนขับ': 'Send to driver',
   'ตั้งค่า Telemetry': 'Telemetry settings',
   'ครั้ง/วินาที': 'times/second',
+  'ต่อไม่ได้: ชื่อผู้ใช้/รหัสผ่านไม่ถูก (ตั้งใน EMQX → Access Control → Authentication)': 'Can\'t connect: wrong username/password (set in EMQX → Access Control → Authentication)',
+  'ต่อไม่ได้: broker ไม่อนุญาต — ยังไม่ได้ใส่ชื่อผู้ใช้/รหัสผ่าน หรือไม่ตรงกับที่ตั้งใน EMQX': 'Can\'t connect: not authorized — username/password missing or not matching EMQX',
+  'ต่อไม่ได้: broker ไม่รับรหัสอุปกรณ์ — ลองใหม่อีกครั้ง': 'Can\'t connect: client ID rejected — try again',
+  'ต่อไม่ได้: broker ไม่พร้อม (deployment หยุดอยู่? เปิดในเว็บ EMQX)': 'Can\'t connect: broker unavailable (deployment stopped? start it on the EMQX website)',
+  'ต่อไม่ได้: ใบรับรอง TLS ไม่ผ่าน': 'Can\'t connect: TLS certificate check failed',
+  'ต่อไม่ได้: หา broker ไม่เจอ / ไม่มีเน็ต — เช็กที่อยู่และพอร์ต 8883': 'Can\'t connect: broker not found / no internet — check the address and port 8883',
 };

@@ -130,7 +130,7 @@ class Telemetry extends ChangeNotifier {
       await c.connect(s.teleUser.isEmpty ? null : s.teleUser, s.telePass.isEmpty ? null : s.telePass);
     } catch (e) {
       if (_c == c) {
-        status = 'ต่อไม่ได้: ${e.toString().split('\n').first}';
+        status = _why(c, e);
         notifyListeners();
       }
       AppLog.e('Telemetry', e);
@@ -148,6 +148,28 @@ class Telemetry extends ChangeNotifier {
     }
     status = 'ต่อแล้ว';
     notifyListeners();
+  }
+
+  /// เหตุผลที่ต่อไม่ได้ แบบอ่านเข้าใจ (ตามรหัสที่ broker ตอบกลับ)
+  static String _why(MqttServerClient c, Object e) {
+    final rc = c.connectionStatus?.returnCode;
+    switch (rc) {
+      case MqttConnectReturnCode.badUsernameOrPassword:
+        return 'ต่อไม่ได้: ชื่อผู้ใช้/รหัสผ่านไม่ถูก (ตั้งใน EMQX → Access Control → Authentication)';
+      case MqttConnectReturnCode.notAuthorized:
+        return 'ต่อไม่ได้: broker ไม่อนุญาต — ยังไม่ได้ใส่ชื่อผู้ใช้/รหัสผ่าน หรือไม่ตรงกับที่ตั้งใน EMQX';
+      case MqttConnectReturnCode.identifierRejected:
+        return 'ต่อไม่ได้: broker ไม่รับรหัสอุปกรณ์ — ลองใหม่อีกครั้ง';
+      case MqttConnectReturnCode.brokerUnavailable:
+        return 'ต่อไม่ได้: broker ไม่พร้อม (deployment หยุดอยู่? เปิดในเว็บ EMQX)';
+      default:
+        break;
+    }
+    final t = e.toString();
+    if (t.contains('HandshakeException') || t.contains('CERTIFICATE')) return 'ต่อไม่ได้: ใบรับรอง TLS ไม่ผ่าน';
+    if (t.contains('SocketException') || t.contains('Failed host lookup')) return 'ต่อไม่ได้: หา broker ไม่เจอ / ไม่มีเน็ต — เช็กที่อยู่และพอร์ต 8883';
+    final one = t.split('\n').first;
+    return 'ต่อไม่ได้: ${one.length > 140 ? '${one.substring(0, 140)}…' : one}';
   }
 
   void _send(String topic, Object j, {MqttQos q = MqttQos.atMostOnce, bool retain = false}) {

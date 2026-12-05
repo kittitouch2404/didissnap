@@ -197,6 +197,8 @@ class _PitPageState extends State<PitPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Center(
+              child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
               child: Text(
                 f == null
                     ? tr(t.status)
@@ -204,6 +206,9 @@ class _PitPageState extends State<PitPage> {
                         ? '● LIVE'
                         : '${tr('สัญญาณหลุด')} ${(age ?? 0).toStringAsFixed(0)} s',
                 style: TextStyle(fontWeight: FontWeight.w800, color: live ? const Color(0xFF4CD964) : Colors.orangeAccent),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               ),
             ),
           ),
