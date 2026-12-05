@@ -409,7 +409,8 @@ class _DashShellState extends State<DashShell> {
           // หน้าเตือนเต็มจอ (แดงกะพริบ) แตะ = ปิด + เงียบ 2 นาที
           if (!kDesktop)
           Positioned.fill(child: _AlertFull(hub: hub)),
-          Positioned(top: 6, right: 8, child: _MenuButton(onTap: _openMenu, color: Color(widget.settings.menuColor))),
+          // คอม: ปุ่ม MENU อยู่ท้ายแถบปุ่มล่าง (ไม่บังหัวแผงมุมขวาบน)
+          if (!kDesktop) Positioned(top: 6, right: 8, child: _MenuButton(onTap: _openMenu, color: Color(widget.settings.menuColor))),
           Positioned(
             bottom: 3,
             left: 0,
@@ -446,6 +447,7 @@ class _DashShellState extends State<DashShell> {
                   await _refreshNext();
                 },
                 onDeskSettings: () => showAlertLog(context, widget.settings),
+                onMenu: _openMenu,
               ),
             ]),
     );
@@ -467,12 +469,13 @@ class _DeskBar extends StatelessWidget {
     required this.autoOn,
     required this.onSession,
     required this.onDeskSettings,
+    required this.onMenu,
   });
   final DataHub hub;
   final bool peakOn, autoOn;
   final Color color;
   final int next;
-  final VoidCallback onPrev, onNext, onRec, onPeak, onPeakReset, onSession, onDeskSettings;
+  final VoidCallback onPrev, onNext, onRec, onPeak, onPeakReset, onSession, onDeskSettings, onMenu;
 
   Widget _b(String t, IconData ic, VoidCallback on, {Color? c, bool active = false, VoidCallback? onLong, String? tip}) {
     final col = c ?? Ui.text;
@@ -574,6 +577,9 @@ class _DeskBar extends StatelessWidget {
               icon: Icon(WinWindow.full.value ? Icons.fullscreen_exit : Icons.fullscreen, color: Ui.text2),
               onPressed: WinWindow.toggle,
             ),
+            const SizedBox(width: 6),
+            _MenuButton(onTap: onMenu, color: color),
+            const SizedBox(width: 4),
           ]);
         },
       ),

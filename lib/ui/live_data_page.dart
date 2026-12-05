@@ -254,7 +254,6 @@ class _LiveDataPageState extends State<LiveDataPage> {
                 label: const Text('รีเซ็ต Min / Max'),
                 onPressed: () => setState(_st.clear),
               ),
-              const SizedBox(width: 90), // เว้นที่ให้ป้าย MENU มุมขวาบน
             ]),
             const SizedBox(height: 6),
             if (pins.isNotEmpty)

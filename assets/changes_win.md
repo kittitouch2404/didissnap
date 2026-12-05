@@ -1,3 +1,8 @@
+## 1.1.30
+- ปุ่ม MENU ย้ายไปอยู่ขวาสุดของแถบปุ่มล่าง ไม่บังหัวแผง / ปุ่มพับมุมขวาบนอีก
+### EN
+- The MENU button moved to the right end of the bottom bar, so it no longer covers panel headers / fold buttons in the top-right corner
+
 ## 1.1.29
 - หน้า Live Data: ย้ายตาราง Parameter / Min / Avg / Max ไปด้านขวา พับเก็บได้ (ปุ่ม › ที่หัวตาราง · คลิกแถบแคบเพื่อเปิด)
 - หน้า Live Data: กราฟย้ายไปล่างสุด พับเก็บได้ (ปุ่ม ˅ ที่หัวกราฟ) · จำไว้ให้ครั้งหน้า
