@@ -1235,7 +1235,7 @@ const Map<String, String> _en = {
   'ลงไดรเวอร์ Tactrix (EcuFlash / OpenPort driver) → เสียบสายเข้าคอมและเข้ารถ → เปิดสวิตช์กุญแจ\nอ่านอย่างเดียว ไม่มีคำสั่งแฟลชกล่อง · ใช้กับสาย J2534 ยี่ห้ออื่นที่ลงไดรเวอร์ไว้ได้ด้วย\nรถ Honda CAN: ใช้หน้าสแกนค่า Honda ได้เหมือนตอนใช้ Superlink': 'Install the Tactrix driver (EcuFlash / OpenPort driver) → plug the cable into the PC and the car → ignition ON\nRead-only, no ECU flashing · other J2534 cables with an installed driver work too\nHonda CAN cars: the Honda scan page works the same as with Superlink',
   'ไม่พบ j2534bridge.exe ในโฟลเดอร์โปรแกรม — ติดตั้งโปรแกรมเวอร์ชันใหม่': 'j2534bridge.exe not found in the program folder — reinstall the latest version',
   'ไม่พบไดรเวอร์ J2534 / โหลดไดรเวอร์ไม่ได้ — ลงไดรเวอร์ Tactrix OpenPort ก่อน': 'No J2534 driver / cannot load the driver — install the Tactrix OpenPort driver first',
-  'เปิดสาย J2534 ไม่ได้ — เสียบสาย USB หรือยัง / ปิดโปรแกรมอื่นที่ใช้สายอยู่ (EcuFlash, RomRaider ฯลฯ)': 'Cannot open the J2534 cable — is the USB plugged in? / close other programs using it (EcuFlash, RomRaider, etc.)',
+  'เปิดสาย J2534 ไม่ได้ — ถอดสาย USB แล้วเสียบใหม่ / ปิดโปรแกรมอื่นที่ใช้สายอยู่ (EcuFlash, RomRaider ฯลฯ)': 'Cannot open the J2534 cable — unplug and replug the USB / close other programs using it (EcuFlash, RomRaider, etc.)',
   'สาย J2534 หลุดการเชื่อมต่อ': 'J2534 cable disconnected',
   'กำลังเปิดสาย': 'Opening',
   'ต่อสาย Tactrix OpenPort 2.0 (J2534)': 'Connect a Tactrix OpenPort 2.0 (J2534) cable',

@@ -401,6 +401,13 @@ static int kReq(const unsigned char *d, int n, int maxResp) {
 static const unsigned char kTest[] = {0x01, 0x00};
 
 // ฟังบัส CAN ดิบ ๆ ครู่หนึ่ง (ไม่ส่งอะไร) → log ว่ามีเฟรมวิ่งไหม = สาย/ความเร็วถูกหรือเปล่า
+// แอปปิด/สั่งเลิกแล้ว (stdin ถูกปิด) → เลิกหาโปรโตคอลกลางคัน แล้วปิดสายให้เรียบร้อย (ไม่ให้สายค้าง)
+static int gone(void) {
+  DWORD av = 0;
+  if (!PeekNamedPipe(GetStdHandle(STD_INPUT_HANDLE), NULL, 0, NULL, &av, NULL)) return GetLastError() == ERROR_BROKEN_PIPE;
+  return 0;
+}
+
 static void sniff(unsigned long baud) {
   chClose();
   unsigned long c2;
@@ -447,6 +454,7 @@ static int detect2(int sp) {
   // ลองตามลำดับ: CAN 500k 11 บิต → 29 บิต → CAN 250k → KWP fast → ISO9141
   struct { int dpn; unsigned long baud; int is29; } can[] = {{6, 500000, 0}, {7, 500000, 1}, {8, 250000, 0}, {9, 250000, 1}};
   for (int i = 0; i < 4; i++) {
+    if (gone()) return 0;
     if (sp && sp != can[i].dpn) continue;
     if (!chOpen || chProto != P_ISO15765 || chBaud != can[i].baud) {
       if (!canOpenBest(can[i].baud, can[i].is29)) {
@@ -472,6 +480,7 @@ static int detect2(int sp) {
   sniff(500000);
   // K-Line: KWP fast init → 5 baud (ดู keybyte: 8F = KWP ต้องใช้ช่อง ISO14230 · อื่น ๆ = ISO9141)
   for (int i = 0; i < 2; i++) {
+    if (gone()) return 0;
     int k;
     if (i == 0) {
       if (sp && sp != 5) continue;
@@ -481,7 +490,7 @@ static int detect2(int sp) {
       if (sp && sp != 3 && sp != 4) continue;
       if (!kOpen(P_ISO9141, 1)) continue;
       k = 3;
-      if (kb2 == 0x8F) {   // กล่องบอกว่าเป็น KWP2000 → เปิดช่อง ISO14230 แล้ว init ใหม่
+      if (kb2 == 0x8F && !gone()) {   // กล่องบอกว่าเป็น KWP2000 → เปิดช่อง ISO14230 แล้ว init ใหม่
         if (!kOpen(P_ISO14230, 1)) continue;
         k = 4;
       }

@@ -239,6 +239,10 @@ class J2534Transport implements ElmTransport {
   @override
   Future<void> open() async {
     if (!File(exe).existsSync()) throw _noExe();
+    // ตัวกลางรอบก่อนที่ค้าง (โปรแกรมปิดไม่สนิท) ยังจับสายอยู่ → สายเปิดไม่ได้ "Tactrix not found" · ปิดทิ้งก่อน
+    try {
+      await Process.run('taskkill', const ['/F', '/IM', 'j2534bridge.exe']);
+    } catch (_) {}
     final p = await Process.start(exe, dll.isEmpty ? const <String>[] : ['--dll', dll]);
     _p = p;
     p.stdout.listen((d) => _ctrl.add(latin1.decode(d, allowInvalid: true)));
@@ -254,7 +258,7 @@ class J2534Transport implements ElmTransport {
       if (_closing) return;
       final why = switch (c) {
         2 => 'ไม่พบไดรเวอร์ J2534 / โหลดไดรเวอร์ไม่ได้ — ลงไดรเวอร์ Tactrix OpenPort ก่อน',
-        3 => 'เปิดสาย J2534 ไม่ได้ — เสียบสาย USB หรือยัง / ปิดโปรแกรมอื่นที่ใช้สายอยู่ (EcuFlash, RomRaider ฯลฯ)',
+        3 => 'เปิดสาย J2534 ไม่ได้ — ถอดสาย USB แล้วเสียบใหม่ / ปิดโปรแกรมอื่นที่ใช้สายอยู่ (EcuFlash, RomRaider ฯลฯ)',
         _ => 'สาย J2534 หลุดการเชื่อมต่อ',
       };
       _ctrl.addError(Exception(_err.isEmpty ? why : '$why ($_err)'));
@@ -281,7 +285,7 @@ class J2534Transport implements ElmTransport {
     if (p == null) return;
     try {
       await p.stdin.close();   // ตัวกลางเจอ EOF → ปิดสายแล้วออกเอง (ปล่อยสายให้โปรแกรมอื่น)
-      await p.exitCode.timeout(const Duration(milliseconds: 1500));
+      await p.exitCode.timeout(const Duration(seconds: 6));   // กำลังหาโปรโตคอล (K-Line init นานหลายวิ) → รอให้ปิดสายเองก่อน ค่อยบังคับปิด
     } catch (_) {
       p.kill();
     }
