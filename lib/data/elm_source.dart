@@ -550,7 +550,7 @@ class ElmSource implements CarSource {
           final m = parseMulti(rr);
           if (m.containsKey(0x0C) && m.length >= 3) {
             _multi = c;
-            _isCan = true;
+            if (!honda) _isCan = true;   // สาย J2534 รู้โปรโตคอลจริงจาก ATDPN อยู่แล้ว (K-Line บางกล่องก็รับหลาย PID)
             break;
           }
         } on TimeoutException {

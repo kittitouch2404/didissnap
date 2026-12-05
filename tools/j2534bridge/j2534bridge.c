@@ -123,6 +123,8 @@ static unsigned long hdrTx = 0;   // 0 = ค่าเริ่มต้น (ก�
 static int hdr29 = 0;
 static unsigned cp = 0x18;
 static int kFails = 0;
+static int vlogLeft = 0;   // หลังต่อติด log อีก 40 คำขอแรก (ดูว่าอ่านค่าได้ไหม)
+static DWORD kLast = 0;    // เวลาได้ยินกล่องตอบครั้งล่าสุด (K-Line ต้องเว้น P3 ≥ 55 ms ก่อนถามใหม่)
 static int vlog = 0;   // ช่วงหาโปรโตคอล: log ทุกขั้น (ดูใน log เหตุการณ์ของแอป บรรทัด J2534:)
 
 typedef struct { unsigned long id, rx; int is29; } Flt;
@@ -347,12 +349,17 @@ static int kReq(const unsigned char *d, int n, int maxResp) {
   m.Data[2] = 0xF1;
   memcpy(m.Data + 3, d, n);
   m.DataSize = 3 + n;
+  DWORD gap = now() - kLast;
+  if (gap < 60) Sleep(60 - gap);
   pIoctl(ch, IO_CLEAR_RX, NULL, NULL);
   unsigned long c = 1;
   long r = pWrite(ch, &m, &c, 300);
   if (r != 0) {
     logf_("K write failed: %ld %s", r, lastErr());
-    return -1;
+    Sleep(80);
+    c = 1;
+    r = pWrite(ch, &m, &c, 300);
+    if (r != 0) return r == 0x0E ? -1 : 0;   // เขียนไม่ผ่านชั่วคราว = ถือว่าไม่ตอบ (ไม่ต้องปิดสายแล้วหาโปรโตคอลใหม่)
   }
   if (vlog) logf_("K sent %d bytes", n);
   int got = 0, kSeen = 0;
@@ -389,6 +396,7 @@ static int kReq(const unsigned char *d, int n, int maxResp) {
       end = now() + 5000;
       continue;
     }
+    kLast = now();
     outLine(pl, ln);
     got++;
     if (maxResp > 0 && got >= maxResp) break;
@@ -447,6 +455,10 @@ static int detect(int sp) {
   vlog = 1;
   int ok = detect2(sp);
   vlog = 0;
+  if (ok) {
+    vlogLeft = 40;
+    kLast = now();
+  }
   return ok;
 }
 
@@ -526,7 +538,22 @@ static int hexv(char c) {
   return -1;
 }
 
+static void doObd2(const char *s);
 static void doObd(const char *s) {
+  int was = vlog;
+  if (vlogLeft > 0 && chOpen) {
+    vlogLeft--;
+    vlog = 1;
+    logf_("req %s", s);
+  }
+  doObd2(s);
+  if (vlog && !was) {
+    if (outN > 0) logf_("  -> %.*s", outN > 60 ? 60 : outN, out);
+    vlog = 0;
+  }
+}
+
+static void doObd2(const char *s) {
   int L = (int)strlen(s), maxResp = 0;
   if (L % 2) {   // ตัวเลขท้ายคี่ = จำนวนคำตอบที่รอ (แบบ ELM)
     maxResp = hexv(s[L - 1]);
