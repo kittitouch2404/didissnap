@@ -51,6 +51,8 @@ class DataHub extends ChangeNotifier {
     setMetricSettings(settings);
     settings.addListener(_onSettings);
     _tripTimer = Timer.periodic(const Duration(milliseconds: 100), (_) => _tick());
+    // บันทึก CSV แยกจังหวะ: ทุก 40 ms (สูงสุด 25 แถว/วินาที) ให้ log ละเอียดเท่าค่าที่เข้ามาจริง
+    _logTimer = Timer.periodic(const Duration(milliseconds: 40), (_) => logger.tick(data, state == LinkState.connected));
     cyd = CydLink(settings, this)..start();
     gps.on; // เริ่ม GPS ถ้าตั้งโหมดอัตโนมัติไว้
     Timer(const Duration(seconds: 15), () => updater.check(auto: true));
@@ -87,14 +89,13 @@ class DataHub extends ChangeNotifier {
       settings.flushTrip();
     }
     alerts.tick(data, conn);
-    logger.tick(data, conn);
     if (conn) peaks.tick(data, settings);
   }
 
   /// ส่งค่าต่อให้จอ ESP32 CYD ทาง WiFi
   late final CydLink cyd;
 
-  Timer? _tripTimer;
+  Timer? _tripTimer, _logTimer;
 
   /// หน้าที่กำลังแสดงอยู่บอกว่าควรอ่านค่าแบบไหน
   PollMode pollMode = PollMode.normal;
@@ -246,6 +247,7 @@ class DataHub extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _tripTimer?.cancel();
+    _logTimer?.cancel();
     settings.flushTrip();
     logger.close();
     cyd.dispose();

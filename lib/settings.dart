@@ -1099,8 +1099,9 @@ class AppSettings extends ChangeNotifier {
   // ---------- บันทึกค่า (CSV) ----------
   bool get logOn => _b('logOn', false);
   set logOn(bool v) => _setB('logOn', v);
-  int get logHz => _i('logHz', 5);
-  set logHz(int v) => _setI('logHz', v);
+  /// ครั้ง/วินาที 1–25 · 'logHz2' ค่าเริ่มต้นใหม่: คอม 25 (เรียลไทม์) · มือถือ/วิทยุ 10
+  int get logHz => _i('logHz2', kDesktop ? 25 : 10).clamp(1, 25);
+  set logHz(int v) => _setI('logHz2', v);
 
   // ---------- หน้ากราฟ: 3 ค่า ----------
   List<int> get graphSel {

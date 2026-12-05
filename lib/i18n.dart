@@ -1263,4 +1263,5 @@ const Map<String, String> _en = {
   'F11 = เต็มจอ / หน้าต่าง · Esc = ออกจากเต็มจอ · ปุ่ม MENU ขวาสุดของแถบล่าง = เมนูตั้งค่า': 'F11 = full screen / window · Esc = leave full screen · MENU button at the right end of the bottom bar = settings menu',
   'ถี่สุด (แนะนำ)': 'Fastest (recommended)',
   '100 ms': '100 ms',
+  '25 = เรียลไทม์ (ละเอียดที่สุด ไฟล์ใหญ่ขึ้น) · 10 = พอดี ๆ · 5 = ไฟล์เล็ก': '25 = real time (finest, bigger files) · 10 = balanced · 5 = small files',
 };

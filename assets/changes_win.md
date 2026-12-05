@@ -1,9 +1,11 @@
 ## 1.1.30
 - ค่า Honda (สแกนค่า) ไวขึ้น: ค่าเริ่มต้น "ถามก้อนทุก" = ถี่สุด · เฟิร์มแวร์ Superlink 2026.12.06a สลับถามก้อน Honda กับ OBD 1:1 (เดิมถามก้อนละ 100 ms → ค่ามาช้า/ไม่พร้อมกัน) — อัปเดตเฟิร์มแวร์ Superlink ด้วย
+- บันทึก CSV / log รอบวิ่ง ถี่ได้ถึง 25 ครั้ง/วินาที (เรียลไทม์ · เดิมสูงสุด 10) ค่าเริ่มต้นบนคอม = 25 · ปรับได้ที่ตั้งค่า → บันทึก
 - ตัวเลขหน้า Live Data / หน้าจูน รีเฟรช ~15 ครั้ง/วินาที (เดิม 5–7) ไม่หน่วง
 - ปุ่ม MENU ย้ายไปอยู่ขวาสุดของแถบปุ่มล่าง ไม่บังหัวแผง / ปุ่มพับมุมขวาบนอีก
 ### EN
 - Faster Honda scan values: "Ask blocks every" now defaults to fastest · Superlink firmware 2026.12.06a alternates Honda blocks with OBD 1:1 (before: one block per 100 ms → values late / out of step) — update the Superlink firmware too
+- CSV / run logs up to 25 rows a second (real time · was max 10), PC default = 25 · change it under Settings → Logging
 - Live Data / tune page numbers refresh ~15 times a second (was 5–7), no lag
 - The MENU button moved to the right end of the bottom bar, so it no longer covers panel headers / fold buttons in the top-right corner
 

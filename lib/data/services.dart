@@ -342,13 +342,13 @@ class DataLogger {
     }
   }
 
-  /// เรียก 10 ครั้ง/วินาที
+  /// เรียกทุก 40 ms (25 ครั้ง/วินาที) · เขียนตามความถี่ที่ตั้ง (1–25)
   Future<void> tick(CarData d, bool connected) async {
     if (!s.logOn || !connected) {
       if (_out != null) await close();
       return;
     }
-    final every = (10 / s.logHz.clamp(1, 10)).round();
+    final every = (25 / s.logHz).round().clamp(1, 25);
     if (++_skip < every) return;
     _skip = 0;
     if (_out == null) await _open();
@@ -358,7 +358,7 @@ class DataLogger {
     String f(double? v, int dec) => v == null || v.isNaN ? '' : v.toStringAsFixed(dec);
     String two(int x) => x.toString().padLeft(2, '0');
     o.writeln([
-      (now.difference(_t0!).inMilliseconds / 1000).toStringAsFixed(1),
+      (now.difference(_t0!).inMilliseconds / 1000).toStringAsFixed(s.logHz > 10 ? 2 : 1),
       '${two(now.hour)}:${two(now.minute)}:${two(now.second)}',
       for (final m in _cols) f(m.get(d, s), metricDec(m) + 1),
     ].join(','));

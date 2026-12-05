@@ -276,7 +276,8 @@ class _LogTabState extends State<LogTab> {
           value: s.logOn,
           onChanged: (v) => s.logOn = v,
         ),
-        _StepRow('ความถี่', s.logHz, 1, 10, 1, (v) => s.logHz = v, unit: ' ครั้ง/วินาที'),
+        _StepRow('ความถี่', s.logHz, 1, 25, 1, (v) => s.logHz = v, unit: ' ครั้ง/วินาที'),
+        const _Hint('25 = เรียลไทม์ (ละเอียดที่สุด ไฟล์ใหญ่ขึ้น) · 10 = พอดี ๆ · 5 = ไฟล์เล็ก'),
         const _Hint('เปิด/ปิดแอปหรือต่อรถใหม่ = ไฟล์ใหม่ · ค่าที่บันทึก: รอบ ความเร็ว TPS LOAD AFR BOOST MAF น้ำ IAT แบต องศาไฟ fuel trim '
             'น้ำมันเครื่อง ลิตร/ชม. CVT TEMP + Custom PID\n'
             'กด "บันทึกลง Download" แล้วเปิดด้วย Excel / Google Sheets ได้ (โฟลเดอร์ Download/Didissnap)'),
