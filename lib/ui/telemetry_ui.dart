@@ -97,7 +97,7 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
 }
 
 // ======================================================================
-//  ข้อความจากพิท บนจอในรถ (แถบใหญ่ด้านบน 10 วินาที · แตะ = ปิด)
+//  ข้อความจากพิท บนจอในรถ (เต็มจอ 8 วินาที · แตะ = ปิด)
 // ======================================================================
 class PitMessageOverlay extends StatefulWidget {
   const PitMessageOverlay({super.key});
@@ -116,7 +116,7 @@ class _PitMessageOverlayState extends State<PitMessageOverlay> {
 
   void _on() {
     _t?.cancel();
-    _t = Timer(const Duration(seconds: 10), () {
+    _t = Timer(const Duration(seconds: 8), () {
       if (mounted) setState(() {});
     });
     if (mounted) setState(() {});
@@ -132,15 +132,29 @@ class _PitMessageOverlayState extends State<PitMessageOverlay> {
   @override
   Widget build(BuildContext context) {
     final m = pitMessage.value;
-    if (m == null || m.$1.isEmpty || DateTime.now().difference(m.$2).inSeconds >= 10) return const SizedBox();
+    if (m == null || m.$1.isEmpty || DateTime.now().difference(m.$2).inSeconds >= 8) return const SizedBox.shrink();
     return GestureDetector(
       onTap: () => pitMessage.value = null,
       child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 24),
-        color: const Color(0xEEFF7A1A),
-        child: Text('PIT: ${m.$1}',
-            textAlign: TextAlign.center, style: const TextStyle(fontSize: 46, fontWeight: FontWeight.w900, color: Colors.black)),
+        color: const Color(0xF5FF7A1A),
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 32),
+        child: Column(children: [
+          const Text('PIT', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: Colors.black54, letterSpacing: 6)),
+          Expanded(
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1100),
+                  child: Text(m.$1,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 96, fontWeight: FontWeight.w900, color: Colors.black, height: 1.15)),
+                ),
+              ),
+            ),
+          ),
+          const Text('แตะเพื่อปิด', style: TextStyle(fontSize: 18, color: Colors.black54)),
+        ]),
       ),
     );
   }

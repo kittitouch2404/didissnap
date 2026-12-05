@@ -1883,4 +1883,5 @@ const Map<String, String> _en = {
   'เช็กที่อยู่ broker / พอร์ต 8883 / เน็ต': 'Check the broker address / port 8883 / internet',
   'ต่อไม่ได้: ไม่มีเน็ต / หาไม่เจอ': 'Can\'t connect: no internet / not found',
   'กำลังต่อ...': 'Connecting...',
+  'แตะเพื่อปิด': 'Tap to close',
 };

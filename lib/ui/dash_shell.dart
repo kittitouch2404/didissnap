@@ -411,7 +411,7 @@ class _DashShellState extends State<DashShell> {
           if (!kDesktop)
           Positioned.fill(child: _AlertFull(hub: hub)),
           // ข้อความจากพิท (Telemetry)
-          if (!kDesktop) const Positioned(top: 0, left: 0, right: 0, child: PitMessageOverlay()),
+          if (!kDesktop) const Positioned.fill(child: PitMessageOverlay()),
           // คอม: ปุ่ม MENU อยู่ท้ายแถบปุ่มล่าง (ไม่บังหัวแผงมุมขวาบน)
           if (!kDesktop) Positioned(top: 6, right: 8, child: _MenuButton(onTap: _openMenu, color: Color(widget.settings.menuColor))),
           Positioned(
