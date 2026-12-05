@@ -202,7 +202,7 @@ class _PitPageState extends State<PitPage> {
                     ? tr(t.status)
                     : live
                         ? '● LIVE'
-                        : '${tr('สัญญาณหลุด')} ${age.toStringAsFixed(0)} s',
+                        : '${tr('สัญญาณหลุด')} ${(age ?? 0).toStringAsFixed(0)} s',
                 style: TextStyle(fontWeight: FontWeight.w800, color: live ? const Color(0xFF4CD964) : Colors.orangeAccent),
               ),
             ),
