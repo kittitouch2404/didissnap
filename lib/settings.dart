@@ -1136,6 +1136,12 @@ class AppSettings extends ChangeNotifier {
   /// ครั้ง/วินาที ที่ส่ง (1–10)
   int get teleHz => _i('teleHz', 5).clamp(1, 10);
   set teleHz(int v) => _setI('teleHz', v);
+  /// หน้า PIT: บันทึก CSV ค่าที่รับจากรถ
+  bool get pitRec => _b('pitRec', true);
+  set pitRec(bool v) => _setB('pitRec', v);
+  /// หน้า PIT: แบบแผนที่ (0 ไม่มี · 1 มืด · 2 ถนน · 3 ดาวเทียม)
+  int get pitMap => _i('pitMap', 3);
+  set pitMap(int v) => _setI('pitMap', v);
 
   // ---------- บันทึกค่า (CSV) ----------
   bool get logOn => _b('logOn', false);

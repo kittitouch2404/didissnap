@@ -56,7 +56,13 @@ class Telemetry extends ChangeNotifier {
   final laps = <Map<String, dynamic>>[];
   IOSink? _log;
   List<String> _logCols = const [];
-  String logFile = '';
+  String logFile = ''; // ไฟล์ที่กำลังบันทึก ('' = ไม่ได้บันทึก)
+  String lastLogFile = ''; // ไฟล์ล่าสุด (ไว้เปิดโฟลเดอร์ / โชว์ชื่อ)
+  int logRows = 0;
+  String? _logDir;
+  final _logBuf = <TeleFrame>[]; // เฟรมแรก ๆ รอรวมชื่อค่าทั้งหมดก่อนเขียนหัวตาราง
+  final _newKeyRun = <String, int>{}; // ค่าใหม่ที่โผล่ติดกันกี่เฟรม
+  DateTime? _lastFrameAt;
 
   String get _base => 'didissnap/${hub.settings.teleCar}';
 
@@ -142,7 +148,11 @@ class Telemetry extends ChangeNotifier {
     if (pit) {
       c.subscribe('$_base/live', MqttQos.atMostOnce);
       c.subscribe('$_base/lap', MqttQos.atLeastOnce);
-      await _openLog();
+      try {
+        _logDir = (await DataLogger.dir()).path;
+      } catch (e) {
+        AppLog.e('Pit log', e);
+      }
     } else {
       c.subscribe('$_base/msg', MqttQos.atLeastOnce);
       _pubT = Timer.periodic(Duration(milliseconds: 1000 ~/ s.teleHz), (_) => _publish());
@@ -293,34 +303,103 @@ class Telemetry extends ChangeNotifier {
   }
 
   // ---------------- ฝั่งพิท: บันทึก log ----------------
-  Future<void> _openLog() async {
+  //  · บันทึกเองตลอดเมื่อเปิดหน้า PIT (ปิด/เปิดได้ที่ปุ่ม REC · จำค่าไว้)
+  //  · ขึ้นไฟล์ใหม่เอง: รถเงียบเกิน 30 วิ (เซสชันใหม่) หรือชุดค่าที่ส่งมาเปลี่ยน
+  bool get recording => _log != null;
+  bool get recOn => hub.settings.pitRec;
+
+  /// ปุ่ม REC: เปิด/ปิดการบันทึก
+  Future<void> setRec(bool on) async {
+    hub.settings.pitRec = on;
+    if (!on) await _closeLog();
+    notifyListeners();
+  }
+
+  /// ปิดไฟล์เดิม แล้วขึ้นไฟล์ใหม่ (เฟรมถัดไป)
+  Future<void> newLog() async {
     await _closeLog();
+    notifyListeners();
+  }
+
+  void _openLog() {
+    final dir = _logDir;
+    if (dir == null) return;
     try {
-      final d = await DataLogger.dir();
       final n = DateTime.now();
       String two(int x) => x.toString().padLeft(2, '0');
-      logFile = '${d.path}/pit_${hub.settings.teleCar}_${n.year}${two(n.month)}${two(n.day)}_${two(n.hour)}${two(n.minute)}${two(n.second)}.csv';
+      logFile = '$dir${Platform.pathSeparator}pit_${hub.settings.teleCar}_${n.year}${two(n.month)}${two(n.day)}_${two(n.hour)}${two(n.minute)}${two(n.second)}.csv';
+      lastLogFile = logFile;
       _log = File(logFile).openWrite();
       _logCols = const [];
+      logRows = 0;
+      _t0 = null;
     } catch (e) {
+      _log = null;
+      logFile = '';
       AppLog.e('Pit log', e);
     }
   }
 
   void _writeLog(TeleFrame f) {
+    final prev = _lastFrameAt;
+    _lastFrameAt = f.at;
+    if (!recOn || _logDir == null) return;
+    if (f.v.isEmpty && f.gps == null) return;
+    // เซสชันใหม่: รถเงียบไปนานเกิน 30 วิ → ไฟล์ใหม่
+    if (_log != null && prev != null && f.at.difference(prev).inSeconds >= 30) {
+      unawaited(_closeLog());
+    }
+    if (_log == null) {
+      _openLog();
+      if (_log == null) return;
+      notifyListeners();
+    }
+    if (_logCols.isEmpty) {
+      // รอ 10 เฟรมแรก (~2 วิ) ให้ได้ชื่อค่าครบ ก่อนเขียนหัวตาราง
+      _logBuf.add(f);
+      if (_logBuf.length < 10) return;
+      final keys = <String>[];
+      for (final b in _logBuf) {
+        for (final k in b.v.keys) {
+          if (!keys.contains(k)) keys.add(k);
+        }
+      }
+      _logCols = keys;
+      _t0 = _logBuf.first.at;
+      _log!.writeln(['time_s', 'clock', 'lap', 'lap_ms', 'lat', 'lon', ..._logCols.map((k) => k.replaceAll(',', ' '))].join(','));
+      final buf = List<TeleFrame>.of(_logBuf);
+      _logBuf.clear();
+      for (final b in buf) {
+        _row(b);
+      }
+      return;
+    }
+    // ชุดค่าเปลี่ยน: มีค่าใหม่ที่ไม่อยู่ในหัวตาราง โผล่ติดกัน 5 เฟรม → ไฟล์ใหม่ (ค่าไม่หาย)
+    final fresh = f.v.keys.where((k) => !_logCols.contains(k)).toSet();
+    _newKeyRun.removeWhere((k, _) => !fresh.contains(k));
+    for (final k in fresh) {
+      _newKeyRun[k] = (_newKeyRun[k] ?? 0) + 1;
+    }
+    if (_newKeyRun.values.any((n) => n >= 5)) {
+      _newKeyRun.clear();
+      unawaited(_closeLog());
+      _openLog();
+      if (_log == null) return;
+      _logBuf.add(f);
+      notifyListeners();
+      return;
+    }
+    _row(f);
+  }
+
+  void _row(TeleFrame f) {
     final o = _log;
     if (o == null) return;
     final v = f.v;
-    if (_logCols.isEmpty) {
-      if (v.isEmpty) return;
-      _logCols = v.keys.toList();
-      o.writeln(['time_s', 'clock', 'lap', 'lap_ms', 'lat', 'lon', ..._logCols.map((k) => k.replaceAll(',', ' '))].join(','));
-      _t0 = f.at;
-    }
     final lap = f.lap, g = f.gps;
     String two(int x) => x.toString().padLeft(2, '0');
     o.writeln([
-      (f.at.difference(_t0!).inMilliseconds / 1000).toStringAsFixed(2),
+      (f.at.difference(_t0 ?? f.at).inMilliseconds / 1000).toStringAsFixed(2),
       '${two(f.at.hour)}:${two(f.at.minute)}:${two(f.at.second)}',
       lap?['n'] ?? '',
       lap?['cur'] ?? '',
@@ -328,18 +407,69 @@ class Telemetry extends ChangeNotifier {
       g == null ? '' : g[1],
       for (final k in _logCols) v[k] ?? '',
     ].join(','));
+    logRows++;
   }
 
   DateTime? _t0;
 
   Future<void> _closeLog() async {
     final o = _log;
+    final path = logFile;
+    final rows = logRows;
+    // เฟรมที่ค้างอยู่ (ยังไม่ครบ 10) เขียนทิ้งไว้ด้วย ไม่ให้หาย
+    if (o != null && _logCols.isEmpty && _logBuf.isNotEmpty) {
+      final keys = <String>[];
+      for (final b in _logBuf) {
+        for (final k in b.v.keys) {
+          if (!keys.contains(k)) keys.add(k);
+        }
+      }
+      _logCols = keys;
+      _t0 = _logBuf.first.at;
+      o.writeln(['time_s', 'clock', 'lap', 'lap_ms', 'lat', 'lon', ..._logCols.map((k) => k.replaceAll(',', ' '))].join(','));
+      for (final b in _logBuf) {
+        _row(b);
+      }
+    }
+    final wrote = logRows;
+    _logBuf.clear();
+    _newKeyRun.clear();
     _log = null;
+    logFile = '';
+    _logCols = const [];
     if (o != null) {
       try {
         await o.flush();
         await o.close();
       } catch (_) {}
+      // ไฟล์ว่าง (ไม่มีข้อมูล) ไม่ต้องเก็บ
+      if (wrote == 0 && rows == 0 && path.isNotEmpty) {
+        try {
+          await File(path).delete();
+        } catch (_) {}
+        if (lastLogFile == path) lastLogFile = '';
+      }
+    }
+  }
+
+  /// เปิดโฟลเดอร์ log ใน Explorer (เลือกไฟล์ล่าสุดไว้)
+  Future<void> openLogFolder() async {
+    final f = lastLogFile;
+    final dir = _logDir ?? (await DataLogger.dir()).path;
+    try {
+      if (Platform.isWindows) {
+        if (f.isNotEmpty && File(f).existsSync()) {
+          await Process.start('explorer.exe', ['/select,', f]);
+        } else {
+          await Process.start('explorer.exe', [dir]);
+        }
+      } else if (Platform.isMacOS) {
+        await Process.start('open', [dir]);
+      } else if (Platform.isLinux) {
+        await Process.start('xdg-open', [dir]);
+      }
+    } catch (e) {
+      AppLog.e('Open folder', e);
     }
   }
 

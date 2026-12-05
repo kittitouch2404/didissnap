@@ -4,10 +4,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Text;
 
 import '../data/hub.dart';
-import '../data/laptimer.dart' show GeoProj, fmtLap;
+import '../data/laptimer.dart' show fmtLap;
 import '../data/telemetry.dart';
 import '../i18n.dart';
 import '../platform_info.dart';
+import 'lap_page.dart' show MapStyleButton;
+import 'map_tiles.dart';
 import 'ui_theme.dart';
 
 // ======================================================================
@@ -198,6 +200,64 @@ class _PitPageState extends State<PitPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 2), content: Text('${tr('ส่งถึงคนขับ')}: $m')));
   }
 
+  /// แถบบันทึก log: ● REC · ชื่อไฟล์ · จำนวนแถว · ไฟล์ใหม่ · เปิดโฟลเดอร์
+  Widget _recBar() {
+    final on = t.recOn, rec = t.recording;
+    final name = (rec ? t.logFile : t.lastLogFile).split(RegExp(r'[\\/]')).last;
+    final red = const Color(0xFFFF3B30);
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(color: Ui.panel, borderRadius: BorderRadius.circular(8)),
+      child: Row(children: [
+        Tooltip(
+          message: tr(on ? 'กดเพื่อหยุดบันทึก' : 'กดเพื่อเริ่มบันทึก'),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: () => t.setRec(!on),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: on ? red.withValues(alpha: rec ? 0.22 : 0.10) : Colors.white10,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: on ? red : Colors.white24),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(on ? Icons.fiber_manual_record : Icons.stop_circle_outlined, size: 16, color: on ? (rec ? red : red.withValues(alpha: 0.5)) : Colors.white54),
+                const SizedBox(width: 6),
+                Text(on ? 'REC' : tr('หยุดบันทึก'), style: TextStyle(fontWeight: FontWeight.w900, color: on ? red : Colors.white70)),
+              ]),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            !on
+                ? (name.isEmpty ? tr('ไม่ได้บันทึก log') : '${tr('ไฟล์ล่าสุด')}: $name')
+                : rec
+                    ? '$name  ·  ${t.logRows} ${tr('แถว')}'
+                    : tr('รอค่าจากรถ… จะเริ่มบันทึกเองเมื่อค่าเข้ามา'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: rec ? Colors.white : Colors.white60, fontSize: 13),
+          ),
+        ),
+        if (on)
+          TextButton.icon(
+            onPressed: rec ? t.newLog : null,
+            icon: const Icon(Icons.note_add_outlined, size: 18),
+            label: Text(tr('ไฟล์ใหม่')),
+          ),
+        TextButton.icon(
+          onPressed: t.openLogFolder,
+          icon: const Icon(Icons.folder_open, size: 18),
+          label: Text(tr('เปิดโฟลเดอร์')),
+        ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final f = t.last;
@@ -235,12 +295,28 @@ class _PitPageState extends State<PitPage> {
       body: Padding(
         padding: const EdgeInsets.all(8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _recBar(),
+          const SizedBox(height: 8),
           Expanded(
             flex: 6,
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               SizedBox(width: 300, child: _lapPanel(lap)),
               const SizedBox(width: 8),
-              Expanded(child: _panel('แผนที่', CustomPaint(painter: _TrailPainter(t.trail, lap?['ln'])))),
+              Expanded(
+                  child: _panel(
+                      'แผนที่',
+                      Stack(children: [
+                        Positioned.fill(
+                            child: ClipRect(
+                                child: CustomPaint(
+                                    painter: _TrailPainter(t.trail, lap?['ln'], MapStyle.of(widget.hub.settings.pitMap), f?.gps)))),
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          child: MapStyleButton(
+                              value: widget.hub.settings.pitMap, onChanged: (v) => setState(() => widget.hub.settings.pitMap = v)),
+                        ),
+                      ]))),
               const SizedBox(width: 8),
               SizedBox(width: 360, child: _values(f)),
             ]),
@@ -353,19 +429,22 @@ class _PitPageState extends State<PitPage> {
 const _kCols = [Color(0xFFFF9F1C), Color(0xFF4CC9F0), Color(0xFF8BD346), Color(0xFFFF5D8F), Color(0xFFC77DFF), Color(0xFFFFE14D)];
 
 class _TrailPainter extends CustomPainter {
-  _TrailPainter(this.pts, this.line);
+  _TrailPainter(this.pts, this.line, this.style, this.now) : super(repaint: style.isNone ? null : TileCache.i);
   final List<List<double>> pts;
   final Object? line;
+  final MapStyle style;
+  final List<double>? now; // [lat, lon, km/h, heading] ล่าสุด
 
   @override
   void paint(Canvas c, Size sz) {
-    if (pts.length < 2) {
+    c.drawRect(Offset.zero & sz, Paint()..color = const Color(0xFF101214));
+    if (pts.isEmpty) {
       final tp = TextPainter(text: TextSpan(text: tr('รอสัญญาณ GPS จากรถ'), style: TextStyle(color: Ui.text3)), textDirection: TextDirection.ltr)..layout();
       tp.paint(c, Offset((sz.width - tp.width) / 2, (sz.height - tp.height) / 2));
       return;
     }
-    final pr = GeoProj(pts.first[0], pts.first[1]);
-    final xy = [for (final p in pts) pr.xy(p[0], p[1])];
+    // Web Mercator: ย่อ/ขยายให้เห็นเส้นทางทั้งหมด (อย่างน้อย ~250 ม.)
+    final xy = [for (final p in pts) merc(p[0], p[1])];
     var minX = xy.first.dx, maxX = minX, minY = xy.first.dy, maxY = minY;
     for (final o in xy) {
       minX = math.min(minX, o.dx);
@@ -373,23 +452,62 @@ class _TrailPainter extends CustomPainter {
       minY = math.min(minY, o.dy);
       maxY = math.max(maxY, o.dy);
     }
-    final w = math.max(maxX - minX, 20.0), h = math.max(maxY - minY, 20.0);
-    final k = math.min((sz.width - 20) / w, (sz.height - 20) / h);
-    Offset m(Offset o) => Offset(10 + (o.dx - minX) * k + (sz.width - 20 - w * k) / 2, sz.height - 10 - (o.dy - minY) * k - (sz.height - 20 - h * k) / 2);
-    final path = Path()..moveTo(m(xy.first).dx, m(xy.first).dy);
-    for (final o in xy.skip(1)) {
-      path.lineTo(m(o).dx, m(o).dy);
+    final minSpan = 250 / mercMeters(pts.last[0]);
+    final w = math.max(maxX - minX, minSpan), h = math.max(maxY - minY, minSpan);
+    final sc = math.min((sz.width - 40) / w, (sz.height - 40) / h);
+    final cen = Offset((minX + maxX) / 2, (minY + maxY) / 2);
+    Offset m(Offset o) => Offset(sz.width / 2 + (o.dx - cen.dx) * sc, sz.height / 2 + (o.dy - cen.dy) * sc);
+    paintTiles(c, sz, style, cen, sc);
+    if (!style.isNone) c.drawRect(Offset.zero & sz, Paint()..color = const Color(0x40000000));
+    if (xy.length >= 2) {
+      final path = Path()..moveTo(m(xy.first).dx, m(xy.first).dy);
+      for (final o in xy.skip(1)) {
+        path.lineTo(m(o).dx, m(o).dy);
+      }
+      c.drawPath(path, Paint()
+        ..color = Colors.black54
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5);
+      c.drawPath(path, Paint()
+        ..color = const Color(0xFFFFD24D)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5);
     }
-    c.drawPath(path, Paint()
-      ..color = Ui.text3
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2);
     final ln = line;
     if (ln is List && ln.length >= 2) {
-      final o = m(pr.xy((ln[0] as num).toDouble(), (ln[1] as num).toDouble()));
-      c.drawCircle(o, 6, Paint()..color = Colors.white);
+      final o = m(merc((ln[0] as num).toDouble(), (ln[1] as num).toDouble()));
+      c.drawCircle(o, 7, Paint()..color = Colors.black);
+      c.drawCircle(o, 5, Paint()..color = Colors.white);
     }
-    c.drawCircle(m(xy.last), 7, Paint()..color = Ui.accent);
+    // รถ: ลูกศรตามทิศ
+    final car = m(xy.last);
+    final double hd = ((now != null && now!.length >= 4) ? now![3] : 0.0) * math.pi / 180;
+    c.save();
+    c.translate(car.dx, car.dy);
+    c.rotate(hd);
+    final arrow = Path()
+      ..moveTo(0, -12)
+      ..lineTo(8, 9)
+      ..lineTo(0, 4)
+      ..lineTo(-8, 9)
+      ..close();
+    c.drawPath(arrow, Paint()..color = Ui.accent);
+    c.drawPath(arrow, Paint()
+      ..color = Colors.black
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5);
+    c.restore();
+    if (now != null && now!.length >= 3) {
+      final tp = TextPainter(
+          text: TextSpan(text: '${now![2].round()} km/h', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white, shadows: [Shadow(blurRadius: 3)])),
+          textDirection: TextDirection.ltr)
+        ..layout();
+      tp.paint(c, car + const Offset(12, -8));
+    }
+    if (!style.isNone) {
+      final tp = TextPainter(text: TextSpan(text: style.attr, style: const TextStyle(fontSize: 10, color: Colors.white70)), textDirection: TextDirection.ltr)..layout();
+      tp.paint(c, Offset(sz.width - tp.width - 6, sz.height - tp.height - 4));
+    }
   }
 
   @override

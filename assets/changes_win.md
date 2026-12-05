@@ -1,3 +1,12 @@
+## 1.1.37
+- หน้า PIT: แถบบันทึก log ด้านบน — ไฟ ● REC, ชื่อไฟล์, จำนวนแถว, ปุ่มเริ่ม/หยุดบันทึก (จำไว้), ปุ่ม "ไฟล์ใหม่" และ "เปิดโฟลเดอร์"
+- หน้า PIT: ขึ้นไฟล์ใหม่เองเมื่อรถเงียบเกิน 30 วินาที (เซสชันใหม่) หรือเมื่อชุดค่าที่รถส่งมาเปลี่ยน — ค่าที่เพิ่มมาไม่หาย · ไฟล์ว่างไม่เก็บ
+- หน้า PIT: แผนที่จริงใต้เส้นทาง (ดาวเทียม / ถนน / มืด / ไม่มี · ปุ่มมุมขวาบน) ลูกศรรถตามทิศพร้อมความเร็ว เส้นสตาร์ท
+### EN
+- PIT page: log bar at the top — ● REC light, file name, row count, start/stop recording (remembered), "New file" and "Open folder" buttons
+- PIT page: a new file starts by itself when the car goes quiet for over 30 s (new session) or the set of values it sends changes — added values are not lost · empty files are not kept
+- PIT page: a real map under the track path (satellite / road / dark / none · button top right), car arrow with heading and speed, start line
+
 ## 1.1.33
 - ใหม่: หน้า PIT (ไอคอนคลื่นสัญญาณ แถบด้านบน) — ดูค่าสดจากรถที่วิ่งในสนามผ่านอินเทอร์เน็ต (Telemetry · MQTT): เวลารอบสด ต่าง/เร็วกว่ารอบดีสุด รายการรอบ แผนที่เส้นทาง ค่ารถทุกตัว กราฟ 60 วินาที · บันทึก log ฝั่งพิท
 - ส่งข้อความถึงคนขับ (BOX / PUSH / SLOW / พิมพ์เอง) ขึ้นตัวใหญ่บนจอในรถ · ต้องใช้แอปแอนดรอยด์เวอร์ชันใหม่ฝั่งรถ
