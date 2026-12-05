@@ -1100,7 +1100,8 @@ class AppSettings extends ChangeNotifier {
   //  รถ (แอปแอนดรอยด์) ส่ง · โปรแกรม Windows ที่พิทรับ · ใช้รหัสรถเดียวกัน
   bool get teleOn => _b('teleOn', false);
   set teleOn(bool v) => _setB('teleOn', v);
-  String get teleHost => _s('teleHost', '');
+  /// ค่าเริ่มต้น = EMQX Cloud Serverless ของทีม Didissnap (ต้องใส่ชื่อผู้ใช้/รหัสผ่านเองเสมอ)
+  String get teleHost => _s('teleHost', 'baae2e1a.ala.asia-southeast1.emqxsl.com');
   set teleHost(String v) {
     _p.setString('teleHost', v.trim());
     notifyListeners();
