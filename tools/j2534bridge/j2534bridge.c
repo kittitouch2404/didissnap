@@ -600,12 +600,21 @@ static void doObd2(const char *s) {
     }
     r = canReq(tx, is29, d, n, maxResp > 0 ? maxResp : 1, 300);
   } else {
+    // กล่องปิดการคุยเองถ้าไม่มีใครถามเกิน 5 วิ (P3max) → init ใหม่ก่อนถาม
+    //  ค่าที่กล่องไม่รองรับ (เงียบ) ไม่ใช่เหตุให้ init ใหม่ — init แบบ 5 baud ใช้ ~3 วิ ถ้าทำบ่อยแอปจะรอจนหมดเวลา
+    if (now() - kLast > 4500) {
+      logf_("K re-init (idle %lu ms)", (unsigned long)(now() - kLast));
+      if (!kOpen(dpn == 3 ? P_ISO9141 : P_ISO14230, dpn != 5)) {
+        outStr("NO DATA");
+        return;
+      }
+      kLast = now();
+    }
     r = kReq(d, n, maxResp);
-    if (r == 0 && ++kFails >= 2) {
-      // K-Line เงียบ = กล่องปิดการคุย (ไม่ได้ถามนาน) → init ใหม่แล้วลองอีกครั้ง
+    if (r == 0 && ++kFails >= 6) {
+      // เงียบติดกันหลายค่า = กล่องเลิกคุยแล้ว → ครั้งหน้า init ใหม่
       kFails = 0;
-      logf_("K re-init");
-      if (kOpen(dpn == 3 ? P_ISO9141 : P_ISO14230, dpn != 5)) r = kReq(d, n, maxResp);
+      kLast = 0;
     } else if (r > 0) {
       kFails = 0;
     }

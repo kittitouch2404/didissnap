@@ -380,6 +380,10 @@ class ElmSource implements CarSource {
   /// สาย J2534: ถามกล่องอื่น / ID 29 บิตได้ → อ่านก้อนข้อมูล Honda + สแกน + Custom PID 18DAxxF1
   final bool honda;
   String get _nm => honda ? 'J2534' : 'ELM327';
+
+  /// เวลารอคำตอบต่อคำสั่ง: สาย J2534 + K-Line อาจต้อง init ใหม่แบบ 5 baud (~3 วิ) ก่อนถาม
+  ///  ถ้ารอสั้นกว่านั้น คำตอบที่มาช้าจะไปตกที่คำสั่งถัดไป → ค่าสลับช่อง / ขึ้น ...
+  Duration get _cmdT => honda ? const Duration(seconds: 8) : const Duration(seconds: 2);
   final ElmTransport Function() makeTransport;
 
   DataHub? _hub;
@@ -669,7 +673,7 @@ class ElmSource implements CarSource {
 
   Future<bool> _poll(ElmSession ses, String p, CarData d) async {
     if (p == 'MULTI') {
-      final r = await _x(() => ses.cmd(_multi!, timeout: const Duration(seconds: 2)));
+      final r = await _x(() => ses.cmd(_multi!, timeout: _cmdT));
       final m = parseMulti(r);
       if (!m.containsKey(0x0C)) return false;
       m.forEach((pid, b) => _apply(pidHex(pid), b, d));
@@ -685,8 +689,7 @@ class ElmSource implements CarSource {
       d.volt = double.parse(m.group(1)!);
       return true;
     }
-    final r = await _x(() => ses.cmd('01$p${_oneResp ? '1' : ''}',
-        timeout: const Duration(seconds: 2)));
+    final r = await _x(() => ses.cmd('01$p${_oneResp ? '1' : ''}', timeout: _cmdT));
     final b = parsePid(r, p);
     if (b == null || b.isEmpty) return false;
     return _apply(p, b, d);
