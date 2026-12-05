@@ -283,8 +283,12 @@ static int canReq(unsigned long tx, int is29, const unsigned char *d, int n, int
 }
 
 // ---------------------------------------------------------------- K-Line (ISO9141 / ISO14230)
-static int kOpen(int proto) {
+static int kb1 = -1, kb2 = -1;
+
+// K-Line: proto = ISO9141 / ISO14230 · slow = 5 baud (ที่อยู่ 0x33) · ไม่ใช่ = fast init (KWP เท่านั้น)
+static int kOpen(int proto, int slow) {
   chClose();
+  Sleep(350);   // สาย K ต้องว่าง ≥ 300 ms ก่อนเริ่มคุยใหม่ (W5)
   long r = pConnect(dev, proto, 0, 10400, &ch);
   if (r != 0) {
     logf_("connect K %d failed: %ld %s", proto, r, lastErr());
@@ -301,7 +305,7 @@ static int kOpen(int proto) {
   p = m;
   unsigned long id;
   if (pStartF(ch, PASS_FILTER, &m, &p, NULL, &id) != 0) logf_("K filter failed: %s", lastErr());
-  if (proto == P_ISO14230) {
+  if (!slow) {
     PASSTHRU_MSG i, o;
     memset(&i, 0, sizeof(i));
     memset(&o, 0, sizeof(o));
@@ -316,9 +320,13 @@ static int kOpen(int proto) {
     unsigned char a = 0x33, kb[8] = {0};
     SBYTE_ARRAY in = {1, &a}, ob = {2, kb};
     r = pIoctl(ch, IO_FIVE_BAUD, &in, &ob);
+    kb1 = kb[0];
+    kb2 = kb[1];
+    if (r == 0) logf_("K 5-baud ok on %s: keybytes %02X %02X", proto == P_ISO14230 ? "ISO14230" : "ISO9141", kb[0], kb[1]);
   }
+  if (vlog && !slow && r == 0) logf_("K fast init ok");
   if (r != 0) {
-    logf_("K init %d failed: %ld %s", proto, r, lastErr());
+    logf_("K %s init on %s failed: %ld %s", slow ? "5-baud" : "fast", proto == P_ISO14230 ? "ISO14230" : "ISO9141", r, lastErr());
     chClose();
     return 0;
   }
@@ -347,7 +355,7 @@ static int kReq(const unsigned char *d, int n, int maxResp) {
     return -1;
   }
   if (vlog) logf_("K sent %d bytes", n);
-  int got = 0;
+  int got = 0, kSeen = 0;
   DWORD end = now() + 400;
   while ((long)(end - now()) > 0) {
     PASSTHRU_MSG in;
@@ -355,6 +363,9 @@ static int kReq(const unsigned char *d, int n, int maxResp) {
     r = pRead(ch, &in, &k, 20);
     if (r == 0x0E) return -1;
     if (k == 0 || (r != 0 && r != 0x10 && r != 0x09)) continue;
+    if (vlog && kSeen++ < 8)
+      logf_("  K rx status %lX size %lu: %02X %02X %02X %02X %02X %02X", in.RxStatus, in.DataSize, in.Data[0], in.Data[1], in.Data[2], in.Data[3], in.Data[4],
+            in.Data[5]);
     if (in.RxStatus & (RX_TX_MSG | RX_START | RX_TX_DONE)) continue;
     const unsigned char *b = in.Data;
     int bn = (int)in.DataSize, hl, ln;
@@ -459,19 +470,36 @@ static int detect2(int sp) {
     }
   }
   sniff(500000);
-  int ks[] = {5, 3};
+  // K-Line: KWP fast init → 5 baud (ดู keybyte: 8F = KWP ต้องใช้ช่อง ISO14230 · อื่น ๆ = ISO9141)
   for (int i = 0; i < 2; i++) {
-    if (sp && sp != ks[i] && !(sp == 4 && ks[i] == 5)) continue;
-    if (!kOpen(ks[i] == 5 ? P_ISO14230 : P_ISO9141)) continue;
+    int k;
+    if (i == 0) {
+      if (sp && sp != 5) continue;
+      if (!kOpen(P_ISO14230, 0)) continue;
+      k = 5;
+    } else {
+      if (sp && sp != 3 && sp != 4) continue;
+      if (!kOpen(P_ISO9141, 1)) continue;
+      k = 3;
+      if (kb2 == 0x8F) {   // กล่องบอกว่าเป็น KWP2000 → เปิดช่อง ISO14230 แล้ว init ใหม่
+        if (!kOpen(P_ISO14230, 1)) continue;
+        k = 4;
+      }
+    }
     outN = 0;
     int r = kReq(kTest, 2, 1);
+    if (r <= 0) {
+      Sleep(60);
+      r = kReq(kTest, 2, 1);
+    }
     outN = 0;
     out[0] = 0;
     if (r > 0) {
-      dpn = ks[i];
+      dpn = k;
       logf_("found K dpn %d", dpn);
       return 1;
     }
+    logf_("K dpn %d: init ok but no answer to 0100", k);
   }
   chClose();
   dpn = 0;
@@ -539,7 +567,7 @@ static void doObd(const char *s) {
       // K-Line เงียบ = กล่องปิดการคุย (ไม่ได้ถามนาน) → init ใหม่แล้วลองอีกครั้ง
       kFails = 0;
       logf_("K re-init");
-      if (kOpen(dpn == 5 ? P_ISO14230 : P_ISO9141)) r = kReq(d, n, maxResp);
+      if (kOpen(dpn == 3 ? P_ISO9141 : P_ISO14230, dpn != 5)) r = kReq(d, n, maxResp);
     } else if (r > 0) {
       kFails = 0;
     }
@@ -590,6 +618,7 @@ static void doAt(const char *s) {
     const char *n = "AUTO";
     switch (dpn) {
       case 3: n = "AUTO, ISO 9141-2"; break;
+      case 4: n = "AUTO, ISO 14230-4 (KWP 5BAUD)"; break;
       case 5: n = "AUTO, ISO 14230-4 (KWP FAST)"; break;
       case 6: n = "AUTO, ISO 15765-4 (CAN 11/500)"; break;
       case 7: n = "AUTO, ISO 15765-4 (CAN 29/500)"; break;
