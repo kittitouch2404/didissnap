@@ -13,6 +13,7 @@ enum SourceType { demo, btElm, wifiElm, esp32, c3, comElm, j2534 }
 
 /// หน้าปัดทั้งหมดตามลำดับ (id, ชื่อที่แสดงในเมนู)
 const List<(String, String)> kPages = [
+  ('lapdash', 'จอแข่ง จับเวลารอบ (แบบ AiM · แตะช่องเลือกค่า)'),
   ('race', 'จอดิจิทัลรถแข่ง'),
   ('round', 'เกจกลมมีเข็ม'),
   ('sweep', 'Sweep (แถบรอบโค้ง + 6 ช่อง)'),
@@ -1139,6 +1140,24 @@ class AppSettings extends ChangeNotifier {
   /// หน้า PIT: บันทึก CSV ค่าที่รับจากรถ
   bool get pitRec => _b('pitRec', true);
   set pitRec(bool v) => _setB('pitRec', v);
+  /// จอแข่ง (lapdash): ค่าของ 5 ช่อง (ขาว · ดำ · เหลือง · แดง · เขียว)
+  List<String> get lapDashSlots {
+    const def = ['m:SPEED', 'm:RPM', 'lap:cur', 'lap:pred', 'lap:best'];
+    final l = _p.getStringList('ldSlots') ?? def;
+    return l.length == 5 ? l : def;
+  }
+
+  void setLapDashSlot(int i, String id) {
+    final l = List<String>.of(lapDashSlots);
+    l[i] = id;
+    _p.setStringList('ldSlots', l);
+    notifyListeners();
+  }
+
+  /// กด START จับเวลา → สลับไปจอแข่งเอง
+  bool get lapDashAuto => _b('ldAuto', true);
+  set lapDashAuto(bool v) => _setB('ldAuto', v);
+
   /// หน้า PIT: แบบแผนที่ (0 ไม่มี · 1 มืด · 2 ถนน · 3 ดาวเทียม)
   int get pitMap => _i('pitMap', 3);
   set pitMap(int v) => _setI('pitMap', v);

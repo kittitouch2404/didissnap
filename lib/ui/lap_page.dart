@@ -414,6 +414,11 @@ class _LapViewState extends State<LapView> {
                       icon: const Icon(Icons.fiber_manual_record),
                       label: const Text('START', style: TextStyle(fontWeight: FontWeight.w900)),
                     ),
+              FilterChip(
+                label: const Text('START แล้วเปิดจอแข่ง'),
+                selected: widget.hub.settings.lapDashAuto,
+                onSelected: (v) => setState(() => widget.hub.settings.lapDashAuto = v),
+              ),
               OutlinedButton.icon(
                 icon: const Icon(Icons.flag, size: 18),
                 label: const Text('ตั้งเส้น'),

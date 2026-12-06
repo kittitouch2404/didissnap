@@ -38,6 +38,7 @@ import 'ui_theme.dart';
 import 'honda_scan_page.dart';
 import 'telemetry_ui.dart';
 import 'lap_compose_page.dart';
+import 'lap_dash.dart';
 import 'desk_tools.dart';
 import '../data/runs.dart';
 import '../data/run_report.dart';
@@ -66,6 +67,8 @@ class _DashShellState extends State<DashShell> {
     _page = (p < 0 || p >= _ids.length) ? 0 : p;
     _pc = PageController(initialPage: _page);
     widget.settings.addListener(_onSettings);
+    _lapOn = widget.hub.lap.active;
+    widget.hub.lap.addListener(_onLap);
     _updateMode();
     _night();
     _nightT = Timer.periodic(const Duration(seconds: 30), (_) => _night());
@@ -102,6 +105,19 @@ class _DashShellState extends State<DashShell> {
         actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('ตกลง'))],
       ),
     );
+  }
+
+  /// กด START จับเวลา (ในรถ หรือสั่งจากพิท) → กลับมาหน้าหลักแล้วเปิดจอแข่ง
+  bool _lapOn = false;
+  void _onLap() {
+    final on = widget.hub.lap.active;
+    if (on == _lapOn) return;
+    _lapOn = on;
+    if (!on || kDesktop || !widget.settings.lapDashAuto || !mounted) return;
+    final i = _ids.indexOf('lapdash');
+    if (i < 0) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    if (_pc.hasClients) _pc.jumpToPage(i);
   }
 
   // ---- คอม: คีย์ลัด ← → เลื่อนหน้า · F11 เต็มจอ · Esc ออกจากเต็มจอ · R บันทึก · P peak ----
@@ -310,6 +326,7 @@ class _DashShellState extends State<DashShell> {
     if (kDesktop) HardwareKeyboard.instance.removeHandler(_key);
     _autoT?.cancel();
     widget.settings.removeListener(_onSettings);
+    widget.hub.lap.removeListener(_onLap);
     _nightT?.cancel();
     _pc.dispose();
     super.dispose();
@@ -330,6 +347,7 @@ class _DashShellState extends State<DashShell> {
               CustomPaint(painter: mk(f), child: const SizedBox.expand()),
         );
     return switch (id) {
+      'lapdash' => LapDashPage(key: ValueKey(id), hub: hub),
       'race' => paint((f) => RaceDashPainter(f)),
       'round' => paint((f) => RoundGaugePainter(f)),
       'sweep' => paint((f) => SweepPainter(f)),
