@@ -14,7 +14,12 @@ import 'ui_theme.dart';
 
 /// ข้อมูลรถ / งานจูน: รุ่น · ทะเบียน · ลูกค้า · ของที่แต่ง → ใช้ตั้งชื่อโฟลเดอร์ ไฟล์ และหัวรายงาน
 Future<void> showSessionDialog(BuildContext context, AppSettings s) async {
-  final model = TextEditingController(text: s.sessModel), plate = TextEditingController(text: s.runCar);
+  // ชื่อรถ = รุ่น + ทะเบียน ช่องเดียว (ใช้ตั้งชื่อโฟลเดอร์ / ไฟล์ เช่น jazzgk_mt_6667_run3_….csv)
+  final m0 = s.sessModel.trim(), p0 = s.runCar.trim();
+  final name0 = p0.isEmpty
+      ? m0
+      : (m0.isEmpty || p0.toLowerCase().contains(m0.toLowerCase().replaceAll(' ', '_')) || p0.toLowerCase().contains(m0.toLowerCase()) ? p0 : '${m0}_$p0');
+  final carName = TextEditingController(text: name0.replaceAll(RegExp(r'\s+'), '_'));
   final cust = TextEditingController(text: s.sessCustomer), note = TextEditingController(text: s.sessNote);
   final next = await Runs.nextRun(s);
   if (!context.mounted) return;
@@ -25,9 +30,15 @@ Future<void> showSessionDialog(BuildContext context, AppSettings s) async {
       content: SizedBox(
         width: 460,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: model, autofocus: true, decoration: InputDecoration(labelText: tr('รุ่นรถ'), hintText: tr('เช่น Jazz GK / Civic FD 2.0'))),
-          const SizedBox(height: 8),
-          TextField(controller: plate, decoration: InputDecoration(labelText: tr('ทะเบียน'), hintText: tr('เช่น ชธ 6666'))),
+          TextField(
+            controller: carName,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: tr('ชื่อรถ (รุ่น + ทะเบียน)'),
+              hintText: tr('เช่น jazzgk_mt_6667 / civicfd_r18_ชธ0000'),
+              helperText: tr('ใช้เป็นชื่อโฟลเดอร์และชื่อไฟล์ · เว้นวรรคจะเป็น _ ให้เอง'),
+            ),
+          ),
           const SizedBox(height: 8),
           TextField(controller: cust, decoration: InputDecoration(labelText: tr('ลูกค้า / เจ้าของ (ไม่ใส่ก็ได้)'))),
           const SizedBox(height: 8),
@@ -41,7 +52,7 @@ Future<void> showSessionDialog(BuildContext context, AppSettings s) async {
           Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              'รอบวิ่งจะเก็บในโฟลเดอร์ทะเบียน และนับรอบต่อเอง (ถัดไป = รอบที่ $next)',
+              'รอบวิ่งจะเก็บในโฟลเดอร์ชื่อรถ ชื่อไฟล์ขึ้นต้นด้วยชื่อรถ และนับรอบต่อเอง (ถัดไป = รอบที่ $next)',
               style: TextStyle(fontSize: 12, color: Ui.text3),
             ),
           ),
@@ -50,8 +61,7 @@ Future<void> showSessionDialog(BuildContext context, AppSettings s) async {
       actions: [
         TextButton(
           onPressed: () {
-            model.clear();
-            plate.clear();
+            carName.clear();
             cust.clear();
             note.clear();
           },
@@ -63,8 +73,9 @@ Future<void> showSessionDialog(BuildContext context, AppSettings s) async {
     ),
   );
   if (ok != true) return;
-  s.sessModel = model.text.trim();
-  s.runCar = plate.text.trim();
+  final nm = carName.text.trim().replaceAll(RegExp(r'\s+'), '_');
+  s.sessModel = nm; // รุ่น + ทะเบียน เป็นชื่อเดียวกัน (หัวรายงาน / ชื่อโฟลเดอร์ / ชื่อไฟล์)
+  s.runCar = nm;
   s.sessCustomer = cust.text.trim();
   s.sessNote = note.text.trim();
 }

@@ -230,7 +230,7 @@ class _DashShellState extends State<DashShell> {
               TextField(
                 controller: car,
                 autofocus: true,
-                decoration: InputDecoration(labelText: tr('ทะเบียน / ชื่อรถ'), hintText: tr('เช่น ชธ 6666 / Jazz GK')),
+                decoration: InputDecoration(labelText: tr('ชื่อรถ (รุ่น + ทะเบียน)'), hintText: tr('เช่น jazzgk_mt_6667 / civicfd_r18_ชธ0000')),
               ),
               const SizedBox(height: 8),
             ],
@@ -249,7 +249,7 @@ class _DashShellState extends State<DashShell> {
       ),
     );
     if (ok != true) return;
-    if (!hasCar && car.text.trim().isNotEmpty) s.runCar = car.text.trim();
+    if (!hasCar && car.text.trim().isNotEmpty) s.runCar = s.sessModel = car.text.trim().replaceAll(RegExp(r'\s+'), '_');
     await _saveRun(path, note.text, false);
   }
 
@@ -579,7 +579,7 @@ class _DeskBar extends StatelessWidget {
         listenable: Listenable.merge([s, WinWindow.full]),
         builder: (context, _) {
           final rec = s.logOn;
-          final car = [s.sessModel, s.runCar].where((x) => x.trim().isNotEmpty).join(' · ');
+          final car = {s.sessModel.trim(), s.runCar.trim()}.where((x) => x.isNotEmpty).join(' · ');
           return Row(children: [
             Tooltip(
               message: tr('ข้อมูลรถ / เริ่มงาน (รุ่น · ทะเบียน · ลูกค้า)'),

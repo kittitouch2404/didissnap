@@ -1,6 +1,8 @@
 ## 1.2.4
+- ข้อมูลรถ / เริ่มงาน: รวม รุ่นรถ + ทะเบียน เป็นช่องเดียว "ชื่อรถ" (เช่น jazzgk_mt_6667) ใช้ตั้งชื่อโฟลเดอร์และไฟล์รอบวิ่ง · เว้นวรรคเป็น _ ให้เอง
 - "กราฟสด แบบหน้าดู log" เป็นหน้าที่ 2 ของหน้าหลัก (Prev / Next) · ปิด/เปิดได้ในรายการหน้าที่แสดง
 ### EN
+- Car info / start job: model + plate merged into one "Car name" field (e.g. jazzgk_mt_6667) used for the run folder and file names · spaces become _
 - "Live graph in log view style" is now page 2 of the main pages (Prev / Next) · can be turned off in the pages list
 
 ## 1.2.3
