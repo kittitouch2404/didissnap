@@ -1,3 +1,10 @@
+## 1.1.40
+- แก้: กด START/STOP ที่พิทแล้วรถไม่ทำ (นาฬิกาจอรถไม่ตรงกับคอมพิวเตอร์ เลยถูกมองว่าเป็นคำสั่งเก่า) — ตอนนี้ไม่เทียบเวลาแล้ว · กันคำสั่งซ้ำด้วยรหัสคำสั่งแทน
+- หน้า PIT: รถไม่ตอบภายใน 6 วิ จะขึ้นแจ้งสาเหตุ · บอกถ้าแอปในรถเป็นรุ่นเก่า
+### EN
+- Fix: START/STOP from the pit did nothing (the head unit clock differs from the PC, so commands looked old) — no clock check any more · duplicate commands are filtered by command id instead
+- PIT page: tells you why if the car does not answer within 6 s · warns when the car app is too old
+
 ## 1.1.39
 - OpenPort K-Line อ่านค่าไวขึ้น: ช่วงเว้นระหว่างคำขอปรับเอง (เริ่ม 55 ms แล้วลดลงเรื่อย ๆ ถ้ากล่องยังตอบครบ · กล่องตอบไม่ทันจะถอยกลับเอง) · ส่งคำขอไม่ต้องเว้นระหว่างไบต์ (KWP) · จับเวลาละเอียด 1 ms
 - log เหตุการณ์บอกความเร็วจริงทุก 15 วิ (J2534: K rate … req/s · gap … ms)

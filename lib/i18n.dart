@@ -1878,6 +1878,8 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'รถไม่ตอบคำสั่ง — อัพแอปในรถเป็น v1.0.57 ขึ้นไป และเช็กว่าหน้า PIT ยังขึ้น ● LIVE': 'The car did not answer — update the car app to v1.0.57 or newer and check the PIT page still shows ● LIVE',
+  'แอปในรถรุ่นเก่า ยังรับคำสั่งจากพิทไม่ได้ — อัพเป็น v1.0.57 ขึ้นไป': 'The car app is too old to take pit commands — update to v1.0.57 or newer',
   'หยุดจับเวลา?': 'Stop timing?',
   'จบ session ในรถ และบันทึกไฟล์รอบ': 'Ends the session in the car and saves the lap file',
   'ตั้งเส้นสตาร์ตใหม่?': 'Set a new start line?',

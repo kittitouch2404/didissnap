@@ -233,9 +233,20 @@ class _PitPageState extends State<PitPage> {
     if (c == 'stop' && !await _ask(tr('หยุดจับเวลา?'), tr('จบ session ในรถ และบันทึกไฟล์รอบ'))) return;
     if (c == 'line' && timing && !await _ask(tr('ตั้งเส้นสตาร์ตใหม่?'), tr('รอบที่กำลังวิ่งจะเริ่มนับใหม่ตอนผ่านเส้นใหม่'))) return;
     if (c == 'clrsplit' && !await _ask(tr('ล้างจุดแบ่ง sector?'), tr('ลบจุดแบ่งทั้งหมดของสนามนี้ในรถ'))) return;
+    final at = DateTime.now();
     t.sendCmd(c, lat: lat, lon: lon, hdg: hdg);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 2), content: Text(tr('ส่งคำสั่งแล้ว รอรถตอบ…'))));
+    // ไม่มีคำตอบใน 6 วิ → บอกสาเหตุที่น่าจะเป็น
+    Future.delayed(const Duration(seconds: 6), () {
+      final a = t.ack;
+      if (!mounted || (a != null && !a.$3.isBefore(at))) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        duration: const Duration(seconds: 6),
+        backgroundColor: const Color(0xFFB3261E),
+        content: Text(tr('รถไม่ตอบคำสั่ง — อัพแอปในรถเป็น v1.0.57 ขึ้นไป และเช็กว่าหน้า PIT ยังขึ้น ● LIVE')),
+      ));
+    });
   }
 
   /// คลิกบนแผนที่ → หาจุดบนเส้นทางที่ใกล้สุด → ตั้งเส้นสตาร์ต / จุดแบ่ง ตรงนั้น
@@ -327,6 +338,12 @@ class _PitPageState extends State<PitPage> {
         padding: const EdgeInsets.only(top: 3),
         child: Text(tr('หรือคลิกบนเส้นทางในแผนที่ เพื่อตั้งเส้น/จุดแบ่งตรงนั้น'), style: TextStyle(fontSize: 11, color: Ui.text3)),
       ),
+      if (live && t.last?.j['cv'] == null)
+        Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Text(tr('แอปในรถรุ่นเก่า ยังรับคำสั่งจากพิทไม่ได้ — อัพเป็น v1.0.57 ขึ้นไป'),
+              style: const TextStyle(fontSize: 11.5, color: Colors.orangeAccent, fontWeight: FontWeight.w700)),
+        ),
       const Divider(),
     ]);
   }

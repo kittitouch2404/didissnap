@@ -220,7 +220,7 @@ class Telemetry extends ChangeNotifier {
         v[gInfo(m, s).$1] = double.parse(x.toStringAsFixed(m.dec + 1));
       }
     }
-    final j = <String, dynamic>{'t': DateTime.now().millisecondsSinceEpoch, 'v': v};
+    final j = <String, dynamic>{'t': DateTime.now().millisecondsSinceEpoch, 'v': v, 'cv': 2}; // cv = รุ่นคำสั่งพิทที่รถรองรับ
     if (lt.lat != null && lt.hasFix) {
       j['g'] = [
         double.parse(lt.lat!.toStringAsFixed(6)),
@@ -339,11 +339,13 @@ class Telemetry extends ChangeNotifier {
   (String, bool, DateTime)? ack;
 
   /// c: start · stop · line · split · clrsplit  (line/split ใส่ lat/lon/hdg ได้ = ตั้งตรงจุดที่คลิกบนแผนที่)
+  int _cmdN = 0;
   void sendCmd(String c, {double? lat, double? lon, double? hdg}) => _send(
       '$_base/cmd',
       {
         'c': c,
         't': DateTime.now().millisecondsSinceEpoch,
+        'id': '${DateTime.now().microsecondsSinceEpoch}-${++_cmdN}',
         if (lat != null && lon != null && hdg != null) ...{'lat': lat, 'lon': lon, 'hdg': hdg},
       },
       q: MqttQos.atLeastOnce);
@@ -355,11 +357,17 @@ class Telemetry extends ChangeNotifier {
     hub.lap.view(on);
   }
 
+  final _cmdDone = <String>[];
+
   /// ฝั่งรถ: ทำตามคำสั่งจากพิท แล้วตอบกลับ
   Future<void> _onCmd(Map<String, dynamic> j) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final t = j['t'];
-    if (t is num && (now - t).abs() > 60000) return; // คำสั่งเก่า (ค้างตอนต่อใหม่) ไม่ทำ
+    // ไม่เทียบเวลา (นาฬิกาจอรถมักไม่ตรงกับคอมพิวเตอร์) · กันคำสั่งเดิมซ้ำด้วยรหัสคำสั่ง (QoS1 อาจส่งซ้ำ)
+    final id = '${j['id'] ?? t}';
+    if (_cmdDone.contains(id)) return;
+    _cmdDone.add(id);
+    if (_cmdDone.length > 50) _cmdDone.removeAt(0);
     final lt = hub.lap, c = '${j['c']}';
     final la = (j['lat'] as num?)?.toDouble(), lo = (j['lon'] as num?)?.toDouble(), hd = (j['hdg'] as num?)?.toDouble();
     final at = la != null && lo != null && hd != null;
