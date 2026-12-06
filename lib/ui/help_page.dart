@@ -339,10 +339,6 @@ class HelpPage extends StatelessWidget {
       'MENU → หน้าปัด → ปรับค่า = ชดเชยความเร็ว / ค่าเซนเซอร์ ของ Superlink',
       'AFR stoich (เบนซิน 14.7 / E20 13.8 / E85 9.8) ตั้งที่ MENU → หน้าปัด',
     ]),
-    (Icons.directions_car, 'รถหลายคัน / สำรอง', [
-      'MENU → รถ/สำรอง: แต่ละคันจำค่าตั้งของตัวเอง · คลิก CAR ที่แถบบน = สลับคัน',
-      'สำรองทั้งหมด = ไฟล์ .zip ไปไว้ในโฟลเดอร์ Downloads',
-    ]),
     (Icons.system_update, 'อัปเดต / ปัญหา', [
       'MENU → อัปเดต / log → เช็ก → โหลด: ติดตั้งตัวใหม่ให้เองแล้วเปิดใหม่ · ดูว่ามีอะไรใหม่ได้ก่อนกดอัปเดต',
       'เลขเวอร์ชัน Win 1.2.x · ครบ 50 ครั้งขึ้นเลขกลาง (1.2.49 → 1.3.0)',
@@ -552,10 +548,6 @@ class HelpPage extends StatelessWidget {
     (Icons.speed, 'Calibration', [
       'MENU → Gauges → Calibrate = speed / sensor correction in Superlink',
       'AFR stoich (petrol 14.7 / E20 13.8 / E85 9.8) in MENU → Gauges',
-    ]),
-    (Icons.directions_car, 'Multiple cars / backup', [
-      'MENU → Cars/backup: each car keeps its own settings · click CAR on the top bar = switch',
-      'Backup all = .zip into Downloads',
     ]),
     (Icons.system_update, 'Update / problems', [
       'MENU → Update / log → check → download: installs and restarts by itself · see what is new before updating',

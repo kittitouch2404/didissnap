@@ -278,7 +278,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
               () => _open('ทริป / เตือน', () => TripAlertTab(settings: s, hub: hub))),
           ('บันทึก CSV', '$_csv ${tr('ไฟล์')} · ${s.logOn ? '${s.logHz} Hz' : tr('ปิด')}', Icons.table_chart_outlined,
               () => _open('บันทึก CSV', () => LogTab(settings: s, hub: hub))),
-          ('รถ / สำรอง', (langEn.value ? 'Cars: ${s.profiles.length} · using ${s.profiles[s.profCur]}' : '${s.profiles.length} คัน · ใช้ ${s.profiles[s.profCur]}'), Icons.directions_car_outlined,
+          if (!kDesktop) ('รถ / สำรอง', (langEn.value ? 'Cars: ${s.profiles.length} · using ${s.profiles[s.profCur]}' : '${s.profiles.length} คัน · ใช้ ${s.profiles[s.profCur]}'), Icons.directions_car_outlined,
               () => _open('รถ / สำรอง', () => ProfileTab(settings: s))),
           (kDesktop ? 'Custom PID / Honda' : 'Custom PID',
               '${kDesktop ? 'Honda ${s.hondaSel.length} ${tr('ค่า')} · ' : ''}${nCust == 0 ? 'Custom ยังไม่ได้ตั้ง' : 'Custom $nCust ${tr('ช่อง')}'}${s.cvtTempOn ? ' · CVT' : ''}', Icons.tune,
@@ -329,7 +329,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
                     ]),
                   ),
                   const Spacer(),
-                  _hdr('CAR', s.profiles[s.profCur].toUpperCase(), a,
+                  if (!kDesktop) _hdr('CAR', s.profiles[s.profCur].toUpperCase(), a,
                       () => _open('รถ / สำรอง', () => ProfileTab(settings: s))),
                   _hdr('LINK', conn ? '$src · OK' : src, conn ? kGreen : kAmber, () {
                     ScaffoldMessenger.of(context)
