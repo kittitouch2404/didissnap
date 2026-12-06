@@ -1,9 +1,13 @@
 ## 1.2.5
 - ไฟสถานะการเชื่อมต่อย้ายไปมุมซ้ายล่าง รวมกับชื่อรถ · ทั้งแถบเปลี่ยนสี: เขียว = ต่อแล้ว · เหลืองส้ม = กำลังหา · แดง = ตัด/ไม่ได้ต่อ · คลิกส่วนสถานะ = ตัด/ต่อ (F3) · คลิกชื่อรถ = ข้อมูลรถ
 - หน้าที่ 2 เปลี่ยนชื่อเป็น "Live data" (กราฟแยกค่า · ย้อนดู 10 นาที) · เอาหน้ากราฟสดแบบเดิมออก · เอาปุ่มดูค่าสดที่แถบล่างออก (ใช้หน้าที่ 2 แทน)
+- โหมดภาษาอังกฤษ: แปลคำไทยที่ค้าง (การ์ดเมนู รถ/สำรอง · โลโก้ · บันทึก CSV · ปุ่มเต็มจอ · ข้อความสถานะ · คำอธิบายค่า Honda · ตั้งค่า PIT ฯลฯ) · แก้คำผิด "1 cars"
+- คู่มือการใช้ (MENU → คู่มือ) อัปเดตเป็นเวอร์ชันล่าสุด: PIT / Telemetry · Lap log composition · Live data หน้า 2 · หน่วย · F3 / แถบสถานะ · โหมดเซอร์วิส · MegaLog ค่าต่อ Graph / ช่องเกจ · ชื่อรถ · Honda K-Line
 ### EN
 - Connection status moved to the bottom-left, joined with the car name · the whole block changes color: green = connected · amber = searching · red = off / not connected · click the status = disconnect/connect (F3) · click the car name = car info
 - Page 2 renamed to "Live data" (strip per value · 10 min back) · old live graph page removed · live view button removed from the bottom bar (use page 2)
+- English mode: leftover Thai text translated (Car/Backup, logo and CSV menu cards · full-screen button · status texts · Honda value descriptions · PIT setup etc.) · fixed "1 cars" wording
+- User manual (MENU → Help) updated to the latest version: PIT / telemetry · Lap log composition · Live data page 2 · units · F3 / status block · service mode · MegaLog values per graph / gauge panel · car name · Honda K-Line
 
 ## 1.2.4
 - ข้อมูลรถ / เริ่มงาน: รวม รุ่นรถ + ทะเบียน เป็นช่องเดียว "ชื่อรถ" (เช่น jazzgk_mt_6667) ใช้ตั้งชื่อโฟลเดอร์และไฟล์รอบวิ่ง · เว้นวรรคเป็น _ ให้เอง

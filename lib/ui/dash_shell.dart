@@ -638,7 +638,7 @@ class _DeskBar extends StatelessWidget {
               onPressed: onDeskSettings,
             ),
             IconButton(
-              tooltip: WinWindow.full.value ? 'ออกจากเต็มจอ (F11 / Esc)' : 'เต็มจอ (F11)',
+              tooltip: tr(WinWindow.full.value ? 'ออกจากเต็มจอ (F11 / Esc)' : 'เต็มจอ (F11)'),
               icon: Icon(WinWindow.full.value ? Icons.fullscreen_exit : Icons.fullscreen, color: Ui.text2),
               onPressed: WinWindow.toggle,
             ),
@@ -740,7 +740,7 @@ class _LinkBlock extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Tooltip(
-                message: '${hub.message.isEmpty ? '-' : hub.message}\n${tr('คลิก / F3 = ตัด / ต่อ การเชื่อมต่อ')}',
+                message: '${hub.message.isEmpty ? '-' : tr(hub.message)}\n${tr('คลิก / F3 = ตัด / ต่อ การเชื่อมต่อ')}',
                 child: InkWell(
                   onTap: hub.toggleLink,
                   child: Padding(
@@ -809,7 +809,7 @@ class StatusChip extends StatelessWidget {
               : () => ScaffoldMessenger.of(context)
                 ..hideCurrentSnackBar()
                 ..showSnackBar(SnackBar(
-                    content: Text(hub.message.isEmpty ? '-' : hub.message))),
+                    content: Text(hub.message.isEmpty ? '-' : tr(hub.message)))),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
@@ -829,7 +829,7 @@ class StatusChip extends StatelessWidget {
           ),
         );
         return kDesktop
-            ? Tooltip(message: '${hub.message.isEmpty ? '-' : hub.message}\n${tr('คลิก / F3 = ตัด / ต่อ การเชื่อมต่อ')}', child: chip)
+            ? Tooltip(message: '${hub.message.isEmpty ? '-' : tr(hub.message)}\n${tr('คลิก / F3 = ตัด / ต่อ การเชื่อมต่อ')}', child: chip)
             : chip;
       },
     );

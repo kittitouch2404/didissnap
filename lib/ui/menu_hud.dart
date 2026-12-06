@@ -271,23 +271,23 @@ class _HudMenuPageState extends State<HudMenuPage> {
         }
         final rec = s.logOn && conn;
         final cards = <(String, String, IconData, VoidCallback)>[
-          ('การเชื่อมต่อ', hub.fwWarnings.isNotEmpty ? '⚠ ${hub.fwWarnings.first}' : '$src · ${conn ? 'ต่อแล้ว' : 'ยังไม่ต่อ'}${!kDesktop && s.cydLink ? ' · CYD' : ''}', Icons.wifi_tethering,
+          ('การเชื่อมต่อ', hub.fwWarnings.isNotEmpty ? '⚠ ${hub.fwWarnings.first}' : '$src · ${tr(conn ? 'ต่อแล้ว' : 'ยังไม่ต่อ')}${!kDesktop && s.cydLink ? ' · CYD' : ''}', Icons.wifi_tethering,
               () => _open('การเชื่อมต่อ', () => ConnectionTab(settings: s, hub: hub))),
-          ('หน้าปัด', kDesktop ? 'redline ${s.redline} · ${s.pages.length} หน้า · ปรับค่า' : 'redline ${s.redline} · ${s.pages.length} หน้า · รูป · เกียร์', Icons.speed, _openDisplay),
+          ('หน้าปัด', kDesktop ? 'redline ${s.redline} · ${s.pages.length} ${tr('หน้า')} · ${tr('ปรับค่า')}' : 'redline ${s.redline} · ${s.pages.length} ${tr('หน้า')} · ${tr('รูป')} · ${tr('เกียร์')}', Icons.speed, _openDisplay),
           if (!kDesktop) ('ทริป / เตือน', 'A ${s.live('tripA').toStringAsFixed(1)} km$avg', Icons.warning_amber_rounded,
               () => _open('ทริป / เตือน', () => TripAlertTab(settings: s, hub: hub))),
-          ('บันทึก CSV', '$_csv ไฟล์ · ${s.logOn ? '${s.logHz} Hz' : 'ปิด'}', Icons.table_chart_outlined,
+          ('บันทึก CSV', '$_csv ${tr('ไฟล์')} · ${s.logOn ? '${s.logHz} Hz' : tr('ปิด')}', Icons.table_chart_outlined,
               () => _open('บันทึก CSV', () => LogTab(settings: s, hub: hub))),
-          ('รถ / สำรอง', '${s.profiles.length} คัน · ใช้ ${s.profiles[s.profCur]}', Icons.directions_car_outlined,
+          ('รถ / สำรอง', (langEn.value ? 'Cars: ${s.profiles.length} · using ${s.profiles[s.profCur]}' : '${s.profiles.length} คัน · ใช้ ${s.profiles[s.profCur]}'), Icons.directions_car_outlined,
               () => _open('รถ / สำรอง', () => ProfileTab(settings: s))),
           (kDesktop ? 'Custom PID / Honda' : 'Custom PID',
-              '${kDesktop ? 'Honda ${s.hondaSel.length} ค่า · ' : ''}${nCust == 0 ? 'Custom ยังไม่ได้ตั้ง' : 'Custom $nCust ช่อง'}${s.cvtTempOn ? ' · CVT' : ''}', Icons.tune,
+              '${kDesktop ? 'Honda ${s.hondaSel.length} ${tr('ค่า')} · ' : ''}${nCust == 0 ? 'Custom ยังไม่ได้ตั้ง' : 'Custom $nCust ${tr('ช่อง')}'}${s.cvtTempOn ? ' · CVT' : ''}', Icons.tune,
               () => _open(kDesktop ? 'Custom PID / Honda / CVT' : 'Custom PID / CVT', () => CustomPidTab(settings: s, hub: hub))),
           if (!kDesktop) ('เปิดอัตโนมัติ', s.autoWake ? 'จอรถตื่น · เปิด' : (s.autoBoot || s.autoPower || s.autoBt || s.autoBle ? 'เปิดอยู่' : 'ปิด'), Icons.power_settings_new,
               () => _open('เปิดอัตโนมัติ', () => AutoStartTab(settings: s))),
           (kDesktop ? 'โลโก้' : 'โลโก้ / เสียง',
               kDesktop
-                  ? 'Didislivelog · โลโก้ของฉัน ${s.myLogoOn && s.myLogoPath.isNotEmpty ? 'เปิด' : 'ปิด'}'
+                  ? 'Didislivelog · ${tr('โลโก้ของฉัน')} ${tr(s.myLogoOn && s.myLogoPath.isNotEmpty ? 'เปิด' : 'ปิด')}'
                   : '${switch (s.bootMode) { 2 => 'OYT สุ่ม', 1 => 'คลิป', _ => 'ไม่มีโลโก้' }} · ${KeySound.builtIn[s.keySound.clamp(0, KeySound.builtIn.length - 1)].$1}',
               Icons.auto_awesome, () => _open(kDesktop ? 'โลโก้' : 'โลโก้ / เสียง', () => DisplayTab(settings: s, hub: hub, logoFirst: true))),
           ('อัปเดต / log', hub.updater.hasNew ? 'มีเวอร์ชันใหม่ ${verName(hub.updater.latest)}' : '$kVersion · ส่ง log ปัญหา',

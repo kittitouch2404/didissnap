@@ -1091,7 +1091,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
     final i = _cur == null ? 0 : _ix(_cur!);
     final zoom = (_tMax - _tMin) / math.max(1e-6, _t1 - _t0);
     Widget b(IconData ic, String tip, VoidCallback f) =>
-        IconButton(visualDensity: VisualDensity.compact, iconSize: 20, tooltip: tip, icon: Icon(ic), onPressed: f);
+        IconButton(visualDensity: VisualDensity.compact, iconSize: 20, tooltip: tr(tip), icon: Icon(ic), onPressed: f);
     return Container(
       color: Ui.panel,
       padding: const EdgeInsets.symmetric(horizontal: 8),

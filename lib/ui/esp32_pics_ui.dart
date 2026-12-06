@@ -372,7 +372,7 @@ class _Esp32PicsSectionState extends State<Esp32PicsSection> {
         ],
       ),
     );
-    if (where != null && where >= 0) await _run(() => _api.setSlot(where, name), 'ตั้งเป็น${_slotNames[where]}แล้ว');
+    if (where != null && where >= 0) await _run(() => _api.setSlot(where, name), '${tr('ตั้งเป็น')} ${tr(_slotNames[where])}');
   }
 
   Future<void> _delete(BoardPic p) async {

@@ -368,7 +368,7 @@ class ProfileTab extends StatelessWidget {
                   ? null
                   : () async {
                       await s.switchProfile(i);
-                      if (context.mounted) _snack(context, 'สลับเป็น ${names[i]} แล้ว');
+                      if (context.mounted) _snack(context, '${tr('สลับเป็น')} ${names[i]}');
                     },
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 IconButton(
@@ -390,7 +390,7 @@ class ProfileTab extends StatelessWidget {
                 icon: const Icon(Icons.add),
                 label: const Text('เพิ่มรถอีกคัน (ก๊อปค่าตั้งจากคันนี้)'),
                 onPressed: () async {
-                  final n = await _name(context, 'ชื่อรถคันใหม่', 'รถคันที่ ${names.length + 1}');
+                  final n = await _name(context, 'ชื่อรถคันใหม่', '${tr('รถคันที่')} ${names.length + 1}');
                   if (n != null && n.isNotEmpty) await s.addProfile(n);
                 },
               ),

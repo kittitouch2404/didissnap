@@ -748,7 +748,7 @@ class _DisplayTabState extends State<DisplayTab> {
                         final ok = await showDialog<bool>(
                           context: context,
                           builder: (ctx) => AlertDialog(
-                            title: Text('ลบ ${p.$2}?'),
+                            title: Text('${tr('ลบ')} ${p.$2}?'),
                             content: const Text('ลบไฟล์สกินออกจากแอป (ไฟล์ .zip ต้นฉบับไม่หาย นำเข้าใหม่ได้)'),
                             actions: [
                               TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ยกเลิก')),
@@ -767,7 +767,7 @@ class _DisplayTabState extends State<DisplayTab> {
                         final ok = await showDialog<bool>(
                           context: context,
                           builder: (ctx) => AlertDialog(
-                            title: Text('ลบหน้า ${p.$2.split(' (').first}?'),
+                            title: Text('${tr('ลบหน้า')} ${p.$2.split(' (').first}?'),
                             content: const Text('ค่าตั้งของหน้านี้ (GIF / สี / ช่องค่า) จะหายไป'),
                             actions: [
                               TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ยกเลิก')),
@@ -2614,7 +2614,7 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
           for (final p in kHondaParams)
             FilterChip(
               label: Text(p.name),
-              tooltip: p.desc,
+              tooltip: tr(p.desc),
               selected: sel.contains(p.id),
               onSelected: (!sel.contains(p.id) && sel.length >= AppSettings.nCustom)
                   ? null
