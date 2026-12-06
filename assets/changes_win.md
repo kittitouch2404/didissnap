@@ -1,3 +1,8 @@
+## 1.2.3
+- เลือกหน่วยที่โชว์ได้ (ตั้งค่า → หน่วย): ชุดเมตริก / อิมพีเรียล หรือกำหนดเองทีละหมวด — อุณหภูมิ °C/°F · แรงดัน kPa/psi/bar/hPa · ความเร็ว km/h/mph · ไฟ V/mV · ส่วนผสม AFR/λ · ตั้งแยกรายค่าได้ · มีผลกับ Live data, กราฟ, Peak, จอแข่ง, MegaLog (ไฟล์ log ยังเก็บหน่วยเดิม)
+### EN
+- Choose display units (Settings → Units): Metric / Imperial presets or custom per category — temperature °C/°F · pressure kPa/psi/bar/hPa · speed km/h/mph · voltage V/mV · mixture AFR/λ · per-value overrides · applies to Live data, graphs, peaks, race dash, MegaLog (log files keep original units)
+
 ## 1.2.2
 - MegaLog: จำนวนค่าต่อ Graph ตั้งที่เดียวด้านบน Quick Views ใช้กับทุก Graph เท่ากัน (2–6 · เริ่มต้น 2) · ค่าที่เกินซ่อนไว้ เพิ่มจำนวนแล้วกลับมา
 ### EN

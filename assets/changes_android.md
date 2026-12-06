@@ -1,9 +1,11 @@
 ## 1.0.60
 - สแกน Honda K-Line (ทดลอง · ผ่าน Superlink เฟิร์มแวร์ 2026.12.06b): หน้าสแกนค่า Honda → ปุ่ม "รถ K-Line" · สแกนตาราง / เฝ้าดูไบต์ที่เปลี่ยน / บันทึกผล
 - MegaLog: แต่ละ Graph ตั้งได้ 2–6 ค่า · ช่องเกจด้านล่างปรับความสูง / สีได้
+- เลือกหน่วยที่โชว์ได้ (ตั้งค่า → หน่วย): ชุดเมตริก / อิมพีเรียล หรือกำหนดเองทีละหมวด — อุณหภูมิ °C/°F · แรงดัน kPa/psi/bar/hPa · ความเร็ว km/h/mph · ไฟ V/mV · ส่วนผสม AFR/λ · ตั้งแยกรายค่าได้ · มีผลกับ Live data, กราฟ, Peak, จอแข่ง, MegaLog (ไฟล์ log ยังเก็บหน่วยเดิม)
 ### EN
 - Honda K-Line scan (experimental · via Superlink firmware 2026.12.06b): Honda scan page → "K-Line car" · scan tables / watch changing bytes / save results
 - MegaLog: 2–6 values per graph · bottom gauge panel height / colors adjustable
+- Choose display units (Settings → Units): Metric / Imperial presets or custom per category — temperature °C/°F · pressure kPa/psi/bar/hPa · speed km/h/mph · voltage V/mV · mixture AFR/λ · per-value overrides · applies to Live data, graphs, peaks, race dash, MegaLog (log files keep original units)
 
 ## 1.0.59
 - โหมดเซอร์วิส (ต้องใส่รหัส): ประวัติอัพเดท · ข้อมูลเครื่อง · สุขภาพการเชื่อมต่อ · ไฟล์แจ้งปัญหา · ตั้งค่าขั้นสูง · รหัสเครื่อง — เข้าโดยแตะเลขเวอร์ชันหัวหน้า SETTINGS 7 ครั้ง
