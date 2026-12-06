@@ -39,6 +39,7 @@ import 'honda_scan_page.dart';
 import 'telemetry_ui.dart';
 import 'lap_compose_page.dart';
 import 'lap_dash.dart';
+import 'service_page.dart';
 import 'desk_tools.dart';
 import '../data/runs.dart';
 import '../data/run_report.dart';
@@ -157,6 +158,10 @@ class _DashShellState extends State<DashShell> {
     final k = e.logicalKey;
     if (k == LogicalKeyboardKey.f11) {
       WinWindow.toggle();
+      return true;
+    }
+    if (k == LogicalKeyboardKey.f12 && HardwareKeyboard.instance.isControlPressed && HardwareKeyboard.instance.isShiftPressed) {
+      if (mounted) openServiceMode(context, widget.hub);   // โหมดเซอร์วิส
       return true;
     }
     if (k == LogicalKeyboardKey.f3) {

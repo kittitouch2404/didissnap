@@ -44,10 +44,13 @@ jobs:
 
       - name: Version
         shell: pwsh
-        # เลขเวอร์ชันที่โชว์: build 44 ขึ้นไป = 1.1.x (44 = 1.1.1) · เลข build ยังใช้เทียบอัปเดต / ชื่อ tag
+        # เลขเวอร์ชันที่โชว์ (ต้องตรงกับ verName ใน lib/data/updater.dart) · เลข build ยังใช้เทียบอัปเดต / ชื่อ tag
+        #  build 85 ขึ้นไป = 1.2.0 แล้วนับต่อ · ครบ 50 ครั้งขึ้นเลขกลาง (1.2.49 → 1.3.0)
+        #  build 44–84 = 1.1.1–1.1.41 · ก่อนนั้น 1.0.x
         run: |
           $n = ${{ github.run_number }}
-          if ($n -gt 43) { $v = "1.1.$($n - 43)" } else { $v = "1.0.$n" }
+          if ($n -ge 85) { $x = $n - 85; $v = "1.$(2 + [math]::Floor($x / 50)).$($x % 50)" }
+          elseif ($n -gt 43) { $v = "1.1.$($n - 43)" } else { $v = "1.0.$n" }
           echo "VER=$v" >> $env:GITHUB_ENV
 
       - name: Build

@@ -23,9 +23,20 @@ const int kVerBase = 160;
 /// เลข build (ภายใน ใช้เทียบอัปเดต) -> ชื่อเวอร์ชันที่โชว์ เช่น 161 -> "v1.0.1"
 /// คอม: build 44 ขึ้นไป = Win 1.1.x (44 = 1.1.1)
 const kWinBase = 43;
+
+/// คอม: build 85 ขึ้นไป = 1.2.0 แล้วนับต่อ · ครบ 50 ครั้งขึ้นเลขกลาง (1.2.49 → 1.3.0) — ต้องตรงกับ build-windows.yml
+const kWin12 = 85;
+String winVer(int b) {
+  if (b >= kWin12) {
+    final x = b - kWin12;
+    return '1.${2 + x ~/ 50}.${x % 50}';
+  }
+  return b > kWinBase ? '1.1.${b - kWinBase}' : '1.0.$b';
+}
+
 String verName(int b) => b <= 0
     ? '?'
-    : (kDesktop ? (b > kWinBase ? 'Win 1.1.${b - kWinBase}' : 'Win 1.0.$b') : (b <= kVerBase ? 'build-$b' : 'v1.0.${b - kVerBase}'));
+    : (kDesktop ? 'Win ${winVer(b)}' : (b <= kVerBase ? 'build-$b' : 'v1.0.${b - kVerBase}'));
 
 /// เวอร์ชันของแอปนี้
 String get kVersion => verName(kBuild);

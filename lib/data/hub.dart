@@ -130,7 +130,7 @@ class DataHub extends ChangeNotifier {
   bool _disposed = false;
 
   String _signature() => '${settings.source.index}|${settings.btAddress}|${settings.elmComPort}@${settings.elmBaud}|${settings.c3ComPort}|'
-      '${settings.elmHost}:${settings.elmPort}|${settings.j2534Dll}|'
+      '${settings.elmHost}:${settings.elmPort}|${settings.j2534Dll}|${settings.svcJ2534Verbose}|${settings.svcKGap}|'
       '${settings.espHost}:${settings.espPort}';
 
   /// ผู้ใช้กดตัดการเชื่อมต่อเอง (ปุ่ม / F3) — ไม่ต่อใหม่เองจนกว่าจะกดต่อ
@@ -184,7 +184,8 @@ class DataHub extends ChangeNotifier {
       SourceType.esp32 => Esp32Source(settings.espHost, settings.espPort),
       SourceType.c3 => C3Source(),
       SourceType.comElm => ElmSource('USB', () => SerialTransport(settings.elmComPort, settings.elmBaud)),
-      SourceType.j2534 => ElmSource('OpenPort', () => J2534Transport(settings.j2534Dll), honda: true),
+      SourceType.j2534 => ElmSource('OpenPort',
+          () => J2534Transport(settings.j2534Dll, verbose: settings.svcJ2534Verbose, kgap: settings.svcKGap), honda: true),
     };
     _src = s;
     s.start(this);
@@ -201,9 +202,21 @@ class DataHub extends ChangeNotifier {
   }
 
   /// แหล่งข้อมูลเรียกเพื่ออัปเดตสถานะ (ถ้าไม่ใช่แหล่งปัจจุบันจะถูกเมิน)
+  // สถิติการเชื่อมต่อ (โหมดเซอร์วิส)
+  int linkConnects = 0, linkDrops = 0;
+  DateTime? connectedAt;
+  final DateTime openedAt = DateTime.now();
+
   void setLink(CarSource from, LinkState s, String msg) {
     if (_disposed || !identical(from, _src)) return;
     if (s != state || msg != message) AppLog.i('การเชื่อมต่อ: ${s.name} · $msg');
+    if (s == LinkState.connected && state != LinkState.connected) {
+      linkConnects++;
+      connectedAt = DateTime.now();
+    } else if (s != LinkState.connected && state == LinkState.connected) {
+      linkDrops++;
+      connectedAt = null;
+    }
     state = s;
     message = msg;
     notifyListeners();

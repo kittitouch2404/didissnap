@@ -320,7 +320,12 @@ class _HudMenuPageState extends State<HudMenuPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                       const Text('SETTINGS', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic, letterSpacing: 2, height: 1)),
-                      Text(kDesktop ? 'DIDISLIVELOG OBD2 · $kVersion' : 'DIDISSNAP · OBD2 GAUGE · $kVersion', style: const TextStyle(fontSize: 13, color: Color(0xFF8A8A8A), letterSpacing: 1)),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => SvcTap.tap(context, hub),   // แตะ 7 ครั้ง = โหมดเซอร์วิส
+                        child: Text(kDesktop ? 'DIDISLIVELOG OBD2 · $kVersion' : 'DIDISSNAP · OBD2 GAUGE · $kVersion',
+                            style: const TextStyle(fontSize: 13, color: Color(0xFF8A8A8A), letterSpacing: 1)),
+                      ),
                     ]),
                   ),
                   const Spacer(),

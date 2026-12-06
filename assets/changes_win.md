@@ -1,7 +1,11 @@
-## 1.1.42
+## 1.2.0
+- เวอร์ชัน 1.2 · ต่อจากนี้นับ 1.2.0 → 1.2.49 แล้วขึ้น 1.3.0
+- โหมดเซอร์วิส (ต้องใส่รหัส · Ctrl+Shift+F12 หรือคลิกเลขเวอร์ชันหัวหน้า SETTINGS 7 ครั้ง): ประวัติอัพเดททั้งหมด · ข้อมูลเครื่อง · สุขภาพการเชื่อมต่อ (K rate / หลุดกี่ครั้ง) · ไฟล์แจ้งปัญหา (.zip) · ตั้งค่าขั้นสูง (log J2534 ละเอียด / ล็อกช่วงเว้น K-Line / ล้างค่าโรงงาน) · รหัสเครื่อง
 - ปุ่ม "ตัดการเชื่อมต่อ" ในหน้าการเชื่อมต่อ · กด F3 = ตัด / ต่อ ได้ทุกหน้า · คลิกไฟสถานะมุมซ้ายบนก็ได้ (ตัดอยู่ = ไฟแดง "· OFF")
 - แจ้งเตือนมุมขวาล่างตอน ตัดแล้ว / ต่อรถแล้ว / การเชื่อมต่อหลุด
 ### EN
+- Version 1.2 · from now on 1.2.0 → 1.2.49, then 1.3.0
+- Service mode (PIN · Ctrl+Shift+F12 or click the version under SETTINGS 7 times): full update history · device info · link health (K rate / drop count) · support file (.zip) · advanced (verbose J2534 log / lock K-Line gap / factory reset) · device ID
 - "Disconnect" button on the Connection page · F3 = disconnect / connect from any page · or click the status light top-left (off = red "· OFF")
 - Bottom-right notice when disconnected / connected / connection lost
 

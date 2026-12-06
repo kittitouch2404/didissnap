@@ -134,6 +134,8 @@ static DWORD kLast = 0;    // เวลาได้ยินกล่องต�
 // K-Line เร็วขึ้น: ช่วงเว้นระหว่างคำขอ (P3) ปรับเอง — เริ่ม 55 ms (มาตรฐาน) แล้วค่อย ๆ ลด ถ้ากล่องยังตอบครบ
 //  คำขอที่เคยตอบได้ (บริการ+PID) แล้วเงียบ = ถามเร็วเกิน → ถอยกลับ และไม่ลดต่ำกว่านั้นอีก
 static int kGap = 55, kGapFloor = 12, kOkRun = 0;
+static int kLock = 0;   // --kgap N (โหมดเซอร์วิส): ล็อกช่วงเว้นไว้ ไม่ปรับเอง
+static int vAll = 0;    // --verbose (โหมดเซอร์วิส): log ทุกคำขอ
 static unsigned char kKnown[8192];   // บิต: คำขอ (2 ไบต์แรก) ที่กล่องเคยตอบ
 static DWORD kStatT = 0;
 static int kStatN = 0;
@@ -365,14 +367,14 @@ static void kTune(const unsigned char *d, int n, int got) {
   if (got > 0) {
     kKnown[key >> 3] |= (unsigned char)(1 << (key & 7));
     kStatN++;
-    if (++kOkRun >= 40 && kGap > kGapFloor) {   // ตอบครบ 40 ครั้งติด → ลองเร็วขึ้น
+    if (!kLock && ++kOkRun >= 40 && kGap > kGapFloor) {   // ตอบครบ 40 ครั้งติด → ลองเร็วขึ้น
       kGap = kGap - 8 < kGapFloor ? kGapFloor : kGap - 8;
       kOkRun = 0;
       logf_("K gap -> %d ms", kGap);
     }
   } else if (known) {
     kOkRun = 0;
-    if (kGap < 55) {
+    if (!kLock && kGap < 55) {
       kGapFloor = kGap + 8 > 55 ? 55 : kGap + 8;   // เร็วเกินที่กล่องรับไหว → ล็อกไว้เหนือค่านี้
       kGap = kGapFloor;
       logf_("K gap back to %d ms (ECU missed a reply)", kGap);
@@ -591,8 +593,8 @@ static int hexv(char c) {
 static void doObd2(const char *s);
 static void doObd(const char *s) {
   int was = vlog;
-  if (vlogLeft > 0 && chOpen) {
-    vlogLeft--;
+  if ((vlogLeft > 0 || vAll) && chOpen) {
+    if (vlogLeft > 0) vlogLeft--;
     vlog = 1;
     logf_("req %s", s);
   }
@@ -800,6 +802,14 @@ int main(int argc, char **argv) {
       return 0;
     }
     if (!strcmp(argv[i], "--dll") && i + 1 < argc) dll = argv[++i];
+    else if (!strcmp(argv[i], "--verbose")) vAll = 1;
+    else if (!strcmp(argv[i], "--kgap") && i + 1 < argc) {
+      int g = atoi(argv[++i]);
+      if (g >= 5 && g <= 200) {
+        kGap = kGapFloor = g;
+        kLock = 1;
+      }
+    }
   }
   if (!dll || !*dll) {
     for (int k = 0; k < nd && !dll; k++)

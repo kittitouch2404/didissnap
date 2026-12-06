@@ -1,0 +1,39 @@
+## 1.0.59
+- โหมดเซอร์วิส (ต้องใส่รหัส): ประวัติอัพเดท · ข้อมูลเครื่อง · สุขภาพการเชื่อมต่อ · ไฟล์แจ้งปัญหา · ตั้งค่าขั้นสูง · รหัสเครื่อง — เข้าโดยแตะเลขเวอร์ชันหัวหน้า SETTINGS 7 ครั้ง
+- ปุ่ม "ตัดการเชื่อมต่อ" ในหน้าการเชื่อมต่อ (ตัดแล้วไม่ต่อเองจนกว่าจะกดเชื่อมต่อ) · แจ้งเตือนตอนตัด / ต่อ / หลุด
+### EN
+- Service mode (PIN protected): update history · device info · link health · support file · advanced settings · device ID — tap the version under SETTINGS 7 times
+- "Disconnect" button on the Connection page (stays off until you press Connect) · notices when disconnected / connected / lost
+
+## 1.0.58
+- จอแข่งแบบ AiM เป็นหน้า 1: ไฟเปลี่ยนเกียร์ · ช่องความเร็ว / RPM / Lap Time / Predictive / Best · แตะช่องเลือกค่าเองได้
+- ไฟข้างซ้าย = เร็ว/ช้ากว่ารอบดีสุด · ไฟข้างขวา = น้ำร้อน / แบตต่ำ / ถึงรอบตัด
+- กด START จับเวลา (ในรถหรือจากพิท) → สลับมาจอแข่งเอง (ปิดได้ในหน้าจับเวลา)
+### EN
+- AiM-style race dash as page 1: shift lights · speed / RPM / lap time / predictive / best boxes · tap a box to choose its value
+- Left LEDs = ahead/behind best lap · right LEDs = coolant hot / low battery / redline
+- Pressing START (in the car or from the pit) switches to the race dash (can be turned off on the lap timer page)
+
+## 1.0.57
+- แก้: คำสั่งจากพิท (START / STOP / ตั้งเส้น) ไม่ทำงาน เพราะนาฬิกาจอรถไม่ตรงกับคอมพิวเตอร์
+### EN
+- Fix: pit commands (START / STOP / set line) were ignored because the head unit clock differed from the PC
+
+## 1.0.56
+- รับคำสั่งจากพิท: START / STOP จับเวลา · ตั้งเส้นสตาร์ต / จุดแบ่ง sector · ล้างจุดแบ่ง · ตอบกลับพิททุกครั้ง
+- ส่งค่าสดถึงพิทได้ 20 ครั้ง/วิ (ค่าเริ่มต้น 10) · เปิด GPS ไว้ตลอดที่ส่งสด
+### EN
+- Takes pit commands: START / STOP timing · set start line / sector splits · clear splits · confirms every command
+- Live data to the pit up to 20 times/s (default 10) · GPS stays on while sending live
+
+## 1.0.55
+- ข้อความจากพิทขึ้นเต็มจอ 8 วินาที (แตะเพื่อปิด)
+- Telemetry ส่งค่าสด / รอบ ไปพิทผ่าน EMQX · บันทึกค่ารถระหว่างจับเวลารอบ + หน้ากราฟเทียบรอบ
+### EN
+- Pit messages show full screen for 8 s (tap to close)
+- Telemetry sends live values / laps to the pit via EMQX · car values logged during lap timing + per-lap graph page
+
+## ก่อนหน้า
+- ดูรายการเวอร์ชันเก่าได้ที่หน้า Releases ของ GitHub
+### EN
+- Older versions: see the GitHub Releases page

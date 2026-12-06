@@ -35,6 +35,7 @@ flutter:
     - assets/boot_whoosh.m4a
     - assets/boot_engine.m4a
     - assets/certs/cacert.pem   # Windows: ใบรับรอง HTTPS (เช็กอัปเดตจาก GitHub)
+    - assets/changes_android.md   # ประวัติอัพเดทแอปแอนดรอยด์ (โหมดเซอร์วิส)
     - assets/changes_win.md   # มีอะไรใหม่ (Windows) — CI ใช้ส่วนบนสุดเป็นคำอธิบาย release
     - assets/honda/honda_canfi.json   # ค่า Honda (CANFI) สำหรับสแกน/แยกค่า — อ่านอย่างเดียว
   # ฟอนต์หน้า GIF (OFL / DSEG ใช้ฟรี ดู assets/fonts/*.txt)

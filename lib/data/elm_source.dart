@@ -210,8 +210,12 @@ class J2534Device {
 /// Windows: สาย J2534 (Tactrix OpenPort 2.0 ฯลฯ)
 ///  ไดรเวอร์ J2534 เป็น DLL 32 บิต โปรแกรมเราเป็น 64 บิต → เปิด j2534bridge.exe (32 บิต) ที่พูดแบบ ELM327 แล้วคุยผ่าน stdin/stdout
 class J2534Transport implements ElmTransport {
-  J2534Transport(this.dll);
+  J2534Transport(this.dll, {this.verbose = false, this.kgap = 0});
   final String dll;
+
+  /// โหมดเซอร์วิส: log ทุกคำขอ · ล็อกช่วงเว้น K-Line (ms, 0 = ปรับเอง)
+  final bool verbose;
+  final int kgap;
   Process? _p;
   bool _closing = false;
   String _err = '';
@@ -243,7 +247,11 @@ class J2534Transport implements ElmTransport {
     try {
       await Process.run('taskkill', const ['/F', '/IM', 'j2534bridge.exe']);
     } catch (_) {}
-    final p = await Process.start(exe, dll.isEmpty ? const <String>[] : ['--dll', dll]);
+    final p = await Process.start(exe, [
+      if (dll.isNotEmpty) ...['--dll', dll],
+      if (verbose) '--verbose',
+      if (kgap > 0) ...['--kgap', '$kgap'],
+    ]);
     _p = p;
     p.stdout.listen((d) => _ctrl.add(latin1.decode(d, allowInvalid: true)));
     final errDone = p.stderr.transform(latin1.decoder).transform(const LineSplitter()).listen((l) {

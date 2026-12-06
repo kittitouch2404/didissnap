@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' show Random;
 
 import 'data/pic_dash_cfg.dart';
 import 'package:flutter/foundation.dart';
@@ -60,6 +61,61 @@ class AppSettings extends ChangeNotifier {
     _p.setBool(k, v);
     notifyListeners();
   }
+
+  // ---------- โหมดเซอร์วิส ----------
+  /// รหัสเซอร์วิส (เก็บแบบ hash + salt ของเครื่องนี้ · ว่าง = ยังไม่ได้ตั้ง)
+  String get svcPinHash => _s('svcPin', '');
+  String get svcSalt {
+    var v = _s('svcSalt', '');
+    if (v.isEmpty) {
+      final r = Random.secure();
+      v = List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+      _p.setString('svcSalt', v);
+    }
+    return v;
+  }
+
+  void setSvcPinHash(String h) {
+    _p.setString('svcPin', h);
+    notifyListeners();
+  }
+
+  /// J2534: log ทุกคำขอ (ไว้ไล่ปัญหา)
+  bool get svcJ2534Verbose => _b('svcJVerb', false);
+  set svcJ2534Verbose(bool v) => _setB('svcJVerb', v);
+
+  /// J2534 K-Line: ล็อกช่วงเว้นระหว่างคำขอ (ms · 0 = ปรับเอง)
+  int get svcKGap => _i('svcKGap', 0);
+  set svcKGap(int v) => _setI('svcKGap', v);
+
+  /// รหัสเครื่อง (สุ่มครั้งแรก · ไว้ใช้กับระบบซีเรียลในอนาคต)
+  String get deviceId {
+    var v = _s('devId', '');
+    if (v.isEmpty) {
+      final r = Random.secure();
+      v = List.generate(4, (_) => r.nextInt(0x10000).toRadixString(16).padLeft(4, '0').toUpperCase()).join('-');
+      _p.setString('devId', v);
+    }
+    return v;
+  }
+
+  /// ค่าตั้งทั้งหมด (ตัดรหัสผ่าน / token ออก) — ใส่ในไฟล์แจ้งปัญหา
+  Map<String, Object?> dumpSafe() {
+    final out = <String, Object?>{};
+    final keys = _p.getKeys().toList()..sort();
+    for (final k in keys) {
+      final l = k.toLowerCase();
+      if (l.contains('pass') || l.contains('pin') || l.contains('token') || l.contains('salt') || l.contains('secret') || l == 'teleuser') {
+        out[k] = '***';
+      } else {
+        out[k] = _p.get(k);
+      }
+    }
+    return out;
+  }
+
+  /// ล้างค่าทั้งหมดกลับค่าโรงงาน (ต้องเปิดแอปใหม่)
+  Future<void> factoryReset() => _p.clear();
 
   // ---------- การเชื่อมต่อ ----------
   SourceType get source {

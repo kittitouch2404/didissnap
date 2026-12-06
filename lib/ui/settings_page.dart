@@ -38,6 +38,7 @@ import 'shift_alert.dart';
 import '../data/winserial.dart';
 import '../data/c3_link.dart' show C3SerialLink;
 import '../platform_info.dart';
+import 'service_page.dart';
 import 'ui_theme.dart';
 
 part 'settings_more.dart';
