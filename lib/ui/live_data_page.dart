@@ -53,7 +53,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
   double? _v(int i) {
     final h = widget.hub;
     if (h.state != LinkState.connected) return null;
-    final x = kGMetrics[i].get(h.data, h.settings);
+    final x = gVal(kGMetrics[i], h.data, h.settings); // หน่วยที่ตั้งไว้
     return x == null || x.isNaN ? null : x;
   }
 
@@ -102,7 +102,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
 
   String _name(int i) => gInfo(kGMetrics[i], widget.hub.settings).$1;
   String _unit(int i) => gInfo(kGMetrics[i], widget.hub.settings).$2;
-  String _f(double? v, int i) => v == null || !v.isFinite ? '-' : v.toStringAsFixed(metricDec(kGMetrics[i]));
+  String _f(double? v, int i) => v == null || !v.isFinite ? '-' : v.toStringAsFixed(gDec(kGMetrics[i], widget.hub.settings));
 
   @override
   Widget build(BuildContext context) {

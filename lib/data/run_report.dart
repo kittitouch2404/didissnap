@@ -155,9 +155,9 @@ class RunReport {
     for (final k in keys) {
       final st = _stat(r.cols[k]!, null);
       if (st.n == 0) continue;
-      final u = mUnit(k, s);
+      final u = mUnitRaw(k, s);
       rows.write('<tr><td>${_esc(mLabel(k, s))}${u.isEmpty ? '' : ' <span class="u">(${_esc(u)})</span>'}</td>'
-          '<td>${f(st.lo, mDec(k))}</td><td>${f(st.avg, mDec(k))}</td><td><b>${f(st.hi, mDec(k))}</b></td></tr>');
+          '<td>${f(st.lo, mDecRaw(k))}</td><td>${f(st.avg, mDecRaw(k))}</td><td><b>${f(st.hi, mDecRaw(k))}</b></td></tr>');
     }
     // ช่วงคันเร่งสุด
     final wotN = rpm == null ? 0 : List.generate(rpm.length, (i) => i).where(wot).length;
@@ -169,7 +169,7 @@ class RunReport {
         if (v == null) continue;
         final st = _stat(v, wot);
         if (st.n == 0) continue;
-        wots.write('<tr><td>${_esc(mLabel(k, s))}</td><td>${f(st.lo, mDec(k))}</td><td>${f(st.avg, mDec(k))}</td><td><b>${f(st.hi, mDec(k))}</b></td></tr>');
+        wots.write('<tr><td>${_esc(mLabel(k, s))}</td><td>${f(st.lo, mDecRaw(k))}</td><td>${f(st.avg, mDecRaw(k))}</td><td><b>${f(st.hi, mDecRaw(k))}</b></td></tr>');
       }
       if (afr != null) {
         final a = _stat(afr, (i) => wot(i) && afr[i] < 22);

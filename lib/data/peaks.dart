@@ -17,7 +17,7 @@ class PeakTracker extends ChangeNotifier {
     for (var i = 0; i < kGMetrics.length; i++) {
       final m = kGMetrics[i];
       if (!shown.contains(m.name)) continue;
-      final v = m.get(d, s);
+      final v = gVal(m, d, s); // หน่วยที่โชว์
       if (v == null || v.isNaN) continue;
       if (m.name == 'RPM' && v < 300) continue;   // ดับเครื่อง ไม่นับเป็นต่ำสุด
       final o = hl[i];

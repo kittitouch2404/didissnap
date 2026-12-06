@@ -10,6 +10,7 @@ import 'dyno.dart';
 import 'app_log.dart';
 import 'native.dart';
 import 'honda_db.dart';
+import 'units.dart';
 
 // ======================================================================
 //  ค่าที่เลือกได้ในกราฟ / บันทึก CSV
@@ -70,6 +71,7 @@ final List<GMetric> kGMetrics = [
 
 AppSettings? _metricSettings;
 void setMetricSettings(AppSettings s) => _metricSettings = s;
+AppSettings? get metricSettings => _metricSettings;
 
 /// ทศนิยมที่โชว์ (ช่อง Custom ใช้ค่าที่ตั้งไว้ เช่น INJ DUTY = 2)
 int metricDec(GMetric m) {
@@ -87,8 +89,28 @@ int metricDec(GMetric m) {
   return m.dec;
 }
 
-/// ชื่อที่โชว์ (ช่อง Custom ใช้ชื่อ/หน่วย/ช่วงที่ตั้งไว้)
+/// ชื่อ / หน่วย / ช่วง ที่โชว์ (แปลงหน่วยตามที่ตั้งในหน้าหน่วยแล้ว) — ใช้แสดงผลเท่านั้น
 (String, String, double, double) gInfo(GMetric m, AppSettings s) {
+  final r = gInfoRaw(m, s);
+  final c = unitConv(m.name, r.$2, metricDec(m), s);
+  if (c == null) return r;
+  final a = c.raw(r.$3), b = c.raw(r.$4);
+  return (r.$1, c.unit, a < b ? a : b, a < b ? b : a);
+}
+
+/// ค่าที่โชว์ (แปลงหน่วยแล้ว) · m.get = หน่วยเดิม (ใช้คำนวณ / บันทึก / ส่งพิท)
+double? gVal(GMetric m, CarData d, AppSettings s) {
+  final v = m.get(d, s);
+  if (v == null) return null;
+  final c = unitConv(m.name, gInfoRaw(m, s).$2, metricDec(m), s);
+  return c == null ? v : c.raw(v);
+}
+
+/// ทศนิยมที่โชว์ (ตามหน่วยที่แปลง)
+int gDec(GMetric m, AppSettings s) => unitConv(m.name, gInfoRaw(m, s).$2, metricDec(m), s)?.dec ?? metricDec(m);
+
+/// ชื่อ / หน่วยเดิม (ไม่แปลง) — ใช้หัวไฟล์ log / คำนวณ
+(String, String, double, double) gInfoRaw(GMetric m, AppSettings s) {
   final h = m.honda;
   if (h != null) {
     final sel = s.hondaSel;
@@ -120,7 +142,7 @@ class History {
 
   void add(CarData d, AppSettings s) {
     for (var i = 0; i < kGMetrics.length; i++) {
-      final x = kGMetrics[i].get(d, s);
+      final x = gVal(kGMetrics[i], d, s); // กราฟ / min-max ในหน้า Live data = หน่วยที่โชว์
       final l = v[i];
       l.add(x ?? double.nan);
       if (l.length > keep) l.removeRange(0, l.length - keep);

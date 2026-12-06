@@ -27,6 +27,7 @@ import '../data/hub.dart';
 import '../data/native.dart';
 import '../data/services.dart';
 import '../data/updater.dart';
+import '../data/units.dart';
 import '../data/app_log.dart';
 import 'help_page.dart';
 import '../settings.dart';
@@ -373,6 +374,72 @@ class _ConnectionTabState extends State<ConnectionTab> {
 // ======================================================================
 //  หน้าปัด
 // ======================================================================
+/// หน่วยที่โชว์: ชุดสำเร็จ เมตริก / อิมพีเรียล · ตั้งทีละหมวด · แยกรายค่า
+class _UnitsSection extends StatelessWidget {
+  const _UnitsSection({required this.s});
+  final AppSettings s;
+
+  Widget _dd(String cur, List<(String, String)> opts, ValueChanged<String> on, {bool follow = false}) => DropdownButton<String>(
+        value: follow ? (cur.isEmpty ? '*' : cur) : cur,
+        isDense: true,
+        items: [
+          if (follow) DropdownMenuItem(value: '*', child: Text(tr('ตามหมวด'))),
+          for (final o in opts) DropdownMenuItem(value: o.$1.isEmpty && follow ? '=' : o.$1, child: Text(tr(o.$2))),
+        ],
+        onChanged: (v) => on(v ?? ''),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final metric = UCat.values.every((c) => s.unitCatOf(c).isEmpty) && s.unitOverrides.isEmpty;
+    final imp = s.unitCatOf(UCat.temp) == 'F' &&
+        s.unitCatOf(UCat.press) == 'psi' &&
+        s.unitCatOf(UCat.speed) == 'mph' &&
+        s.unitCatOf(UCat.volt).isEmpty &&
+        s.unitCatOf(UCat.afr).isEmpty &&
+        s.unitOverrides.isEmpty;
+    // ค่าที่แปลงหน่วยได้ (ค่ารถ + MAP ในไฟล์ log)
+    final items = <(String, String, UCat)>[
+      for (final m in kGMetrics)
+        if (metricOn(m, s))
+          if (unitCat(m.name, gInfoRaw(m, s).$2) case final c?) (m.name, gInfoRaw(m, s).$1, c),
+      ('MAP', 'MAP (log)', UCat.press),
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          ChoiceChip(label: const Text('เมตริก (°C · bar/kPa · km/h)'), selected: metric, onSelected: (_) => s.unitPreset(false)),
+          ChoiceChip(label: const Text('อิมพีเรียล (°F · psi · mph)'), selected: imp, onSelected: (_) => s.unitPreset(true)),
+          if (!metric && !imp) Chip(label: Text(tr('กำหนดเอง'))),
+        ]),
+        const SizedBox(height: 6),
+        for (final c in UCat.values)
+          Row(children: [
+            Expanded(child: Text(kUnitCatName[c]!)),
+            _dd(s.unitCatOf(c), kUnitOpts[c]!, (v) => s.setUnitCat(c, v)),
+          ]),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: Text('${tr('แยกรายค่า')}${s.unitOverrides.isEmpty ? '' : ' (${s.unitOverrides.length})'}'),
+          subtitle: Text(tr('ค่าไหนอยากใช้หน่วยต่างจากหมวด ตั้งตรงนี้'), style: const TextStyle(fontSize: 12)),
+          children: [
+            for (final it in items)
+              Row(children: [
+                Expanded(child: Text(it.$2, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                _dd(s.unitOverrides[it.$1] == null ? '' : (s.unitOverrides[it.$1]!.isEmpty ? '=' : s.unitOverrides[it.$1]!), kUnitOpts[it.$3]!,
+                    (v) => s.setUnitOverride(it.$1, v == '*' ? null : (v == '=' ? '' : v)),
+                    follow: true),
+              ]),
+          ],
+        ),
+        Text(tr('ไฟล์ log / CSV / ค่าที่ส่งพิท ยังเก็บหน่วยเดิม · หน้าปัดแบบเข็ม / หน้าจูน ยังใช้หน่วยเดิม · MegaLog มีผลกับไฟล์ที่เปิดหลังเปลี่ยน'),
+            style: const TextStyle(fontSize: 11.5, color: Colors.white54)),
+      ]),
+    );
+  }
+}
+
 class _StepRow extends StatelessWidget {
   const _StepRow(this.label, this.value, this.min, this.max, this.step,
       this.onChanged,
@@ -510,6 +577,8 @@ class _DisplayTabState extends State<DisplayTab> {
           _StepRow('AFR stoich (เบนซิน 14.7 / E20 13.8 / E85 9.8)', s.afrStoich10, 50, 200, 1,
               (v) => s.afrStoich10 = v,
               fmt: (v) => (v / 10).toStringAsFixed(1)),
+          const _Header('หน่วย (แสดงผล)'),
+          _UnitsSection(s: s),
           SwitchListTile(
             dense: true,
             title: Text(kDesktop ? 'ไม่ให้จอคอมดับ / พักเครื่อง ระหว่างเปิดโปรแกรม' : 'เปิดหน้าจอค้างไว้ตลอด'),

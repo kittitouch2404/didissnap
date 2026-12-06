@@ -186,6 +186,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
   Future<void> _open(File f) async {
     setState(() => _loading = true);
     final r = await LogRun.load(f);
+    r?.applyUnits(); // แสดงตามหน่วยที่ตั้ง
     if (!mounted) return;
     setState(() {
       _loading = false;

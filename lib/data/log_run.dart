@@ -12,6 +12,7 @@ import 'package:file_selector/file_selector.dart';
 import '../settings.dart';
 import 'services.dart';
 import 'honda_db.dart';
+import 'units.dart';
 
 /// (key, ชื่อ, หน่วย, ทศนิยม)
 const kExtra = [
@@ -59,8 +60,24 @@ int metricIx(String name) {
 }
 
 String mLabel(int m, AppSettings s) => m >= 0 ? gInfo(kGMetrics[m], s).$1 : _ex(m).$2;
-String mUnit(int m, AppSettings s) => m >= 0 ? gInfo(kGMetrics[m], s).$2 : _ex(m).$3;
-int mDec(int m) => m >= 0 ? metricDec(kGMetrics[m]) : _ex(m).$4;
+
+/// การแปลงหน่วยตอนแสดงผลของค่า m (ตามหน้าหน่วย) · null = ตามเดิม
+UConv? mConv(int m) {
+  final s = metricSettings;
+  if (s == null) return null;
+  if (m >= 0) {
+    final g = kGMetrics[m];
+    return unitConv(g.name, gInfoRaw(g, s).$2, metricDec(g), s);
+  }
+  final e = _ex(m);
+  return unitConv(e.$1, e.$3, e.$4, s);
+}
+
+/// หน่วย / ทศนิยมที่โชว์ (ใช้คู่กับ LogRun.applyUnits) · …Raw = หน่วยเดิมในไฟล์ (ใช้คำนวณ / รายงาน / ตาราง MAP)
+String mUnit(int m, AppSettings s) => mConv(m)?.unit ?? mUnitRaw(m, s);
+String mUnitRaw(int m, AppSettings s) => m >= 0 ? gInfoRaw(kGMetrics[m], s).$2 : _ex(m).$3;
+int mDec(int m) => mConv(m)?.dec ?? mDecRaw(m);
+int mDecRaw(int m) => m >= 0 ? metricDec(kGMetrics[m]) : _ex(m).$4;
 
 class LogRun {
   LogRun(this.file, this.name, this.t, this.cols, this.status, this.source);
@@ -68,6 +85,21 @@ class LogRun {
   final String name;
   final List<double> t;
   final Map<int, List<double>> cols; // ดัชนีค่า -> ค่าแต่ละแถว
+
+  /// แปลงค่าทุกคอลัมน์เป็นหน่วยที่โชว์ (เรียกครั้งเดียวหลังโหลด · เฉพาะหน้าดูกราฟ — หน้าตาราง MAP / รายงาน ใช้ค่าเดิม)
+  bool unitsApplied = false;
+  void applyUnits() {
+    if (unitsApplied) return;
+    unitsApplied = true;
+    for (final e in cols.entries) {
+      final c = mConv(e.key);
+      if (c == null) continue;
+      final l = e.value;
+      for (var i = 0; i < l.length; i++) {
+        l[i] = c.raw(l[i]);
+      }
+    }
+  }
   final List<String> status; // Fuel Status (Hondata) — ว่าง = ไม่มี
   final String source; // 'Didissnap' / 'Hondata'
 

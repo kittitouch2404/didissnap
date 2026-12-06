@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/custom_pid.dart';
+import 'data/units.dart';
 import 'data/gif_cfg.dart';
 import 'platform_info.dart';
 
@@ -59,6 +60,50 @@ class AppSettings extends ChangeNotifier {
 
   void _setB(String k, bool v) {
     _p.setBool(k, v);
+    notifyListeners();
+  }
+
+  // ---------- หน่วย (แสดงผล) ----------
+  /// หน่วยของหมวด ('' = หน่วยเดิม) · ค่าใดตั้งแยกไว้ ใช้ค่านั้นก่อน
+  String unitOf(String name, UCat c) => unitOverrides[name] ?? _s('u_${c.name}', '');
+  String unitCatOf(UCat c) => _s('u_${c.name}', '');
+  void setUnitCat(UCat c, String v) {
+    _p.setString('u_${c.name}', v);
+    notifyListeners();
+  }
+
+  Map<String, String>? _uov;
+  /// หน่วยที่ตั้งแยกรายค่า (ชื่อค่า → หน่วย)
+  Map<String, String> get unitOverrides {
+    final c = _uov;
+    if (c != null) return c;
+    try {
+      return _uov = (jsonDecode(_s('unitOv', '{}')) as Map).map((k, v) => MapEntry('$k', '$v'));
+    } catch (_) {
+      return _uov = {};
+    }
+  }
+
+  /// v = null → กลับไปใช้หน่วยของหมวด
+  void setUnitOverride(String name, String? v) {
+    final m = Map<String, String>.of(unitOverrides);
+    if (v == null) {
+      m.remove(name);
+    } else {
+      m[name] = v;
+    }
+    _uov = m;
+    _p.setString('unitOv', jsonEncode(m));
+    notifyListeners();
+  }
+
+  /// ชุดสำเร็จ: เมตริก (หน่วยเดิมทั้งหมด) / อิมพีเรียล (°F · psi · mph)
+  void unitPreset(bool imperial) {
+    for (final c in UCat.values) {
+      _p.setString('u_${c.name}', !imperial ? '' : switch (c) { UCat.temp => 'F', UCat.press => 'psi', UCat.speed => 'mph', _ => '' });
+    }
+    _uov = {};
+    _p.setString('unitOv', '{}');
     notifyListeners();
   }
 

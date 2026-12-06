@@ -25,7 +25,7 @@ import 'settings_page.dart';
 import 'shift_alert.dart';
 import 'dart:io';
 import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey, rootBundle;
-import '../data/services.dart' show kGMetrics, gInfo, DataLogger, metricDec;
+import '../data/services.dart' show kGMetrics, gInfo, gDec, DataLogger, metricDec;
 import '../data/winwindow.dart';
 import '../platform_info.dart';
 import 'map_table_page.dart';
@@ -678,7 +678,7 @@ class _PeakPanel extends StatelessWidget {
           if (hl == null) continue;
           final m = kGMetrics[i];
           final info = gInfo(m, s);
-          String f(double v) => v.toStringAsFixed(metricDec(m));
+          String f(double v) => v.toStringAsFixed(gDec(m, s));
           rows.add(Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             child: Column(mainAxisSize: MainAxisSize.min, children: [

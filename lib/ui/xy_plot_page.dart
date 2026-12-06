@@ -81,6 +81,7 @@ class _XyPlotPageState extends State<XyPlotPage> {
       return;
     }
     final r = await LogRun.load(f);
+    r?.applyUnits(); // แสดงตามหน่วยที่ตั้ง
     if (r == null || !mounted) return;
     setState(() {
       _runs.add(r);

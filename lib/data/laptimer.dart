@@ -469,7 +469,7 @@ class LapTimer extends ChangeNotifier {
     if (s.dataFile.isEmpty) return;
     _log = File(s.dataFile).openWrite();
     String head(GMetric m) {
-      final (n, u, _, _) = gInfo(m, hub.settings);
+      final (n, u, _, _) = gInfoRaw(m, hub.settings); // หัวไฟล์ = หน่วยเดิม
       final x = n.replaceAll(',', ' ');
       return u.isEmpty ? x : '$x ($u)';
     }

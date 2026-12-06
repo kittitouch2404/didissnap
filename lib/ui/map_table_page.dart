@@ -110,7 +110,7 @@ class _MapTablePageState extends State<MapTablePage> {
       rows: [for (var r = _rpmStep; r <= maxR; r += _rpmStep) r],
       cols: [for (var c = x0; c <= maxX; c += xStep) c],
       cells: cells,
-      dec: _val == 'TIMING' ? 1 : mDec(metricIx(_val)),
+      dec: _val == 'TIMING' ? 1 : mDecRaw(metricIx(_val)),
     );
   }
 

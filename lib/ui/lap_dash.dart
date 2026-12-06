@@ -4,7 +4,8 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../data/hub.dart';
 import '../data/laptimer.dart' show fmtLap;
-import '../data/services.dart' show kGMetrics, metricOn, gInfo, metricDec;
+import '../data/services.dart' show kGMetrics, metricOn, gInfo, gInfoRaw, gVal, gDec, metricDec;
+import '../data/units.dart' show unitConv;
 import '../i18n.dart';
 import 'live.dart';
 import 'ui_theme.dart';
@@ -77,8 +78,12 @@ class _Dash extends StatelessWidget {
         final (lab, unit, _, _) = gInfo(m, s);
         if (m.name != name && lab != name) continue;
         // RPM / ความเร็ว ใช้ค่าที่ทำให้นุ่มแล้ว (ตัวเลขไม่สั่น)
-        final v = m.name == 'RPM' ? f.rpm : m.name == 'SPEED' ? f.speed : m.get(hub.data, s);
-        return (v == null || !v.isFinite ? '-' : v.toStringAsFixed(metricDec(m)), lab, unit, null);
+        final v = m.name == 'RPM'
+            ? f.rpm
+            : m.name == 'SPEED'
+                ? (unitConv('SPEED', gInfoRaw(m, s).$2, metricDec(m), s)?.raw(f.speed) ?? f.speed)
+                : gVal(m, hub.data, s);
+        return (v == null || !v.isFinite ? '-' : v.toStringAsFixed(gDec(m, s)), lab, unit, null);
       }
       return ('-', name, '', null);
     }
