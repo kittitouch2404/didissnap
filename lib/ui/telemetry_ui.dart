@@ -60,8 +60,8 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
                   const Text('ส่ง '),
                   DropdownButton<int>(
                     value: s.teleHz,
-                    items: [for (final h in const [1, 2, 5, 10]) DropdownMenuItem(value: h, child: Text('$h'))],
-                    onChanged: (v) => s.teleHz = v ?? 5,
+                    items: [for (final h in const [2, 5, 10, 15, 20]) DropdownMenuItem(value: h, child: Text('$h'))],
+                    onChanged: (v) => s.teleHz = v ?? 10,
                   ),
                   const Text(' ครั้ง/วินาที'),
                 ]),
@@ -75,7 +75,7 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
               const Text(
                   'วิธีเตรียม (ครั้งเดียว): สมัคร EMQX Cloud → สร้าง Deployment แบบ Serverless (ฟรี)\n'
                   'Access Control → Authentication เพิ่มชื่อผู้ใช้/รหัสผ่าน · เอา "Address" จากหน้า Overview มาใส่ช่องที่อยู่ (xxxx.emqxsl.com) · พอร์ต 8883\n'
-                  'ใช้ข้อมูลชุดเดียวกันทั้งรถและพิท · ฟรีเดือนละ 1 GB (ส่ง 5 ครั้ง/วิ ≈ 7 MB/ชม.) · log เต็มยังบันทึกในรถครบ แม้สัญญาณหลุด',
+                  'ใช้ข้อมูลชุดเดียวกันทั้งรถและพิท · ฟรีเดือนละ 1 GB (ส่ง 10 ครั้ง/วิ ≈ 15 MB/ชม. · 20 ครั้ง/วิ ≈ 30 MB/ชม.) · log เต็มยังบันทึกในรถครบ แม้สัญญาณหลุด',
                   style: TextStyle(fontSize: 12, color: Colors.white60)),
             ]),
           ),
@@ -183,7 +183,8 @@ class _PitPageState extends State<PitPage> {
   void initState() {
     super.initState();
     t.setPit(true);
-    _tick = Timer.periodic(const Duration(milliseconds: 250), (_) {
+    // วาดใหม่ ~30 ครั้ง/วิ: เวลารอบเดินต่อเนื่อง + ลูกศรรถเลื่อนนุ่ม (ประมาณตำแหน่งระหว่างจุด GPS)
+    _tick = Timer.periodic(const Duration(milliseconds: 33), (_) {
       if (mounted) setState(() {});
     });
   }
@@ -285,7 +286,7 @@ class _PitPageState extends State<PitPage> {
                 f == null
                     ? tr(t.status)
                     : live
-                        ? '● LIVE'
+                        ? '● LIVE${t.delay == null ? '' : ' · ${tr('ดีเลย์')} ${t.delay!.toStringAsFixed(1)} s'}'
                         : '${tr('สัญญาณหลุด')} ${(age ?? 0).toStringAsFixed(0)} s',
                 style: TextStyle(fontWeight: FontWeight.w800, color: live ? const Color(0xFF4CD964) : Colors.orangeAccent),
                 maxLines: 1,
@@ -306,7 +307,7 @@ class _PitPageState extends State<PitPage> {
           Expanded(
             flex: 6,
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SizedBox(width: 300, child: _lapPanel(lap)),
+              SizedBox(width: 300, child: _lapPanel(lap, live ? f!.at : null)),
               const SizedBox(width: 8),
               Expanded(
                   child: _panel(
@@ -315,7 +316,7 @@ class _PitPageState extends State<PitPage> {
                         Positioned.fill(
                             child: ClipRect(
                                 child: CustomPaint(
-                                    painter: _TrailPainter(t.trail, lap?['ln'], MapStyle.of(widget.hub.settings.pitMap), f?.gps)))),
+                                    painter: _TrailPainter(t.trail, lap?['ln'], MapStyle.of(widget.hub.settings.pitMap), f?.gps, live ? age : null)))),
                         Positioned(
                           top: 6,
                           right: 6,
@@ -344,8 +345,10 @@ class _PitPageState extends State<PitPage> {
         ]),
       );
 
-  Widget _lapPanel(Map<String, dynamic>? lap) {
-    final cur = lap?['cur'] as int?;
+  Widget _lapPanel(Map<String, dynamic>? lap, DateTime? at) {
+    // เวลารอบเดินต่อเองระหว่างรอค่าถัดไป (ค่าจริงจากรถจะมาแก้ทุกครั้งที่รับ)
+    var cur = (lap?['cur'] as num?)?.toInt();
+    if (cur != null && at != null) cur += DateTime.now().difference(at).inMilliseconds.clamp(0, 2000).toInt();
     final d = (lap?['d'] as num?)?.toDouble();
     final ld = (lap?['ld'] as num?)?.toDouble();
     Widget kv(String k, String v, {Color? c}) => Padding(
@@ -435,11 +438,12 @@ class _PitPageState extends State<PitPage> {
 const _kCols = [Color(0xFFFF9F1C), Color(0xFF4CC9F0), Color(0xFF8BD346), Color(0xFFFF5D8F), Color(0xFFC77DFF), Color(0xFFFFE14D)];
 
 class _TrailPainter extends CustomPainter {
-  _TrailPainter(this.pts, this.line, this.style, this.now) : super(repaint: style.isNone ? null : TileCache.i);
+  _TrailPainter(this.pts, this.line, this.style, this.now, this.age) : super(repaint: style.isNone ? null : TileCache.i);
   final List<List<double>> pts;
   final Object? line;
   final MapStyle style;
   final List<double>? now; // [lat, lon, km/h, heading] ล่าสุด
+  final double? age; // วินาทีตั้งแต่รับค่าล่าสุด (ไว้ประมาณตำแหน่งต่อ)
 
   @override
   void paint(Canvas c, Size sz) {
@@ -486,7 +490,16 @@ class _TrailPainter extends CustomPainter {
       c.drawCircle(o, 5, Paint()..color = Colors.white);
     }
     // รถ: ลูกศรตามทิศ
-    final car = m(xy.last);
+    var car = m(xy.last);
+    // ประมาณตำแหน่งต่อจากจุด GPS ล่าสุด ตามความเร็ว + ทิศ (สูงสุด 1.5 วิ) → ลูกศรไม่กระโดด
+    final g = now, a = age;
+    if (g != null && g.length >= 4 && a != null && g[2] > 3) {
+      final dt = a.clamp(0.0, 1.5).toDouble();
+      final dist = g[2] / 3.6 * dt, h = g[3] * math.pi / 180;
+      final la = g[0] + dist * math.cos(h) / 111320;
+      final lo = g[1] + dist * math.sin(h) / (111320 * math.cos(g[0] * math.pi / 180));
+      car = m(merc(la, lo));
+    }
     final double hd = ((now != null && now!.length >= 4) ? now![3] : 0.0) * math.pi / 180;
     c.save();
     c.translate(car.dx, car.dy);

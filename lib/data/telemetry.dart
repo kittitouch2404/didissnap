@@ -51,6 +51,9 @@ class Telemetry extends ChangeNotifier {
   // ---- ฝั่งพิท ----
   bool pit = false; // true = โหมดรับ (หน้า Pit เปิดอยู่)
   TeleFrame? last;
+
+  /// ดีเลย์ รถ → พิท (วินาที, เฉลี่ย) · null = ไม่รู้ (นาฬิกา 2 เครื่องไม่ตรงกัน)
+  double? delay;
   final frames = <TeleFrame>[]; // ย้อนหลังไว้วาดกราฟ (~10 นาที)
   final trail = <List<double>>[]; // ตำแหน่ง GPS ที่ได้รับ
   final laps = <Map<String, dynamic>>[];
@@ -280,6 +283,14 @@ class Telemetry extends ChangeNotifier {
         notifyListeners();
       } else if (m.topic.endsWith('/live')) {
         final f = TeleFrame(DateTime.now(), j);
+        final st = j['t'];
+        if (st is num) {
+          final dl = (f.at.millisecondsSinceEpoch - st) / 1000;
+          if (dl > -0.5 && dl < 15) {
+            final x = dl < 0 ? 0.0 : dl;
+            delay = delay == null ? x : delay! * 0.85 + x * 0.15;
+          }
+        }
         final ln = f.lap?['ln'];
         if (ln is List && ln.length >= 2) {
           final e = jsonEncode(ln);

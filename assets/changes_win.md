@@ -3,11 +3,15 @@
 - แกน X ตามระยะทาง (ปรับทุกรอบให้ยาวเท่ารอบอ้างอิง) หรือเวลา · กราฟ Gap ช้า/เร็วกว่ารอบอ้างอิงตลอดรอบ · เลือกได้สูงสุด 4 ค่า + ความเร็ว GPS · ล้อเมาส์ซูม
 - ตารางเวลารอบ, Gap, S1–S3, ระยะ, V max/min, RPM max, คันเร่งสุด % · แถบ คันเร่งสุด / เบรกหนัก / เข้าโค้ง · แผนที่ดาวเทียม จุดรถทุกรอบตามเคอร์เซอร์
 - หน้า PIT เก็บรายการรอบจากรถคู่กับไฟล์ log (เวลารอบ / sector แม่นยำ)
+- หน้า PIT สดขึ้น: วาดใหม่ 30 ครั้ง/วิ (เดิม 4) · เวลารอบเดินต่อเนื่อง · ลูกศรรถเลื่อนนุ่มระหว่างจุด GPS · แถบบนบอกดีเลย์ รถ → พิท
+- ฝั่งรถ (แอนดรอยด์): ส่งค่าได้ถึง 20 ครั้ง/วิ (ค่าเริ่มต้นเป็น 10)
 ### EN
 - New: Lap log composition (double-arrow button in the bottom bar · or "Compare laps" on the PIT page) — open a pit log (pit_….csv) or an in-car log (lap_…_data.csv) and tick laps to compare
 - X axis by distance (every lap scaled to the reference lap) or time · gap-to-reference graph across the lap · up to 4 values + GPS speed · mouse wheel zoom
 - Table of lap time, gap, S1–S3, distance, V max/min, RPM max, full throttle % · full throttle / heavy braking / cornering bars · satellite map with each lap's car at the cursor
 - The PIT page saves the car's lap list next to the log file (exact lap / sector times)
+- PIT page is more live: redraws 30 times/s (was 4) · lap time runs continuously · car arrow glides between GPS fixes · top bar shows car → pit delay
+- Car side (Android): sends up to 20 times/s (default 10)
 
 ## 1.1.37
 - หน้า PIT: แถบบันทึก log ด้านบน — ไฟ ● REC, ชื่อไฟล์, จำนวนแถว, ปุ่มเริ่ม/หยุดบันทึก (จำไว้), ปุ่ม "ไฟล์ใหม่" และ "เปิดโฟลเดอร์"

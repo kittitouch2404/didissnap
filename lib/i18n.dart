@@ -1877,6 +1877,7 @@ const Map<String, String> _en = {
   'ไม่ใช่ log รอบสนาม (ต้องเป็นไฟล์ pit_… หรือ …_data.csv)': 'Not a lap log (must be a pit_… or …_data.csv file)',
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
+  'ดีเลย์': 'delay',
   'Telemetry · รับค่าสดจากรถ (พิท)': 'Telemetry · receive live data from the car (pit)',
   'Telemetry · ส่งค่าสดไปพิท': 'Telemetry · send live data to the pit',
   'ส่งค่าสดไปพิท': 'Send live data to the pit',

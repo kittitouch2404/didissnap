@@ -1134,8 +1134,8 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
   /// ครั้ง/วินาที ที่ส่ง (1–10)
-  int get teleHz => _i('teleHz', 5).clamp(1, 10);
-  set teleHz(int v) => _setI('teleHz', v);
+  int get teleHz => _i('teleHz2', 10).clamp(1, 20);
+  set teleHz(int v) => _setI('teleHz2', v);
   /// หน้า PIT: บันทึก CSV ค่าที่รับจากรถ
   bool get pitRec => _b('pitRec', true);
   set pitRec(bool v) => _setB('pitRec', v);
