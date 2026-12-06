@@ -69,6 +69,9 @@ class _DashShellState extends State<DashShell> {
     widget.settings.addListener(_onSettings);
     _lapOn = widget.hub.lap.active;
     widget.hub.lap.addListener(_onLap);
+    _linkWas = widget.hub.state;
+    _offWas = widget.hub.userOff;
+    widget.hub.addListener(_onLink);
     _updateMode();
     _night();
     _nightT = Timer.periodic(const Duration(seconds: 30), (_) => _night());
@@ -107,6 +110,34 @@ class _DashShellState extends State<DashShell> {
     );
   }
 
+  /// แจ้งเตือนตอนตัด / ต่อ / หลุด การเชื่อมต่อ (การ์ดมุมขวาล่าง แบบเตือนน้ำร้อน)
+  LinkState _linkWas = LinkState.idle;
+  bool _offWas = false;
+  void _onLink() {
+    final h = widget.hub, st = h.state, off = h.userOff;
+    if (st == _linkWas && off == _offWas) return;
+    final wasOn = _linkWas == LinkState.connected;
+    _linkWas = st;
+    final offNow = off && !_offWas;
+    _offWas = off;
+    void note(String t, String m, IconData i, Color c) {
+      if (kDesktop) {
+        DeskInfo.show(t, m, icon: i, sec: 6);
+      } else if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(backgroundColor: c, duration: const Duration(seconds: 3), content: Text('$t · $m')));
+      }
+    }
+    if (offNow) {
+      note(tr('ตัดการเชื่อมต่อแล้ว'), tr(kDesktop ? 'กด F3 เพื่อต่อใหม่' : 'กด เชื่อมต่อ ในเมนู การเชื่อมต่อ'), Icons.link_off, kRed);
+    } else if (st == LinkState.connected && !wasOn) {
+      note(tr('ต่อรถแล้ว'), h.message, Icons.link, const Color(0xFF1E7D3A));
+    } else if (wasOn && !off && st != LinkState.connected) {
+      note(tr('การเชื่อมต่อหลุด'), tr('กำลังต่อใหม่เอง…'), Icons.warning_amber_rounded, kAmber);
+    }
+  }
+
   /// กด START จับเวลา (ในรถ หรือสั่งจากพิท) → กลับมาหน้าหลักแล้วเปิดจอแข่ง
   bool _lapOn = false;
   void _onLap() {
@@ -126,6 +157,10 @@ class _DashShellState extends State<DashShell> {
     final k = e.logicalKey;
     if (k == LogicalKeyboardKey.f11) {
       WinWindow.toggle();
+      return true;
+    }
+    if (k == LogicalKeyboardKey.f3) {
+      widget.hub.toggleLink();   // ตัด / ต่อ การเชื่อมต่อรถ
       return true;
     }
     if (k == LogicalKeyboardKey.escape && WinWindow.full.value) {
@@ -327,6 +362,7 @@ class _DashShellState extends State<DashShell> {
     _autoT?.cancel();
     widget.settings.removeListener(_onSettings);
     widget.hub.lap.removeListener(_onLap);
+    widget.hub.removeListener(_onLink);
     _nightT?.cancel();
     _pc.dispose();
     super.dispose();
@@ -676,7 +712,8 @@ class StatusChip extends StatelessWidget {
     return AnimatedBuilder(
       animation: hub,
       builder: (context, _) {
-        final col = switch (hub.state) {
+        final off = hub.userOff;
+        final col = off ? kRed : switch (hub.state) {
           LinkState.connected => kGreen,
           LinkState.connecting => kAmber,
           LinkState.error => kRed,
@@ -691,11 +728,14 @@ class StatusChip extends StatelessWidget {
           SourceType.comElm => 'USB',
           SourceType.j2534 => 'OpenPort',
         };
-        return GestureDetector(
-          onTap: () => ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(
-                content: Text(hub.message.isEmpty ? '-' : hub.message))),
+        final chip = GestureDetector(
+          // คอม: คลิกไฟสถานะ = ตัด / ต่อ (เหมือน F3) · มือถือ: แตะ = ดูข้อความสถานะ
+          onTap: kDesktop
+              ? hub.toggleLink
+              : () => ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(
+                    content: Text(hub.message.isEmpty ? '-' : hub.message))),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
@@ -709,11 +749,14 @@ class StatusChip extends StatelessWidget {
                 decoration: BoxDecoration(color: col, shape: BoxShape.circle),
               ),
               const SizedBox(width: 6),
-              Text(label,
+              Text(off ? '$label · OFF' : label,
                   style: const TextStyle(fontSize: 11, color: Colors.white70)),
             ]),
           ),
         );
+        return kDesktop
+            ? Tooltip(message: '${hub.message.isEmpty ? '-' : hub.message}\n${tr('คลิก / F3 = ตัด / ต่อ การเชื่อมต่อ')}', child: chip)
+            : chip;
       },
     );
   }

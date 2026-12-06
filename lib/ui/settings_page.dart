@@ -212,10 +212,20 @@ class _ConnectionTabState extends State<ConnectionTab> {
             ListTile(
               leading: Icon(Icons.circle, color: stCol, size: 14),
               title: Text(hub.message.isEmpty ? '-' : hub.message),
-              trailing: FilledButton.tonal(
-                onPressed: () => hub.restart(),
-                child: const Text('เชื่อมต่อใหม่'),
-              ),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (!hub.userOff)
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(foregroundColor: kRed, side: const BorderSide(color: kRed)),
+                    onPressed: hub.disconnectUser,
+                    icon: const Icon(Icons.link_off, size: 18),
+                    label: Text(kDesktop ? 'ตัดการเชื่อมต่อ (F3)' : 'ตัดการเชื่อมต่อ'),
+                  ),
+                const SizedBox(width: 8),
+                FilledButton.tonal(
+                  onPressed: hub.connectUser,
+                  child: Text(hub.userOff ? (kDesktop ? 'เชื่อมต่อ (F3)' : 'เชื่อมต่อ') : 'เชื่อมต่อใหม่'),
+                ),
+              ]),
             ),
             for (final w in warns)
               Container(

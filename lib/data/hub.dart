@@ -133,8 +133,38 @@ class DataHub extends ChangeNotifier {
       '${settings.elmHost}:${settings.elmPort}|${settings.j2534Dll}|'
       '${settings.espHost}:${settings.espPort}';
 
+  /// ผู้ใช้กดตัดการเชื่อมต่อเอง (ปุ่ม / F3) — ไม่ต่อใหม่เองจนกว่าจะกดต่อ
+  bool userOff = false;
+
+  /// ตัดการเชื่อมต่อ (ปล่อยสาย/พอร์ตให้โปรแกรมอื่นใช้ได้)
+  Future<void> disconnectUser() async {
+    if (userOff) return;
+    userOff = true;
+    final g = ++_gen;
+    final old = _src;
+    _src = null;
+    state = LinkState.idle;
+    message = 'ตัดการเชื่อมต่อแล้ว (F3 / ปุ่ม เชื่อมต่อ = ต่อใหม่)';
+    AppLog.i('การเชื่อมต่อ: ผู้ใช้ตัดเอง');
+    notifyListeners();
+    await old?.stop();
+    if (g == _gen && userOff) {
+      state = LinkState.idle;
+      notifyListeners();
+    }
+  }
+
+  /// ต่อกลับ (หลังตัดเอง) หรือเชื่อมต่อใหม่
+  Future<void> connectUser() async {
+    userOff = false;
+    await restart();
+  }
+
+  Future<void> toggleLink() => userOff ? connectUser() : disconnectUser();
+
   void _onSettings() {
     if (!settings.unlocked) return; // ยังไม่ใส่รหัสเข้าแอป = ไม่ต่อรถ
+    if (userOff) return; // ตัดเองอยู่ = ไม่ต่อใหม่จนกว่าจะกดต่อ
     if (_signature() != _sig) restart();
   }
 
@@ -161,6 +191,7 @@ class DataHub extends ChangeNotifier {
   }
 
   Future<void> restart() async {
+    userOff = false;
     final g = ++_gen;
     final old = _src;
     _src = null;

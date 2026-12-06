@@ -1,3 +1,10 @@
+## 1.1.42
+- ปุ่ม "ตัดการเชื่อมต่อ" ในหน้าการเชื่อมต่อ · กด F3 = ตัด / ต่อ ได้ทุกหน้า · คลิกไฟสถานะมุมซ้ายบนก็ได้ (ตัดอยู่ = ไฟแดง "· OFF")
+- แจ้งเตือนมุมขวาล่างตอน ตัดแล้ว / ต่อรถแล้ว / การเชื่อมต่อหลุด
+### EN
+- "Disconnect" button on the Connection page · F3 = disconnect / connect from any page · or click the status light top-left (off = red "· OFF")
+- Bottom-right notice when disconnected / connected / connection lost
+
 ## 1.1.41
 - หน้า PIT: ปุ่มข้อความถึงคนขับ (BOX / PUSH / SLOW …) คลิกขวาหรือกดค้างเพื่อแก้คำเองได้ · ปล่อยว่าง = ซ่อนปุ่ม · มีปุ่มคืนค่าเดิม
 ### EN
