@@ -285,7 +285,7 @@ class _LapComposePageState extends State<LapComposePage> {
           const SizedBox(width: 8),
           Expanded(child: _center()),
           const SizedBox(width: 8),
-          SizedBox(width: 400, child: _mapPanel()),
+          _isOpen('lc_map') ? SizedBox(width: 400, child: _mapPanel()) : _vStrip('lc_map', 'แผนที่'),
         ]),
       ),
     );
@@ -298,6 +298,64 @@ class _LapComposePageState extends State<LapComposePage> {
           Expanded(child: child),
         ]),
       );
+
+  // ---------- พับ/เปิด หัวข้อ (จำไว้) ----------
+  bool _isOpen(String k) => widget.hub.settings.sideOpen(k);
+  void _flip(String k) => setState(() => widget.hub.settings.setSideOpen(k, !_isOpen(k)));
+
+  /// แถบพับแนวนอน: ▸ ชื่อ (คลิก = เปิด)
+  Widget _hStrip(String k, String title) => InkWell(
+        onTap: () => _flip(k),
+        child: Container(
+          height: 24,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(color: Ui.panel, border: Border.all(color: Ui.border)),
+          child: Row(children: [
+            Icon(Icons.chevron_right, size: 16, color: Ui.text2),
+            const SizedBox(width: 4),
+            Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: Ui.text2, fontWeight: FontWeight.w700))),
+          ]),
+        ),
+      );
+
+  /// ปุ่มพับเล็ก ๆ มุมซ้ายบนของหัวข้อที่เปิดอยู่
+  Widget _foldBtn(String k) => Tooltip(
+        message: tr('พับ'),
+        child: InkWell(
+          onTap: () => _flip(k),
+          child: Container(
+            width: 20,
+            height: 18,
+            decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(4)),
+            child: Icon(Icons.expand_more, size: 16, color: Ui.text2),
+          ),
+        ),
+      );
+
+  /// แถบพับแนวตั้ง (แผงขวา): ‹ + ชื่อแนวตั้ง
+  Widget _vStrip(String k, String title) => InkWell(
+        onTap: () => _flip(k),
+        child: Tooltip(
+          message: tr('เปิด'),
+          child: Container(
+            width: 30,
+            color: Ui.panel,
+            child: Column(children: [
+              const SizedBox(height: 10),
+              Icon(Icons.chevron_left, color: Ui.text2),
+              const SizedBox(height: 8),
+              RotatedBox(quarterTurns: 1, child: Text(tr(title), style: TextStyle(color: Ui.text3, fontWeight: FontWeight.w800))),
+            ]),
+          ),
+        ),
+      );
+
+  /// กราฟที่พับได้ (เปิด = Expanded / ความสูงที่ตั้ง · พับ = แถบชื่อ)
+  List<Widget> _foldChart(String k, String title, Widget chart, {double? h}) {
+    if (!_isOpen(k)) return [_hStrip(k, title), const SizedBox(height: 4)];
+    final w = Stack(children: [Positioned.fill(child: chart), Positioned(left: 2, top: 1, child: _foldBtn(k))]);
+    return [h == null ? Expanded(child: w) : SizedBox(height: h, child: w), const SizedBox(height: 4)];
+  }
 
   // ---------- ซ้าย: ไฟล์ + รอบ ----------
   Widget _left() {
@@ -346,7 +404,10 @@ class _LapComposePageState extends State<LapComposePage> {
       ),
       if (_on.isNotEmpty) ...[
         const SizedBox(height: 6),
-        _style(),
+        if (_isOpen('lc_style'))
+          Stack(children: [_style(), Positioned(right: 2, top: 2, child: _foldBtn('lc_style'))])
+        else
+          _hStrip('lc_style', tr('สรุปการขับ (คันเร่งสุด / เบรกหนัก / เข้าโค้ง)')),
       ],
     ]);
   }
@@ -451,18 +512,17 @@ class _LapComposePageState extends State<LapComposePage> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _toolbar(),
       const SizedBox(height: 6),
-      if (gap) ...[
-        SizedBox(height: 150, child: _chart('Gap ${tr('เทียบรอบอ้างอิง')} (s)', _gapSer(), zero: true, dec: 2)),
-        const SizedBox(height: 4),
-      ],
-      for (final p in _params) ...[
-        Expanded(child: _chart(p, _serOf(p))),
-        const SizedBox(height: 4),
-      ],
+      if (gap) ..._foldChart('lc_gap', 'Gap ${tr('เทียบรอบอ้างอิง')} (s)', _chart('Gap ${tr('เทียบรอบอ้างอิง')} (s)', _gapSer(), zero: true, dec: 2),
+          h: _params.any((p) => _isOpen('lc_p_$p')) ? 150 : null),
+      for (final p in _params) ..._foldChart('lc_p_$p', p, _chart(p, _serOf(p))),
       if (_params.isEmpty) Expanded(child: Center(child: Text('ยังไม่ได้เลือกค่า', style: TextStyle(color: Ui.text3)))),
+      if (_params.isNotEmpty && !_params.any((p) => _isOpen('lc_p_$p')) && !(gap && _isOpen('lc_gap'))) const Spacer(),
       _cursorLine(xu),
       const SizedBox(height: 4),
-      _table(),
+      if (_isOpen('lc_table'))
+        Stack(children: [_table(), Positioned(right: 2, top: 2, child: _foldBtn('lc_table'))])
+      else
+        _hStrip('lc_table', tr('ตารางเทียบรอบ')),
     ]);
   }
 
@@ -629,6 +689,12 @@ class _LapComposePageState extends State<LapComposePage> {
     final trk = _ref?.file.track ?? '';
     return _box(
       trk.isEmpty ? 'แผนที่' : '${tr('แผนที่')} · $trk',
+      action: IconButton(
+          tooltip: tr('พับแผนที่'),
+          visualDensity: VisualDensity.compact,
+          iconSize: 18,
+          onPressed: () => _flip('lc_map'),
+          icon: Icon(Icons.chevron_right, color: Ui.text2)),
       Stack(children: [
         Positioned.fill(
           child: ClipRect(

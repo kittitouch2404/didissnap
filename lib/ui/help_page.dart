@@ -318,6 +318,7 @@ class HelpPage extends StatelessWidget {
       'แกน X ระยะทาง (ทุกรอบยาวเท่ารอบอ้างอิง) หรือเวลา · กราฟ Gap ช้า/เร็วกว่ารอบอ้างอิง · เลือกค่าได้ 4 ค่า + GPS Speed · ล้อเมาส์ซูม',
       'ตาราง เวลารอบ / Gap / S1–S3 / ระยะ / V max / V min / RPM max / TPS ≥95% · แถบ คันเร่งสุด / เบรกหนัก / เข้าโค้ง',
       'แผนที่ด้านขวา: เส้นทางทุกรอบ + จุดรถตามเคอร์เซอร์ · ต้องกด START จับเวลาในรถก่อน ถึงจะแยกเป็นรอบได้',
+      'พับได้ทุกหัวข้อ: ˅ ที่มุมของกราฟ (ซ้ายบน) / ตาราง / สรุปการขับ (ขวาบน) · › ที่หัวแผนที่ · คลิกแถบชื่อ = เปิดกลับ',
     ]),
     (Icons.build_circle_outlined, 'โหมดเซอร์วิส (ต้องใส่รหัส)', [
       'เข้า: Ctrl + Shift + F12 หรือคลิกเลขเวอร์ชันใต้หัว SETTINGS ใน MENU 7 ครั้ง · ครั้งแรกให้ตั้งรหัส (ลืมรหัส = ต้องล้างค่า/ลงใหม่)',
@@ -531,6 +532,7 @@ class HelpPage extends StatelessWidget {
       'X axis by distance (laps scaled to the reference) or time · gap-to-reference graph · up to 4 values + GPS speed · mouse wheel zoom',
       'Table: lap time / gap / S1–S3 / distance / V max / V min / RPM max / TPS ≥95% · full throttle / heavy braking / cornering bars',
       'Map on the right: every lap + car dot at the cursor · press START lap timing in the car first so laps can be split',
+      'Every section collapses: ˅ in the corner of a graph (top-left) / table / driving summary (top-right) · › on the map header · click the title bar to reopen',
     ]),
     (Icons.build_circle_outlined, 'Service mode (PIN)', [
       'Open: Ctrl + Shift + F12, or click the version under SETTINGS in MENU 7 times · set a PIN the first time (forgot it = reset / reinstall)',
