@@ -81,6 +81,13 @@ struct __attribute__((packed)) DidiNowRaw {
   uint16_t hdr;       // CAN: ID ที่ส่งไป เช่น 0x7E1 กล่องเกียร์ · 0 = เครื่องยนต์ (ปกติ)
   uint8_t data[7];    // เช่น 01 5C / 22 xx xx
 };
+// Honda K-Line (ภาษา Honda เอง แบบเครื่อง HDS) ใช้ DidiNowRaw ตัวเดิม โดย hdr = DN_HK_HDR
+//  data[0] = 1 ปลุกกล่อง (data[1]: 0 = ปลุกแบบ Honda 70/130 ms · 1 = ปลุกแบบ fast init 25/25 ms) → คำตอบดิบของคำสั่งเริ่ม
+//          = 2 อ่านตาราง data[1] (ส่ง 72 05 71 tt cs)  → คำตอบดิบทั้งข้อความ (ตัด echo แล้ว)
+//          = 3 จบ (กลับไปคุย OBD ตามปกติ)
+//  C3 สร้างคำสั่งเอง: ส่งได้แค่ "ปลุก" กับ "อ่านตาราง" (อ่านอย่างเดียว) · n = -3 ยังไม่ได้ปลุก
+//  ระหว่างคุยแบบ Honda: C3 หยุดถาม OBD · ไม่มีคำสั่ง 5 วิ = จบเอง แล้วต่อ OBD ใหม่
+#define DN_HK_HDR 0xFFF1
 // C3 -> จอ/แอป: คำตอบดิบ (รวม 7F = ปฏิเสธ)
 struct __attribute__((packed)) DidiNowRawRes {
   uint32_t magic;

@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.06a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.06b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.06a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.06b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -827,6 +827,41 @@ static void handleRaw() {
   if (r.n < -2) r.n = -1;
   tx(&r, sizeof(r));
 }
+// ---------------------------------------------------------------- Honda K-Line (แอปสแกนตาราง Honda บนรถ K-Line)
+static uint32_t hkUntil = 0;   // คุยแบบ Honda อยู่ถึงเวลานี้ (0 = ไม่ได้คุย)
+static void hkEnd() {
+  hkUntil = 0;
+#if USE_KLINE
+  kline::stop();
+#endif
+  disconnect();                 // ต่อ OBD ใหม่ตามปกติ
+  Serial.println("[hk] end -> back to OBD");
+}
+static void handleHk() {
+  DidiNowRaw q = pendRaw;
+  rawPending = false;
+  DidiNowRawRes r = {};
+  r.magic = DIDINOW_MAGIC; r.type = DN_RAWRES; r.id = q.id;
+#if USE_KLINE
+  uint8_t op = q.data[0];
+  if (dnIsCan(proto) && carLink == DN_LINK_OK) r.n = -2;            // รถ CAN ใช้หน้าสแกนเดิม
+  else if (op == 1) {
+    r.n = kline::hWake(q.data[1], r.data, sizeof(r.data));
+    hkUntil = millis() + 5000;
+    carLink = DN_LINK_WAIT;
+    Serial.printf("[hk] wake kind %u -> %d bytes\n", q.data[1], r.n);
+  } else if (op == 2) {
+    if (!hkUntil) r.n = -3;
+    else { r.n = kline::hTable(q.data[1], r.data, sizeof(r.data)); hkUntil = millis() + 5000; }
+  } else if (op == 3) {
+    if (hkUntil) hkEnd();
+    r.n = 0;
+  } else r.n = -2;
+#else
+  r.n = -2;
+#endif
+  tx(&r, sizeof(r));
+}
 static void handleCmd() {
   uint8_t c = pendCmd;
   if (!c) return;
@@ -905,6 +940,12 @@ static void obdTask(void*) {
   for (;;) {
     if (otaOn) { vTaskDelay(pdMS_TO_TICKS(50)); continue; }   // อัปเดตเฟิร์มแวร์อยู่: หยุดถามรถ ให้ CPU/แฟลชว่าง
     if (demo) { handleRaw(); vTaskDelay(pdMS_TO_TICKS(100)); continue; }
+    if (rawPending && pendRaw.hdr == DN_HK_HDR) { handleHk(); continue; }   // Honda K-Line (สแกนตาราง)
+    if (hkUntil) {                                                            // คุยแบบ Honda อยู่: หยุดถาม OBD
+      if ((int32_t)(hkUntil - millis()) > 0) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
+      hkEnd();
+      continue;
+    }
     if (carLink != DN_LINK_OK) {
       if (connect()) { carLink = DN_LINK_OK; fails = 0; lastOk = millis(); rtcProto = proto; Serial.printf("[obd] connected: %s\n", DN_P_NAME[proto]); }
       else {

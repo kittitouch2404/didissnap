@@ -11,6 +11,7 @@ import '../i18n.dart';
 import '../data/honda_db.dart';
 import '../data/hub.dart';
 import '../settings.dart';
+import 'honda_k_page.dart';
 import 'ui_theme.dart';
 
 class HondaScanPage extends StatefulWidget {
@@ -212,6 +213,13 @@ class _HondaScanPageState extends State<HondaScanPage> {
       appBar: AppBar(
         title: const Text('สแกนค่า Honda (อ่านจากกล่องโดยตรง)'),
         actions: [
+          // รถ K-Line (Jazz GD ฯลฯ): สแกนด้วยภาษา Honda K-Line (ทดลอง)
+          TextButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HondaKPage(hub: widget.hub))),
+            icon: const Icon(Icons.cable, size: 18),
+            label: const Text('รถ K-Line'),
+          ),
+          const SizedBox(width: 8),
           // กล่องเครื่อง: Auto scan ตอนกดสแกน (ถ้ายังไม่ได้ตั้ง) หรือเลือกเอง
           const Text('ECU ', style: TextStyle(fontSize: 13)),
           DropdownButton<String>(

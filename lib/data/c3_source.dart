@@ -380,6 +380,24 @@ class C3Source implements CarSource {
     return b.buffer.asUint8List();
   }
 
+  /// Honda K-Line (ภาษา Honda แบบเครื่อง HDS): op 1 = ปลุกกล่อง (arg 0 แบบ Honda / 1 แบบ fast init) · 2 = อ่านตาราง arg · 3 = จบ
+  ///  คืน (n, ไบต์ดิบ) · n: -1 ไม่ตอบ · -2 ไม่รองรับ (รถ CAN / เฟิร์มแวร์เก่า) · -3 ยังไม่ได้ปลุก · -9 หมดเวลา
+  Future<(int, List<int>)> hondaK(int op, int arg) async {
+    final id = (++_myId) & 0xFFFF;
+    final b = ByteData(17);
+    b.setUint32(0, _magic, Endian.little);
+    b.setUint8(4, 7); // DN_RAWREQ
+    b.setUint8(5, 2);
+    b.setUint16(6, id, Endian.little);
+    b.setUint16(8, 0xFFF1, Endian.little); // DN_HK_HDR
+    b.setUint8(10, op);
+    b.setUint8(11, arg & 0xFF);
+    final r = await _ask(b.buffer.asUint8List(), id, Duration(seconds: op == 1 ? 5 : 3));
+    if (r == null || r.length < 8) return (-9, const <int>[]);
+    final n = ByteData.sublistView(r).getInt8(5);
+    return (n, [for (var i = 0; i < n && 8 + i < r.length; i++) r[8 + i]]);
+  }
+
   /// คำสั่งดิบ -> คำตอบเป็นข้อความ hex แบบ ELM (เช่น "620F1078") ให้ parseUds ใช้ต่อ
   Future<String> raw(int hdr, String hex) async {
     final clean = CustomPid.cleanHex(hex);

@@ -263,6 +263,12 @@ class DataHub extends ChangeNotifier {
     }
   }
 
+  /// Superlink ที่ต่ออยู่ (สำหรับสแกน Honda K-Line) · null = ไม่ได้ใช้ Superlink
+  C3Source? get c3 {
+    final s = _src;
+    return s is C3Source ? s : null;
+  }
+
   bool get canRawHdr {
     final s = _src;
     return s is C3Source || (s is ElmSource && s.honda);

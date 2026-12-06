@@ -6,7 +6,7 @@
 
 namespace kline {
 
-enum Proto : uint8_t { NONE = 0, ISO9141 = 1, KWP = 2 };
+enum Proto : uint8_t { NONE = 0, ISO9141 = 1, KWP = 2, HONDA = 3 };   // HONDA = ภาษา Honda K-Line (อ่านตาราง)
 static Proto proto = NONE;
 static int pinRx = -1, pinTx = -1;
 static HardwareSerial& K = Serial1;
@@ -137,7 +137,7 @@ inline void p3Result(bool ok) {
 }
 // expect = ความยาวคำตอบที่รู้ล่วงหน้า (mode+pid+ข้อมูล) → อ่านครบแล้วกลับทันที ไม่ต้องรอสายเงียบ 25 ms
 inline int request(const uint8_t* data, int dl, uint8_t* resp, int maxLen, uint32_t timeoutMs, bool multi = false, int expect = 0) {
-  if (proto == NONE || dl > 7) return -1;
+  if (proto == NONE || proto == HONDA || dl > 7) return -1;
   uint32_t gap = millis() - lastRx;
   uint16_t wait = (multi || !expect) ? 60 : p3;
   if (gap < wait) delay(wait - gap);
@@ -200,6 +200,53 @@ inline int request(const uint8_t* data, int dl, uint8_t* resp, int maxLen, uint3
   }
   if (out <= 0 && expect && !multi) p3Result(false);
   return out > 0 ? out : -1;
+}
+
+// ---------------------------------------------------------------- Honda K-Line (ภาษา Honda เอง แบบเครื่อง HDS)
+// ข้อความ: 72 ยาว คำสั่ง ... checksum (ผลรวมทุกไบต์ = 0) · อ่านตาราง = 72 05 71 tt cs
+// ฟังก์ชันชุดนี้สร้างได้แค่คำสั่งปลุก/เริ่ม และอ่านตาราง — ไม่มีคำสั่งเขียนกล่อง
+static int hXfer(const uint8_t* m, int n, uint8_t* out, int maxLen, uint32_t firstMs) {
+  flushRx();
+  K.write(m, n);
+  K.flush();
+  uint8_t raw[96];
+  int rn = readMsg(raw, sizeof(raw), firstMs);
+  int off = (rn >= n && !memcmp(raw, m, n)) ? n : 0;   // ตัด echo
+  if (off && rn - off <= 0) { rn = readMsg(raw, sizeof(raw), firstMs); off = 0; }
+  int k = rn - off;
+  if (k < 0) k = 0;
+  if (k > maxLen) k = maxLen;
+  memcpy(out, raw + off, k);
+  lastRx = millis();
+  return k;
+}
+// ปลุกกล่อง: kind 0 = ดึงสายลง 70 ms ขึ้น 130 ms (แบบ Honda) · 1 = 25/25 ms (แบบ fast init)
+//  แล้วส่ง FE 04 FF FF (ปลุก) + 72 05 00 F0 99 (เริ่มคุย) → คืนคำตอบดิบของคำสั่งเริ่ม (0 = ไม่มีใครตอบ)
+inline int hWake(uint8_t kind, uint8_t* out, int maxLen) {
+  stop();
+  uartOff();
+  delay(350);
+  txLevel(false); delay(kind ? 25 : 70);
+  txLevel(true); delay(kind ? 25 : 130);
+  uartOn();
+  proto = HONDA;
+  static const uint8_t w[4] = {0xFE, 0x04, 0xFF, 0xFF};
+  uint8_t tmp[48];
+  int a = hXfer(w, 4, tmp, sizeof(tmp), 150);
+  delay(20);
+  static const uint8_t ini[5] = {0x72, 0x05, 0x00, 0xF0, 0x99};
+  int b = hXfer(ini, 5, out, maxLen, 300);
+  if (b <= 0 && a > 0) { b = min(a, maxLen); memcpy(out, tmp, b); }   // ตอบตอนปลุกแทน
+  return b;
+}
+inline int hTable(uint8_t t, uint8_t* out, int maxLen) {
+  if (proto != HONDA) return -3;
+  uint32_t gap = millis() - lastRx;
+  if (gap < 20) delay(20 - gap);
+  uint8_t m[5] = {0x72, 0x05, 0x71, t, 0};
+  m[4] = (uint8_t)(0x100 - cks(m, 4));
+  int n = hXfer(m, 5, out, maxLen, 250);
+  return n > 0 ? n : -1;
 }
 
 }  // namespace kline
