@@ -19,8 +19,11 @@ import 'styled_tile.dart' show StyledTile, tileMenu;
 import 'ui_theme.dart';
 
 class LogViewerPage extends StatefulWidget {
-  const LogViewerPage({super.key, required this.hub, this.mega = false});
+  const LogViewerPage({super.key, required this.hub, this.mega = false, this.live = false});
   final DataHub hub;
+
+  /// true = ดูค่าสดแบบหน้าดู log (แถบแยกค่า · ข้อมูลจากรถตอนนี้ ย้อนดูได้ 10 นาที)
+  final bool live;
 
   /// true = หน้า MegaLog (หน้าตาแบบ MegaLogViewer: Quick Views ซ้าย · มาตรวัดทุกค่าด้านล่าง · เล่นย้อน log)
   final bool mega;
@@ -63,8 +66,64 @@ class _LogViewerPageState extends State<LogViewerPage> {
     super.initState();
     HardwareKeyboard.instance.addHandler(_key);
     widget.hub.settings.addListener(_onSet);
-    _scan();
+    if (widget.live) {
+      _liveT = Timer.periodic(const Duration(milliseconds: 100), (_) => _liveTick());
+    } else {
+      _scan();
+    }
   }
+
+  // ---------------- โหมดสด ----------------
+  Timer? _liveT;
+  bool _follow = true; // ขอบขวา = ตอนนี้ (เลื่อนตามเอง)
+  double _win = 30; // ช่วงที่โชว์ (วินาที)
+  final _seen = <int>{}; // ค่าที่เคยมีข้อมูล
+  bool _autoLayout = true; // ยังไม่ได้เลือกค่าเอง → จัดตาม Layout ใหม่เมื่อมีค่าเพิ่ม
+
+  void _liveTick() {
+    if (!mounted) return;
+    final h = widget.hub.history, s = widget.hub.settings;
+    final v = h.v;
+    final len = v.isEmpty ? 0 : v[0].length;
+    if (len < 2) return;
+    final n0 = h.n - len;
+    final t = List<double>.generate(len, (j) => (n0 + j) / History.hz);
+    var grew = false;
+    for (var i = 0; i < kGMetrics.length && i < v.length; i++) {
+      if (!_seen.contains(i) && metricOn(kGMetrics[i], s) && v[i].isNotEmpty && !v[i].last.isNaN) {
+        _seen.add(i);
+        grew = true;
+      }
+    }
+    final cols = <int, List<double>>{
+      for (final i in _seen)
+        if (v[i].length == len) i: List<double>.of(v[i]),
+    };
+    final r = LogRun(File('live'), tr('ค่าสด'), t, cols, const [], 'Live')..unitsApplied = true; // History แปลงหน่วยแล้ว
+    setState(() {
+      final first = _run == null;
+      _run = r;
+      _tMin = t.first;
+      _tMax = math.max(t.last, t.first + 1);
+      if (_follow) {
+        _t1 = _tMax;
+        _t0 = math.max(_tMin, _tMax - _win);
+      } else {
+        final span = _t1 - _t0;
+        if (_t0 < _tMin) {
+          _t0 = _tMin;
+          _t1 = _tMin + span;
+        }
+      }
+      if (first || (grew && _autoLayout)) _applyLayoutTo(r);
+    });
+  }
+
+  void _goLive() => setState(() {
+        _follow = true;
+        _pinned = false;
+        _cur = null;
+      });
 
   void _onSet() {
     if (mounted) setState(() {});
@@ -72,6 +131,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
 
   @override
   void dispose() {
+    _liveT?.cancel();
     _play?.cancel();
     widget.hub.settings.removeListener(_onSet);
     HardwareKeyboard.instance.removeHandler(_key);
@@ -398,6 +458,13 @@ class _LogViewerPageState extends State<LogViewerPage> {
     setState(() {
       _t0 = a;
       _t1 = a + span;
+      if (widget.live) {
+        _win = span;
+        if (_follow) {
+          _t1 = _tMax;
+          _t0 = math.max(_tMin, _tMax - span);
+        }
+      }
     });
   }
 
@@ -407,6 +474,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
     setState(() {
       _t0 = a;
       _t1 = a + span;
+      if (widget.live) _follow = _t1 >= _tMax - 0.05; // เลื่อนย้อนดู = หยุดตาม · ลากกลับมาขอบขวา = ตามต่อ
     });
   }
 
@@ -428,10 +496,41 @@ class _LogViewerPageState extends State<LogViewerPage> {
     if (widget.mega) return _buildMega(context);
     final s = widget.hub.settings;
     final r = _run;
+    final live = widget.live;
     return Scaffold(
       appBar: AppBar(
-        title: Text(r == null ? 'ดู log (Time plot)' : 'ดู log · ${r.name} (${r.source})'),
-        actions: [
+        title: Text(live ? 'ดูค่าสด (แบบหน้าดู log)' : (r == null ? 'ดู log (Time plot)' : 'ดู log · ${r.name} (${r.source})')),
+        actions: live
+            ? [
+                if (widget.hub.state != LinkState.connected)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: Text(tr('ยังไม่ได้ต่อรถ'), style: const TextStyle(color: Colors.orangeAccent)),
+                  ),
+                Text(tr('ช่วงที่โชว์'), style: TextStyle(color: Ui.text3, fontSize: 13)),
+                const SizedBox(width: 6),
+                DropdownButton<int>(
+                  value: const [10, 30, 60, 120, 300, 600].contains(_win.round()) ? _win.round() : null,
+                  hint: Text('${_win.round()} s'),
+                  underline: const SizedBox(),
+                  items: [for (final w in const [10, 30, 60, 120, 300, 600]) DropdownMenuItem(value: w, child: Text(w < 60 ? '$w s' : '${w ~/ 60} min'))],
+                  onChanged: (v) => setState(() {
+                    _win = (v ?? 30).toDouble();
+                    _follow = true;
+                  }),
+                ),
+                const SizedBox(width: 8),
+                _follow
+                    ? FilledButton.tonalIcon(
+                        onPressed: () => setState(() => _follow = false), icon: const Icon(Icons.pause, size: 18), label: const Text('หยุดดู'))
+                    : FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1E9E4A)),
+                        onPressed: _goLive,
+                        icon: const Icon(Icons.play_arrow, size: 18),
+                        label: const Text('กลับไปดูสด')),
+                const SizedBox(width: 10),
+              ]
+            : [
           if (r != null)
             TextButton.icon(
               icon: const Icon(Icons.zoom_out_map),
@@ -468,29 +567,56 @@ class _LogViewerPageState extends State<LogViewerPage> {
         ],
       ),
       body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // ---- ไฟล์
-        SizedBox(
-          width: 230,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.folder_open, size: 18),
-                label: const Text('เปิดไฟล์อื่น (Hondata ฯลฯ)'),
-                onPressed: _more,
+        // ---- ไฟล์ (พับได้)
+        if (!live && s.logFilesOpen)
+          SizedBox(
+            width: 230,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 2, 4),
+                child: Row(children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.folder_open, size: 18),
+                      label: const Text('เปิดไฟล์อื่น (Hondata ฯลฯ)'),
+                      onPressed: _more,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: tr('พับรายการไฟล์'),
+                    icon: const Icon(Icons.chevron_left),
+                    onPressed: () => s.logFilesOpen = false,
+                  ),
+                ]),
+              ),
+              Expanded(child: _fileList(r)),
+            ]),
+          ),
+        if (!live && !s.logFilesOpen)
+          InkWell(
+            onTap: () => s.logFilesOpen = true,
+            child: Tooltip(
+              message: tr('เปิดรายการไฟล์'),
+              child: Container(
+                width: 30,
+                color: Ui.panel,
+                child: Column(children: [
+                  const SizedBox(height: 10),
+                  Icon(Icons.chevron_right, color: Ui.text2),
+                  const SizedBox(height: 8),
+                  RotatedBox(quarterTurns: 1, child: Text(tr('ไฟล์'), style: TextStyle(color: Ui.text3, fontWeight: FontWeight.w800))),
+                ]),
               ),
             ),
-            Expanded(child: _fileList(r)),
-          ]),
-        ),
-        const VerticalDivider(width: 1),
+          ),
+        if (!live) const VerticalDivider(width: 1),
         // ---- กราฟ
         Expanded(
           child: r == null
               ? Center(
                   child: _loading
                       ? const CircularProgressIndicator()
-                      : Text('เลือกไฟล์ทางซ้าย', style: TextStyle(color: Ui.text3)),
+                      : Text(live ? 'รอข้อมูลจากรถ…' : 'เลือกไฟล์ทางซ้าย', style: TextStyle(color: Ui.text3)),
                 )
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   // Logger Layout
@@ -540,6 +666,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                               tooltip: tr('คลิกขวา = เปลี่ยนสีเส้น'),
                               selected: _chan.contains(m),
                               onSelected: (v) => setState(() {
+                                _autoLayout = false;
                                 if (v) {
                                   _panels = [..._panels, [m]];
                                 } else {
@@ -562,7 +689,10 @@ class _LogViewerPageState extends State<LogViewerPage> {
                   _nav(r, 64),
                   Padding(
                     padding: EdgeInsets.fromLTRB(8, 2, 8, 6),
-                    child: Text('ชี้ = ดูค่า · คลิก = ปักเคอร์เซอร์/ปลด · ลูกกลิ้ง = ซูม · ลากซ้ายขวา = เลื่อน · Navigator ด้านล่าง = กระโดดไปช่วงนั้น',
+                    child: Text(
+                        live
+                            ? 'ขอบขวา = ตอนนี้ · ลากไปทางซ้าย = ย้อนดู (หยุดตาม) · ลูกกลิ้ง = ซูม · คลิก = ปักเคอร์เซอร์ · ย้อนดูได้ 10 นาทีล่าสุด'
+                            : 'ชี้ = ดูค่า · คลิก = ปักเคอร์เซอร์/ปลด · ลูกกลิ้ง = ซูม · ลากซ้ายขวา = เลื่อน · Navigator ด้านล่าง = กระโดดไปช่วงนั้น',
                         style: TextStyle(fontSize: 11.5, color: Ui.text3)),
                   ),
                 ]),

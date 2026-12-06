@@ -1244,6 +1244,10 @@ class AppSettings extends ChangeNotifier {
   /// หน้า PIT: บันทึก CSV ค่าที่รับจากรถ
   bool get pitRec => _b('pitRec', true);
   set pitRec(bool v) => _setB('pitRec', v);
+  /// หน้าดู log: รายการไฟล์ทางซ้าย เปิด / พับ
+  bool get logFilesOpen => _b('lgFilesOpen', true);
+  set logFilesOpen(bool v) => _setB('lgFilesOpen', v);
+
   /// MegaLog: จำนวนค่าต่อ Graph (2–6 · ใช้กับทุก Graph)
   int get logSlots => _i('lgSlots', 2).clamp(2, 6);
   set logSlots(int v) => _setI('lgSlots', v.clamp(2, 6));

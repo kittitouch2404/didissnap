@@ -599,6 +599,11 @@ class _DeskBar extends StatelessWidget {
             _b('Next', Icons.chevron_right, onNext, tip: '→ / Page Down'),
             const SizedBox(width: 6),
             IconButton(
+              tooltip: tr('ดูค่าสด แบบหน้าดู log (แถบแยกค่า · ย้อนดู 10 นาที)'),
+              icon: Icon(Icons.ssid_chart, color: Ui.text2),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogViewerPage(hub: hub, live: true))),
+            ),
+            IconButton(
               tooltip: tr('ดู log (Time plot)'),
               icon: Icon(Icons.timeline, color: Ui.text2),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogViewerPage(hub: hub))),
