@@ -1199,6 +1199,10 @@ class AppSettings extends ChangeNotifier {
   /// หน้า PIT: บันทึก CSV ค่าที่รับจากรถ
   bool get pitRec => _b('pitRec', true);
   set pitRec(bool v) => _setB('pitRec', v);
+  /// MegaLog: จำนวนค่าต่อ Graph (2–6 · ใช้กับทุก Graph)
+  int get logSlots => _i('lgSlots', 2).clamp(2, 6);
+  set logSlots(int v) => _setI('lgSlots', v.clamp(2, 6));
+
   /// MegaLog: ความสูงช่องเกจด้านล่าง (ลากปรับ) · สีพื้นหลัง / สีช่อง (0 = ตามธีม)
   double get logGaugeH => _p.getDouble('lgGaugeH') ?? 196;
   set logGaugeH(double v) {

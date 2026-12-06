@@ -1,3 +1,8 @@
+## 1.2.2
+- MegaLog: จำนวนค่าต่อ Graph ตั้งที่เดียวด้านบน Quick Views ใช้กับทุก Graph เท่ากัน (2–6 · เริ่มต้น 2) · ค่าที่เกินซ่อนไว้ เพิ่มจำนวนแล้วกลับมา
+### EN
+- MegaLog: values per graph is now one setting at the top of Quick Views, applied to every graph (2–6 · default 2) · extra values are hidden and come back when you raise it
+
 ## 1.2.1
 - MegaLog: แต่ละ Graph ตั้งจำนวนค่าได้ 2–6 ค่า (ปุ่มตัวเลขข้าง Graph) · ช่องที่ยังไม่เลือกขึ้นเป็น "ช่อง n — เลือกค่า" ไม่วาดในกราฟ · "เพิ่ม Graph" ได้กราฟเปล่า 2 ช่อง · ลบค่าแล้วกราฟยังอยู่ (ลบกราฟที่ ⋯)
 - MegaLog: ช่องเกจด้านล่างลากขึ้น-ลงปรับความสูงได้ (จำไว้) · มีแถบเลื่อน · ปุ่มสีเลือกสีพื้นหลัง / สีช่องค่าได้

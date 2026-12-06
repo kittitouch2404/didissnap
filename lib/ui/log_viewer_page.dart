@@ -39,10 +39,10 @@ class _LogViewerPageState extends State<LogViewerPage> {
   LogRun? _run;
   List<List<int>> _panels = []; // แถบกราฟ (แต่ละแถบซ้อนได้หลายค่า แบบ MegaLogViewer)
 
-  /// จำนวนช่องค่าของแต่ละกราฟ (2–6) · ไม่ได้ตั้ง = เท่าจำนวนค่าที่มี (อย่างน้อย 2)
-  final _capOf = Expando<int>();
-  int _cap(List<int> p) => math.max(_capOf[p] ?? 0, p.length).clamp(2, 6).toInt();
-  List<int> get _chan => [for (final p in _panels) ...p];
+  /// จำนวนค่าต่อ Graph (2–6) — ตั้งที่เดียว ใช้กับทุก Graph · ค่าที่เกินจำนวนนี้ซ่อนไว้ (เพิ่มจำนวนแล้วกลับมา)
+  int get _n => widget.hub.settings.logSlots;
+  List<int> _vis(List<int> p) => p.length > _n ? p.sublist(0, _n) : p;
+  List<int> get _chan => [for (final p in _panels) ..._vis(p)];
   double _t0 = 0, _t1 = 1, _tMin = 0, _tMax = 1;
   double? _cur; // เวลาที่เคอร์เซอร์ชี้
   bool _pinned = false;
@@ -262,7 +262,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
             if (_mi(r, n) case final i?) [i],
       ];
     }
-    _panels = [for (final x in p) x.length > 6 ? x.sublist(0, 6) : x]; // กราฟละไม่เกิน 6 ค่า
+    _panels = [for (final x in p) x.length > 6 ? x.sublist(0, 6) : x]; // กราฟละไม่เกิน 6 ค่า (แสดงตาม "ค่าต่อ Graph")
   }
 
   void _useLayout(String name) {
@@ -828,26 +828,28 @@ class _LogViewerPageState extends State<LogViewerPage> {
           child: child,
         );
     return ListView(padding: const EdgeInsets.fromLTRB(6, 6, 6, 12), children: [
+      // จำนวนค่าต่อ Graph: ตั้งที่เดียว บังคับทุก Graph เท่ากัน
+      Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(color: Ui.tile, border: Border.all(color: Ui.accent.withValues(alpha: 0.5))),
+        child: Row(children: [
+          Expanded(child: Text(tr('ค่าต่อ Graph (ทุก Graph)'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800))),
+          DropdownButton<int>(
+            value: _n,
+            isDense: true,
+            underline: const SizedBox(),
+            items: [for (var c = 2; c <= 6; c++) DropdownMenuItem(value: c, child: Text('$c ${tr('ค่า')}'))],
+            onChanged: (v) => setState(() => widget.hub.settings.logSlots = v ?? 2),
+          ),
+        ]),
+      ),
       for (var k = 0; k < _panels.length; k++) ...[
         Row(children: [
           Text('Graph ${k + 1}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
           const SizedBox(width: 6),
-          Text('${_panels[k].length}/${_cap(_panels[k])}', style: TextStyle(fontSize: 12, color: Ui.text3)),
+          Text('${_vis(_panels[k]).length}/$_n', style: TextStyle(fontSize: 12, color: Ui.text3)),
           const Spacer(),
-          // จำนวนช่องค่าในกราฟนี้ (2–6) · ลดต่ำกว่าค่าที่ใส่อยู่ไม่ได้ (ลบค่าออกก่อน)
-          Tooltip(
-            message: tr('จำนวนค่าในกราฟนี้ (2–6)'),
-            child: DropdownButton<int>(
-              value: _cap(_panels[k]),
-              isDense: true,
-              underline: const SizedBox(),
-              items: [
-                for (var c = 2; c <= 6; c++)
-                  if (c >= math.min(_panels[k].length, 6)) DropdownMenuItem(value: c, child: Text('$c ${tr('ค่า')}', style: const TextStyle(fontSize: 13))),
-              ],
-              onChanged: (v) => setState(() => _capOf[_panels[k]] = v ?? 2),
-            ),
-          ),
           PopupMenuButton<String>(
             tooltip: tr('จัดการกราฟนี้'),
             icon: const Icon(Icons.more_horiz, size: 20),
@@ -863,7 +865,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
             }),
           ),
         ]),
-        for (var j = 0; j < _panels[k].length; j++)
+        for (var j = 0; j < _vis(_panels[k]).length; j++)
           Container(
             margin: const EdgeInsets.only(bottom: 3),
             decoration: BoxDecoration(color: Ui.tile, border: Border.all(color: Ui.border)),
@@ -894,17 +896,19 @@ class _LogViewerPageState extends State<LogViewerPage> {
                 ),
               ),
               InkWell(
-                onTap: () => setState(() {
-                  final c = _cap(_panels[k]);
-                  _panels[k].removeAt(j);
-                  _capOf[_panels[k]] = c; // ช่องยังอยู่ (ว่าง) · ลบกราฟได้ที่ ⋯
-                }),
+                onTap: () => setState(() => _panels[k].removeAt(j)), // ช่องยังอยู่ (ว่าง) · ลบกราฟได้ที่ ⋯
                 child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.close, size: 16, color: Ui.text3)),
               ),
             ]),
           ),
         // ช่องว่างที่เหลือ (ตามจำนวนที่ตั้ง) — ยังไม่เลือก = ไม่ขึ้นในกราฟ
-        for (var j = _panels[k].length; j < _cap(_panels[k]); j++)
+        if (_panels[k].length > _n)
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 3),
+            child: Text('${tr('ซ่อนอยู่')} ${_panels[k].length - _n} ${tr('ค่า (เพิ่ม "ค่าต่อ Graph" เพื่อแสดง)')}',
+                style: TextStyle(fontSize: 11.5, color: Ui.text3)),
+          ),
+        for (var j = _panels[k].length; j < _n; j++)
           Container(
             margin: const EdgeInsets.only(bottom: 3),
             decoration: BoxDecoration(border: Border.all(color: Ui.border.withValues(alpha: 0.6))),
@@ -917,22 +921,14 @@ class _LogViewerPageState extends State<LogViewerPage> {
                   Text('${tr('ช่อง')} ${j + 1} — ${tr('เลือกค่า')}', style: TextStyle(fontSize: 12.5, color: Ui.text3)),
                 ]),
               ),
-              (m) => setState(() {
-                final c = _cap(_panels[k]);
-                _panels[k].add(m);
-                _capOf[_panels[k]] = c;
-              }),
+              (m) => setState(() => _panels[k].add(m)),
               skip: _panels[k],
             ),
           ),
         const SizedBox(height: 8),
       ],
       InkWell(
-        onTap: () => setState(() {
-          final g = <int>[];
-          _capOf[g] = 2; // กราฟใหม่: 2 ช่อง (ปรับได้ 2–6) · ยังไม่เลือกค่า = ยังไม่ขึ้น
-          _panels.add(g);
-        }),
+        onTap: () => setState(() => _panels.add(<int>[])), // กราฟใหม่: ช่องว่างตาม "ค่าต่อ Graph" · ยังไม่เลือกค่า = ยังไม่ขึ้น
         child: const Padding(
           padding: EdgeInsets.symmetric(vertical: 8, horizontal: 6),
           child: Row(children: [
@@ -1176,7 +1172,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                                     size: Size(box.maxWidth, box.maxHeight),
                                     painter: _StripsPainter(
                                       run: r,
-                                      panels: [for (final p in _panels) if (p.isNotEmpty) p],
+                                      panels: [for (final p in _panels) if (p.isNotEmpty) _vis(p)],
                                       smooth: smoothWin(s),
                                       lineW: lineW(s),
                                       cursorW: cursorW(s),
