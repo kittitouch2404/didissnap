@@ -88,6 +88,7 @@ class Telemetry extends ChangeNotifier {
   Future<void> _restart(bool want) async {
     _pubT?.cancel();
     _pubT = null;
+    _holdGps(false);
     final old = _c;
     _c = null;
     try {
@@ -151,6 +152,7 @@ class Telemetry extends ChangeNotifier {
     if (pit) {
       c.subscribe('$_base/live', MqttQos.atMostOnce);
       c.subscribe('$_base/lap', MqttQos.atLeastOnce);
+      c.subscribe('$_base/ack', MqttQos.atLeastOnce);
       try {
         _logDir = (await DataLogger.dir()).path;
       } catch (e) {
@@ -158,6 +160,8 @@ class Telemetry extends ChangeNotifier {
       }
     } else {
       c.subscribe('$_base/msg', MqttQos.atLeastOnce);
+      c.subscribe('$_base/cmd', MqttQos.atLeastOnce);
+      _holdGps(true); // เปิด GPS ไว้ตลอดที่ส่งสด (พิทเห็นตำแหน่ง แม้ยังไม่เริ่มจับเวลา)
       _pubT = Timer.periodic(Duration(milliseconds: 1000 ~/ s.teleHz), (_) => _publish());
     }
     status = 'ต่อแล้ว';
@@ -225,6 +229,11 @@ class Telemetry extends ChangeNotifier {
         (lt.heading ?? 0).round(),
       ];
     }
+    final tl = lt.line;
+    if (tl != null) {
+      j['ln'] = [tl.lat, tl.lon];
+      if (tl.splits.isNotEmpty) j['sp'] = [for (final x in tl.splits) [x.lat, x.lon]];
+    }
     final ses = lt.cur;
     if (ses != null) {
       j['lap'] = {
@@ -273,6 +282,17 @@ class Telemetry extends ChangeNotifier {
         pitMessage.value = ('${j['m'] ?? ''}', DateTime.now());
         continue;
       }
+      if (m.topic.endsWith('/cmd')) {
+        if (!pit) _onCmd(j);
+        continue;
+      }
+      if (m.topic.endsWith('/ack')) {
+        if (pit) {
+          ack = ('${j['m'] ?? ''}', j['ok'] == true, DateTime.now());
+          notifyListeners();
+        }
+        continue;
+      }
       if (!pit) continue;
       if (m.topic.endsWith('/lap')) {
         laps
@@ -314,6 +334,72 @@ class Telemetry extends ChangeNotifier {
   }
 
   /// พิท → คนขับ
+  // ---------------- พิท → รถ: สั่งจับเวลา ----------------
+  /// คำตอบล่าสุดจากรถ (ข้อความ, สำเร็จ, เวลา)
+  (String, bool, DateTime)? ack;
+
+  /// c: start · stop · line · split · clrsplit  (line/split ใส่ lat/lon/hdg ได้ = ตั้งตรงจุดที่คลิกบนแผนที่)
+  void sendCmd(String c, {double? lat, double? lon, double? hdg}) => _send(
+      '$_base/cmd',
+      {
+        'c': c,
+        't': DateTime.now().millisecondsSinceEpoch,
+        if (lat != null && lon != null && hdg != null) ...{'lat': lat, 'lon': lon, 'hdg': hdg},
+      },
+      q: MqttQos.atLeastOnce);
+
+  bool _gpsHeld = false;
+  void _holdGps(bool on) {
+    if (on == _gpsHeld) return;
+    _gpsHeld = on;
+    hub.lap.view(on);
+  }
+
+  /// ฝั่งรถ: ทำตามคำสั่งจากพิท แล้วตอบกลับ
+  Future<void> _onCmd(Map<String, dynamic> j) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final t = j['t'];
+    if (t is num && (now - t).abs() > 60000) return; // คำสั่งเก่า (ค้างตอนต่อใหม่) ไม่ทำ
+    final lt = hub.lap, c = '${j['c']}';
+    final la = (j['lat'] as num?)?.toDouble(), lo = (j['lon'] as num?)?.toDouble(), hd = (j['hdg'] as num?)?.toDouble();
+    final at = la != null && lo != null && hd != null;
+    String? err;
+    var ok = '';
+    switch (c) {
+      case 'start':
+        if (lt.active) {
+          err = 'จับเวลาอยู่แล้ว';
+        } else {
+          await lt.startSession();
+          ok = 'เริ่มจับเวลาแล้ว';
+        }
+      case 'stop':
+        if (!lt.active) {
+          err = 'ยังไม่ได้เริ่มจับเวลา';
+        } else {
+          await lt.stopSession();
+          ok = 'หยุดจับเวลา + บันทึกแล้ว';
+        }
+      case 'line':
+        err = at ? lt.setLineAt(la!, lo!, hd!) : lt.setLineHere();
+        ok = 'ตั้งเส้นสตาร์ตแล้ว';
+      case 'split':
+        err = at ? lt.addSplitAt(la!, lo!, hd!) : lt.addSplitHere();
+        ok = 'เพิ่มจุดแบ่ง sector แล้ว';
+      case 'clrsplit':
+        if (lt.line == null) {
+          err = 'ยังไม่มีเส้นสตาร์ต';
+        } else {
+          lt.clearSplits(lt.line!);
+          ok = 'ล้างจุดแบ่งแล้ว';
+        }
+      default:
+        return;
+    }
+    AppLog.i('Pit cmd: $c → ${err ?? ok}');
+    _send('$_base/ack', {'c': c, 'ok': err == null, 'm': err ?? ok, 't': now}, q: MqttQos.atLeastOnce);
+  }
+
   void sendToDriver(String text) => _send('$_base/msg', {'m': text, 't': DateTime.now().millisecondsSinceEpoch}, q: MqttQos.atLeastOnce);
 
   void clearPit() {

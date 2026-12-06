@@ -553,15 +553,20 @@ class LapTimer extends ChangeNotifier {
     if (heading == null || DateTime.now().difference(_lastHdgAt).inSeconds > 30) {
       return 'ยังไม่รู้ทิศ — ขับผ่านเส้นสตาร์ตช้า ๆ แล้วกดตอนอยู่บนเส้น';
     }
+    return setLineAt(lat!, lon!, heading!);
+  }
+
+  /// ตั้งเส้นสตาร์ตที่ตำแหน่ง/ทิศที่กำหนด (เช่น พิทคลิกบนแผนที่)
+  String? setLineAt(double la, double lo, double hdg) {
     var n = 1;
     while (tracks.any((t) => t.name == 'สนาม $n')) {
       n++;
     }
     // แทนที่สนามเดิมที่อยู่ใกล้กัน (≤ 300 m)
-    final near = _nearest(lat!, lon!, 300);
+    final near = _nearest(la, lo, 300);
     final name = near?.name ?? 'สนาม $n';
     if (near != null) tracks.remove(near);
-    line = LapLine(lat!, lon!, heading!, name: name, splits: near?.splits);
+    line = LapLine(la, lo, hdg, name: name, splits: near?.splits);
     tracks.add(line!);
     _saveTracks();
     cur?.line = line;
@@ -582,8 +587,16 @@ class LapTimer extends ChangeNotifier {
     if (heading == null || DateTime.now().difference(_lastHdgAt).inSeconds > 30) {
       return 'ยังไม่รู้ทิศ — กดตอนรถกำลังวิ่งผ่านจุดนั้น';
     }
-    if (GeoProj(ln.lat, ln.lon).xy(lat!, lon!).distance < 60) return 'ใกล้เส้นสตาร์ตเกินไป';
-    ln.splits.add(LapLine(lat!, lon!, heading!));
+    return addSplitAt(lat!, lon!, heading!);
+  }
+
+  /// เพิ่มจุดแบ่งช่วงที่ตำแหน่ง/ทิศที่กำหนด
+  String? addSplitAt(double la, double lo, double hdg) {
+    final ln = line;
+    if (ln == null) return 'ตั้งเส้นสตาร์ตก่อน';
+    if (ln.splits.length >= 3) return 'จุดแบ่งครบ 3 จุดแล้ว (4 ช่วง)';
+    if (GeoProj(ln.lat, ln.lon).xy(la, lo).distance < 60) return 'ใกล้เส้นสตาร์ตเกินไป';
+    ln.splits.add(LapLine(la, lo, hdg));
     _saveTracks();
     notifyListeners();
     return null;

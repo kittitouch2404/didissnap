@@ -5,6 +5,8 @@
 - หน้า PIT เก็บรายการรอบจากรถคู่กับไฟล์ log (เวลารอบ / sector แม่นยำ)
 - หน้า PIT สดขึ้น: วาดใหม่ 30 ครั้ง/วิ (เดิม 4) · เวลารอบเดินต่อเนื่อง · ลูกศรรถเลื่อนนุ่มระหว่างจุด GPS · แถบบนบอกดีเลย์ รถ → พิท
 - ฝั่งรถ (แอนดรอยด์): ส่งค่าได้ถึง 20 ครั้ง/วิ (ค่าเริ่มต้นเป็น 10)
+- หน้า PIT สั่งจับเวลาในรถได้เลย: START / STOP · ตั้งเส้นสตาร์ต / เพิ่มจุดแบ่ง sector ที่ตำแหน่งรถ หรือคลิกบนเส้นทางในแผนที่ · ล้างจุดแบ่ง · รถตอบกลับว่าทำแล้ว
+- ฝั่งรถเปิด GPS ไว้ตลอดที่ส่งสด (พิทเห็นตำแหน่งก่อนเริ่มจับเวลา) · แผนที่พิทโชว์จุดแบ่ง sector
 ### EN
 - New: Lap log composition (double-arrow button in the bottom bar · or "Compare laps" on the PIT page) — open a pit log (pit_….csv) or an in-car log (lap_…_data.csv) and tick laps to compare
 - X axis by distance (every lap scaled to the reference lap) or time · gap-to-reference graph across the lap · up to 4 values + GPS speed · mouse wheel zoom
@@ -12,6 +14,8 @@
 - The PIT page saves the car's lap list next to the log file (exact lap / sector times)
 - PIT page is more live: redraws 30 times/s (was 4) · lap time runs continuously · car arrow glides between GPS fixes · top bar shows car → pit delay
 - Car side (Android): sends up to 20 times/s (default 10)
+- The PIT page can control the car's lap timer: START / STOP · set the start line / add sector splits at the car's position or by clicking on the path in the map · clear splits · the car confirms each command
+- Car side keeps GPS on while sending live (the pit sees the position before timing starts) · pit map shows sector splits
 
 ## 1.1.37
 - หน้า PIT: แถบบันทึก log ด้านบน — ไฟ ● REC, ชื่อไฟล์, จำนวนแถว, ปุ่มเริ่ม/หยุดบันทึก (จำไว้), ปุ่ม "ไฟล์ใหม่" และ "เปิดโฟลเดอร์"

@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Text;
 
 import '../data/hub.dart';
-import '../data/laptimer.dart' show fmtLap;
+import '../data/laptimer.dart' show fmtLap, GeoProj;
 import '../data/telemetry.dart';
 import '../i18n.dart';
 import '../platform_info.dart';
@@ -183,6 +183,8 @@ class _PitPageState extends State<PitPage> {
   void initState() {
     super.initState();
     t.setPit(true);
+    _ackSeen = t.ack?.$3;
+    t.addListener(_onTele);
     // วาดใหม่ ~30 ครั้ง/วิ: เวลารอบเดินต่อเนื่อง + ลูกศรรถเลื่อนนุ่ม (ประมาณตำแหน่งระหว่างจุด GPS)
     _tick = Timer.periodic(const Duration(milliseconds: 33), (_) {
       if (mounted) setState(() {});
@@ -192,8 +194,141 @@ class _PitPageState extends State<PitPage> {
   @override
   void dispose() {
     _tick?.cancel();
+    t.removeListener(_onTele);
     t.setPit(false);
     super.dispose();
+  }
+
+  // ---------- สั่งจับเวลาจากพิท ----------
+  DateTime? _ackSeen;
+  final _xf = _MapXf();
+
+  /// รถตอบคำสั่งกลับมา → โชว์แถบแจ้ง
+  void _onTele() {
+    final a = t.ack;
+    if (a == null || a.$3 == _ackSeen || !mounted) return;
+    _ackSeen = a.$3;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      duration: const Duration(seconds: 3),
+      backgroundColor: a.$2 ? const Color(0xFF1E7D3A) : const Color(0xFFB3261E),
+      content: Text('${tr('รถ')}: ${tr(a.$1)}'),
+    ));
+  }
+
+  Future<bool> _ask(String title, String body) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ยกเลิก')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ตกลง')),
+          ],
+        ),
+      ) ??
+      false;
+
+  Future<void> _cmd(String c, {double? lat, double? lon, double? hdg, bool timing = false}) async {
+    if (c == 'stop' && !await _ask(tr('หยุดจับเวลา?'), tr('จบ session ในรถ และบันทึกไฟล์รอบ'))) return;
+    if (c == 'line' && timing && !await _ask(tr('ตั้งเส้นสตาร์ตใหม่?'), tr('รอบที่กำลังวิ่งจะเริ่มนับใหม่ตอนผ่านเส้นใหม่'))) return;
+    if (c == 'clrsplit' && !await _ask(tr('ล้างจุดแบ่ง sector?'), tr('ลบจุดแบ่งทั้งหมดของสนามนี้ในรถ'))) return;
+    t.sendCmd(c, lat: lat, lon: lon, hdg: hdg);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 2), content: Text(tr('ส่งคำสั่งแล้ว รอรถตอบ…'))));
+  }
+
+  /// คลิกบนแผนที่ → หาจุดบนเส้นทางที่ใกล้สุด → ตั้งเส้นสตาร์ต / จุดแบ่ง ตรงนั้น
+  Future<void> _mapTap(TapUpDetails e, bool live, bool timing) async {
+    final tr0 = t.trail;
+    if (!live || tr0.length < 5 || _xf.sc <= 0) return;
+    var bi = -1;
+    var bd = 28.0; // px
+    for (var i = 0; i < tr0.length; i++) {
+      final q = _xf.m(merc(tr0[i][0], tr0[i][1]));
+      final d = (q - e.localPosition).distance;
+      if (d < bd) {
+        bd = d;
+        bi = i;
+      }
+    }
+    if (bi < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('คลิกบนเส้นทางที่รถวิ่งผ่าน (ต้องรู้ทิศที่วิ่ง)'))));
+      return;
+    }
+    // ทิศจากจุดก่อน/หลัง (ห่างกันพอ)
+    final p = tr0[bi];
+    var a = bi, b = bi;
+    final pr = GeoProj(p[0], p[1]);
+    while (a > 0 && pr.xy(tr0[a][0], tr0[a][1]).distance < 8) {
+      a--;
+    }
+    while (b < tr0.length - 1 && pr.xy(tr0[b][0], tr0[b][1]).distance < 8) {
+      b++;
+    }
+    final v = pr.xy(tr0[b][0], tr0[b][1]) - pr.xy(tr0[a][0], tr0[a][1]);
+    if (v.distance < 5) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('จุดนี้รถจอดนิ่ง ไม่รู้ทิศ — เลือกจุดที่รถวิ่งผ่าน'))));
+      return;
+    }
+    final hdg = (math.atan2(v.dx, v.dy) * 180 / math.pi + 360) % 360;
+    final box = context.findRenderObject() as RenderBox?;
+    final g = e.globalPosition;
+    final sz = box?.size ?? const Size(2000, 1200);
+    final pick = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(g.dx, g.dy, sz.width - g.dx, sz.height - g.dy),
+      items: [
+        PopupMenuItem(value: 'line', child: Text(tr('ตั้งเส้นสตาร์ต / เส้นชัย ตรงนี้'))),
+        PopupMenuItem(value: 'split', child: Text(tr('เพิ่มจุดแบ่ง sector ตรงนี้'))),
+      ],
+    );
+    if (pick == null) return;
+    await _cmd(pick, lat: p[0], lon: p[1], hdg: hdg, timing: timing);
+  }
+
+  /// ปุ่มสั่งจับเวลาในรถ
+  Widget _ctrl(bool live, bool timing, bool hasLine) {
+    ButtonStyle st(Color c) => OutlinedButton.styleFrom(
+        foregroundColor: c, side: BorderSide(color: c.withValues(alpha: 0.6)), visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 8));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(
+          child: timing
+              ? OutlinedButton.icon(
+                  style: st(const Color(0xFFFF5A5A)),
+                  onPressed: live ? () => _cmd('stop') : null,
+                  icon: const Icon(Icons.stop, size: 18),
+                  label: const Text('STOP'))
+              : FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1E9E4A), visualDensity: VisualDensity.compact),
+                  onPressed: live ? () => _cmd('start') : null,
+                  icon: const Icon(Icons.play_arrow, size: 18),
+                  label: const Text('START')),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      Wrap(spacing: 4, runSpacing: 4, children: [
+        OutlinedButton(
+            style: st(Colors.white70),
+            onPressed: live ? () => _cmd('line', timing: timing) : null,
+            child: Text(tr('ตั้งเส้นสตาร์ต (ที่รถ)'), style: const TextStyle(fontSize: 12))),
+        OutlinedButton(
+            style: st(Colors.white70),
+            onPressed: live && hasLine ? () => _cmd('split') : null,
+            child: Text(tr('+ จุดแบ่ง (ที่รถ)'), style: const TextStyle(fontSize: 12))),
+        OutlinedButton(
+            style: st(Colors.white54),
+            onPressed: live && hasLine ? () => _cmd('clrsplit') : null,
+            child: Text(tr('ล้างจุดแบ่ง'), style: const TextStyle(fontSize: 12))),
+      ]),
+      Padding(
+        padding: const EdgeInsets.only(top: 3),
+        child: Text(tr('หรือคลิกบนเส้นทางในแผนที่ เพื่อตั้งเส้น/จุดแบ่งตรงนั้น'), style: TextStyle(fontSize: 11, color: Ui.text3)),
+      ),
+      const Divider(),
+    ]);
   }
 
   void _send(String m) {
@@ -307,16 +442,19 @@ class _PitPageState extends State<PitPage> {
           Expanded(
             flex: 6,
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SizedBox(width: 300, child: _lapPanel(lap, live ? f!.at : null)),
+              SizedBox(width: 300, child: _lapPanel(lap, live ? f!.at : null, live, (lap?['ln'] ?? f?.j['ln']) != null)),
               const SizedBox(width: 8),
               Expanded(
                   child: _panel(
                       'แผนที่',
                       Stack(children: [
                         Positioned.fill(
-                            child: ClipRect(
-                                child: CustomPaint(
-                                    painter: _TrailPainter(t.trail, lap?['ln'], MapStyle.of(widget.hub.settings.pitMap), f?.gps, live ? age : null)))),
+                            child: GestureDetector(
+                                onTapUp: (e) => _mapTap(e, live, lap != null),
+                                child: ClipRect(
+                                    child: CustomPaint(
+                                        painter: _TrailPainter(t.trail, lap?['ln'] ?? f?.j['ln'], MapStyle.of(widget.hub.settings.pitMap), f?.gps,
+                                            live ? age : null, f?.j['sp'], _xf))))),
                         Positioned(
                           top: 6,
                           right: 6,
@@ -345,7 +483,7 @@ class _PitPageState extends State<PitPage> {
         ]),
       );
 
-  Widget _lapPanel(Map<String, dynamic>? lap, DateTime? at) {
+  Widget _lapPanel(Map<String, dynamic>? lap, DateTime? at, bool live, bool hasLine) {
     // เวลารอบเดินต่อเองระหว่างรอค่าถัดไป (ค่าจริงจากรถจะมาแก้ทุกครั้งที่รับ)
     var cur = (lap?['cur'] as num?)?.toInt();
     if (cur != null && at != null) cur += DateTime.now().difference(at).inMilliseconds.clamp(0, 2000).toInt();
@@ -361,6 +499,7 @@ class _PitPageState extends State<PitPage> {
     return _panel(
       lap == null ? 'เวลารอบ (รถยังไม่กด START)' : 'เวลารอบ · ${lap['trk'] ?? ''}',
       ListView(padding: const EdgeInsets.all(10), children: [
+        _ctrl(live, lap != null, hasLine),
         Text(lap == null ? '--:--.--' : (cur == null ? 'OUT LAP' : fmtLap(cur)),
             style: TextStyle(fontSize: 46, fontWeight: FontWeight.w900, fontFamily: Ui.numFont, color: Ui.text)),
         if (d != null)
@@ -437,8 +576,18 @@ class _PitPageState extends State<PitPage> {
 
 const _kCols = [Color(0xFFFF9F1C), Color(0xFF4CC9F0), Color(0xFF8BD346), Color(0xFFFF5D8F), Color(0xFFC77DFF), Color(0xFFFFE14D)];
 
+/// การแปลง merc → จุดบนจอของแผนที่ PIT (ใช้ทั้งวาดและคลิก)
+class _MapXf {
+  Offset cen = Offset.zero;
+  double sc = 0;
+  Size size = Size.zero;
+  Offset m(Offset o) => Offset(size.width / 2 + (o.dx - cen.dx) * sc, size.height / 2 + (o.dy - cen.dy) * sc);
+}
+
 class _TrailPainter extends CustomPainter {
-  _TrailPainter(this.pts, this.line, this.style, this.now, this.age) : super(repaint: style.isNone ? null : TileCache.i);
+  _TrailPainter(this.pts, this.line, this.style, this.now, this.age, this.splits, this.xf) : super(repaint: style.isNone ? null : TileCache.i);
+  final Object? splits; // [[lat, lon], …] จุดแบ่ง sector
+  final _MapXf xf; // เก็บการแปลงพิกัด ไว้ให้คลิกบนแผนที่
   final List<List<double>> pts;
   final Object? line;
   final MapStyle style;
@@ -449,6 +598,7 @@ class _TrailPainter extends CustomPainter {
   void paint(Canvas c, Size sz) {
     c.drawRect(Offset.zero & sz, Paint()..color = const Color(0xFF101214));
     if (pts.isEmpty) {
+      xf.sc = 0;
       final tp = TextPainter(text: TextSpan(text: tr('รอสัญญาณ GPS จากรถ'), style: TextStyle(color: Ui.text3)), textDirection: TextDirection.ltr)..layout();
       tp.paint(c, Offset((sz.width - tp.width) / 2, (sz.height - tp.height) / 2));
       return;
@@ -466,7 +616,11 @@ class _TrailPainter extends CustomPainter {
     final w = math.max(maxX - minX, minSpan), h = math.max(maxY - minY, minSpan);
     final sc = math.min((sz.width - 40) / w, (sz.height - 40) / h);
     final cen = Offset((minX + maxX) / 2, (minY + maxY) / 2);
-    Offset m(Offset o) => Offset(sz.width / 2 + (o.dx - cen.dx) * sc, sz.height / 2 + (o.dy - cen.dy) * sc);
+    xf
+      ..cen = cen
+      ..sc = sc
+      ..size = sz;
+    Offset m(Offset o) => xf.m(o);
     paintTiles(c, sz, style, cen, sc);
     if (!style.isNone) c.drawRect(Offset.zero & sz, Paint()..color = const Color(0x40000000));
     if (xy.length >= 2) {
@@ -488,6 +642,21 @@ class _TrailPainter extends CustomPainter {
       final o = m(merc((ln[0] as num).toDouble(), (ln[1] as num).toDouble()));
       c.drawCircle(o, 7, Paint()..color = Colors.black);
       c.drawCircle(o, 5, Paint()..color = Colors.white);
+    }
+    final sp = splits;
+    if (sp is List) {
+      for (var i = 0; i < sp.length; i++) {
+        final x = sp[i];
+        if (x is! List || x.length < 2) continue;
+        final o = m(merc((x[0] as num).toDouble(), (x[1] as num).toDouble()));
+        c.drawCircle(o, 6, Paint()..color = Colors.black);
+        c.drawCircle(o, 4.5, Paint()..color = const Color(0xFF8FD3FF));
+        final tp = TextPainter(
+            text: TextSpan(text: 'S${i + 1}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white, shadows: [Shadow(blurRadius: 3)])),
+            textDirection: TextDirection.ltr)
+          ..layout();
+        tp.paint(c, o + const Offset(8, -7));
+      }
     }
     // รถ: ลูกศรตามทิศ
     var car = m(xy.last);
