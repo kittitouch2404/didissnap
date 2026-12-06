@@ -1,3 +1,10 @@
+## 1.1.39
+- OpenPort K-Line อ่านค่าไวขึ้น: ช่วงเว้นระหว่างคำขอปรับเอง (เริ่ม 55 ms แล้วลดลงเรื่อย ๆ ถ้ากล่องยังตอบครบ · กล่องตอบไม่ทันจะถอยกลับเอง) · ส่งคำขอไม่ต้องเว้นระหว่างไบต์ (KWP) · จับเวลาละเอียด 1 ms
+- log เหตุการณ์บอกความเร็วจริงทุก 15 วิ (J2534: K rate … req/s · gap … ms)
+### EN
+- OpenPort K-Line reads faster: the gap between requests tunes itself (starts at 55 ms and keeps shrinking while the ECU answers every request · backs off by itself if the ECU misses one) · no inter-byte delay when sending (KWP) · 1 ms timing
+- The event log shows the real speed every 15 s (J2534: K rate … req/s · gap … ms)
+
 ## 1.1.38
 - ใหม่: Lap log composition (ปุ่มลูกศรสองทาง แถบล่าง · หรือปุ่ม "เทียบรอบ" ในหน้า PIT) — เปิด log จากพิท (pit_….csv) หรือ log ในรถ (lap_…_data.csv) แล้วติ๊กรอบมาเทียบกัน
 - แกน X ตามระยะทาง (ปรับทุกรอบให้ยาวเท่ารอบอ้างอิง) หรือเวลา · กราฟ Gap ช้า/เร็วกว่ารอบอ้างอิงตลอดรอบ · เลือกได้สูงสุด 4 ค่า + ความเร็ว GPS · ล้อเมาส์ซูม

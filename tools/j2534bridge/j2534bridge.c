@@ -9,6 +9,8 @@
 //  สร้าง: cl /O2 /MT j2534bridge.c advapi32.lib   (Visual Studio แบบ x86)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <mmsystem.h>
+#pragma comment(lib, "winmm.lib")
 #include <stdio.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -36,6 +38,10 @@ typedef struct { unsigned long NumOfBytes; unsigned char *BytePtr; } SBYTE_ARRAY
 #define IO_FIVE_BAUD 4
 #define IO_FAST_INIT 5
 #define IO_CLEAR_RX 8
+#define IO_SET_CONFIG 2
+#define CFG_P1_MAX 0x07
+#define CFG_P3_MIN 0x0A
+#define CFG_P4_MIN 0x0C
 #define RX_TX_MSG 0x01
 #define RX_START 0x02
 #define RX_TX_DONE 0x08
@@ -125,13 +131,19 @@ static unsigned cp = 0x18;
 static int kFails = 0;
 static int vlogLeft = 0;   // หลังต่อติด log อีก 40 คำขอแรก (ดูว่าอ่านค่าได้ไหม)
 static DWORD kLast = 0;    // เวลาได้ยินกล่องตอบครั้งล่าสุด (K-Line ต้องเว้น P3 ≥ 55 ms ก่อนถามใหม่)
+// K-Line เร็วขึ้น: ช่วงเว้นระหว่างคำขอ (P3) ปรับเอง — เริ่ม 55 ms (มาตรฐาน) แล้วค่อย ๆ ลด ถ้ากล่องยังตอบครบ
+//  คำขอที่เคยตอบได้ (บริการ+PID) แล้วเงียบ = ถามเร็วเกิน → ถอยกลับ และไม่ลดต่ำกว่านั้นอีก
+static int kGap = 55, kGapFloor = 12, kOkRun = 0;
+static unsigned char kKnown[8192];   // บิต: คำขอ (2 ไบต์แรก) ที่กล่องเคยตอบ
+static DWORD kStatT = 0;
+static int kStatN = 0;
 static int vlog = 0;   // ช่วงหาโปรโตคอล: log ทุกขั้น (ดูใน log เหตุการณ์ของแอป บรรทัด J2534:)
 
 typedef struct { unsigned long id, rx; int is29; } Flt;
 static Flt flt[10];
 static int nFlt = 0;
 
-static DWORD now(void) { return GetTickCount(); }
+static DWORD now(void) { return timeGetTime(); }   // ละเอียด 1 ms (คู่กับ timeBeginPeriod)
 
 static void chClose(void) {
   if (chOpen) pDisconnect(ch);
@@ -329,12 +341,48 @@ static int kOpen(int proto, int slow) {
     if (r == 0) logf_("K 5-baud ok on %s: keybytes %02X %02X", proto == P_ISO14230 ? "ISO14230" : "ISO9141", kb[0], kb[1]);
   }
   if (vlog && !slow && r == 0) logf_("K fast init ok");
+  if (r == 0) {
+    // ไม่ต้องเว้นระหว่างไบต์ตอนส่ง (P4) และให้แอปคุมช่วงเว้นระหว่างคำขอเอง (P3) → ถามได้ถี่ขึ้น
+    typedef struct { unsigned long p, v; } SCFG;
+    typedef struct { unsigned long n; SCFG *c; } SCFGL;
+    SCFG cf[3] = {{CFG_P4_MIN, proto == P_ISO14230 ? 0 : 10}, {CFG_P3_MIN, 0}, {CFG_P1_MAX, 40}};
+    SCFGL cl = {3, cf};
+    long e = pIoctl(ch, IO_SET_CONFIG, &cl, NULL);
+    if (e != 0) logf_("K set timing failed: %ld %s (ใช้ค่าเดิมของไดรเวอร์)", e, lastErr());
+    kOkRun = 0;
+  }
   if (r != 0) {
     logf_("K %s init on %s failed: %ld %s", slow ? "5-baud" : "fast", proto == P_ISO14230 ? "ISO14230" : "ISO9141", r, lastErr());
     chClose();
     return 0;
   }
   return 1;
+}
+
+static void kTune(const unsigned char *d, int n, int got) {
+  unsigned key = n >= 2 ? ((unsigned)d[0] << 8 | d[1]) : (n == 1 ? (unsigned)d[0] << 8 : 0);
+  int known = (kKnown[key >> 3] >> (key & 7)) & 1;
+  if (got > 0) {
+    kKnown[key >> 3] |= (unsigned char)(1 << (key & 7));
+    kStatN++;
+    if (++kOkRun >= 40 && kGap > kGapFloor) {   // ตอบครบ 40 ครั้งติด → ลองเร็วขึ้น
+      kGap = kGap - 8 < kGapFloor ? kGapFloor : kGap - 8;
+      kOkRun = 0;
+      logf_("K gap -> %d ms", kGap);
+    }
+  } else if (known) {
+    kOkRun = 0;
+    if (kGap < 55) {
+      kGapFloor = kGap + 8 > 55 ? 55 : kGap + 8;   // เร็วเกินที่กล่องรับไหว → ล็อกไว้เหนือค่านี้
+      kGap = kGapFloor;
+      logf_("K gap back to %d ms (ECU missed a reply)", kGap);
+    }
+  }
+  if (now() - kStatT >= 15000) {
+    if (kStatT) logf_("K rate %.1f req/s · gap %d ms", kStatN * 1000.0 / (double)(now() - kStatT), kGap);
+    kStatT = now();
+    kStatN = 0;
+  }
 }
 
 static int kReq(const unsigned char *d, int n, int maxResp) {
@@ -352,7 +400,7 @@ static int kReq(const unsigned char *d, int n, int maxResp) {
   memcpy(m.Data + 3, d, n);
   m.DataSize = 3 + n;
   DWORD gap = now() - kLast;
-  if (gap < 60) Sleep(60 - gap);
+  if (gap < (DWORD)kGap) Sleep(kGap - gap);
   pIoctl(ch, IO_CLEAR_RX, NULL, NULL);
   unsigned long c = 1;
   long r = pWrite(ch, &m, &c, 300);
@@ -611,6 +659,7 @@ static void doObd2(const char *s) {
       kLast = now();
     }
     r = kReq(d, n, maxResp);
+    if (r >= 0) kTune(d, n, r);
     if (r == 0 && ++kFails >= 6) {
       // เงียบติดกันหลายค่า = กล่องเลิกคุยแล้ว → ครั้งหน้า init ใหม่
       kFails = 0;
@@ -739,6 +788,7 @@ static void handle(char *line) {
 
 // ---------------------------------------------------------------- main
 int main(int argc, char **argv) {
+  timeBeginPeriod(1);   // Sleep/จับเวลาละเอียด 1 ms (ค่าปกติของ Windows ~15 ms → ช่วงเว้น K-Line คลาดมาก)
   _setmode(_fileno(stdin), _O_BINARY);
   _setmode(_fileno(stdout), _O_BINARY);
   Dev devs[16];
