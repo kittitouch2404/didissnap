@@ -1878,6 +1878,8 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'กำลังหา…': 'Searching…',
+  'ไม่ได้ต่อ': 'Not connected',
   'Live data (กราฟแยกค่า · ย้อนดู 10 นาที)': 'Live data (strip per value · 10 min back)',
   'ชื่อรถ (รุ่น + ทะเบียน)': 'Car name (model + plate)',
   'เช่น jazzgk_mt_6667 / civicfd_r18_ชธ0000': 'e.g. jazzgk_mt_6667 / civicfd_r18_ab0000',

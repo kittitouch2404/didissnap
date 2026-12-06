@@ -1,6 +1,8 @@
 ## 1.2.5
+- ไฟสถานะการเชื่อมต่อย้ายไปมุมซ้ายล่าง รวมกับชื่อรถ · ทั้งแถบเปลี่ยนสี: เขียว = ต่อแล้ว · เหลืองส้ม = กำลังหา · แดง = ตัด/ไม่ได้ต่อ · คลิกส่วนสถานะ = ตัด/ต่อ (F3) · คลิกชื่อรถ = ข้อมูลรถ
 - หน้าที่ 2 เปลี่ยนชื่อเป็น "Live data" (กราฟแยกค่า · ย้อนดู 10 นาที) · เอาหน้ากราฟสดแบบเดิมออก · เอาปุ่มดูค่าสดที่แถบล่างออก (ใช้หน้าที่ 2 แทน)
 ### EN
+- Connection status moved to the bottom-left, joined with the car name · the whole block changes color: green = connected · amber = searching · red = off / not connected · click the status = disconnect/connect (F3) · click the car name = car info
 - Page 2 renamed to "Live data" (strip per value · 10 min back) · old live graph page removed · live view button removed from the bottom bar (use page 2)
 
 ## 1.2.4

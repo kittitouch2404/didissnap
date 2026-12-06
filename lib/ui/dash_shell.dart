@@ -427,7 +427,7 @@ class _DashShellState extends State<DashShell> {
             },
             children: [for (final id in _ids) _pageFor(id)],
           ),
-          Positioned(top: 6, left: 8, child: StatusChip(hub: hub)),
+          if (!kDesktop) Positioned(top: 6, left: 8, child: StatusChip(hub: hub)), // คอม: ไฟสถานะอยู่มุมซ้ายล่าง (แถบชื่อรถ)
           // มีแอปเวอร์ชันใหม่
           Positioned(
             bottom: 14,
@@ -581,16 +581,7 @@ class _DeskBar extends StatelessWidget {
           final rec = s.logOn;
           final car = {s.sessModel.trim(), s.runCar.trim()}.where((x) => x.isNotEmpty).join(' · ');
           return Row(children: [
-            Tooltip(
-              message: tr('ข้อมูลรถ / เริ่มงาน (รุ่น · ทะเบียน · ลูกค้า)'),
-              child: TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: car.isEmpty ? Ui.text3 : color),
-                icon: const Icon(Icons.directions_car, size: 20),
-                label: Text(car.isEmpty ? 'ใส่ข้อมูลรถ' : '$car · รอบ $next',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-                onPressed: onSession,
-              ),
-            ),
+            _LinkBlock(hub: hub, car: car.isEmpty ? tr('ใส่ข้อมูลรถ') : '$car · ${tr('รอบ')} $next', onSession: onSession),
             const SizedBox(width: 4),
             _b('Prev', Icons.chevron_left, onPrev, tip: '← / Page Up'),
             _b(rec ? 'REC ●' : (autoOn ? 'REC (AUTO)' : 'REC'), rec ? Icons.stop_circle_outlined : Icons.fiber_manual_record, onRec,
@@ -707,6 +698,83 @@ class _PeakPanel extends StatelessWidget {
       },
     );
   }
+}
+
+/// คอม: แถบสถานะการเชื่อมต่อ + ชื่อรถ (มุมซ้ายล่าง) · ทั้งแถบเปลี่ยนสี
+///  เขียว = ต่อแล้ว · เหลืองส้ม = กำลังหา · แดง = ตัด / ไม่ได้ต่อ
+///  คลิกส่วนสถานะ = ตัด / ต่อ (F3) · คลิกชื่อรถ = ข้อมูลรถ / เริ่มงาน
+class _LinkBlock extends StatelessWidget {
+  const _LinkBlock({required this.hub, required this.car, required this.onSession});
+  final DataHub hub;
+  final String car;
+  final VoidCallback onSession;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: hub,
+        builder: (context, _) {
+          final off = hub.userOff;
+          final (bg, st) = off
+              ? (const Color(0xFFD63A3A), tr('ตัดการเชื่อมต่อแล้ว'))
+              : switch (hub.state) {
+                  LinkState.connected => (const Color(0xFF22B455), tr('ต่อแล้ว')),
+                  LinkState.connecting => (const Color(0xFFF2A21B), tr('กำลังหา…')),
+                  LinkState.error => (const Color(0xFFD63A3A), tr('ต่อไม่ได้')),
+                  LinkState.idle => (const Color(0xFFD63A3A), tr('ไม่ได้ต่อ')),
+                };
+          final fg = hub.state == LinkState.connecting && !off ? Colors.black : Colors.white;
+          final src = switch (hub.settings.source) {
+            SourceType.demo => 'DEMO',
+            SourceType.btElm => 'BT',
+            SourceType.wifiElm => 'WiFi',
+            SourceType.esp32 => 'ESP32',
+            SourceType.c3 => 'Superlink',
+            SourceType.comElm => 'USB',
+            SourceType.j2534 => 'OpenPort',
+          };
+          final ts = TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: fg);
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            height: 36,
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+            clipBehavior: Clip.antiAlias,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Tooltip(
+                message: '${hub.message.isEmpty ? '-' : hub.message}\n${tr('คลิก / F3 = ตัด / ต่อ การเชื่อมต่อ')}',
+                child: InkWell(
+                  onTap: hub.toggleLink,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Row(children: [
+                      Icon(off || hub.state != LinkState.connected ? Icons.link_off : Icons.link, size: 18, color: fg),
+                      const SizedBox(width: 6),
+                      Text('$src · $st', style: ts),
+                    ]),
+                  ),
+                ),
+              ),
+              Container(width: 1, height: 22, color: fg.withValues(alpha: 0.35)),
+              Tooltip(
+                message: tr('ข้อมูลรถ / เริ่มงาน (รุ่น · ทะเบียน · ลูกค้า)'),
+                child: InkWell(
+                  onTap: onSession,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Row(children: [
+                      Icon(Icons.directions_car, size: 18, color: fg),
+                      const SizedBox(width: 6),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 260),
+                        child: Text(car, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+            ]),
+          );
+        },
+      );
 }
 
 class StatusChip extends StatelessWidget {
