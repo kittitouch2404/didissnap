@@ -9,6 +9,7 @@ import '../data/native.dart';
 import '../data/services.dart';
 import '../data/log_run.dart';
 import 'log_groups.dart';
+import 'fold_side.dart';
 import 'ui_theme.dart';
 
 /// ตารางน้ำมัน / ไฟ จากรอบวิ่งที่บันทึกไว้ (ดูอย่างเดียว ไม่ได้แก้กล่อง ECU)
@@ -164,7 +165,10 @@ class _MapTablePageState extends State<MapTablePage> {
         ],
       ),
       body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(
+        FoldSide(
+          s: widget.hub.settings,
+          id: 'maptable',
+          label: 'รอบวิ่ง',
           width: 280,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(

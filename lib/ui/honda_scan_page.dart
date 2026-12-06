@@ -12,6 +12,7 @@ import '../data/honda_db.dart';
 import '../data/hub.dart';
 import '../settings.dart';
 import 'honda_k_page.dart';
+import 'fold_side.dart';
 import 'ui_theme.dart';
 
 class HondaScanPage extends StatefulWidget {
@@ -254,8 +255,11 @@ class _HondaScanPageState extends State<HondaScanPage> {
         ],
       ),
       body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              // ---- ซ้าย: ปุ่มสแกน + ก้อนข้อมูล
-              SizedBox(
+              // ---- ซ้าย: ปุ่มสแกน + ก้อนข้อมูล (พับได้)
+              FoldSide(
+                s: widget.hub.settings,
+                id: 'hscan',
+                label: 'ก้อนข้อมูล',
                 width: 290,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Padding(

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
+import 'fold_side.dart';
 
 import '../data/hub.dart';
 import '../data/services.dart';
@@ -139,8 +140,11 @@ class _RunComparePageState extends State<RunComparePage> {
         ],
       ),
       body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // ---- รายการไฟล์
-        SizedBox(
+        // ---- รายการไฟล์ (พับได้)
+        FoldSide(
+          s: widget.hub.settings,
+          id: 'compare',
+          label: 'ไฟล์',
           width: 300,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(

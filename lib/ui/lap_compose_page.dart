@@ -12,6 +12,7 @@ import '../data/services.dart' show DataLogger;
 import '../i18n.dart';
 import 'lap_page.dart' show MapStyleButton;
 import 'map_tiles.dart';
+import 'fold_side.dart';
 import 'ui_theme.dart';
 
 // ======================================================================
@@ -280,7 +281,7 @@ class _LapComposePageState extends State<LapComposePage> {
       body: Padding(
         padding: const EdgeInsets.all(8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(width: 290, child: _left()),
+          FoldSide(s: widget.hub.settings, id: 'lapcomp', label: 'รอบ', width: 290, child: _left()),
           const SizedBox(width: 8),
           Expanded(child: _center()),
           const SizedBox(width: 8),

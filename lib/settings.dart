@@ -1244,6 +1244,10 @@ class AppSettings extends ChangeNotifier {
   /// หน้า PIT: บันทึก CSV ค่าที่รับจากรถ
   bool get pitRec => _b('pitRec', true);
   set pitRec(bool v) => _setB('pitRec', v);
+  /// แถบซ้ายของหน้าต่าง ๆ (XY plot / ตาราง / เทียบรอบ / สแกน Honda ฯลฯ) เปิด / พับ
+  bool sideOpen(String id) => _b('side_$id', true);
+  void setSideOpen(String id, bool v) => _setB('side_$id', v);
+
   /// หน้าดู log: รายการไฟล์ทางซ้าย เปิด / พับ
   bool get logFilesOpen => _b('lgFilesOpen', true);
   set logFilesOpen(bool v) => _setB('lgFilesOpen', v);

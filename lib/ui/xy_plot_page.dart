@@ -10,6 +10,7 @@ import '../data/hub.dart';
 import '../data/log_run.dart';
 import 'log_groups.dart';
 import '../data/services.dart';
+import 'fold_side.dart';
 import 'ui_theme.dart';
 
 /// XY plot (แบบจุด): แต่ละแถวใน log = 1 จุด · เลือกแกน X / แกน Y / สีจุด เอง
@@ -201,8 +202,11 @@ class _XyPlotPageState extends State<XyPlotPage> {
         actions: [IconButton(tooltip: tr('รีเฟรชรายการ'), icon: const Icon(Icons.refresh), onPressed: _scan)],
       ),
       body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // ---- ไฟล์
-        SizedBox(
+        // ---- ไฟล์ (พับได้)
+        FoldSide(
+          s: widget.hub.settings,
+          id: 'xy',
+          label: 'ไฟล์',
           width: 280,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(

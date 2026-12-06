@@ -1,6 +1,10 @@
 ## 1.2.3
+- หน้าใหม่ "ดูค่าสด แบบหน้าดู log": แถบแยกค่าเหมือนหน้าดู log แต่เป็นค่าสดจากรถ · ขอบขวา = ตอนนี้ · ลากซ้ายย้อนดูได้ 10 นาที · ปุ่มหยุดดู / กลับไปดูสด · เปิดจากไอคอนแถบล่าง หรือปุ่ม "แบบหน้าดู log" ในหน้ากราฟ
+- แถบซ้ายพับเก็บได้ (จำไว้แยกหน้า): ดู log · MegaLog · XY plot · ตารางน้ำมัน/ไฟ · เทียบรอบ · Lap log composition · สแกนค่า Honda
 - เลือกหน่วยที่โชว์ได้ (ตั้งค่า → หน่วย): ชุดเมตริก / อิมพีเรียล หรือกำหนดเองทีละหมวด — อุณหภูมิ °C/°F · แรงดัน kPa/psi/bar/hPa · ความเร็ว km/h/mph · ไฟ V/mV · ส่วนผสม AFR/λ · ตั้งแยกรายค่าได้ · มีผลกับ Live data, กราฟ, Peak, จอแข่ง, MegaLog (ไฟล์ log ยังเก็บหน่วยเดิม)
 ### EN
+- New "Live values in log view style": one strip per value like the log viewer, but live from the car · right edge = now · drag left to look back 10 min · pause / back to live · open from the bottom bar icon or "Log view style" on the graph page
+- Left side panels collapse (remembered per page): log viewer · MegaLog · XY plot · fuel/ignition table · run compare · Lap log composition · Honda scan
 - Choose display units (Settings → Units): Metric / Imperial presets or custom per category — temperature °C/°F · pressure kPa/psi/bar/hPa · speed km/h/mph · voltage V/mV · mixture AFR/λ · per-value overrides · applies to Live data, graphs, peaks, race dash, MegaLog (log files keep original units)
 
 ## 1.2.2

@@ -16,6 +16,7 @@ import 'graph_style.dart';
 import '../data/run_report.dart';
 import '../data/services.dart';
 import 'styled_tile.dart' show StyledTile, tileMenu;
+import 'fold_side.dart';
 import 'ui_theme.dart';
 
 class LogViewerPage extends StatefulWidget {
@@ -887,7 +888,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
         ),
         Expanded(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(width: 230, child: _side(r, s)),
+            FoldSide(s: widget.hub.settings, id: 'mega', label: 'Quick Views', width: 230, child: _side(r, s)),
             const VerticalDivider(width: 1),
             Expanded(
               child: r == null
