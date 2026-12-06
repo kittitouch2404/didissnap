@@ -381,10 +381,10 @@ class Telemetry extends ChangeNotifier {
           ok = 'หยุดจับเวลา + บันทึกแล้ว';
         }
       case 'line':
-        err = at ? lt.setLineAt(la!, lo!, hd!) : lt.setLineHere();
+        err = at ? lt.setLineAt(la, lo, hd) : lt.setLineHere();
         ok = 'ตั้งเส้นสตาร์ตแล้ว';
       case 'split':
-        err = at ? lt.addSplitAt(la!, lo!, hd!) : lt.addSplitHere();
+        err = at ? lt.addSplitAt(la, lo, hd) : lt.addSplitHere();
         ok = 'เพิ่มจุดแบ่ง sector แล้ว';
       case 'clrsplit':
         if (lt.line == null) {
