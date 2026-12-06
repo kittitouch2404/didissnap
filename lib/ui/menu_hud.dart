@@ -273,7 +273,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
         final cards = <(String, String, IconData, VoidCallback)>[
           ('การเชื่อมต่อ', hub.fwWarnings.isNotEmpty ? '⚠ ${hub.fwWarnings.first}' : '$src · ${tr(conn ? 'ต่อแล้ว' : 'ยังไม่ต่อ')}${!kDesktop && s.cydLink ? ' · CYD' : ''}', Icons.wifi_tethering,
               () => _open('การเชื่อมต่อ', () => ConnectionTab(settings: s, hub: hub))),
-          ('หน้าปัด', kDesktop ? 'redline ${s.redline} · ${s.pages.length} ${tr('หน้า')} · ${tr('ปรับค่า')}' : 'redline ${s.redline} · ${s.pages.length} ${tr('หน้า')} · ${tr('รูป')} · ${tr('เกียร์')}', Icons.speed, _openDisplay),
+          ('หน้าปัด', kDesktop ? '${s.pages.length} ${tr('หน้า')} · ${tr('หน่วย')} · ${tr('ปรับค่า')}' : 'redline ${s.redline} · ${s.pages.length} ${tr('หน้า')} · ${tr('รูป')} · ${tr('เกียร์')}', Icons.speed, _openDisplay),
           if (!kDesktop) ('ทริป / เตือน', 'A ${s.live('tripA').toStringAsFixed(1)} km$avg', Icons.warning_amber_rounded,
               () => _open('ทริป / เตือน', () => TripAlertTab(settings: s, hub: hub))),
           ('บันทึก CSV', '$_csv ${tr('ไฟล์')} · ${s.logOn ? '${s.logHz} Hz' : tr('ปิด')}', Icons.table_chart_outlined,

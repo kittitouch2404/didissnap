@@ -1,9 +1,11 @@
 ## 1.2.6
 - ปุ่ม PEAK Hi/Lo ที่แถบล่าง เหลือแค่ PEAK (ใช้งานเหมือนเดิม: คลิก = โชว์ค่าสูงสุด/ต่ำสุด · คลิกขวา = ล้าง)
 - เอาการ์ด "รถ / สำรอง" และช่อง CAR บนแถบ MENU ออก (ไม่ได้ใช้แล้ว · ข้อมูลรถใช้ช่องชื่อรถที่แถบซ้ายล่างแทน)
+- MENU → หน้าปัด: เอาหัวข้อ "รอบเครื่อง" และ "อื่น ๆ" ออก (ไม่ได้ใช้ในโปรแกรมบนคอม)
 ### EN
 - Bottom-bar PEAK Hi/Lo button is now just PEAK (same use: click = show max/min · right-click = reset)
 - Removed the "Car / Backup" card and the CAR tile from MENU (no longer used · use the car name in the bottom-left block instead)
+- MENU → Dashboard: removed the "Engine RPM" and "Other" sections (not used on the PC)
 
 ## 1.2.5
 - ไฟสถานะการเชื่อมต่อย้ายไปมุมซ้ายล่าง รวมกับชื่อรถ · ทั้งแถบเปลี่ยนสี: เขียว = ต่อแล้ว · เหลืองส้ม = กำลังหา · แดง = ตัด/ไม่ได้ต่อ · คลิกส่วนสถานะ = ตัด/ต่อ (F3) · คลิกชื่อรถ = ข้อมูลรถ

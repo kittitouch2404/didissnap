@@ -555,6 +555,7 @@ class _DisplayTabState extends State<DisplayTab> {
         cacheExtent: 4000,
         padding: const EdgeInsets.only(bottom: 24),
         children: _groups(context, [
+          if (!kDesktop) ...[
           const _Header('รอบเครื่อง'),
           _StepRow('รอบสูงสุดของหน้าปัด', s.maxRpm, 3000, 12000, 500, (v) {
             s.maxRpm = v;
@@ -577,6 +578,7 @@ class _DisplayTabState extends State<DisplayTab> {
           _StepRow('AFR stoich (เบนซิน 14.7 / E20 13.8 / E85 9.8)', s.afrStoich10, 50, 200, 1,
               (v) => s.afrStoich10 = v,
               fmt: (v) => (v / 10).toStringAsFixed(1)),
+          ],
           const _Header('หน่วย (แสดงผล)'),
           _UnitsSection(s: s),
           SwitchListTile(
