@@ -10,7 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'app_log.dart';
 import 'hub.dart';
 import 'native.dart';
-import 'services.dart' show GMetric, kGMetrics, metricOn, gInfo;
+import 'services.dart' show GMetric, kGMetrics, metricOn, gInfoRaw;
 
 // ======================================================================
 //  จับเวลาสนาม (GPS Lap Timer)
