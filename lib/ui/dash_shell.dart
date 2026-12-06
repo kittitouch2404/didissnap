@@ -586,7 +586,7 @@ class _DeskBar extends StatelessWidget {
             _b('Prev', Icons.chevron_left, onPrev, tip: '← / Page Up'),
             _b(rec ? 'REC ●' : (autoOn ? 'REC (AUTO)' : 'REC'), rec ? Icons.stop_circle_outlined : Icons.fiber_manual_record, onRec,
                 c: rec ? const Color(0xFFFF3B3B) : null, active: rec, tip: 'R · หยุดแล้วบันทึกเป็นรอบถัดไป · AUTO = อัดเองเมื่อเข้าเงื่อนไข'),
-            _b('PEAK Hi/Lo', Icons.unfold_more, onPeak,
+            _b('PEAK', Icons.unfold_more, onPeak,
                 c: peakOn ? color : null, active: peakOn, onLong: onPeakReset, tip: 'P · คลิกขวา / กดค้าง = ล้างค่า'),
             _b('Next', Icons.chevron_right, onNext, tip: '→ / Page Down'),
             const SizedBox(width: 6),
