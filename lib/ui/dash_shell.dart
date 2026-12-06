@@ -400,6 +400,7 @@ class _DashShellState extends State<DashShell> {
       'center' => paint((f) => CenterTachPainter(f)),
       'perf' => PerfPage(key: ValueKey(id), hub: hub),
       'pids' => PidsPage(key: ValueKey(id), hub: hub),
+      'loglive' => LogViewerPage(key: ValueKey(id), hub: hub, live: true, embedded: true),
       'graph' => GraphPage(key: ValueKey(id), hub: hub),
       'ltable' => LiveTablePage(key: ValueKey(id), hub: hub, embedded: true),
       'tune' => TunePage(key: ValueKey(id), hub: hub),

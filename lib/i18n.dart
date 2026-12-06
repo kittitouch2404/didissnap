@@ -1878,6 +1878,7 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'กราฟสด แบบหน้าดู log (แถบแยกค่า)': 'Live graph in log view style (strip per value)',
   'เปิดแถบซ้าย': 'Open side panel',
   'พับแถบซ้าย': 'Collapse side panel',
   'ก้อนข้อมูล': 'Blocks',

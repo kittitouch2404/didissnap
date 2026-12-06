@@ -20,7 +20,10 @@ import 'fold_side.dart';
 import 'ui_theme.dart';
 
 class LogViewerPage extends StatefulWidget {
-  const LogViewerPage({super.key, required this.hub, this.mega = false, this.live = false});
+  const LogViewerPage({super.key, required this.hub, this.mega = false, this.live = false, this.embedded = false});
+
+  /// true = อยู่ในหน้าหลัก (Prev / Next) — ไม่รับคีย์ลูกศร (ใช้เปลี่ยนหน้า)
+  final bool embedded;
   final DataHub hub;
 
   /// true = ดูค่าสดแบบหน้าดู log (แถบแยกค่า · ข้อมูลจากรถตอนนี้ ย้อนดูได้ 10 นาที)
@@ -142,7 +145,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
   // ---- คีย์ลัด: ← → เส้นเหลืองทีละแถว (กราฟนิ่ง) · Ctrl + ← → เลื่อนกราฟ · ↑ ซูมเข้า · ↓ ซูมออก · Shift = ก้าวใหญ่ · Home = ดูทั้งไฟล์
   bool _key(KeyEvent e) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return false;
-    if (_run == null || !mounted || ModalRoute.of(context)?.isCurrent != true) return false;
+    if (widget.embedded || _run == null || !mounted || ModalRoute.of(context)?.isCurrent != true) return false;
     final k = e.logicalKey;
     final big = HardwareKeyboard.instance.isShiftPressed;
     final span = _t1 - _t0;
@@ -500,6 +503,8 @@ class _LogViewerPageState extends State<LogViewerPage> {
     final live = widget.live;
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: !widget.embedded,
+        toolbarHeight: widget.embedded ? 44 : null,
         title: Text(live ? 'ดูค่าสด (แบบหน้าดู log)' : (r == null ? 'ดู log (Time plot)' : 'ดู log · ${r.name} (${r.source})')),
         actions: live
             ? [
