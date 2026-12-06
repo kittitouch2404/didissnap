@@ -1,3 +1,12 @@
+## 1.2.1
+- MegaLog: แต่ละ Graph ตั้งจำนวนค่าได้ 2–6 ค่า (ปุ่มตัวเลขข้าง Graph) · ช่องที่ยังไม่เลือกขึ้นเป็น "ช่อง n — เลือกค่า" ไม่วาดในกราฟ · "เพิ่ม Graph" ได้กราฟเปล่า 2 ช่อง · ลบค่าแล้วกราฟยังอยู่ (ลบกราฟที่ ⋯)
+- MegaLog: ช่องเกจด้านล่างลากขึ้น-ลงปรับความสูงได้ (จำไว้) · มีแถบเลื่อน · ปุ่มสีเลือกสีพื้นหลัง / สีช่องค่าได้
+- สแกน Honda K-Line (ทดลอง · ผ่าน Superlink เฟิร์มแวร์ 2026.12.06b): หน้าสแกนค่า Honda → ปุ่ม "รถ K-Line" · สแกนตาราง / เฝ้าดูไบต์ที่เปลี่ยน / บันทึกผล
+### EN
+- MegaLog: each graph holds 2–6 values (number button next to the graph) · unpicked slots show "Slot n — choose" and are not drawn · "Add Graph" adds an empty 2-slot graph · removing a value keeps the graph (delete it under ⋯)
+- MegaLog: the gauge panel at the bottom can be dragged taller/shorter (remembered) · has a scrollbar · palette button sets background / tile color
+- Honda K-Line scan (experimental · via Superlink firmware 2026.12.06b): Honda scan page → "K-Line car" · scan tables / watch changing bytes / save results
+
 ## 1.2.0
 - เวอร์ชัน 1.2 · ต่อจากนี้นับ 1.2.0 → 1.2.49 แล้วขึ้น 1.3.0
 - โหมดเซอร์วิส (ต้องใส่รหัส · Ctrl+Shift+F12 หรือคลิกเลขเวอร์ชันหัวหน้า SETTINGS 7 ครั้ง): ประวัติอัพเดททั้งหมด · ข้อมูลเครื่อง · สุขภาพการเชื่อมต่อ (K rate / หลุดกี่ครั้ง) · ไฟล์แจ้งปัญหา (.zip) · ตั้งค่าขั้นสูง (log J2534 ละเอียด / ล็อกช่วงเว้น K-Line / ล้างค่าโรงงาน) · รหัสเครื่อง

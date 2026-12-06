@@ -38,6 +38,10 @@ class _LogViewerPageState extends State<LogViewerPage> {
   List<File> _files = const [];
   LogRun? _run;
   List<List<int>> _panels = []; // แถบกราฟ (แต่ละแถบซ้อนได้หลายค่า แบบ MegaLogViewer)
+
+  /// จำนวนช่องค่าของแต่ละกราฟ (2–6) · ไม่ได้ตั้ง = เท่าจำนวนค่าที่มี (อย่างน้อย 2)
+  final _capOf = Expando<int>();
+  int _cap(List<int> p) => math.max(_capOf[p] ?? 0, p.length).clamp(2, 6).toInt();
   List<int> get _chan => [for (final p in _panels) ...p];
   double _t0 = 0, _t1 = 1, _tMin = 0, _tMax = 1;
   double? _cur; // เวลาที่เคอร์เซอร์ชี้
@@ -48,6 +52,8 @@ class _LogViewerPageState extends State<LogViewerPage> {
   Timer? _play;
   int _speed = 100; // % ความเร็วเล่น
   bool _showFiles = true; // แถบซ้าย: ไฟล์ / Quick Views
+  double? _gh; // ความสูงช่องเกจด้านล่าง (ลากปรับ · จำไว้)
+  final _gsc = ScrollController();
   Map<int, (double, double)> _rng = const {}; // ต่ำสุด-สูงสุดทั้งไฟล์ (ไว้ทำมาตรวัด)
 
   static final _defaults = ['RPM', 'SPEED', 'TPS', 'MAP', 'BOOST', 'AFR', 'TIMING', 'KNOCK', 'DUTY', 'F.TRIM', 'COOLANT', 'IAT', 'VOLT'];
@@ -256,7 +262,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
             if (_mi(r, n) case final i?) [i],
       ];
     }
-    _panels = p;
+    _panels = [for (final x in p) x.length > 6 ? x.sublist(0, 6) : x]; // กราฟละไม่เกิน 6 ค่า
   }
 
   void _useLayout(String name) {
@@ -532,9 +538,16 @@ class _LogViewerPageState extends State<LogViewerPage> {
                               label: Text(mLabel(m, s), style: const TextStyle(fontSize: 12)),
                               tooltip: tr('คลิกขวา = เปลี่ยนสีเส้น'),
                               selected: _chan.contains(m),
-                              onSelected: (v) => setState(() => _panels = v
-                                  ? [..._panels, [m]]
-                                  : [for (final p in _panels) p.where((x) => x != m).toList()].where((p) => p.isNotEmpty).toList()),
+                              onSelected: (v) => setState(() {
+                                if (v) {
+                                  _panels = [..._panels, [m]];
+                                } else {
+                                  for (final p in _panels) {
+                                    p.remove(m); // แก้ในที่เดิม (จำนวนช่องของแต่ละกราฟยังอยู่)
+                                  }
+                                  _panels = _panels.where((p) => p.isNotEmpty).toList();
+                                }
+                              }),
                             ),
                           ),
                     ]),
@@ -761,7 +774,8 @@ class _LogViewerPageState extends State<LogViewerPage> {
         if (r != null) ...[
           _nav(r, 34),
           _status(r),
-          SizedBox(height: 196, child: _gauges(r, s)),
+          _gaugeBar(),
+          SizedBox(height: _gh ??= widget.hub.settings.logGaugeH, child: _gauges(r, s)),
         ],
       ]),
     );
@@ -817,7 +831,23 @@ class _LogViewerPageState extends State<LogViewerPage> {
       for (var k = 0; k < _panels.length; k++) ...[
         Row(children: [
           Text('Graph ${k + 1}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+          const SizedBox(width: 6),
+          Text('${_panels[k].length}/${_cap(_panels[k])}', style: TextStyle(fontSize: 12, color: Ui.text3)),
           const Spacer(),
+          // จำนวนช่องค่าในกราฟนี้ (2–6) · ลดต่ำกว่าค่าที่ใส่อยู่ไม่ได้ (ลบค่าออกก่อน)
+          Tooltip(
+            message: tr('จำนวนค่าในกราฟนี้ (2–6)'),
+            child: DropdownButton<int>(
+              value: _cap(_panels[k]),
+              isDense: true,
+              underline: const SizedBox(),
+              items: [
+                for (var c = 2; c <= 6; c++)
+                  if (c >= math.min(_panels[k].length, 6)) DropdownMenuItem(value: c, child: Text('$c ${tr('ค่า')}', style: const TextStyle(fontSize: 13))),
+              ],
+              onChanged: (v) => setState(() => _capOf[_panels[k]] = v ?? 2),
+            ),
+          ),
           PopupMenuButton<String>(
             tooltip: tr('จัดการกราฟนี้'),
             icon: const Icon(Icons.more_horiz, size: 20),
@@ -865,29 +895,45 @@ class _LogViewerPageState extends State<LogViewerPage> {
               ),
               InkWell(
                 onTap: () => setState(() {
+                  final c = _cap(_panels[k]);
                   _panels[k].removeAt(j);
-                  if (_panels[k].isEmpty) _panels.removeAt(k);
+                  _capOf[_panels[k]] = c; // ช่องยังอยู่ (ว่าง) · ลบกราฟได้ที่ ⋯
                 }),
                 child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.close, size: 16, color: Ui.text3)),
               ),
             ]),
           ),
-        pick(
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: 4, horizontal: 6),
-            child: Row(children: [
-              Icon(Icons.add, size: 16, color: Ui.text3),
-              SizedBox(width: 4),
-              Text('เพิ่มค่าในกราฟนี้', style: TextStyle(fontSize: 12.5, color: Ui.text3)),
-            ]),
+        // ช่องว่างที่เหลือ (ตามจำนวนที่ตั้ง) — ยังไม่เลือก = ไม่ขึ้นในกราฟ
+        for (var j = _panels[k].length; j < _cap(_panels[k]); j++)
+          Container(
+            margin: const EdgeInsets.only(bottom: 3),
+            decoration: BoxDecoration(border: Border.all(color: Ui.border.withValues(alpha: 0.6))),
+            child: pick(
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                child: Row(children: [
+                  Icon(Icons.add, size: 16, color: Ui.text3),
+                  const SizedBox(width: 4),
+                  Text('${tr('ช่อง')} ${j + 1} — ${tr('เลือกค่า')}', style: TextStyle(fontSize: 12.5, color: Ui.text3)),
+                ]),
+              ),
+              (m) => setState(() {
+                final c = _cap(_panels[k]);
+                _panels[k].add(m);
+                _capOf[_panels[k]] = c;
+              }),
+              skip: _panels[k],
+            ),
           ),
-          (m) => setState(() => _panels[k].add(m)),
-          skip: _panels[k],
-        ),
         const SizedBox(height: 8),
       ],
-      pick(
-        const Padding(
+      InkWell(
+        onTap: () => setState(() {
+          final g = <int>[];
+          _capOf[g] = 2; // กราฟใหม่: 2 ช่อง (ปรับได้ 2–6) · ยังไม่เลือกค่า = ยังไม่ขึ้น
+          _panels.add(g);
+        }),
+        child: const Padding(
           padding: EdgeInsets.symmetric(vertical: 8, horizontal: 6),
           child: Row(children: [
             Icon(Icons.add_chart, size: 18, color: Color(0xFF3D8BFF)),
@@ -895,7 +941,6 @@ class _LogViewerPageState extends State<LogViewerPage> {
             Text('เพิ่ม Graph', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF3D8BFF))),
           ]),
         ),
-        (m) => setState(() => _panels.add([m])),
       ),
     ]);
   }
@@ -938,6 +983,93 @@ class _LogViewerPageState extends State<LogViewerPage> {
   }
 
   /// มาตรวัดทุกค่าในไฟล์ (ค่าที่เส้นเหลือง) · เปิดสไตล์ช่อง A–F = ใช้ช่องแบบใหม่แทน
+  /// แถบเหนือช่องเกจ: ลากขึ้น-ลง = ปรับความสูง · ปุ่มสี = สีพื้นหลัง / สีช่อง
+  Widget _gaugeBar() {
+    final st = widget.hub.settings;
+    return MouseRegion(
+      cursor: SystemMouseCursors.resizeUpDown,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragUpdate: (d) => setState(() => _gh = ((_gh ?? st.logGaugeH) - d.delta.dy).clamp(60.0, 640.0)),
+        onVerticalDragEnd: (_) => st.logGaugeH = _gh ?? st.logGaugeH,
+        onDoubleTap: () => setState(() => st.logGaugeH = _gh = 196),
+        child: Container(
+          height: 18,
+          color: Ui.bg,
+          child: Row(children: [
+            const Spacer(),
+            Tooltip(
+              message: tr('ลากขึ้น-ลง = ปรับความสูง · ดับเบิลคลิก = ขนาดเดิม · ในช่องเลื่อนด้วยล้อเมาส์'),
+              child: Container(width: 60, height: 4, decoration: BoxDecoration(color: Ui.text3, borderRadius: BorderRadius.circular(2))),
+            ),
+            const Spacer(),
+            PopupMenuButton<String>(
+              tooltip: tr('สีช่องเกจ'),
+              padding: EdgeInsets.zero,
+              iconSize: 16,
+              icon: Icon(Icons.palette_outlined, size: 16, color: Ui.text3),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'bg', child: Text('สีพื้นหลัง')),
+                PopupMenuItem(value: 'tile', child: Text('สีช่องค่า')),
+                PopupMenuItem(value: 'reset', child: Text('สีเดิม')),
+              ],
+              onSelected: (v) async {
+                if (v == 'reset') {
+                  st.logGaugeBg = 0;
+                  st.logGaugeTile = 0;
+                } else {
+                  final c = await _pickBg(v == 'bg' ? st.logGaugeBg : st.logGaugeTile);
+                  if (c == null) return;
+                  if (v == 'bg') {
+                    st.logGaugeBg = c;
+                  } else {
+                    st.logGaugeTile = c;
+                  }
+                }
+                if (mounted) setState(() {});
+              },
+            ),
+            const SizedBox(width: 4),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// เลือกสี (0 = สีเดิมของธีม)
+  Future<int?> _pickBg(int cur) => showDialog<int>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('เลือกสี'),
+          content: SizedBox(
+            width: 360,
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final c in const [
+                0xFF000000, 0xFF0B0C0E, 0xFF15171A, 0xFF1E2126, 0xFF2A2E35, 0xFF3A3F47,
+                0xFF0D1B2A, 0xFF102A43, 0xFF1B263B, 0xFF0B2E24, 0xFF14352B, 0xFF2B1B0E,
+                0xFF3B1F0B, 0xFF3A0E12, 0xFF2D0F3A, 0xFF41474F, 0xFF6B7280, 0xFFE9ECEF,
+              ])
+                InkWell(
+                  onTap: () => Navigator.pop(ctx, c),
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: Color(c),
+                      border: Border.all(color: c == cur ? Ui.accent : Colors.white24, width: c == cur ? 3 : 1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, 0), child: const Text('สีเดิม')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ยกเลิก')),
+          ],
+        ),
+      );
+
   Widget _gauges(LogRun r, dynamic s) {
     final i = _cur == null ? null : _ix(_cur!);
     final keys = _avail(r);
@@ -951,10 +1083,17 @@ class _LogViewerPageState extends State<LogViewerPage> {
       final tiles = s.tileStyleOn as bool;
       final cols = math.max(1, (box.maxWidth / (tiles ? 200 : 300)).floor());
       final w = (box.maxWidth - 8) / cols - 4;
+      final st = widget.hub.settings;
+      final tileBg = st.logGaugeTile == 0 ? Ui.tile : Color(st.logGaugeTile);
       return Container(
-        color: Ui.panel,
+        color: st.logGaugeBg == 0 ? Ui.panel : Color(st.logGaugeBg),
         padding: const EdgeInsets.all(4),
-        child: SingleChildScrollView(
+        child: Scrollbar(
+          controller: _gsc,
+          thumbVisibility: true,
+          child: SingleChildScrollView(
+          controller: _gsc,
+          padding: const EdgeInsets.only(right: 10),
           child: Wrap(spacing: 4, runSpacing: 4, children: [
             for (final m in keys)
               if (tiles)
@@ -984,7 +1123,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                     width: w,
                     height: 44,
                     padding: const EdgeInsets.symmetric(horizontal: 6),
-                    decoration: BoxDecoration(color: Ui.tile, border: Border.all(color: Ui.border)),
+                    decoration: BoxDecoration(color: tileBg, border: Border.all(color: Ui.border)),
                     child: Row(children: [
                       SizedBox(
                         width: 62,
@@ -1009,6 +1148,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                   ),
                 ),
           ]),
+        ),
         ),
       );
     });
@@ -1036,7 +1176,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                                     size: Size(box.maxWidth, box.maxHeight),
                                     painter: _StripsPainter(
                                       run: r,
-                                      panels: _panels,
+                                      panels: [for (final p in _panels) if (p.isNotEmpty) p],
                                       smooth: smoothWin(s),
                                       lineW: lineW(s),
                                       cursorW: cursorW(s),

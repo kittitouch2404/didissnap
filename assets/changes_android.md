@@ -1,3 +1,10 @@
+## 1.0.60
+- สแกน Honda K-Line (ทดลอง · ผ่าน Superlink เฟิร์มแวร์ 2026.12.06b): หน้าสแกนค่า Honda → ปุ่ม "รถ K-Line" · สแกนตาราง / เฝ้าดูไบต์ที่เปลี่ยน / บันทึกผล
+- MegaLog: แต่ละ Graph ตั้งได้ 2–6 ค่า · ช่องเกจด้านล่างปรับความสูง / สีได้
+### EN
+- Honda K-Line scan (experimental · via Superlink firmware 2026.12.06b): Honda scan page → "K-Line car" · scan tables / watch changing bytes / save results
+- MegaLog: 2–6 values per graph · bottom gauge panel height / colors adjustable
+
 ## 1.0.59
 - โหมดเซอร์วิส (ต้องใส่รหัส): ประวัติอัพเดท · ข้อมูลเครื่อง · สุขภาพการเชื่อมต่อ · ไฟล์แจ้งปัญหา · ตั้งค่าขั้นสูง · รหัสเครื่อง — เข้าโดยแตะเลขเวอร์ชันหัวหน้า SETTINGS 7 ครั้ง
 - ปุ่ม "ตัดการเชื่อมต่อ" ในหน้าการเชื่อมต่อ (ตัดแล้วไม่ต่อเองจนกว่าจะกดเชื่อมต่อ) · แจ้งเตือนตอนตัด / ต่อ / หลุด

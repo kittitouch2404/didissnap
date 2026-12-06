@@ -1199,6 +1199,18 @@ class AppSettings extends ChangeNotifier {
   /// หน้า PIT: บันทึก CSV ค่าที่รับจากรถ
   bool get pitRec => _b('pitRec', true);
   set pitRec(bool v) => _setB('pitRec', v);
+  /// MegaLog: ความสูงช่องเกจด้านล่าง (ลากปรับ) · สีพื้นหลัง / สีช่อง (0 = ตามธีม)
+  double get logGaugeH => _p.getDouble('lgGaugeH') ?? 196;
+  set logGaugeH(double v) {
+    _p.setDouble('lgGaugeH', v);
+    notifyListeners();
+  }
+
+  int get logGaugeBg => _i('lgGaugeBg', 0);
+  set logGaugeBg(int v) => _setI('lgGaugeBg', v);
+  int get logGaugeTile => _i('lgGaugeTile', 0);
+  set logGaugeTile(int v) => _setI('lgGaugeTile', v);
+
   /// หน้า PIT: คำบนปุ่มข้อความด่วน 5 ปุ่ม (แก้ได้ · ว่าง = ซ่อน)
   List<String> get pitQuick {
     final l = _p.getStringList('pitQuick');
