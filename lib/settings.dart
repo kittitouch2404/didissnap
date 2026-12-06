@@ -824,8 +824,7 @@ class AppSettings extends ChangeNotifier {
       // คอม: ตาราง OBD2 · กราฟสด · ตาราง Live data
       return const [
         ('pids', 'ตารางค่า OBD2 ทั้งหมด'),
-        ('loglive', 'กราฟสด แบบหน้าดู log (แถบแยกค่า)'),
-        ('graph', 'กราฟสด (ย้อนหลัง)'),
+        ('loglive', 'Live data (กราฟแยกค่า · ย้อนดู 10 นาที)'),
         ('ltable', 'ตาราง Live data (RPM × MAP / TPS)'),
         ('live', 'Live data (ช่องใหญ่ + Min / Avg / Max)'),
         ('tune', 'แดชบอร์ดจูน (ตาราง AFR สด + กราฟ + Engine Protection)'),
