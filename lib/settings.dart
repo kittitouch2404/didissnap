@@ -97,6 +97,31 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  Map<String, int>? _dov;
+  /// ทศนิยมที่ตั้งแยกรายค่า (ชื่อค่า → 0-3)
+  Map<String, int> get decOverrides {
+    final c = _dov;
+    if (c != null) return c;
+    try {
+      return _dov = (jsonDecode(_s('decOv', '{}')) as Map).map((k, v) => MapEntry('$k', (v as num).toInt().clamp(0, 3)));
+    } catch (_) {
+      return _dov = {};
+    }
+  }
+
+  /// v = null → กลับไปใช้ทศนิยมเดิม
+  void setDecOverride(String name, int? v) {
+    final m = Map<String, int>.of(decOverrides);
+    if (v == null) {
+      m.remove(name);
+    } else {
+      m[name] = v.clamp(0, 3);
+    }
+    _dov = m;
+    _p.setString('decOv', jsonEncode(m));
+    notifyListeners();
+  }
+
   /// ชุดสำเร็จ: เมตริก (หน่วยเดิมทั้งหมด) / อิมพีเรียล (°F · psi · mph)
   void unitPreset(bool imperial) {
     for (final c in UCat.values) {

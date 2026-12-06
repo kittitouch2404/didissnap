@@ -6,6 +6,7 @@ import '../i18n.dart';
 
 import '../data/hub.dart';
 import '../data/services.dart';
+import '../data/units.dart' show decOf;
 import '../settings.dart';
 import 'desk_tools.dart' show knockNow, customNamed;
 import 'live_data_page.dart' show LiveGraph;
@@ -469,7 +470,7 @@ class _TunePageState extends State<TunePage> {
                       lineColor: (i) => metricColor(i, s),
                       textColor: (i) => metricColor(i, s),
                       name: name,
-                      fmt: (v, i) => v == null || !v.isFinite ? '-' : v.toStringAsFixed(metricDec(kGMetrics[i])),
+                      fmt: (v, i) => v == null || !v.isFinite ? '-' : v.toStringAsFixed(decOf(kGMetrics[i].name, metricDec(kGMetrics[i]), s)),
                       height: math.max(80, box.maxHeight - 60),
                     ),
                   ),

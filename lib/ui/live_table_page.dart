@@ -8,6 +8,7 @@ import '../i18n.dart';
 import '../data/hub.dart';
 import '../data/native.dart';
 import '../data/services.dart';
+import '../data/units.dart' show decOf;
 import 'ui_theme.dart';
 
 /// ตาราง Live data (Windows) — หน้าที่ 3 ของหน้าปัด
@@ -196,7 +197,7 @@ class _LiveTablePageState extends State<LiveTablePage> {
   }
 
   String _vName(int v) => gInfo(kGMetrics[v], widget.hub.settings).$1;
-  int _dec(int v) => metricDec(kGMetrics[v]);
+  int _dec(int v) => decOf(kGMetrics[v].name, metricDec(kGMetrics[v]), widget.hub.settings);
 
   ({List<int> rows, List<int> cols}) _axes(Map<(int, int), _Cell> cells) {
     final s = widget.hub.settings;

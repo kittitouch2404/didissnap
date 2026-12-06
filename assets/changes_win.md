@@ -2,9 +2,11 @@
 - ปุ่ม PEAK Hi/Lo ที่แถบล่าง เหลือแค่ PEAK (ใช้งานเหมือนเดิม: คลิก = โชว์ค่าสูงสุด/ต่ำสุด · คลิกขวา = ล้าง)
 - เอาการ์ด "รถ / สำรอง" และช่อง CAR บนแถบ MENU ออก (ไม่ได้ใช้แล้ว · ข้อมูลรถใช้ช่องชื่อรถที่แถบซ้ายล่างแทน)
 - MENU → หน้าปัด: เอาหัวข้อ "รอบเครื่อง" และ "อื่น ๆ" ออก (ไม่ได้ใช้ในโปรแกรมบนคอม)
+- ทศนิยมปรับได้แยกรายค่า: MENU → หน้าปัด → หน่วย (แสดงผล) → ทศนิยม (แยกรายค่า) · ค่าที่มีจุดทศนิยม เลือก 1 / 2 / 3 ตำแหน่ง หรือไม่มีทศนิยม · มีผลกับ Live data, กราฟ, ตาราง, แดชบอร์ดจูน, MegaLog / ดู log (ไฟล์ที่เปิดหลังเปลี่ยน) · ไฟล์ log ยังเก็บค่าละเอียดเท่าเดิม
 ### EN
 - Bottom-bar PEAK Hi/Lo button is now just PEAK (same use: click = show max/min · right-click = reset)
 - Removed the "Car / Backup" card and the CAR tile from MENU (no longer used · use the car name in the bottom-left block instead)
+- Decimals per value: MENU → Dashboard → Units (display) → Decimals (per value) · values with decimals can show 1 / 2 / 3 places or none · applies to Live data, graphs, tables, tuning dashboard, MegaLog / log viewer (files opened after the change) · log files keep full precision
 - MENU → Dashboard: removed the "Engine RPM" and "Other" sections (not used on the PC)
 
 ## 1.2.5

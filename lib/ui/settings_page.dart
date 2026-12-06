@@ -433,6 +433,39 @@ class _UnitsSection extends StatelessWidget {
               ]),
           ],
         ),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: Text('${tr('ทศนิยม (แยกรายค่า)')}${s.decOverrides.isEmpty ? '' : ' (${s.decOverrides.length})'}'),
+          subtitle: Text(tr('ค่าที่มีจุดทศนิยม เลือกให้โชว์ 1 / 2 / 3 ตำแหน่ง (หรือไม่มีทศนิยม)'), style: const TextStyle(fontSize: 12)),
+          children: [
+            if (s.decOverrides.isNotEmpty)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                    onPressed: () {
+                      for (final k in s.decOverrides.keys.toList()) {
+                        s.setDecOverride(k, null);
+                      }
+                    },
+                    child: Text(tr('คืนทศนิยมเดิมทั้งหมด'))),
+              ),
+            for (final m in kGMetrics)
+              if (metricOn(m, s) && (metricDec(m) > 0 || (unitConv(m.name, gInfoRaw(m, s).$2, metricDec(m), s)?.dec ?? 0) > 0 || s.decOverrides.containsKey(m.name)))
+                Row(children: [
+                  Expanded(child: Text('${gInfoRaw(m, s).$1}${gInfoRaw(m, s).$2.isEmpty ? '' : ' (${gInfo(m, s).$2})'}', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  DropdownButton<int>(
+                    value: s.decOverrides[m.name] ?? -1,
+                    isDense: true,
+                    items: [
+                      DropdownMenuItem(value: -1, child: Text('${tr('เดิม')} (${metricDec(m)})')),
+                      DropdownMenuItem(value: 0, child: Text(tr('ไม่มีทศนิยม'))),
+                      for (final d in [1, 2, 3]) DropdownMenuItem(value: d, child: Text('$d ${tr('ตำแหน่ง')}  (${(12.3456).toStringAsFixed(d)})')),
+                    ],
+                    onChanged: (v) => s.setDecOverride(m.name, v == null || v < 0 ? null : v),
+                  ),
+                ]),
+          ],
+        ),
         Text(tr('ไฟล์ log / CSV / ค่าที่ส่งพิท ยังเก็บหน่วยเดิม · หน้าปัดแบบเข็ม / หน้าจูน ยังใช้หน่วยเดิม · MegaLog มีผลกับไฟล์ที่เปิดหลังเปลี่ยน'),
             style: const TextStyle(fontSize: 11.5, color: Colors.white54)),
       ]),

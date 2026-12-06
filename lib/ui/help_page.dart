@@ -251,6 +251,7 @@ class HelpPage extends StatelessWidget {
       'MENU → หน้าปัด → หน่วย (แสดงผล): กดชุด เมตริก หรือ อิมพีเรียล (°F · psi · mph)',
       'ตั้งทีละหมวด: อุณหภูมิ °C/°F · แรงดัน kPa/psi/bar/hPa · ความเร็ว km/h/mph · ไฟ V/mV · ส่วนผสม AFR/λ',
       'แยกรายค่า: ค่าไหนอยากใช้หน่วยต่างจากหมวด ตั้งได้ (เช่น BOOST psi แต่ MAP kPa)',
+      'ทศนิยม (แยกรายค่า): ค่าที่มีจุดทศนิยม เลือกโชว์ 1 / 2 / 3 ตำแหน่ง หรือไม่มีทศนิยม',
       'มีผลกับ Live data · กราฟ · Peak · MegaLog / ดู log / เทียบรอบ / XY · ไฟล์ log / ตารางน้ำมัน-ไฟ / ค่าเตือน ยังใช้หน่วยเดิม',
     ]),
     (Icons.timeline, 'ดู log (Time plot แบบ MegaLogViewer)', [
@@ -460,6 +461,7 @@ class HelpPage extends StatelessWidget {
       'MENU → Dashboard → Units (display): press Metric or Imperial (°F · psi · mph)',
       'Per category: temperature °C/°F · pressure kPa/psi/bar/hPa · speed km/h/mph · voltage V/mV · mixture AFR/λ',
       'Per value: give any single value a different unit (e.g. BOOST in psi but MAP in kPa)',
+      'Decimals (per value): values with decimals can show 1 / 2 / 3 places or none',
       'Applies to Live data · graphs · peaks · MegaLog / log viewer / compare / XY · log files / fuel-ignition table / alert thresholds keep original units',
     ]),
     (Icons.timeline, 'Log viewer (MegaLogViewer style)', [

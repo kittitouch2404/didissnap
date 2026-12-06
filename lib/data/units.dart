@@ -56,7 +56,18 @@ class UConv {
 const _kpa = {'kPa': 1.0, 'bar': 100.0, 'psi': 6.894757, 'hPa': 0.1};
 
 /// การแปลงของค่า name (หน่วยเดิม unit, ทศนิยมเดิม dec) · null = แสดงตามเดิม
+///  ตั้งทศนิยมแยกรายค่าไว้ (หน้าหน่วย → ทศนิยม) = ใช้จำนวนนั้นแทน (แม้ไม่ได้เปลี่ยนหน่วย)
 UConv? unitConv(String name, String unit, int dec, AppSettings s) {
+  final c = _unitConv(name, unit, dec, s);
+  final d = s.decOverrides[name];
+  if (d == null) return c;
+  return UConv(c?.unit ?? unit, c?.k ?? 1, c?.b ?? 0, d);
+}
+
+/// ทศนิยมที่โชว์ของค่าที่ไม่แปลงหน่วย (หน้าจูน / ตาราง Live data)
+int decOf(String name, int def, AppSettings s) => s.decOverrides[name] ?? def;
+
+UConv? _unitConv(String name, String unit, int dec, AppSettings s) {
   final c = unitCat(name, unit);
   if (c == null) return null;
   final to = s.unitOf(name, c);
