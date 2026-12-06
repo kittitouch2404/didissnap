@@ -34,6 +34,9 @@ const List<(String, String)> kPages = [
   ('gif5', 'GIF 5 (แบบหน้า 13 จอ CYD)'),
 ];
 
+/// ปุ่มข้อความด่วนหน้า PIT (ค่าเริ่มต้น)
+const kPitQuickDef = ['BOX', 'PUSH', 'SLOW', 'น้ำร้อน ผ่อน', 'LAST LAP'];
+
 const List<double> kDefaultGears = [7.6, 13.4, 19.6, 25.9, 32.4];
 
 /// ค่าตั้งทั้งหมดของแอป เก็บถาวรด้วย SharedPreferences
@@ -1140,6 +1143,19 @@ class AppSettings extends ChangeNotifier {
   /// หน้า PIT: บันทึก CSV ค่าที่รับจากรถ
   bool get pitRec => _b('pitRec', true);
   set pitRec(bool v) => _setB('pitRec', v);
+  /// หน้า PIT: คำบนปุ่มข้อความด่วน 5 ปุ่ม (แก้ได้ · ว่าง = ซ่อน)
+  List<String> get pitQuick {
+    final l = _p.getStringList('pitQuick');
+    return l != null && l.length == kPitQuickDef.length ? l : List.of(kPitQuickDef);
+  }
+
+  void setPitQuick(int i, String v) {
+    final l = List<String>.of(pitQuick);
+    l[i] = v;
+    _p.setStringList('pitQuick', l);
+    notifyListeners();
+  }
+
   /// จอแข่ง (lapdash): ค่าของ 5 ช่อง (ขาว · ดำ · เหลือง · แดง · เขียว)
   List<String> get lapDashSlots {
     const def = ['m:SPEED', 'm:RPM', 'lap:cur', 'lap:pred', 'lap:best'];

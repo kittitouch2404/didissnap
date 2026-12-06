@@ -8,6 +8,7 @@ import '../data/laptimer.dart' show fmtLap, GeoProj;
 import '../data/telemetry.dart';
 import '../i18n.dart';
 import '../platform_info.dart';
+import '../settings.dart' show kPitQuickDef;
 import 'lap_page.dart' show MapStyleButton;
 import 'lap_compose_page.dart';
 import 'map_tiles.dart';
@@ -565,18 +566,56 @@ class _PitPageState extends State<PitPage> {
 
   Color _colOf(String k) => _kCols[_graph.toList().indexOf(k) % _kCols.length];
 
+  /// แก้คำบนปุ่มข้อความด่วน (คลิกขวา / กดค้าง) · ว่าง = ซ่อนปุ่มนี้
+  Future<void> _editQuick(int i) async {
+    final s = widget.hub.settings;
+    final c = TextEditingController(text: s.pitQuick[i]);
+    final r = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${tr('แก้ปุ่มข้อความ')} ${i + 1}'),
+        content: SizedBox(
+          width: 380,
+          child: TextField(
+            controller: c,
+            autofocus: true,
+            maxLength: 40,
+            decoration: InputDecoration(helperText: tr('ปล่อยว่าง = ซ่อนปุ่มนี้')),
+            onSubmitted: (v) => Navigator.pop(ctx, v),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, kPitQuickDef[i]), child: Text(tr('คืนค่าเดิม'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ยกเลิก')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('บันทึก')),
+        ],
+      ),
+    );
+    if (r != null) setState(() => s.setPitQuick(i, r.trim()));
+  }
+
   Widget _msgBar() {
-    Widget b(String m, Color c) => Padding(
+    const cols = [Color(0xFFFF7A1A), Color(0xFF4CD964), Color(0xFFFFE14D), Color(0xFFFF5A5A), Color(0xFF8FD3FF)];
+    final q = widget.hub.settings.pitQuick;
+    Widget b(int i) => Padding(
           padding: const EdgeInsets.only(right: 6),
-          child: FilledButton(style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.black), onPressed: () => _send(m), child: Text(m)),
+          child: Tooltip(
+            message: tr('คลิกขวา / กดค้าง = แก้คำ'),
+            waitDuration: const Duration(milliseconds: 800),
+            child: GestureDetector(
+              onSecondaryTap: () => _editQuick(i),
+              onLongPress: () => _editQuick(i),
+              child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: cols[i], foregroundColor: Colors.black), onPressed: () => _send(q[i]), child: Text(q[i])),
+            ),
+          ),
         );
     return Row(children: [
       Text('${tr('ส่งถึงคนขับ')}: ', style: TextStyle(color: Ui.text2)),
-      b('BOX', const Color(0xFFFF7A1A)),
-      b('PUSH', const Color(0xFF4CD964)),
-      b('SLOW', const Color(0xFFFFE14D)),
-      b('น้ำร้อน ผ่อน', const Color(0xFFFF5A5A)),
-      b('LAST LAP', const Color(0xFF8FD3FF)),
+      for (var i = 0; i < q.length; i++)
+        if (q[i].isNotEmpty) b(i),
+      if (q.every((x) => x.isEmpty))
+        TextButton(onPressed: () => _editQuick(0), child: Text(tr('+ ปุ่มข้อความ'))),
       Expanded(
         child: TextField(
           controller: _msg,
