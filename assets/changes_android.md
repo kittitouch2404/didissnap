@@ -2,10 +2,12 @@
 - ส่ง log ไปคอม (MENU → ส่ง log ไปคอม): รวม log หน้าปัด + รอบสนาม (วันนี้ / 7 วัน / ทั้งหมด) เป็นไฟล์ .zip ใน Download → ส่งไปคอม แล้วในโปรแกรม Windows กด "นำเข้าจากจอรถ (.zip)"
 - Didislivelog: หน้าตั้งค่าครั้งแรก (เปิดเองตอนเปิดแอปครั้งแรก · MENU → ตั้งค่าครั้งแรก): นำเข้าค่าตั้งจากไฟล์สำรองของ Didissnap · การเชื่อมต่อ Superlink · ส่งพิท · สแกน Honda · เส้นสตาร์ต
 - Didislivelog: ไฟล์ที่บันทึกอยู่ใน Download/Didislivelog
+- Didislivelog: เอาปุ่มจอ ESP32 ออกจาก MENU
 ### EN
 - Send logs to PC (MENU → Send logs to PC): packs dashboard logs + track laps (today / 7 days / all) into a .zip in Download → send it to the PC, then press "Import from head unit (.zip)" in the Windows program
 - Didislivelog: first-time setup page (opens on first launch · MENU → First-time setup): import settings from a Didissnap backup · Superlink connection · pit telemetry · Honda scan · start line
 - Didislivelog: saved files go to Download/Didislivelog
+- Didislivelog: ESP32 screen button removed from MENU
 
 ## 1.0.63
 - แอปแยก Didislivelog (แอนดรอยด์): ใช้งานเหมือน Didissnap แต่ไม่มีหน้าปัดที่ไม่ใช้ (จอดิจิทัลรถแข่ง · เกจกลม · Sweep · Arc · Yellow box · Bar graph · Red stripe · ECU · Center tach · รูปพื้นหลัง · กราฟสด · GIF 1–5) · ไม่มีแท็บรูปพื้นหลัง / การ์ดโลโก้ / เสียง · หน้าเปิดแอปเป็นโลโก้ Didislivelog OBD2 แบบเดียวกับโปรแกรม Windows · ลงคู่กับ Didissnap ได้ · อัปเดตในตัวแยกกัน
