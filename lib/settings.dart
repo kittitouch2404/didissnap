@@ -862,8 +862,7 @@ class AppSettings extends ChangeNotifier {
         ('tune', 'แดชบอร์ดจูน (ตาราง AFR สด + กราฟ + Engine Protection)'),
       ];
     }
-    // Didislivelog: หน้า 1 = Live data แบบคอม แล้วตามด้วยจอแข่ง (สนาม GPS) → ออกตัว → ตาราง OBD2
-    if (kLivelog) out.add(('loglive', 'Live data (กราฟแยกค่า · ย้อนดู 10 นาที)'));
+    // Didislivelog: จอแข่ง (สนาม GPS) → ออกตัว → ตาราง OBD2
     for (final p in kPages) {
       if (kLivelog && (kLivelogNoPages.contains(p.$1) || p.$1.startsWith('gif'))) continue;
       if (p.$1.startsWith('gif')) {
