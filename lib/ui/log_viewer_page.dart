@@ -708,7 +708,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                     child: Text(
                         live
                             ? 'ขอบขวา = ตอนนี้ · ลากไปทางซ้าย = ย้อนดู (หยุดตาม) · ลูกกลิ้ง = ซูม · คลิก = ปักเคอร์เซอร์ · ย้อนดูได้ 10 นาทีล่าสุด'
-                            : 'ชี้ = ดูค่า · คลิก = ปักเคอร์เซอร์/ปลด · ลูกกลิ้ง = ซูม · ลากซ้ายขวา = เลื่อน · Navigator ด้านล่าง = กระโดดไปช่วงนั้น',
+                            : 'คลิก = วางเส้นเหลือง · ลูกกลิ้ง = ซูม · ลากซ้ายขวา = เลื่อน · Navigator ด้านล่าง = กระโดดไปช่วงนั้น',
                         style: TextStyle(fontSize: 11.5, color: Ui.text3)),
                   ),
                 ]),
@@ -1306,15 +1306,14 @@ class _LogViewerPageState extends State<LogViewerPage> {
                                 if (e is PointerScrollEvent) _zoom(e.scrollDelta.dy > 0 ? 1.25 : 0.8, tAt(e.localPosition.dx));
                               },
                               child: GestureDetector(
+                                // เส้นเหลืองขึ้นเมื่อคลิกเท่านั้น (ชี้เมาส์เฉย ๆ ไม่ขยับ) · คลิกที่อื่น = ย้ายไปตรงนั้น
                                 onTapUp: (d) => setState(() {
-                                  _pinned = !_pinned;
+                                  _pinned = true;
                                   _cur = tAt(d.localPosition.dx);
                                 }),
                                 onHorizontalDragUpdate: (d) => _pan(-d.delta.dx / w * (_t1 - _t0)),
                                 child: MouseRegion(
-                                  onHover: (e) {
-                                    if (!_pinned) setState(() => _cur = tAt(e.localPosition.dx));
-                                  },
+                                  cursor: SystemMouseCursors.precise,
                                   child: CustomPaint(
                                     size: Size(box.maxWidth, box.maxHeight),
                                     painter: _StripsPainter(
@@ -1374,7 +1373,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Parameter List', style: TextStyle(fontWeight: FontWeight.w900)),
-          Text(i == null ? 'เลื่อนเมาส์บนกราฟ' : 'เวลา ${_fmtMs(_cur ?? r.t[i])}${_pinned ? '  (ปักไว้)' : ''}',
+          Text(i == null ? 'คลิกบนกราฟ' : 'เวลา ${_fmtMs(_cur ?? r.t[i])}${_pinned ? '  (ปักไว้)' : ''}',
               style: TextStyle(fontSize: 12, color: Ui.text3)),
           if (i != null && r.status.length > i && r.status[i].isNotEmpty)
             Text(r.status[i], style: const TextStyle(fontSize: 12, color: Color(0xFFFFD200))),

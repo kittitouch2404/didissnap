@@ -1878,6 +1878,8 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'คลิก = วางเส้นเหลือง · ลูกกลิ้ง = ซูม · ลากซ้ายขวา = เลื่อน · Navigator ด้านล่าง = กระโดดไปช่วงนั้น': 'Click = place the yellow cursor · wheel = zoom · drag left/right = pan · Navigator below = jump there',
+  'คลิกบนกราฟ': 'Click on the graph',
   'ทุกรอบในไฟล์': 'All laps in files',
   'เฉพาะรอบที่ติ๊ก': 'Ticked laps only',
   'ปิด = โชว์เฉพาะรอบที่ติ๊กทางซ้าย · เปิด = ทุกรอบในไฟล์ที่เปิด': 'Off = only laps ticked on the left · On = every lap in the open files',

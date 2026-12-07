@@ -1,7 +1,9 @@
 ## 1.2.10
 - เปลี่ยนชื่อหน้า: ดู log → Timeplot · MegaLog → MultiLog · XY plot → XY Scatter Plot (หัวหน้า · ปุ่มแถบล่าง · คู่มือ)
+- เส้นเหลือง (เคอร์เซอร์) ขึ้นเมื่อคลิกเท่านั้น ชี้เมาส์เฉย ๆ ไม่ขยับแล้ว · คลิกที่อื่น = ย้ายไปตรงนั้น · ใช้กับ Live data / Timeplot / MultiLog / Live data ช่องใหญ่ / Lap log composition
 ### EN
 - Page names: log viewer → Timeplot · MegaLog → MultiLog · XY plot → XY Scatter Plot (titles · bottom-bar buttons · manual)
+- Yellow cursor appears only on click, hovering no longer moves it · click elsewhere = move it there · Live data / Timeplot / MultiLog / big-tile Live data / Lap log composition
 
 ## 1.2.9
 - Split report: ช่องชื่อแถวกว้างขึ้น เลข "ดีสุดตามทฤษฎี" / เฉลี่ย / มัธยฐาน ไม่โดนตัด

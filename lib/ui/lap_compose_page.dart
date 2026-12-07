@@ -708,7 +708,7 @@ class _LapComposePageState extends State<LapComposePage> {
           },
           child: MouseRegion(
             cursor: SystemMouseCursors.precise,
-            onHover: (e) => setState(() => _cur = xOf(e.localPosition.dx)),
+            // เส้นแดงขึ้นเมื่อคลิกเท่านั้น (ชี้เมาส์เฉย ๆ ไม่ขยับ)
             child: GestureDetector(
               onDoubleTap: () => setState(() => _xa = _xb = null),
               // คลิก = วางเคอร์เซอร์ + ให้ลูกศรใช้งานได้

@@ -598,16 +598,11 @@ class LiveGraphState extends State<LiveGraph> {
                 onHorizontalDragUpdate: (d) => _pan(d.delta.dx / w * _n),
                 onTapUp: (d) => setState(() {
                   _freeze();
-                  _pin = !_pin || _cur == null;
+                  _pin = true;
                   _cur = ptAt(d.localPosition.dx).round().clamp(0, math.max(0, _len - 1));
                 }),
                 child: MouseRegion(
-                  onHover: (ev) {
-                    if (_pause && !_pin) setState(() => _cur = ptAt(ev.localPosition.dx).round().clamp(0, math.max(0, _len - 1)));
-                  },
-                  onExit: (_) {
-                    if (!_pin && _cur != null) setState(() => _cur = null);
-                  },
+                  cursor: SystemMouseCursors.precise,
                   child: CustomPaint(
                     size: Size(w, 170),
                     painter: _GraphPainter(
