@@ -1,3 +1,8 @@
+## 1.0.68
+- ค่าใหม่ WB AFR: Wideband AFR ที่ต่อสายเข้า Superlink เอง (AEM X-Series / UEGO 0-5V) · ขึ้นในรายการค่าเมื่อเจอสัญญาณ · ใช้ได้ทุกหน้า / บันทึก log / ส่งพิท · ต้องใช้เฟิร์มแวร์ Superlink 2026.12.08a ขึ้นไป
+### EN
+- New value WB AFR: wideband AFR wired into Superlink (AEM X-Series / UEGO 0-5V) · appears in value lists once the signal is seen · works on every page / logging / pit · needs Superlink firmware 2026.12.08a or newer
+
 ## 1.0.67
 - แก้: กดเลือก GIF / เลือกไฟล์ (คืนค่าสำรอง · เสียงบิดกุญแจ · โหลด CSV ฯลฯ) แล้วไม่มีอะไรขึ้น — ตัวเลือกไฟล์ของระบบเปิดได้แล้ว
 ### EN

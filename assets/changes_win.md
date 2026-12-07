@@ -1,3 +1,8 @@
+## 1.2.13
+- ค่าใหม่ WB AFR: Wideband AFR ที่ต่อสายเข้า Superlink เอง (AEM X-Series / UEGO 0-5V) · ต้องใช้เฟิร์มแวร์ Superlink 2026.12.08a ขึ้นไป
+### EN
+- New value WB AFR: wideband AFR wired into Superlink (AEM X-Series / UEGO 0-5V) · needs Superlink firmware 2026.12.08a or newer
+
 ## 1.2.12
 - Live data (หน้า 2): คลิกวางเส้นเหลืองแล้ว ← → เลื่อนเส้นเหลือง (Shift = ก้าวใหญ่ · Ctrl + ← → เลื่อนกราฟ) ไม่เปลี่ยนหน้าแล้ว · Esc = เอาเส้นออก แล้ว ← → กลับมาเปลี่ยนหน้า
 ### EN
