@@ -19,6 +19,7 @@ import 'styled_tile.dart' show StyledTile, tileMenu;
 import 'dyno_page.dart';
 import 'fold_side.dart';
 import 'ui_theme.dart';
+import '../platform_info.dart' show kDesktop;
 
 class LogViewerPage extends StatefulWidget {
   const LogViewerPage({super.key, required this.hub, this.mega = false, this.live = false, this.embedded = false});
@@ -506,6 +507,8 @@ class _LogViewerPageState extends State<LogViewerPage> {
       appBar: AppBar(
         automaticallyImplyLeading: !widget.embedded,
         toolbarHeight: widget.embedded ? 44 : null,
+        // แอนดรอยด์ (หน้าในจอรถ): เว้นที่ให้ไฟสถานะมุมซ้ายบน / ปุ่ม MENU มุมขวาบน
+        titleSpacing: widget.embedded && !kDesktop ? 130 : null,
         title: Text(live ? 'Live data' : (r == null ? 'ดู log (Time plot)' : 'ดู log · ${r.name} (${r.source})')),
         actions: live
             ? [
@@ -541,7 +544,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                         onPressed: _goLive,
                         icon: const Icon(Icons.play_arrow, size: 18),
                         label: const Text('กลับไปดูสด')),
-                const SizedBox(width: 10),
+                SizedBox(width: widget.embedded && !kDesktop ? 90 : 10),
               ]
             : [
           if (r != null)

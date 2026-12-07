@@ -1,8 +1,10 @@
 ## 1.0.63
 - แอปแยก Didislivelog (แอนดรอยด์): ใช้งานเหมือน Didissnap แต่ไม่มีหน้าปัดที่ไม่ใช้ (จอดิจิทัลรถแข่ง · เกจกลม · Sweep · Arc · Yellow box · Bar graph · Red stripe · ECU · Center tach · รูปพื้นหลัง · กราฟสด · GIF 1–5) · ไม่มีแท็บรูปพื้นหลัง / การ์ดโลโก้ / เสียง · หน้าเปิดแอปเป็นโลโก้ Didislivelog OBD2 แบบเดียวกับโปรแกรม Windows · ลงคู่กับ Didissnap ได้ · อัปเดตในตัวแยกกัน
+- Didislivelog: หน้า 1 = Live data แบบโปรแกรม Windows (กราฟแยกค่า · ย้อนดู 10 นาที · ปุ่มไดโน) แล้วตามด้วย จอแข่ง (สนาม GPS) → Record ออกตัว → ตาราง OBD2
 - Didislivelog: ไอคอนแอปเปลี่ยนเป็นโลโก้แบบโปรแกรม Windows
 ### EN
 - Separate Didislivelog app (Android): works like Didissnap without the unused gauge pages (race digital · round gauge · Sweep · Arc · Yellow box · Bar graph · Red stripe · ECU · Center tach · background picture · live graph · GIF 1–5) · no background-picture tab / logo / sound card · startup intro is the same Didislivelog OBD2 logo as the Windows program · installs alongside Didissnap · updates separately
+- Didislivelog: page 1 = Live data like the Windows program (strip per value · 10 min back · Dyno button), then race dash (GPS track) → Record launch → OBD2 table
 - Didislivelog: app icon now uses the Windows program logo
 
 ## 1.0.62
