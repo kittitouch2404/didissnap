@@ -20,6 +20,7 @@ import 'dyno_page.dart';
 import 'fold_side.dart';
 import 'ui_theme.dart';
 import '../platform_info.dart' show kDesktop;
+import 'car_import.dart';
 
 class LogViewerPage extends StatefulWidget {
   const LogViewerPage({super.key, required this.hub, this.mega = false, this.live = false, this.embedded = false});
@@ -579,6 +580,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
             ),
             const SizedBox(width: 8),
           ],
+          if (kDesktop) carImportButton(context, _scan),
           IconButton(tooltip: tr('รีเฟรชรายการ'), icon: const Icon(Icons.refresh), onPressed: _scan),
         ],
       ),
@@ -850,6 +852,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
             ),
           ],
           GraphStyleButton(s: s, compact: true),
+          if (kDesktop) carImportButton(context, _scan),
           IconButton(tooltip: tr('รีเฟรชรายการ'), icon: const Icon(Icons.refresh), onPressed: _scan),
         ],
       ),

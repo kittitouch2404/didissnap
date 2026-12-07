@@ -12,6 +12,7 @@ import '../data/hub.dart';
 import '../data/laptimer.dart';
 import '../data/native.dart';
 import '../i18n.dart';
+import '../platform_info.dart' show kDlFolder;
 import 'lap_data_page.dart';
 import 'map_tiles.dart';
 import 'telemetry_ui.dart';
@@ -810,7 +811,7 @@ class _LapSessionPageState extends State<LapSessionPage> {
     final ok = await Native.saveToDownloads(tmp.path, name, gpx ? 'application/gpx+xml' : 'text/csv');
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(ok ? 'บันทึกไว้ที่ Download/Didissnap/$name' : 'บันทึกไม่สำเร็จ')));
+          content: Text(ok ? 'บันทึกไว้ที่ Download/$kDlFolder/$name' : 'บันทึกไม่สำเร็จ')));
     }
   }
 

@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import '../data/laptimer.dart';
 import '../data/native.dart';
 import '../i18n.dart';
+import '../platform_info.dart' show kDlFolder;
 
 // ======================================================================
 //  ดูค่ารถย้อนหลังของ session จับเวลาสนาม: เลือกรอบ → กราฟค่าต่าง ๆ ตามเวลาในรอบ
@@ -123,7 +124,7 @@ class _LapDataPageState extends State<LapDataPage> {
     final ok = await Native.saveToDownloads(tmp.path, name, 'text/csv');
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(ok ? '${tr('บันทึกไว้ที่')} Download/Didissnap/$name' : 'บันทึกไม่สำเร็จ')));
+          SnackBar(content: Text(ok ? '${tr('บันทึกไว้ที่')} Download/$kDlFolder/$name' : 'บันทึกไม่สำเร็จ')));
     }
   }
 

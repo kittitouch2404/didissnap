@@ -71,6 +71,12 @@ class _DashShellState extends State<DashShell> {
     _lapOn = widget.hub.lap.active;
     widget.hub.lap.addListener(_onLap);
     if (!kDesktop) widget.hub.lap.setAuto(widget.settings.lapAuto);
+    // Didislivelog เปิดครั้งแรก → หน้าตั้งค่าครั้งแรก
+    if (kLivelog && !widget.settings.llSetupDone) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LivelogSetupPage(hub: widget.hub)));
+      });
+    }
     _linkWas = widget.hub.state;
     _offWas = widget.hub.userOff;
     widget.hub.addListener(_onLink);

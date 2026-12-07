@@ -41,6 +41,8 @@ import '../data/c3_link.dart' show C3SerialLink;
 import '../platform_info.dart';
 import 'service_page.dart';
 import 'honda_scan_page.dart';
+import 'telemetry_ui.dart' show showTeleSettings;
+import '../data/log_transfer.dart';
 import 'ui_theme.dart';
 
 part 'settings_more.dart';

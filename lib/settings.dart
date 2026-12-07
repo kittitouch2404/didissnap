@@ -1334,6 +1334,11 @@ class AppSettings extends ChangeNotifier {
   bool get lapDashAuto => _b('ldAuto', true);
   /// เจอสนามที่รู้จัก + วิ่งผ่านเส้นสตาร์ต = เริ่มจับเวลาเอง (แอนดรอยด์)
   bool get lapAuto => _b('lapAuto', true);
+  /// Didislivelog: ทำหน้าตั้งค่าครั้งแรกแล้ว / นำเข้าค่าจาก Didissnap แล้ว
+  bool get llSetupDone => _b('llSetupDone', false);
+  set llSetupDone(bool v) => _setB('llSetupDone', v);
+  bool get llImported => _b('llImported', false);
+  set llImported(bool v) => _setB('llImported', v);
   set lapAuto(bool v) => _setB('lapAuto', v);
   set lapDashAuto(bool v) => _setB('ldAuto', v);
 

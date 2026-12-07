@@ -577,7 +577,7 @@ Future<String?> _backupZip(AppSettings s) async {
     try {
       f.deleteSync();
     } catch (_) {}
-    return ok ? 'สำรองไว้ที่ Download/Didissnap/$name (${map.length} ไฟล์รูป/เสียง)' : null;
+    return ok ? 'สำรองไว้ที่ Download/$kDlFolder/$name (${map.length} ไฟล์รูป/เสียง)' : null;
   } catch (e) {
     return null;
   }
@@ -658,6 +658,122 @@ class _ShiftColorRow extends StatelessWidget {
             ),
         ]),
       ),
+    );
+  }
+}
+
+// ======================================================================
+//  ส่ง log จากจอรถไปคอม (.zip ใน Download) — เปิดในโปรแกรมบนคอม: Lap log composition / Timeplot → "นำเข้าจากจอรถ"
+// ======================================================================
+Future<void> showExportLogs(BuildContext context) async {
+  final days = await showDialog<int>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: const Text('ส่ง log ไปคอม'),
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+          child: Text('รวม log หน้าปัด + รอบสนาม เป็นไฟล์ .zip ไว้ใน Download\n'
+              'ส่งไฟล์ไปคอม (LINE / Drive / สาย USB) แล้วในโปรแกรมบนคอมกด "นำเข้าจากจอรถ (.zip)"',
+              style: TextStyle(fontSize: 13)),
+        ),
+        for (final (d, t) in const [(1, 'วันนี้'), (7, '7 วันล่าสุด'), (0, 'ทั้งหมด')])
+          SimpleDialogOption(onPressed: () => Navigator.pop(ctx, d), child: Text(t, style: const TextStyle(fontSize: 16))),
+      ],
+    ),
+  );
+  if (days == null || !context.mounted) return;
+  _snack(context, 'กำลังรวมไฟล์...');
+  final (name, n) = await exportCarLogs(days: days);
+  if (!context.mounted) return;
+  if (n == 0) {
+    _snack(context, 'ไม่มีไฟล์ log ในช่วงที่เลือก');
+  } else if (name == null) {
+    _snack(context, 'บันทึกไม่สำเร็จ');
+  } else {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('บันทึกแล้ว'),
+        content: Text('Download/$kDlFolder/$name\n($n ${tr('ไฟล์')})\n\n'
+            '${tr('ส่งไฟล์นี้ไปคอม แล้วในโปรแกรม Didislivelog บนคอม: Lap log composition หรือ Timeplot → ปุ่ม "นำเข้าจากจอรถ (.zip)"')}'),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ตกลง'))],
+      ),
+    );
+  }
+}
+
+// ======================================================================
+//  Didislivelog: ตั้งค่าครั้งแรก (เปิดเองตอนเปิดแอปครั้งแรก · MENU → ตั้งค่าครั้งแรก)
+// ======================================================================
+class LivelogSetupPage extends StatefulWidget {
+  const LivelogSetupPage({super.key, required this.hub});
+  final DataHub hub;
+  @override
+  State<LivelogSetupPage> createState() => _LivelogSetupPageState();
+}
+
+class _LivelogSetupPageState extends State<LivelogSetupPage> {
+  AppSettings get s => widget.hub.settings;
+
+  void _page(String title, Widget Function() body) => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: body())))
+      .then((_) => setState(() {}));
+
+  Widget _step(int n, String title, String sub, bool done, String btn, VoidCallback on) => Card(
+        margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+        child: ListTile(
+          leading: CircleAvatar(
+            backgroundColor: done ? const Color(0xFF22B455) : Colors.white12,
+            child: done ? const Icon(Icons.check, color: Colors.white) : Text('$n', style: const TextStyle(fontWeight: FontWeight.w900)),
+          ),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text(sub),
+          trailing: FilledButton.tonal(onPressed: on, child: Text(btn)),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final conn = s.source == SourceType.c3;
+    return Scaffold(
+      appBar: AppBar(title: const Text('ตั้งค่าครั้งแรก · Didislivelog')),
+      body: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(20, 12, 20, 4),
+          child: Text('ค่าตั้งของ Didissnap ไม่ได้ย้ายมาเอง — ทำตามขั้นนี้ครั้งเดียว (ข้ามข้อที่ไม่ใช้ได้)', style: TextStyle(fontSize: 14)),
+        ),
+        _step(1, 'นำเข้าค่าตั้งจาก Didissnap', 'ใน Didissnap: MENU → รถ / สำรอง → สำรองทั้งหมด (ได้ไฟล์ใน Download/Didissnap)\nแล้วกดปุ่มนี้ เลือกไฟล์ didissnap_backup_….zip',
+            s.llImported, 'เลือกไฟล์', () async {
+          final p = await Native.pickFile();
+          if (p == null || !mounted) return;
+          final r = await _restore(s, p);
+          s.llImported = r.startsWith('คืนค่าเรียบร้อย');
+          if (mounted) {
+            _snack(context, r);
+            setState(() {});
+          }
+        }),
+        _step(2, 'การเชื่อมต่อ Superlink', conn ? 'ตอนนี้: ${widget.hub.state == LinkState.connected ? tr('ต่อแล้ว') : tr('ยังไม่ต่อ')}' : 'เลือก Superlink · Bluetooth / BLE / WiFi',
+            conn && widget.hub.state == LinkState.connected, 'ตั้งค่า', () => _page(tr('การเชื่อมต่อ'), () => ConnectionTab(settings: s, hub: widget.hub))),
+        _step(3, 'ส่งสดถึงพิท (ถ้าใช้)', s.teleUser.isEmpty ? 'ใส่ชื่อผู้ใช้ / รหัส / รหัสรถ ให้ตรงกับคอมที่พิท' : 'ตั้งไว้แล้ว · รหัสรถ ${s.teleCar}',
+            s.teleUser.isNotEmpty, 'ตั้งค่า', () => showTeleSettings(context, widget.hub).then((_) => setState(() {}))),
+        _step(4, 'สแกนค่า Honda (ถ้าเป็น Honda)', s.hondaSel.isEmpty ? 'ติดเครื่อง → สแกนรถ → เลือกค่า (บันทึกไว้ ไม่ต้องสแกนซ้ำ)' : 'เลือกไว้ ${s.hondaSel.length} ${tr('ค่า')}',
+            s.hondaSel.isNotEmpty, 'สแกน', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HondaScanPage(hub: widget.hub))).then((_) => setState(() {}))),
+        _step(5, 'เส้นสตาร์ตสนาม', 'ไปถึงสนาม → หน้าจับเวลา → "ตั้งเส้น" ตอนอยู่บนเส้นสตาร์ต (ครั้งเดียวต่อสนาม · ครั้งต่อไปเริ่มจับเวลาเอง)',
+            widget.hub.lap.tracks.isNotEmpty || widget.hub.lap.builtin.isNotEmpty, 'เข้าใจแล้ว', () {}),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: FilledButton.icon(
+            icon: const Icon(Icons.check),
+            label: const Text('เสร็จแล้ว'),
+            onPressed: () {
+              s.llSetupDone = true;
+              Navigator.pop(context);
+            },
+          ),
+        ),
+      ]),
     );
   }
 }

@@ -1,3 +1,8 @@
+## 1.2.11
+- นำเข้า log จากจอรถ: Lap log composition / Timeplot / MultiLog → ปุ่ม "นำเข้าจากจอรถ (.zip)" → เลือกไฟล์ didislivelog_logs_….zip (จาก MENU → ส่ง log ไปคอม ในจอรถ) · ไฟล์เข้าโฟลเดอร์ชื่อรถ / รอบสนาม เปิดดูได้ทันที · ไฟล์ซ้ำข้ามให้เอง
+### EN
+- Import logs from the head unit: Lap log composition / Timeplot / MultiLog → "Import from head unit (.zip)" → pick didislivelog_logs_….zip (MENU → Send logs to PC on the head unit) · files land in the car / lap folders, ready to open · duplicates skipped
+
 ## 1.2.10
 - เปลี่ยนชื่อหน้า: ดู log → Timeplot · MegaLog → MultiLog · XY plot → XY Scatter Plot (หัวหน้า · ปุ่มแถบล่าง · คู่มือ)
 - เส้นเหลือง (เคอร์เซอร์) ขึ้นเมื่อคลิกเท่านั้น ชี้เมาส์เฉย ๆ ไม่ขยับแล้ว · คลิกที่อื่น = ย้ายไปตรงนั้น · ใช้กับ Live data / Timeplot / MultiLog / Live data ช่องใหญ่ / Lap log composition

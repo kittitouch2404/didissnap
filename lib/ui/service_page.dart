@@ -404,7 +404,7 @@ class _SupportState extends State<_Support> {
         final f = File('${d.path}/$name');
         await f.writeAsBytes(zip);
         final ok = await Native.saveToDownloads(f.path, name, 'application/zip');
-        _msg = ok ? '${tr('บันทึกไว้ที่')} Download/Didissnap/$name' : tr('บันทึกไม่สำเร็จ');
+        _msg = ok ? '${tr('บันทึกไว้ที่')} Download/$kDlFolder/$name' : tr('บันทึกไม่สำเร็จ');
       }
       AppLog.i('สร้างไฟล์แจ้งปัญหา $name');
     } catch (e) {

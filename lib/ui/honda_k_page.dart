@@ -237,7 +237,7 @@ class _HondaKPageState extends State<HondaKPage> {
         final f = File('${d.path}/$name');
         await f.writeAsString(txt);
         final ok = await Native.saveToDownloads(f.path, name, 'text/plain');
-        _snack(ok ? '${tr('คัดลอกแล้ว + บันทึกไว้ที่')} Download/Didissnap/$name' : tr('คัดลอกแล้ว (บันทึกไฟล์ไม่สำเร็จ)'));
+        _snack(ok ? '${tr('คัดลอกแล้ว + บันทึกไว้ที่')} Download/$kDlFolder/$name' : tr('คัดลอกแล้ว (บันทึกไฟล์ไม่สำเร็จ)'));
       }
     } catch (e) {
       _snack('${tr('คัดลอกแล้ว')} · $e');

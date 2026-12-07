@@ -294,6 +294,8 @@ class _HudMenuPageState extends State<HudMenuPage> {
               hub.updater.hasNew ? Icons.new_releases_outlined : Icons.system_update_alt, _toolsDialog),
         ];
         final small = <(String, VoidCallback)>[
+          if (kLivelog) ('ตั้งค่าครั้งแรก', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LivelogSetupPage(hub: hub)))),
+          if (!kDesktop) ('ส่ง log ไปคอม', () => showExportLogs(context)),
           if (kLivelog) ('สแกนค่า Honda', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HondaScanPage(hub: hub)))),
           ('โค้ดเครื่องยนต์', () => _open('โค้ดเครื่องยนต์ (DTC)', () => DtcTab(hub: hub))),
           if (!kDesktop) ('จอ ESP32', () => _open('จอ ESP32', () => Esp32Tab(settings: s, hub: hub))),
@@ -479,7 +481,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
                     final ok = await Native.saveToDownloads(f.path, name, 'text/plain');
                     if (ctx.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(ok ? 'บันทึกไว้ที่ Download/Didissnap/$name' : 'บันทึกไม่สำเร็จ')));
+                          SnackBar(content: Text(ok ? 'บันทึกไว้ที่ Download/$kDlFolder/$name' : 'บันทึกไม่สำเร็จ')));
                     }
                   },
                 ),

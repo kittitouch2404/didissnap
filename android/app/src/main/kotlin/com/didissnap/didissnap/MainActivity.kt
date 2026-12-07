@@ -509,19 +509,20 @@ class MainActivity : FlutterActivity() {
     }
 
     /** ก๊อปไฟล์ไปไว้ในโฟลเดอร์ Download ของเครื่อง (เปิดด้วยแอปไฟล์ได้) */
+    private val dlFolder: String get() = if (packageName.endsWith(".livelog")) "Didislivelog" else "Didissnap"
     private fun saveToDownloads(src: java.io.File, name: String, mime: String): Boolean = try {
         if (Build.VERSION.SDK_INT >= 29) {
             val v = android.content.ContentValues().apply {
                 put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
                 put(android.provider.MediaStore.Downloads.MIME_TYPE, mime)
-                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Didissnap")
+                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/" + dlFolder)
             }
             val uri = contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)!!
             contentResolver.openOutputStream(uri)!!.use { out -> src.inputStream().use { it.copyTo(out) } }
             true
         } else {
             @Suppress("DEPRECATION")
-            val dir = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "Didissnap")
+            val dir = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), dlFolder)
             dir.mkdirs()
             src.copyTo(java.io.File(dir, name), overwrite = true)
             true

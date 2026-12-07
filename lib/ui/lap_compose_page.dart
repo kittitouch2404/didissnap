@@ -14,6 +14,7 @@ import '../i18n.dart';
 import 'lap_page.dart' show MapStyleButton;
 import 'map_tiles.dart';
 import 'lap_split_report.dart';
+import 'car_import.dart';
 import 'fold_side.dart';
 import 'ui_theme.dart';
 
@@ -351,6 +352,7 @@ class _LapComposePageState extends State<LapComposePage> {
         title: const Text('Lap log composition'),
         actions: [
           if (_busy) const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+          carImportButton(context, _scan),
           TextButton.icon(onPressed: _pick, icon: const Icon(Icons.folder_open), label: const Text('เปิดไฟล์…')),
           IconButton(tooltip: tr('ค้นหาไฟล์ใหม่'), onPressed: _scan, icon: const Icon(Icons.refresh)),
           const SizedBox(width: 6),
