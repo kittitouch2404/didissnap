@@ -1,7 +1,9 @@
 ## 1.2.16
 - Timeplot / MultiLog / Live data: คลิกซ้ายลากแล้วปล่อย = ซูมเข้าช่วงนั้นทันที (ไม่ต้องดับเบิลคลิก) · ดับเบิลคลิก = ซูมออกทั้งไฟล์
+- ช่องเกจด้านล่าง (MultiLog / Timeplot): ตั้งสีช่องเป็นสีอ่อน (เช่น ขาว) แล้วตัวหนังสือเปลี่ยนเป็นสีเข้มให้เอง (เดิมขาวบนขาวมองไม่เห็น) · หน้าต่างเลือกสีไม่เป็นสีน้ำตาลแล้ว · เพิ่มสีอ่อนให้เลือก
 ### EN
 - Timeplot / MultiLog / Live data: left-drag and release = zoom into that range right away (no double-click needed) · double-click = zoom out to the whole file
+- Gauge panel at the bottom (MultiLog / Timeplot): with a light tile color (e.g. white) the text turns dark automatically (was white on white) · color picker no longer brown · more light colors to choose
 
 ## 1.2.15
 - Timeplot / MultiLog / Live data: คลิกซ้ายลาก = เลือกช่วง (แถบเหลือง บอกความยาวช่วง) → ดับเบิลคลิก = ซูมเข้าช่วงนั้น · ดับเบิลคลิกตอนไม่มีช่วง = ซูมออกทั้งไฟล์ · Esc = ยกเลิกช่วง · เลื่อนกราฟ = คลิกขวาลาก / Ctrl + ลาก (หรือ Ctrl + ← →)

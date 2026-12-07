@@ -1212,6 +1212,8 @@ class _LogViewerPageState extends State<LogViewerPage> {
   Future<int?> _pickBg(int cur) => showDialog<int>(
         context: context,
         builder: (ctx) => AlertDialog(
+          backgroundColor: Ui.panel,
+          surfaceTintColor: Colors.transparent,
           title: const Text('เลือกสี'),
           content: SizedBox(
             width: 360,
@@ -1219,7 +1221,8 @@ class _LogViewerPageState extends State<LogViewerPage> {
               for (final c in const [
                 0xFF000000, 0xFF0B0C0E, 0xFF15171A, 0xFF1E2126, 0xFF2A2E35, 0xFF3A3F47,
                 0xFF0D1B2A, 0xFF102A43, 0xFF1B263B, 0xFF0B2E24, 0xFF14352B, 0xFF2B1B0E,
-                0xFF3B1F0B, 0xFF3A0E12, 0xFF2D0F3A, 0xFF41474F, 0xFF6B7280, 0xFFE9ECEF,
+                0xFF3B1F0B, 0xFF3A0E12, 0xFF2D0F3A, 0xFF41474F, 0xFF6B7280, 0xFF9CA3AF,
+                0xFFD1D5DB, 0xFFE9ECEF, 0xFFFFFFFF, 0xFFFFF4D6, 0xFFDCEBFF, 0xFFDDF5E6,
               ])
                 InkWell(
                   onTap: () => Navigator.pop(ctx, c),
@@ -1257,6 +1260,15 @@ class _LogViewerPageState extends State<LogViewerPage> {
       final w = (box.maxWidth - 8) / cols - 4;
       final st = widget.hub.settings;
       final tileBg = st.logGaugeTile == 0 ? Ui.tile : Color(st.logGaugeTile);
+      // ช่องสีอ่อน (เช่น ขาว) → ตัวหนังสือดำ · สีค่าที่ติ๊กไว้ทำให้เข้มขึ้นจะได้อ่านออก
+      final light = tileBg.computeLuminance() > 0.45;
+      final txtCol = light ? const Color(0xFF111111) : Ui.text;
+      final bdCol = light ? const Color(0x33000000) : Ui.border;
+      Color chCol(Color c) {
+        if (!light) return c;
+        final h = HSLColor.fromColor(c);
+        return h.withLightness(math.min(h.lightness, 0.32)).withSaturation(math.min(1.0, h.saturation + 0.1)).toColor();
+      }
       return Container(
         color: st.logGaugeBg == 0 ? Ui.panel : Color(st.logGaugeBg),
         padding: const EdgeInsets.all(4),
@@ -1295,7 +1307,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                     width: w,
                     height: 44,
                     padding: const EdgeInsets.symmetric(horizontal: 6),
-                    decoration: BoxDecoration(color: tileBg, border: Border.all(color: Ui.border)),
+                    decoration: BoxDecoration(color: tileBg, border: Border.all(color: bdCol)),
                     child: Row(children: [
                       SizedBox(
                         width: 62,
@@ -1314,7 +1326,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                             textAlign: TextAlign.right,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _chan.contains(m) ? _colOf(m) : Ui.text)),
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _chan.contains(m) ? chCol(_colOf(m)) : txtCol)),
                       ),
                     ]),
                   ),
