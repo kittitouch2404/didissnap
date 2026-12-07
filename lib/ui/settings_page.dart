@@ -828,7 +828,7 @@ class _DisplayTabState extends State<DisplayTab> {
                     .toList();
               },
             ),
-          if (!kDesktop)
+          if (!kDesktop && !kLivelog)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Align(

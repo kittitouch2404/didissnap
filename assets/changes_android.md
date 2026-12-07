@@ -1,8 +1,8 @@
 ## 1.0.63
-- แอปแยก Didislivelog (แอนดรอยด์): ใช้งานเหมือน Didissnap แต่ไม่มีหน้าปัดที่ไม่ใช้ (จอดิจิทัลรถแข่ง · เกจกลม · Sweep · Arc · Yellow box · Bar graph · Red stripe · ECU · Center tach · รูปพื้นหลัง · กราฟสด) · ลงคู่กับ Didissnap ได้ · อัปเดตในตัวแยกกัน
+- แอปแยก Didislivelog (แอนดรอยด์): ใช้งานเหมือน Didissnap แต่ไม่มีหน้าปัดที่ไม่ใช้ (จอดิจิทัลรถแข่ง · เกจกลม · Sweep · Arc · Yellow box · Bar graph · Red stripe · ECU · Center tach · รูปพื้นหลัง · กราฟสด · GIF 1–5) · ลงคู่กับ Didissnap ได้ · อัปเดตในตัวแยกกัน
 - Didislivelog: ไอคอนแอปเปลี่ยนเป็นโลโก้แบบโปรแกรม Windows
 ### EN
-- Separate Didislivelog app (Android): works like Didissnap without the unused gauge pages (race digital · round gauge · Sweep · Arc · Yellow box · Bar graph · Red stripe · ECU · Center tach · background picture · live graph) · installs alongside Didissnap · updates separately
+- Separate Didislivelog app (Android): works like Didissnap without the unused gauge pages (race digital · round gauge · Sweep · Arc · Yellow box · Bar graph · Red stripe · ECU · Center tach · background picture · live graph · GIF 1–5) · installs alongside Didissnap · updates separately
 - Didislivelog: app icon now uses the Windows program logo
 
 ## 1.0.62
