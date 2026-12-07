@@ -1,3 +1,8 @@
+## 1.2.8
+- Split report: แก้เวลาแต่ละช่วงที่โชว์ผิด (ใหญ่เกินจริง 1000 เท่า เช่น 120:23.28 → 7.223) · แถวสรุป เฉลี่ย / มัธยฐาน / ดีสุดตามทฤษฎี / ช้าสุด / ส่วนเบี่ยงเบน ถูกต้องแล้ว
+### EN
+- Split report: fixed segment times shown 1000× too large (e.g. 120:23.28 → 7.223) · average / median / best theoretical / slowest / std deviation rows are correct now
+
 ## 1.2.7
 - Lap log composition: รายการไฟล์บอกจำนวน lap ของแต่ละไฟล์ (ป้ายเขียว "N lap" · เทา = ไม่มี lap)
 - Lap log composition: กราฟ Gap เปลี่ยนชื่อเป็น "Time compared" และเรียบขึ้น ไม่ยึกยัก (เดิม GPS อัปเดตช้ากว่าค่ารถ ทำให้ระยะเป็นขั้นบันได)

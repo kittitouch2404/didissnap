@@ -155,8 +155,8 @@ class _SplitReportState extends State<SplitReport> {
       final tb = <double>[0, for (final b in bounds) l.tAtD(b * k), l.t.isEmpty ? 0 : l.t.last];
       final raw = [for (var s = 0; s + 1 < tb.length; s++) math.max(0.0, tb[s + 1] - tb[s])];
       final tot = raw.fold(0.0, (a, b) => a + b);
-      final sc = tot <= 0 ? 0.0 : l.ms / tot; // ปรับให้รวมแล้วเท่ากับเวลารอบจริง
-      rows.add((l, [for (final r in raw) r * 1000 * sc]));
+      final sc = tot <= 0 ? 0.0 : l.ms / tot; // วินาที → ms และปรับให้รวมแล้วเท่ากับเวลารอบจริง
+      rows.add((l, [for (final r in raw) r * sc]));
     }
     if (rows.isEmpty || nSeg < 1) {
       return Center(
