@@ -278,7 +278,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
                 )
             else
             for (final t in SourceType.values)
-              if (t != SourceType.comElm && t != SourceType.j2534)
+              if (t != SourceType.comElm && t != SourceType.j2534 && !(kLivelog && (t == SourceType.btElm || t == SourceType.wifiElm)))
               RadioListTile<SourceType>(
                 dense: true,
                 value: t,
@@ -346,7 +346,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
                   'ให้มือถือต่อ WiFi "Didissnap" (รหัส 12345678) ที่ ESP32 ปล่อยออกมา\n'
                   'ถ้ามือถือถามว่า "WiFi นี้ไม่มีอินเทอร์เน็ต" ให้กด "ใช้ต่อ/คงการเชื่อมต่อ"'),
             ],
-            if (!kDesktop && (s.source == SourceType.btElm || s.source == SourceType.wifiElm || s.cydLink)) ...[
+            if (!kDesktop && !kLivelog && (s.source == SourceType.btElm || s.source == SourceType.wifiElm || s.cydLink)) ...[
               const _Header('ส่งค่าให้จอ ESP32 CYD (WiFi)'),
               SwitchListTile(
                 dense: true,

@@ -666,7 +666,7 @@ class AppSettings extends ChangeNotifier {
   }
 
   // ---------- ส่งค่าให้จอ ESP32 CYD ทาง WiFi (โค้ด Kotlin อ่านค่านี้ด้วย: เปิด service ให้แอปทำงานเบื้องหลัง) ----------
-  bool get cydLink => _b('cydLink', true);
+  bool get cydLink => !kLivelog && _b('cydLink', true); // Didislivelog: ไม่มีส่งค่าให้จอ CYD
   set cydLink(bool v) => _setB('cydLink', v);
 
   // ---------- ไดโน (วัดแรงม้า/แรงบิด) ----------
