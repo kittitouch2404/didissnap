@@ -28,10 +28,10 @@ class LogViewerPage extends StatefulWidget {
   final bool embedded;
   final DataHub hub;
 
-  /// true = ดูค่าสดแบบหน้าดู log (แถบแยกค่า · ข้อมูลจากรถตอนนี้ ย้อนดูได้ 10 นาที)
+  /// true = ดูค่าสดแบบหน้า Timeplot (แถบแยกค่า · ข้อมูลจากรถตอนนี้ ย้อนดูได้ 10 นาที)
   final bool live;
 
-  /// true = หน้า MegaLog (หน้าตาแบบ MegaLogViewer: Quick Views ซ้าย · มาตรวัดทุกค่าด้านล่าง · เล่นย้อน log)
+  /// true = หน้า MultiLog (หน้าตาแบบ MegaLogViewer: Quick Views ซ้าย · มาตรวัดทุกค่าด้านล่าง · เล่นย้อน log)
   final bool mega;
 
   @override
@@ -57,7 +57,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
   bool _pinned = false;
   int _stepMs = 0; // ก้าวของ ← → : 0 = ทีละแถวข้อมูล · มากกว่า 0 = มิลลิวินาที
   bool _loading = false;
-  // ---- MegaLog
+  // ---- MultiLog
   Timer? _play;
   int _speed = 100; // % ความเร็วเล่น
   bool _showFiles = true; // แถบซ้าย: ไฟล์ / Quick Views
@@ -509,7 +509,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
         toolbarHeight: widget.embedded ? 44 : null,
         // แอนดรอยด์ (หน้าในจอรถ): เว้นที่ให้ไฟสถานะมุมซ้ายบน / ปุ่ม MENU มุมขวาบน
         titleSpacing: widget.embedded && !kDesktop ? 130 : null,
-        title: Text(live ? 'Live data' : (r == null ? 'ดู log (Time plot)' : 'ดู log · ${r.name} (${r.source})')),
+        title: Text(live ? 'Live data' : (r == null ? 'Timeplot' : 'Timeplot · ${r.name} (${r.source})')),
         actions: live
             ? [
                 if (widget.hub.state != LinkState.connected)
@@ -754,7 +754,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
         ),
     ]);
 
-  // =================== MegaLog (หน้าตาแบบ MegaLogViewer) ===================
+  // =================== MultiLog (หน้าตาแบบ MegaLogViewer) ===================
   void _stop() {
     _play?.cancel();
     _play = null;
@@ -820,7 +820,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
       backgroundColor: Ui.bg,
       appBar: AppBar(
         toolbarHeight: 44,
-        title: Text(r == null ? 'MegaLog' : 'MegaLog · ${r.name} (${r.source})', style: const TextStyle(fontSize: 16)),
+        title: Text(r == null ? 'MultiLog' : 'MultiLog · ${r.name} (${r.source})', style: const TextStyle(fontSize: 16)),
         actions: [
           TextButton.icon(
             icon: const Icon(Icons.folder_open, size: 18),

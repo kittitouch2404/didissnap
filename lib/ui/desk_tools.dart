@@ -149,7 +149,7 @@ Future<void> showDeskSettings(BuildContext context, AppSettings s) async {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('สไตล์ช่องตัวเลขแบบใหม่ (A–F)'),
-                subtitle: const Text('ใช้กับหน้า Live data · แดชบอร์ดจูน · MegaLog — คลิกขวาที่ช่อง = เลือกแบบ / เกณฑ์สี / สี'),
+                subtitle: const Text('ใช้กับหน้า Live data · แดชบอร์ดจูน · MultiLog — คลิกขวาที่ช่อง = เลือกแบบ / เกณฑ์สี / สี'),
                 value: s.tileStyleOn,
                 onChanged: (v) => s.tileStyleOn = v,
               ),

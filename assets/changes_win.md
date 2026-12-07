@@ -1,3 +1,8 @@
+## 1.2.10
+- เปลี่ยนชื่อหน้า: ดู log → Timeplot · MegaLog → MultiLog · XY plot → XY Scatter Plot (หัวหน้า · ปุ่มแถบล่าง · คู่มือ)
+### EN
+- Page names: log viewer → Timeplot · MegaLog → MultiLog · XY plot → XY Scatter Plot (titles · bottom-bar buttons · manual)
+
 ## 1.2.9
 - Split report: ช่องชื่อแถวกว้างขึ้น เลข "ดีสุดตามทฤษฎี" / เฉลี่ย / มัธยฐาน ไม่โดนตัด
 - Split report: โชว์เฉพาะรอบที่ติ๊กทางซ้าย (ค่าเริ่มต้น) · ชิป "ทุกรอบในไฟล์" = โชว์ทุกรอบ · สถิติคิดจากรอบที่โชว์

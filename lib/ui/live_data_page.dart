@@ -84,7 +84,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
     s.setLiveColor(kGMetrics[i].name, v == -1 ? null : v);
   }
 
-  /// กราฟ: ค่าที่ติ๊ก "กราฟ" · ใช้งานแบบหน้าดู log (หยุด · เลื่อน · ซูม · เคอร์เซอร์)
+  /// กราฟ: ค่าที่ติ๊ก "กราฟ" · ใช้งานแบบหน้า Timeplot (หยุด · เลื่อน · ซูม · เคอร์เซอร์)
   Widget _graph(AppSettings s) {
     final ix = [
       for (final n in s.liveGraph)

@@ -144,7 +144,7 @@ class HelpPage extends StatelessWidget {
       'ดูค่าสด 5 หน้า: ตารางค่า OBD2 · Live data (กราฟแยกค่า ย้อนดู 10 นาที) · ตาราง Live data (RPM × MAP/TPS) · Live data ช่องใหญ่ (แบบ HTS) · แดชบอร์ดจูน',
       'ค่าเฉพาะ Honda ที่ OBD ทั่วไปไม่มี: Knock retard · หัวฉีด ms · Injector Duty · VTEC · VTC · AFM Volt และอีกหลายร้อยค่า (สแกนค่า Honda เลือกได้ 24 ค่า)',
       'บันทึกรอบวิ่ง: กดเอง หรืออัดอัตโนมัติ · แยกโฟลเดอร์ตามชื่อรถ (รุ่น + ทะเบียน) นับรอบที่ 1 2 3 เอง · เก็บข้อมูลรถ/ลูกค้าไว้กับรอบ',
-      'วิเคราะห์ log: ดู log / MegaLog (Logger Layout · Smooth · เส้นเหลืองเลื่อนทีละ ms) · XY plot · ตารางน้ำมัน/ไฟ · เทียบรอบวิ่ง · Lap log composition (เทียบรอบสนาม)',
+      'วิเคราะห์ log: Timeplot / MultiLog (Logger Layout · Smooth · เส้นเหลืองเลื่อนทีละ ms) · XY Scatter Plot · ตารางน้ำมัน/ไฟ · เทียบรอบวิ่ง · Lap log composition (เทียบรอบสนาม)',
       'ส่งสดถึงพิท (PIT / Telemetry): ดูค่ารถในสนามแบบเรียลไทม์ · แผนที่ · ส่งข้อความถึงคนขับ · สั่ง START/STOP จับเวลาในรถ · บันทึก log ที่พิท',
       'เลือกหน่วยได้: เมตริก / อิมพีเรียล / กำหนดเอง (°C/°F · kPa/psi/bar/hPa · km/h/mph · V/mV · AFR/λ)',
       'เปิดไฟล์ Hondata FlashPro / KManager / HDS-HTS (csv) ได้ · ไฟล์ที่เปิดเก็บไว้ในโปรแกรมถาวร',
@@ -159,7 +159,7 @@ class HelpPage extends StatelessWidget {
       '3) Honda: ไอคอนแว่นขยาย (สแกนค่า Honda) → สแกนรถ → "ใส่ชุดแนะนำ (จูน)" หรือติ๊กค่าที่อยากดู',
       '4) ปุ่มกระดิ่ง → ตั้งค่าเตือน / อัดอัตโนมัติ → เปิดอัดอัตโนมัติ + ตั้งเกณฑ์แจ้งเตือน',
       '5) วิ่ง / ลากรอบบนไดโน → โปรแกรมอัดเองเป็นรอบที่ 1 2 3 … · ดูหน้า 3 / 5 ว่าช่องไหนหนา/บาง',
-      '6) จบรอบกด "ดูรายงาน" หรือเปิดหน้าดู log เทียบรอบ · แก้ตารางในโปรแกรมจูนของกล่อง แล้ววิ่งรอบถัดไป',
+      '6) จบรอบกด "ดูรายงาน" หรือเปิดหน้า Timeplot เทียบรอบ · แก้ตารางในโปรแกรมจูนของกล่อง แล้ววิ่งรอบถัดไป',
     ]),
     (Icons.download_for_offline_outlined, 'ติดตั้ง / เปิดครั้งแรก', [
       'ติดตั้งด้วย Didissnap_Setup.exe (ไม่ต้องใช้สิทธิ์ admin) หรือแตก zip แล้วเปิด Didissnap.exe',
@@ -180,7 +180,7 @@ class HelpPage extends StatelessWidget {
     (Icons.cable, 'ต่อสาย Tactrix OpenPort 2.0 (J2534)', [
       'ลงไดรเวอร์ Tactrix ก่อน (มากับ EcuFlash) → เสียบสายเข้าคอมและเข้ารถ → เปิดสวิตช์กุญแจ',
       'MENU → การเชื่อมต่อ → "Tactrix OpenPort 2.0 · สาย J2534" · ไม่ต้องมี Superlink',
-      'หา CAN ก่อน ไม่เจอค่อยหา K-Line เอง · ใช้ได้ทุกหน้า: หน้าปัด กราฟ ตาราง บันทึก MegaLog Custom PID อ่าน/ลบโค้ด',
+      'หา CAN ก่อน ไม่เจอค่อยหา K-Line เอง · ใช้ได้ทุกหน้า: หน้าปัด กราฟ ตาราง บันทึก MultiLog Custom PID อ่าน/ลบโค้ด',
       'รถ Honda CAN: หน้าสแกนค่า Honda ใช้ได้เหมือน Superlink (อ่านก้อนข้อมูลของกล่องเครื่องตรงจากสาย)',
       'อ่านอย่างเดียว ไม่มีคำสั่งแฟลชกล่อง · ปิด EcuFlash / RomRaider ก่อน (ใช้สายพร้อมกันไม่ได้)',
       'สาย J2534 ยี่ห้ออื่นที่ลงไดรเวอร์ไว้ก็เลือกได้ในหน้าการเชื่อมต่อ',
@@ -192,7 +192,7 @@ class HelpPage extends StatelessWidget {
       'Prev / Next = เปลี่ยนหน้า (หรือ ← → / Page Up-Down / ลากเมาส์)',
       'REC (หรือกด R) = เริ่ม/หยุดบันทึก · "REC (AUTO)" = เปิดอัดอัตโนมัติอยู่',
       'PEAK (หรือกด P) = โชว์ค่าสูงสุด/ต่ำสุด · คลิกขวาหรือกดค้างที่ปุ่ม = ล้างค่า',
-      'ไอคอนท้ายแถบ: ดู log · MegaLog · XY plot · ตารางน้ำมัน/ไฟ · PIT (ส่งสดถึงพิท) · Lap log composition · แว่นขยาย (สแกนค่า Honda) · กระดิ่ง (อัดอัตโนมัติ / แจ้งเตือน) · เต็มจอ',
+      'ไอคอนท้ายแถบ: Timeplot · MultiLog · XY Scatter Plot · ตารางน้ำมัน/ไฟ · PIT (ส่งสดถึงพิท) · Lap log composition · แว่นขยาย (สแกนค่า Honda) · กระดิ่ง (อัดอัตโนมัติ / แจ้งเตือน) · เต็มจอ',
       'F3 = ตัด / ต่อ การเชื่อมต่อ · F11 = เต็มจอ / หน้าต่าง · Esc = ออกจากเต็มจอ · Ctrl + Shift + F12 = โหมดเซอร์วิส · ปุ่ม MENU ขวาสุด = เมนูตั้งค่า',
     ]),
     (Icons.table_rows_outlined, 'หน้า 1 — ตารางค่า OBD2', [
@@ -200,10 +200,10 @@ class HelpPage extends StatelessWidget {
       'PID ที่เหลือวนถามต่อเนื่อง (ยิ่งรถรองรับเยอะยิ่งวนนาน)',
     ]),
     (Icons.show_chart, 'หน้า 2 — Live data (กราฟแยกค่า)', [
-      'หน้าตาเหมือนหน้าดู log แต่เป็นค่าสดจากรถ: แถบแยกค่าละเส้น · ▼ ต่ำสุด ▲ สูงสุด ⌀ เฉลี่ย · Parameter List ด้านขวา',
+      'หน้าตาเหมือนหน้า Timeplot แต่เป็นค่าสดจากรถ: แถบแยกค่าละเส้น · ▼ ต่ำสุด ▲ สูงสุด ⌀ เฉลี่ย · Parameter List ด้านขวา',
       'ขอบขวา = ตอนนี้ กราฟเลื่อนตามเอง · ช่วงที่โชว์ 10 วิ – 10 นาที (หรือลูกกลิ้งเมาส์ซูม)',
       'ลากกราฟไปทางซ้าย / "หยุดดู" = ย้อนดู (เก็บ 10 นาทีล่าสุด) · "กลับไปดูสด" = กลับมาตามค่าปัจจุบัน',
-      'ชิปด้านบน = เลือกค่า · Logger Layout ใช้ชุดเดียวกับหน้าดู log · ปุ่ม ไดโน (แรงม้า) = คิดแรงม้า/แรงบิดจากความเร่ง',
+      'ชิปด้านบน = เลือกค่า · Logger Layout ใช้ชุดเดียวกับหน้า Timeplot · ปุ่ม ไดโน (แรงม้า) = คิดแรงม้า/แรงบิดจากความเร่ง',
       'ในหน้านี้ ← → ใช้เปลี่ยนหน้า (ดูค่าด้วยเมาส์ชี้ / คลิกปักเส้นเหลือง)',
     ]),
     (Icons.table_chart_outlined, 'หน้า 3 — ตาราง Live data', [
@@ -218,7 +218,7 @@ class HelpPage extends StatelessWidget {
       'รายการซ้าย: ติ๊ก Pin = ช่องตัวเลขใหญ่ · ✓ = ตาราง Value / Min / Avg / Max · กราฟ = เส้นในกราฟ',
       'ตัวเลขเริ่มต้นสีขาว · คลิกขวาที่ช่อง/จุดสี = เลือกสีเอง · ปุ่มจานสี = คืนเป็นสีขาวทั้งหมด',
       'รีเซ็ต Min / Max = เริ่มนับค่าต่ำสุด/สูงสุดใหม่',
-      'สไตล์ช่องแบบใหม่ (ปุ่มจานสี → ใช้สไตล์ช่องแบบใหม่): คลิกขวาที่ช่อง = เลือกแบบ A–F · ตั้งเกณฑ์สี ฟ้า/เหลือง/แดง ต่อค่า · ใช้กับหน้า 5 และ MegaLog ด้วย',
+      'สไตล์ช่องแบบใหม่ (ปุ่มจานสี → ใช้สไตล์ช่องแบบใหม่): คลิกขวาที่ช่อง = เลือกแบบ A–F · ตั้งเกณฑ์สี ฟ้า/เหลือง/แดง ต่อค่า · ใช้กับหน้า 5 และ MultiLog ด้วย',
       'กราฟ: ⏸ หยุด · ลากซ้าย-ขวา = เลื่อนย้อนดู (สูงสุด 10 นาที) · ลูกกลิ้ง/ปุ่มแว่น = ซูม · คลิก = ปักเส้นเหลือง · ▶ = กลับไปดูสด',
       'ปุ่มปรับ (⚙ เส้น) = Smooth/Filter · ความหนาเส้นกราฟ · ความหนาเส้นเหลือง',
     ]),
@@ -252,9 +252,9 @@ class HelpPage extends StatelessWidget {
       'ตั้งทีละหมวด: อุณหภูมิ °C/°F · แรงดัน kPa/psi/bar/hPa · ความเร็ว km/h/mph · ไฟ V/mV · ส่วนผสม AFR/λ',
       'แยกรายค่า: ค่าไหนอยากใช้หน่วยต่างจากหมวด ตั้งได้ (เช่น BOOST psi แต่ MAP kPa)',
       'ทศนิยม (แยกรายค่า): ค่าที่มีจุดทศนิยม เลือกโชว์ 1 / 2 / 3 ตำแหน่ง หรือไม่มีทศนิยม',
-      'มีผลกับ Live data · กราฟ · Peak · MegaLog / ดู log / เทียบรอบ / XY · ไฟล์ log / ตารางน้ำมัน-ไฟ / ค่าเตือน ยังใช้หน่วยเดิม',
+      'มีผลกับ Live data · กราฟ · Peak · MultiLog / Timeplot / เทียบรอบ / XY · ไฟล์ log / ตารางน้ำมัน-ไฟ / ค่าเตือน ยังใช้หน่วยเดิม',
     ]),
-    (Icons.timeline, 'ดู log (Time plot แบบ MegaLogViewer)', [
+    (Icons.timeline, 'Timeplot (แบบ MegaLogViewer)', [
       'ไฟล์ทางซ้ายแยกโฟลเดอร์ตามชื่อรถ · "ไม่ระบุรถ" · "ไฟล์นำเข้า" · ปุ่ม เปิดไฟล์อื่น = Hondata / HDS ฯลฯ · ‹ = พับแถบไฟล์ (› เปิดกลับ)',
       'Logger Layout: เลือกชุดแถบกราฟ (Default · Tuning · L-Series · K-Series · L-Series Turbo) หรือปุ่มแก้ = จัดแถบเองแล้วตั้งชื่อบันทึก',
       'แต่ละแถบ: ซ้าย = ชื่อ + ค่าตรงเส้นเหลือง · ขวา = ▼ ต่ำสุด ▲ สูงสุด ⌀ เฉลี่ย ในช่วงที่เห็น',
@@ -278,17 +278,17 @@ class HelpPage extends StatelessWidget {
       'สีในตาราง Live data / ตารางน้ำมัน-ไฟ / XY: ฟ้า-เขียว-เหลือง-แดง · น้ำเงิน-ขาว-แดง · เขียว-เหลือง-แดง · สีเดียวไล่เข้ม (ตาราง AFR − เป้า ใช้สีตามความหมายเสมอ)',
       'คืนค่าเริ่มต้น = ล้างที่ปรับย่อยทั้งหมด (ธีมที่เลือกยังอยู่) · มีผลกับโปรแกรมบนคอมเท่านั้น',
     ]),
-    (Icons.stacked_line_chart, 'MegaLog (หน้าตาแบบ MegaLogViewer HD)', [
-      'เปิดจากไอคอนกราฟซ้อนที่แถบล่าง · ใช้ไฟล์ชุดเดียวกับหน้าดู log',
+    (Icons.stacked_line_chart, 'MultiLog (หน้าตาแบบ MegaLogViewer HD)', [
+      'เปิดจากไอคอนกราฟซ้อนที่แถบล่าง · ใช้ไฟล์ชุดเดียวกับหน้า Timeplot',
       'แท็บด้านบน = Logger Layout กดสลับได้ทันที · ปุ่มแก้ = จัดแล้วตั้งชื่อบันทึก · ถังขยะ = ลบ Layout ของเรา',
       'แถบซ้ายสลับ "ไฟล์" / "Quick Views" · ‹ = พับแถบซ้าย',
       'Quick Views: "ค่าต่อ Graph" ด้านบนตั้งที่เดียว (2–6) ทุก Graph ใช้เท่ากัน · ช่องว่าง = "ช่อง n — เลือกค่า" ไม่วาดในกราฟ · ค่าที่เกินจำนวนซ่อนไว้',
       'กดชื่อ = เปลี่ยนค่า · ช่องสี = เปลี่ยนสีเส้น · ✕ = เอาออก · ⋯ = ย้ายขึ้น/ลง/ลบกราฟ · + เพิ่ม Graph (ได้กราฟเปล่า)',
       'แถบสถานะ: Record · Zoom · เวลา · |◀ ▶ ⏸ ▶| (Space = เล่น/หยุด) · Play speed 10–800 %',
       'ช่องเกจด้านล่าง: ลากแถบขีดเหนือช่องขึ้น-ลง = ปรับความสูง (ดับเบิลคลิก = ขนาดเดิม) · มีแถบเลื่อน · ปุ่มจานสี = สีพื้นหลัง / สีช่องค่า · คลิกขวาที่ช่อง = เปลี่ยนสี',
-      'เมาส์ คีย์บอร์ด Smooth รายงาน ใช้เหมือนหน้าดู log',
+      'เมาส์ คีย์บอร์ด Smooth รายงาน ใช้เหมือนหน้า Timeplot',
     ]),
-    (Icons.scatter_plot_outlined, 'XY plot', [
+    (Icons.scatter_plot_outlined, 'XY Scatter Plot', [
       'แต่ละแถวใน log เป็น 1 จุด · เลือกแกน X / แกน Y / สีจุด เองได้ทุกค่า',
       'ชุดสำเร็จ: RPM × AFR สี MAP · MAP × องศาไฟ สี knock · RPM × หัวฉีด% สี MAP · RPM × ไฟ สี knock',
       'หลายไฟล์ = รูปจุดต่างกัน · ตัวกรอง: คันเร่ง / รอบ / Fuel Status · ‹ = พับแถบไฟล์',
@@ -301,7 +301,7 @@ class HelpPage extends StatelessWidget {
       'ส่งออก CSV ไป Downloads · ตารางนี้ใช้หน่วยเดิมเสมอ (kPa) ให้ตรงกับโปรแกรมจูน',
     ]),
     (Icons.description_outlined, 'รายงานรอบวิ่ง', [
-      'บันทึกรอบแล้วกด "ดูรายงาน" หรือปุ่ม รายงาน ในหน้าดู log → เปิดในเบราว์เซอร์',
+      'บันทึกรอบแล้วกด "ดูรายงาน" หรือปุ่ม รายงาน ในหน้า Timeplot → เปิดในเบราว์เซอร์',
       'หัวรายงาน: รุ่น · ทะเบียน · รอบที่ · ลูกค้า · ของที่แต่ง · วันเวลา · ความยาว',
       'ข้อสังเกตอัตโนมัติ: AFR บาง/หนาช่วงคันเร่งสุด · Knock · หัวฉีดเกิน 85% · น้ำร้อน · IAT สูง',
       'ตารางต่ำสุด/เฉลี่ย/สูงสุด ทั้งรอบ + เฉพาะช่วงคันเร่งสุด · กราฟรอบ/AFR/MAP/องศาไฟ/Knock · AFR ตามรอบ',
@@ -357,7 +357,7 @@ class HelpPage extends StatelessWidget {
       'Five live pages: OBD2 table · Live data (strip per value, 10 min back) · live data table (RPM × MAP/TPS) · big-tile Live data (HTS style) · tuning dashboard',
       'Honda-only values standard OBD lacks: knock retard · injector ms · injector duty · VTEC · VTC · AFM volt and hundreds more (Honda scan, pick up to 24)',
       'Run logging: manual or automatic · folders per car name (model + plate), runs numbered 1 2 3 · car/customer info stored with each run',
-      'Log analysis: log viewer / MegaLog (Logger Layouts · smooth · cursor in ms) · XY plot · fuel/ignition table · run compare · Lap log composition',
+      'Log analysis: Timeplot / MultiLog (Logger Layouts · smooth · cursor in ms) · XY Scatter Plot · fuel/ignition table · run compare · Lap log composition',
       'Live to the pit (PIT / telemetry): car values in real time · map · messages to the driver · START/STOP lap timing remotely · pit-side logging',
       'Units: metric / imperial / custom (°C/°F · kPa/psi/bar/hPa · km/h/mph · V/mV · AFR/λ)',
       'Opens Hondata FlashPro / KManager / HDS-HTS csv files · opened files are kept inside the program',
@@ -372,7 +372,7 @@ class HelpPage extends StatelessWidget {
       '3) Honda: magnifier icon (Honda scan) → Scan car → "Add tuning preset" or tick the values you want',
       '4) Bell button → turn on auto record + set alert thresholds',
       '5) Drive / pull on the dyno → runs are recorded as run 1 2 3 … · watch pages 3 / 5 for rich/lean cells',
-      '6) After a run press "View report" or open the log viewer · fix the map in your ECU software, then the next run',
+      '6) After a run press "View report" or open Timeplot · fix the map in your ECU software, then the next run',
     ]),
     (Icons.download_for_offline_outlined, 'Install / first start', [
       'Install with Didissnap_Setup.exe (no admin needed) or unzip and run Didissnap.exe',
@@ -393,7 +393,7 @@ class HelpPage extends StatelessWidget {
     (Icons.cable, 'Connect a Tactrix OpenPort 2.0 (J2534) cable', [
       'Install the Tactrix driver first (comes with EcuFlash) → plug the cable into the PC and the car → ignition ON',
       'MENU → Connection → "Tactrix OpenPort 2.0 · J2534 cable" · no Superlink needed · pick the official Tactrix driver (not OPTA)',
-      'Tries CAN first, then K-Line (KWP / ISO9141, incl. 5-baud for Jazz GD) · works on every page: dashboards, graphs, tables, logging, MegaLog, Custom PID, read/clear codes',
+      'Tries CAN first, then K-Line (KWP / ISO9141, incl. 5-baud for Jazz GD) · works on every page: dashboards, graphs, tables, logging, MultiLog, Custom PID, read/clear codes',
       'Honda CAN cars: the Honda scan page works the same as with Superlink (reads ECU blocks straight through the cable)',
       'Read-only, no ECU flashing · close EcuFlash / RomRaider first (only one program can use the cable)',
       'Other J2534 cables with an installed driver can be picked on the Connection page',
@@ -404,7 +404,7 @@ class HelpPage extends StatelessWidget {
       'Prev / Next = change page (or ← → / Page Up-Down / mouse drag)',
       'REC (or R) = start/stop logging · "REC (AUTO)" = auto record is on',
       'PEAK (or P) = show max/min · right-click or long-press = reset',
-      'Icons: log viewer · MegaLog · XY plot · fuel/ignition table · PIT (live to the pit) · Lap log composition · magnifier (Honda scan) · bell (auto record / alerts) · full screen',
+      'Icons: Timeplot · MultiLog · XY Scatter Plot · fuel/ignition table · PIT (live to the pit) · Lap log composition · magnifier (Honda scan) · bell (auto record / alerts) · full screen',
       'F3 = disconnect / connect · F11 = full screen / window · Esc = leave full screen · Ctrl + Shift + F12 = service mode · MENU at the far right = settings',
     ]),
     (Icons.table_rows_outlined, 'Page 1 — OBD2 table', [
@@ -412,10 +412,10 @@ class HelpPage extends StatelessWidget {
       'Other PIDs are polled in a loop (more PIDs = longer loop)',
     ]),
     (Icons.show_chart, 'Page 2 — Live data (strip per value)', [
-      'Looks like the log viewer but live from the car: one strip per value · ▼ min ▲ max ⌀ avg · Parameter List on the right',
+      'Looks like Timeplot but live from the car: one strip per value · ▼ min ▲ max ⌀ avg · Parameter List on the right',
       'Right edge = now, follows by itself · window 10 s – 10 min (or mouse-wheel zoom)',
       'Drag left / "Pause" = look back (last 10 minutes kept) · "Back to live" = follow again',
-      'Chips at the top = choose values · same Logger Layouts as the log viewer · Dyno (horsepower) button = power/torque from acceleration',
+      'Chips at the top = choose values · same Logger Layouts as Timeplot · Dyno (horsepower) button = power/torque from acceleration',
       'On this page ← → change pages (read values with the mouse / click to pin the cursor)',
     ]),
     (Icons.table_chart_outlined, 'Page 3 — live data table', [
@@ -430,7 +430,7 @@ class HelpPage extends StatelessWidget {
       'Left list: Pin = big tile · ✓ = Value / Min / Avg / Max table · graph = line in the graph',
       'Numbers are white by default · right-click a tile/dot = pick a color · palette button = all white again',
       'Reset Min / Max = start counting again',
-      'New tile style (palette → use new tile style): right-click a tile = style A–F · color thresholds per value · also used on page 5 and MegaLog',
+      'New tile style (palette → use new tile style): right-click a tile = style A–F · color thresholds per value · also used on page 5 and MultiLog',
       'Graph: ⏸ pause · drag = look back (up to 10 min) · wheel/magnifier = zoom · click = pin cursor · ▶ = back to live',
       'Adjust button (⚙) = smooth/filter · line width · cursor width',
     ]),
@@ -464,9 +464,9 @@ class HelpPage extends StatelessWidget {
       'Per category: temperature °C/°F · pressure kPa/psi/bar/hPa · speed km/h/mph · voltage V/mV · mixture AFR/λ',
       'Per value: give any single value a different unit (e.g. BOOST in psi but MAP in kPa)',
       'Decimals (per value): values with decimals can show 1 / 2 / 3 places or none',
-      'Applies to Live data · graphs · peaks · MegaLog / log viewer / compare / XY · log files / fuel-ignition table / alert thresholds keep original units',
+      'Applies to Live data · graphs · peaks · MultiLog / Timeplot / compare / XY · log files / fuel-ignition table / alert thresholds keep original units',
     ]),
-    (Icons.timeline, 'Log viewer (MegaLogViewer style)', [
+    (Icons.timeline, 'Timeplot (MegaLogViewer style)', [
       'Files on the left grouped by car name · "No car" · "Imported files" · Open other file = Hondata / HDS etc. · ‹ = collapse the file list (› to open)',
       'Logger Layout: pick a set (Default · Tuning · L-Series · K-Series · L-Series Turbo) or the edit button = arrange and save under a name',
       'Each strip: left = name + value at the cursor · right = ▼ min ▲ max ⌀ avg in view',
@@ -490,17 +490,17 @@ class HelpPage extends StatelessWidget {
       'Table colors for Live data / fuel-ignition table / XY: blue-green-yellow-red · blue-white-red · green-yellow-red · single color ramp (AFR − target always keeps its meaning colors)',
       'Reset clears all fine-tuning (the chosen theme stays) · applies to the PC program only',
     ]),
-    (Icons.stacked_line_chart, 'MegaLog (MegaLogViewer HD style)', [
-      'Open from the stacked-graph icon in the bottom bar · uses the same files as the log viewer',
+    (Icons.stacked_line_chart, 'MultiLog (MegaLogViewer HD style)', [
+      'Open from the stacked-graph icon in the bottom bar · uses the same files as Timeplot',
       'Tabs at the top = Logger Layouts · edit = arrange and save · bin = delete your layout',
       'Left panel switches "Files" / "Quick Views" · ‹ = collapse it',
       'Quick Views: "Values per graph" at the top is one setting (2–6) for every graph · empty slots show "Slot n — choose" and are not drawn · extra values are hidden',
       'Click a name = change value · color box = line color · ✕ = remove · ⋯ = move up/down/delete graph · + Add Graph (empty graph)',
       'Status bar: Record · Zoom · time · |◀ ▶ ⏸ ▶| (Space = play/pause) · play speed 10–800 %',
       'Gauge panel at the bottom: drag the grip above it = resize (double-click = default) · scrollbar · palette = background / tile color · right-click a gauge = color',
-      'Mouse, keys, smooth, report work like the log viewer',
+      'Mouse, keys, smooth, report work like Timeplot',
     ]),
-    (Icons.scatter_plot_outlined, 'XY plot', [
+    (Icons.scatter_plot_outlined, 'XY Scatter Plot', [
       'Each log row is one point · choose X / Y / color from any value',
       'Presets: RPM × AFR color MAP · MAP × ignition color knock · RPM × injector% color MAP · RPM × ignition color knock',
       'Several files = different point shapes · filters: throttle / RPM / fuel status · ‹ = collapse the file list',
@@ -513,7 +513,7 @@ class HelpPage extends StatelessWidget {
       'Export CSV to Downloads · this table always uses original units (kPa) to match your tuning software',
     ]),
     (Icons.description_outlined, 'Run report', [
-      'After saving a run press "View report", or Report in the log viewer → opens in your browser',
+      'After saving a run press "View report", or Report in Timeplot → opens in your browser',
       'Header: model · plate · run · customer · mods · date · length',
       'Automatic notes: lean/rich at WOT · knock · injector over 85% · coolant · IAT',
       'Min/avg/max for the whole run + WOT only · charts RPM/AFR/MAP/timing/knock · AFR vs RPM',

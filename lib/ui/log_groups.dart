@@ -6,7 +6,7 @@ import '../i18n.dart';
 import '../data/log_run.dart';
 import '../data/services.dart';
 
-/// รายการไฟล์ log แบ่งโฟลเดอร์ตามทะเบียน/ชื่อรถ (แบบหน้าดู log) · ไม่ระบุรถ · ไฟล์นำเข้า
+/// รายการไฟล์ log แบ่งโฟลเดอร์ตามทะเบียน/ชื่อรถ (แบบหน้า Timeplot) · ไม่ระบุรถ · ไฟล์นำเข้า
 class LogGroups extends StatefulWidget {
   const LogGroups({super.key, required this.files, required this.item, this.selected});
   final List<File> files;

@@ -1,4 +1,4 @@
-// XY plot (Windows)
+// XY Scatter Plot (Windows)
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -13,7 +13,7 @@ import '../data/services.dart';
 import 'fold_side.dart';
 import 'ui_theme.dart';
 
-/// XY plot (แบบจุด): แต่ละแถวใน log = 1 จุด · เลือกแกน X / แกน Y / สีจุด เอง
+/// XY Scatter Plot (แบบจุด): แต่ละแถวใน log = 1 จุด · เลือกแกน X / แกน Y / สีจุด เอง
 ///  หลายไฟล์ = รูปทรงจุดต่างกัน · ลากกรอบ = ซูม · ดับเบิลคลิก = กลับ · ชี้จุด = ดูค่าทั้งแถว
 class XyPlotPage extends StatefulWidget {
   const XyPlotPage({super.key, required this.hub});
@@ -198,7 +198,7 @@ class _XyPlotPageState extends State<XyPlotPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('XY plot'),
+        title: const Text('XY Scatter Plot'),
         actions: [IconButton(tooltip: tr('รีเฟรชรายการ'), icon: const Icon(Icons.refresh), onPressed: _scan)],
       ),
       body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

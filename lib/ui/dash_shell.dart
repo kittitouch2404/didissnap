@@ -592,17 +592,17 @@ class _DeskBar extends StatelessWidget {
             _b('Next', Icons.chevron_right, onNext, tip: '→ / Page Down'),
             const SizedBox(width: 6),
             IconButton(
-              tooltip: tr('ดู log (Time plot)'),
+              tooltip: tr('Timeplot'),
               icon: Icon(Icons.timeline, color: Ui.text2),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogViewerPage(hub: hub))),
             ),
             IconButton(
-              tooltip: tr('MegaLog (Quick Views + มาตรวัดทุกค่า + เล่นย้อน log)'),
+              tooltip: tr('MultiLog (Quick Views + มาตรวัดทุกค่า + เล่นย้อน log)'),
               icon: Icon(Icons.stacked_line_chart, color: Ui.text2),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogViewerPage(hub: hub, mega: true))),
             ),
             IconButton(
-              tooltip: 'XY plot',
+              tooltip: 'XY Scatter Plot',
               icon: Icon(Icons.scatter_plot_outlined, color: Ui.text2),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => XyPlotPage(hub: hub))),
             ),

@@ -1,4 +1,4 @@
-// log_layouts.dart — Logger Layout ของหน้าดู log: ชุดแถบกราฟ (แต่ละแถบมีหลายค่าซ้อนกันได้ แบบ MegaLogViewer)
+// log_layouts.dart — Logger Layout ของหน้า Timeplot: ชุดแถบกราฟ (แต่ละแถบมีหลายค่าซ้อนกันได้ แบบ MegaLogViewer)
 //  ค่าอ้างอิงด้วยชื่อ (kGMetrics.name / kExtra key) จะได้ใช้ได้ทุกไฟล์
 import 'dart:convert';
 

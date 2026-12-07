@@ -386,7 +386,7 @@ class AppSettings extends ChangeNotifier {
   void setTileZone(String name, double? low, double? warn, double? danger) =>
       _setKv('tileZones', _kv('tileZones')..[name] = '${low ?? ''},${warn ?? ''},${danger ?? ''}');
 
-  // ---------- กราฟ (หน้าดู log / Live data / แดชบอร์ดจูน) ----------
+  // ---------- กราฟ (หน้า Timeplot / Live data / แดชบอร์ดจูน) ----------
   /// Smooth: 0 ปิด · 1 เบา · 2 กลาง · 3 มาก
   int get graphSmooth => _i('graphSmooth', 0);
   set graphSmooth(int v) => _setI('graphSmooth', v);
@@ -397,7 +397,7 @@ class AppSettings extends ChangeNotifier {
   int get graphCursorW10 => _i('graphCursorW10', 20);
   set graphCursorW10(int v) => _setI('graphCursorW10', v);
 
-  // ---------- Logger Layout ของหน้าดู log ----------
+  // ---------- Logger Layout ของหน้า Timeplot ----------
   String get logLayout => _s('logLayout', 'Default (แยกทุกค่า)');
   set logLayout(String v) {
     _p.setString('logLayout', v);
@@ -505,7 +505,7 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// สีเส้นกราฟในหน้าดู log: "ดัชนีค่า:ARGB,..." (ค่าที่ไม่ได้ตั้ง = สีตามลำดับ)
+  /// สีเส้นกราฟในหน้า Timeplot: "ดัชนีค่า:ARGB,..." (ค่าที่ไม่ได้ตั้ง = สีตามลำดับ)
   Map<int, int> get logColors {
     final m = <int, int>{};
     for (final x in _s('logColors', '').split(',')) {
@@ -1279,19 +1279,19 @@ class AppSettings extends ChangeNotifier {
   /// หน้า PIT: บันทึก CSV ค่าที่รับจากรถ
   bool get pitRec => _b('pitRec', true);
   set pitRec(bool v) => _setB('pitRec', v);
-  /// แถบซ้ายของหน้าต่าง ๆ (XY plot / ตาราง / เทียบรอบ / สแกน Honda ฯลฯ) เปิด / พับ
+  /// แถบซ้ายของหน้าต่าง ๆ (XY Scatter Plot / ตาราง / เทียบรอบ / สแกน Honda ฯลฯ) เปิด / พับ
   bool sideOpen(String id) => _b('side_$id', true);
   void setSideOpen(String id, bool v) => _setB('side_$id', v);
 
-  /// หน้าดู log: รายการไฟล์ทางซ้าย เปิด / พับ
+  /// หน้า Timeplot: รายการไฟล์ทางซ้าย เปิด / พับ
   bool get logFilesOpen => _b('lgFilesOpen', true);
   set logFilesOpen(bool v) => _setB('lgFilesOpen', v);
 
-  /// MegaLog: จำนวนค่าต่อ Graph (2–6 · ใช้กับทุก Graph)
+  /// MultiLog: จำนวนค่าต่อ Graph (2–6 · ใช้กับทุก Graph)
   int get logSlots => _i('lgSlots', 2).clamp(2, 6);
   set logSlots(int v) => _setI('lgSlots', v.clamp(2, 6));
 
-  /// MegaLog: ความสูงช่องเกจด้านล่าง (ลากปรับ) · สีพื้นหลัง / สีช่อง (0 = ตามธีม)
+  /// MultiLog: ความสูงช่องเกจด้านล่าง (ลากปรับ) · สีพื้นหลัง / สีช่อง (0 = ตามธีม)
   double get logGaugeH => _p.getDouble('lgGaugeH') ?? 196;
   set logGaugeH(double v) {
     _p.setDouble('lgGaugeH', v);

@@ -232,7 +232,7 @@ class _LapComposePageState extends State<LapComposePage> {
     super.dispose();
   }
 
-  /// คีย์ลัดแบบหน้าดู log: ← → เลื่อนเคอร์เซอร์ (Shift ×10) · Ctrl + ← → เลื่อนกราฟ · ↑ ↓ ซูม · Home ทั้งรอบ
+  /// คีย์ลัดแบบหน้า Timeplot: ← → เลื่อนเคอร์เซอร์ (Shift ×10) · Ctrl + ← → เลื่อนกราฟ · ↑ ↓ ซูม · Home ทั้งรอบ
   KeyEventResult _onKey(FocusNode n, KeyEvent e) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
     if (_on.isEmpty) return KeyEventResult.ignored;

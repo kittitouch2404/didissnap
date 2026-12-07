@@ -474,7 +474,7 @@ class _UnitsSection extends StatelessWidget {
                 ]),
           ],
         ),
-        Text(tr('ไฟล์ log / CSV / ค่าที่ส่งพิท ยังเก็บหน่วยเดิม · หน้าปัดแบบเข็ม / หน้าจูน ยังใช้หน่วยเดิม · MegaLog มีผลกับไฟล์ที่เปิดหลังเปลี่ยน'),
+        Text(tr('ไฟล์ log / CSV / ค่าที่ส่งพิท ยังเก็บหน่วยเดิม · หน้าปัดแบบเข็ม / หน้าจูน ยังใช้หน่วยเดิม · MultiLog มีผลกับไฟล์ที่เปิดหลังเปลี่ยน'),
             style: const TextStyle(fontSize: 11.5, color: Colors.white54)),
       ]),
     );

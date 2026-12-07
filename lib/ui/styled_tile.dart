@@ -58,7 +58,7 @@ class StyledTile extends StatelessWidget {
     final zc = zoneColor(value, z);
     final bgD = st == 'D' && zc != null;
     final fg = bgD ? Colors.white : (zc ?? color);
-    final small = height < 110; // ช่องเตี้ย (แดชบอร์ดจูน / MegaLog) — ย่อทุกอย่าง
+    final small = height < 110; // ช่องเตี้ย (แดชบอร์ดจูน / MultiLog) — ย่อทุกอย่าง
     final size = [40.0, 52.0, 64.0][s.tileNumSize.clamp(0, 2)] * (small ? 0.7 : 1);
     final font = s.tileNumFont;
     final numStyle = TextStyle(
