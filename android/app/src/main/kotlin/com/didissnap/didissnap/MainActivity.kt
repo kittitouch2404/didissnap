@@ -139,10 +139,7 @@ class MainActivity : FlutterActivity() {
                     pendingFile?.success(null)
                     pendingFile = result
                     try {
-                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = call.argument<String>("mime") ?: "*/*"
-                        }, REQ_FILE)
+                        openPicker(REQ_FILE, call.argument<String>("mime") ?: "*/*")
                     } catch (e: Exception) {
                         pendingFile = null
                         result.success(null)
@@ -195,10 +192,7 @@ class MainActivity : FlutterActivity() {
                     pendingText?.success(null)
                     pendingText = result
                     try {
-                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "*/*"
-                        }, REQ_TEXT)
+                        openPicker(REQ_TEXT, "*/*")
                     } catch (e: Exception) {
                         pendingText = null
                         result.success(null)
@@ -208,10 +202,7 @@ class MainActivity : FlutterActivity() {
                     pendingAudio?.success(null)
                     pendingAudio = result
                     try {
-                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "audio/*"
-                        }, REQ_AUDIO)
+                        openPicker(REQ_AUDIO, "audio/*")
                     } catch (e: Exception) {
                         pendingAudio = null
                         result.success(null)
@@ -533,6 +524,42 @@ class MainActivity : FlutterActivity() {
 
     /** เลือกไฟล์เสียงเอง: ก๊อปไว้ในโฟลเดอร์แอป (ไฟล์ต้นฉบับย้าย/ลบได้) */
     @Deprecated("Deprecated in Java")
+    /** เปิดตัวเลือกไฟล์ผ่าน PickerActivity (ดูเหตุผลในไฟล์นั้น) */
+    private fun openPicker(req: Int, mime: String) {
+        pickHost = java.lang.ref.WeakReference(this)
+        startActivity(Intent(this, PickerActivity::class.java).putExtra("req", req).putExtra("mime", mime))
+    }
+
+    /** ผลจาก PickerActivity: path ไฟล์ที่ก๊อปไว้ใน cache (null = ยกเลิก) */
+    private fun onPicked(req: Int, path: String?, type: String?) {
+        when (req) {
+            REQ_FILE -> { val r = pendingFile; pendingFile = null; r?.success(path) }
+            REQ_TEXT -> {
+                val r = pendingText; pendingText = null
+                if (r == null) return
+                io.execute {
+                    val txt = try { path?.let { java.io.File(it).readText(Charsets.UTF_8) } } catch (e: Exception) { null }
+                    mainHandler.post { r.success(txt) }
+                }
+            }
+            REQ_AUDIO -> {
+                val r = pendingAudio; pendingAudio = null
+                if (r == null) return
+                io.execute {
+                    val out = try {
+                        if (path == null) null else {
+                            val name = type?.substringAfter('/')?.take(5) ?: "mp3"
+                            val f = java.io.File(filesDir, "key_sound.$name")
+                            java.io.File(path).copyTo(f, overwrite = true)
+                            f.absolutePath
+                        }
+                    } catch (e: Exception) { null }
+                    mainHandler.post { r.success(out) }
+                }
+            }
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_FILE) {
@@ -897,6 +924,11 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
+        private var pickHost: java.lang.ref.WeakReference<MainActivity>? = null
+        /** PickerActivity ส่งผลกลับ (เรียกบน UI thread) */
+        @JvmStatic fun deliverPick(req: Int, path: String?, type: String?) {
+            pickHost?.get()?.onPicked(req, path, type)
+        }
         /** จำนวนหน้าแอปที่เปิดอยู่ในโปรเซสนี้ (ควรเป็น 1 เสมอ) */
         @JvmStatic var live = 0
         private const val REQ_BT = 4711
