@@ -1,7 +1,10 @@
 ## 1.2.13
 - ค่าใหม่ WB AFR: Wideband AFR ที่ต่อสายเข้า Superlink เอง (AEM X-Series / UEGO 0-5V) · ต้องใช้เฟิร์มแวร์ Superlink 2026.12.08a ขึ้นไป
+- Tactrix OpenPort (J2534): รถที่กล่องเครื่องไม่ตอบที่ 7E0 (เช่น Civic FD เกียร์ออโต้บางคัน) → ถามทุกกล่อง (7DF) หา ID ที่ตอบจริงแล้วใช้ตัวนั้นเอง
 ### EN
 - New value WB AFR: wideband AFR wired into Superlink (AEM X-Series / UEGO 0-5V) · needs Superlink firmware 2026.12.08a or newer
+- Tactrix OpenPort (J2534): cars whose engine ECU does not answer at 7E0 (e.g. some Civic FD automatics) → asks all ECUs (7DF) and uses the ID that answers
+- English text fixed: "Cannot reach the ECU — is the ignition ON?"
 
 ## 1.2.12
 - Live data (หน้า 2): คลิกวางเส้นเหลืองแล้ว ← → เลื่อนเส้นเหลือง (Shift = ก้าวใหญ่ · Ctrl + ← → เลื่อนกราฟ) ไม่เปลี่ยนหน้าแล้ว · Esc = เอาเส้นออก แล้ว ← → กลับมาเปลี่ยนหน้า
