@@ -364,6 +364,8 @@ class HondaLive {
         }
       }
       s?.hondaScan = jsonEncode({for (final e in scan.value.entries) hex4(e.key): e.value.$1});
+      final ss = s;
+      if (ss != null && scan.value.values.any((v) => v.$1 > 0)) ss.markHondaScan(ss.hondaAddr.isEmpty ? '10' : ss.hondaAddr);
     } finally {
       scanning.value = false;
     }

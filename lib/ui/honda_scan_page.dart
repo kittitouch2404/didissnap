@@ -24,6 +24,12 @@ class HondaScanPage extends StatefulWidget {
 
 String _l(String th, String en) => langEn.value ? en : th;
 
+String _when(int ms) {
+  final d = DateTime.fromMillisecondsSinceEpoch(ms);
+  String two(int x) => x.toString().padLeft(2, '0');
+  return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
+}
+
 class _HondaScanPageState extends State<HondaScanPage> {
   Timer? _t;
   String _q = '';
@@ -285,6 +291,26 @@ class _HondaScanPageState extends State<HondaScanPage> {
                             'ECU ${s.hondaAddr.isEmpty ? 'found automatically when scanning' : '18DA${s.hondaAddr}F1 (${HondaLive.ecuNote[s.hondaAddr] ?? ''})'}'),
                         style: TextStyle(fontSize: 12, color: Ui.text3)),
                   ),
+                  if (scanned && s.hondaScanAt > 0)
+                    Container(
+                      margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF22B455).withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: const Color(0xFF22B455)),
+                      ),
+                      child: Row(children: [
+                        const Icon(Icons.save_outlined, size: 18, color: Color(0xFF7CE3A0)),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                              _l('บันทึกผลสแกนไว้แล้ว · ${_when(s.hondaScanAt)} · กล่อง 18DA${s.hondaScanAddr}F1\nไม่ต้องสแกนใหม่ (สแกนใหม่เมื่อเปลี่ยนรถ / อัปเดตกล่อง)',
+                                  'Scan saved · ${_when(s.hondaScanAt)} · ECU 18DA${s.hondaScanAddr}F1\nNo need to scan again (rescan after changing car / ECU update)'),
+                              style: const TextStyle(fontSize: 11.5, color: Color(0xFF7CE3A0))),
+                        ),
+                      ]),
+                    ),
                   const Divider(height: 1),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),

@@ -717,6 +717,13 @@ class AppSettings extends ChangeNotifier {
   /// ผลสแกนล่าสุด (JSON: DID → จำนวนไบต์ / -1 ไม่ตอบ)
   String get hondaScan => _s('hondaScan', '');
   set hondaScan(String v) => _p.setString('hondaScan', v);
+  /// ผลสแกนที่บันทึกไว้: เวลา (ms) + กล่องที่สแกน — เปิดครั้งต่อไปใช้ต่อได้เลย ไม่ต้องสแกนใหม่
+  int get hondaScanAt => _i('hondaScanAt', 0);
+  String get hondaScanAddr => _s('hondaScanAddr', '');
+  void markHondaScan(String addr) {
+    _p.setInt('hondaScanAt', DateTime.now().millisecondsSinceEpoch);
+    _p.setString('hondaScanAddr', addr);
+  }
 
   // ---------- Custom PID 4 ช่อง (แบบ Torque) ----------
   static const int nCustom = 4;

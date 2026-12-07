@@ -1,12 +1,12 @@
 ## 1.0.63
 - แอปแยก Didislivelog (แอนดรอยด์): ใช้งานเหมือน Didissnap แต่ไม่มีหน้าปัดที่ไม่ใช้ (จอดิจิทัลรถแข่ง · เกจกลม · Sweep · Arc · Yellow box · Bar graph · Red stripe · ECU · Center tach · รูปพื้นหลัง · กราฟสด · GIF 1–5) · ไม่มีแท็บรูปพื้นหลัง / การ์ดโลโก้ / เสียง · หน้าเปิดแอปเป็นโลโก้ Didislivelog OBD2 แบบเดียวกับโปรแกรม Windows · ลงคู่กับ Didissnap ได้ · อัปเดตในตัวแยกกัน
 - Didislivelog: หน้า 1 = Live data แบบโปรแกรม Windows (กราฟแยกค่า · ย้อนดู 10 นาที · ปุ่มไดโน) แล้วตามด้วย จอแข่ง (สนาม GPS) → Record ออกตัว → ตาราง OBD2
-- Didislivelog: สแกนค่า Honda แบบ Windows (MENU → สแกนค่า Honda หรือ Custom PID / Honda) · สแกนรถ → เลือกได้ 24 ค่า (Knock / หัวฉีด / VTEC / VTC …) ใช้ได้ทุกหน้า + บันทึก log · ผ่าน Superlink
+- Didislivelog: สแกนค่า Honda แบบ Windows (MENU → สแกนค่า Honda หรือ Custom PID / Honda) · สแกนรถ → เลือกได้ 24 ค่า (Knock / หัวฉีด / VTEC / VTC …) ใช้ได้ทุกหน้า + บันทึก log · ผ่าน Superlink · สแกนเสร็จบันทึกผลไว้ในเครื่อง (บอกวันที่ + กล่อง) เปิดครั้งต่อไปไม่ต้องสแกนใหม่
 - Didislivelog: ไอคอนแอปเปลี่ยนเป็นโลโก้แบบโปรแกรม Windows
 ### EN
 - Separate Didislivelog app (Android): works like Didissnap without the unused gauge pages (race digital · round gauge · Sweep · Arc · Yellow box · Bar graph · Red stripe · ECU · Center tach · background picture · live graph · GIF 1–5) · no background-picture tab / logo / sound card · startup intro is the same Didislivelog OBD2 logo as the Windows program · installs alongside Didissnap · updates separately
 - Didislivelog: page 1 = Live data like the Windows program (strip per value · 10 min back · Dyno button), then race dash (GPS track) → Record launch → OBD2 table
-- Didislivelog: Honda scan like Windows (MENU → Honda scan or Custom PID / Honda) · scan the car → pick up to 24 values (knock / injector / VTEC / VTC …) on every page + logging · via Superlink
+- Didislivelog: Honda scan like Windows (MENU → Honda scan or Custom PID / Honda) · scan the car → pick up to 24 values (knock / injector / VTEC / VTC …) on every page + logging · via Superlink · scan results are saved on the device (date + ECU shown), no need to scan again next time
 - Didislivelog: app icon now uses the Windows program logo
 
 ## 1.0.62
