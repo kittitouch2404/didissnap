@@ -1878,6 +1878,8 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'จอแข่ง จอดำ (เกียร์ใหญ่ + แถบรอบโค้ง · แตะช่องเลือกค่า)': 'Race dash, dark (big gear + curved RPM bar · tap a box to choose)',
+  'จอแข่ง จอฟ้า (แถบรอบโค้ง + กล่องเกียร์ · แตะช่องเลือกค่า)': 'Race dash, light blue (curved RPM bar + gear box · tap a box to choose)',
   'ฟอนต์หน้าเตือน (SHIFT / น้ำร้อน / แบตต่ำ …)': 'Alert font (SHIFT / hot coolant / low battery …)',
   'เดิม (ตัวเอียง)': 'Original (italic)',
   'ตั้งค่าครั้งแรก': 'First-time setup',

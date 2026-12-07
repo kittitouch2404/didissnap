@@ -91,48 +91,8 @@ class _Dash extends StatelessWidget {
   }
 
   Future<void> _pick(BuildContext context, int slot) async {
-    final s = hub.settings;
-    final cur = s.lapDashSlots[slot];
-    final pick = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: const Color(0xFF15171A),
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
-          child: ListView(children: [
-            Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text('ช่องนี้แสดง…', style: TextStyle(fontWeight: FontWeight.w900, color: Ui.accent))),
-            Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 2), child: Text('เวลารอบ', style: TextStyle(color: Ui.text3))),
-            Wrap(children: [
-              for (final o in kLapDashLap)
-                Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: ChoiceChip(
-                    label: Text('${o.$2} · ${tr(o.$3)}'),
-                    selected: cur == o.$1,
-                    onSelected: (_) => Navigator.pop(ctx, o.$1),
-                  ),
-                ),
-            ]),
-            Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 2), child: Text('ค่ารถ', style: TextStyle(color: Ui.text3))),
-            Wrap(children: [
-              for (final m in kGMetrics)
-                if (metricOn(m, s))
-                  Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: ChoiceChip(
-                      label: Text(gInfo(m, s).$1),
-                      selected: cur == 'm:${m.name}',
-                      onSelected: (_) => Navigator.pop(ctx, 'm:${m.name}'),
-                    ),
-                  ),
-            ]),
-            const SizedBox(height: 12),
-          ]),
-        ),
-      ),
-    );
-    if (pick != null) s.setLapDashSlot(slot, pick);
+    final pick = await pickDashValue(context, hub, hub.settings.lapDashSlots[slot]);
+    if (pick != null) hub.settings.setLapDashSlot(slot, pick);
   }
 
   Widget _box(BuildContext context, int slot, {bool border = false}) {
@@ -250,4 +210,51 @@ class _Dash extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// ค่าของช่อง (ใช้ร่วมกับหน้า AiM อื่น ๆ): (ค่า, ชื่อช่อง, หน่วย, ค่าย่อย)
+(String, String, String, String?) dashVal(DataHub hub, Frame f, String id) => _Dash(hub: hub, f: f)._val(id);
+
+/// เลือกค่าที่ช่องจะแสดง (เวลารอบ / เกียร์ / ค่ารถ) · คืน id หรือ null ถ้ายกเลิก
+Future<String?> pickDashValue(BuildContext context, DataHub hub, String cur) {
+  final s = hub.settings;
+  return showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF15171A),
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
+          child: ListView(children: [
+            Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text('ช่องนี้แสดง…', style: TextStyle(fontWeight: FontWeight.w900, color: Ui.accent))),
+            Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 2), child: Text('เวลารอบ', style: TextStyle(color: Ui.text3))),
+            Wrap(children: [
+              for (final o in kLapDashLap)
+                Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: ChoiceChip(
+                    label: Text('${o.$2} · ${tr(o.$3)}'),
+                    selected: cur == o.$1,
+                    onSelected: (_) => Navigator.pop(ctx, o.$1),
+                  ),
+                ),
+            ]),
+            Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 2), child: Text('ค่ารถ', style: TextStyle(color: Ui.text3))),
+            Wrap(children: [
+              for (final m in kGMetrics)
+                if (metricOn(m, s))
+                  Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: ChoiceChip(
+                      label: Text(gInfo(m, s).$1),
+                      selected: cur == 'm:${m.name}',
+                      onSelected: (_) => Navigator.pop(ctx, 'm:${m.name}'),
+                    ),
+                  ),
+            ]),
+            const SizedBox(height: 12),
+          ]),
+        ),
+      ),
+    );
 }

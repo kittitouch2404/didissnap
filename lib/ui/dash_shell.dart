@@ -38,6 +38,7 @@ import 'ui_theme.dart';
 import 'honda_scan_page.dart';
 import 'telemetry_ui.dart';
 import 'lap_compose_page.dart';
+import 'aim_dash.dart';
 import 'lap_dash.dart';
 import 'service_page.dart';
 import 'desk_tools.dart';
@@ -396,6 +397,8 @@ class _DashShellState extends State<DashShell> {
         );
     return switch (id) {
       'lapdash' => LapDashPage(key: ValueKey(id), hub: hub),
+      'aimdark' => AimDarkPage(key: ValueKey(id), hub: hub),
+      'aimlight' => AimLightPage(key: ValueKey(id), hub: hub),
       'race' => paint((f) => RaceDashPainter(f)),
       'round' => paint((f) => RoundGaugePainter(f)),
       'sweep' => paint((f) => SweepPainter(f)),

@@ -1,3 +1,14 @@
+## 1.0.65
+- หน้าจอแข่งใหม่ 2 แบบ (ปัดหน้า / ตั้งที่ หน้าปัด → หน้าที่แสดง):
+  · จอดำ — เกียร์ตัวใหญ่ซ้าย · ความเร็ว + รอบมุมขวาบน · แถบรอบโค้งสีขาว (เกินรอบตัด = แดง) · ช่องรอบที่ / เวลารอบ / 3 ค่าด้านล่าง
+  · จอฟ้า — แถบรอบโค้งเต็มความกว้าง · กล่องเกียร์ขาวขวา · ความเร็ว / รอบ / รอบที่ / เวลารอบ / 3 ค่าด้านล่าง
+  · ไฟเปลี่ยนเกียร์ด้านบน · ไฟเตือนด้านข้าง · แตะช่องไหนก็ได้ = เลือกค่า (เวลารอบ / ค่ารถ)
+### EN
+- Two new race dash pages (swipe / Dashboard → pages shown):
+  · Dark — big gear on the left · speed + RPM top right · white curved RPM bar (red past redline) · lap / lap time / 3 values below
+  · Light blue — full-width curved RPM bar · white gear box on the right · speed / RPM / lap / lap time / 3 values below
+  · shift lights on top · warning lights on the sides · tap any box to choose its value (lap time / car values)
+
 ## 1.0.64
 - ส่ง log ไปคอม (MENU → ส่ง log ไปคอม): รวม log หน้าปัด + รอบสนาม (วันนี้ / 7 วัน / ทั้งหมด) เป็นไฟล์ .zip ใน Download → ส่งไปคอม แล้วในโปรแกรม Windows กด "นำเข้าจากจอรถ (.zip)"
 - Didislivelog: หน้าตั้งค่าครั้งแรก (เปิดเองตอนเปิดแอปครั้งแรก · MENU → ตั้งค่าครั้งแรก): นำเข้าค่าตั้งจากไฟล์สำรองของ Didissnap · การเชื่อมต่อ Superlink · ส่งพิท · สแกน Honda · เส้นสตาร์ต

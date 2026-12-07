@@ -16,6 +16,8 @@ enum SourceType { demo, btElm, wifiElm, esp32, c3, comElm, j2534 }
 /// หน้าปัดทั้งหมดตามลำดับ (id, ชื่อที่แสดงในเมนู)
 const List<(String, String)> kPages = [
   ('lapdash', 'จอแข่ง จับเวลารอบ (แบบ AiM · แตะช่องเลือกค่า)'),
+  ('aimdark', 'จอแข่ง จอดำ (เกียร์ใหญ่ + แถบรอบโค้ง · แตะช่องเลือกค่า)'),
+  ('aimlight', 'จอแข่ง จอฟ้า (แถบรอบโค้ง + กล่องเกียร์ · แตะช่องเลือกค่า)'),
   ('race', 'จอดิจิทัลรถแข่ง'),
   ('round', 'เกจกลมมีเข็ม'),
   ('sweep', 'Sweep (แถบรอบโค้ง + 6 ช่อง)'),
@@ -1326,6 +1328,19 @@ class AppSettings extends ChangeNotifier {
     final l = List<String>.of(pitQuick);
     l[i] = v;
     _p.setStringList('pitQuick', l);
+    notifyListeners();
+  }
+
+  /// หน้าแบบ AiM อื่น ๆ (aimdark / aimlight): ค่าของแต่ละช่อง (แตะเลือกได้)
+  List<String> dashSlots(String key, List<String> def) {
+    final l = _p.getStringList(key) ?? def;
+    return l.length == def.length ? l : def;
+  }
+
+  void setDashSlot(String key, List<String> def, int i, String id) {
+    final l = List<String>.of(dashSlots(key, def));
+    l[i] = id;
+    _p.setStringList(key, l);
     notifyListeners();
   }
 
