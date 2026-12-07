@@ -1,3 +1,8 @@
+## 1.2.16
+- Timeplot / MultiLog / Live data: คลิกซ้ายลากแล้วปล่อย = ซูมเข้าช่วงนั้นทันที (ไม่ต้องดับเบิลคลิก) · ดับเบิลคลิก = ซูมออกทั้งไฟล์
+### EN
+- Timeplot / MultiLog / Live data: left-drag and release = zoom into that range right away (no double-click needed) · double-click = zoom out to the whole file
+
 ## 1.2.15
 - Timeplot / MultiLog / Live data: คลิกซ้ายลาก = เลือกช่วง (แถบเหลือง บอกความยาวช่วง) → ดับเบิลคลิก = ซูมเข้าช่วงนั้น · ดับเบิลคลิกตอนไม่มีช่วง = ซูมออกทั้งไฟล์ · Esc = ยกเลิกช่วง · เลื่อนกราฟ = คลิกขวาลาก / Ctrl + ลาก (หรือ Ctrl + ← →)
 ### EN

@@ -57,7 +57,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
   List<int> _vis(List<int> p) => p.length > _n ? p.sublist(0, _n) : p;
   List<int> get _chan => [for (final p in _panels) ..._vis(p)];
   double _t0 = 0, _t1 = 1, _tMin = 0, _tMax = 1;
-  // ลากเลือกช่วง (คลิกซ้ายลาก) → ดับเบิลคลิก = ซูมเข้าช่วงนั้น · ไม่มีช่วง = ดับเบิลคลิกซูมออกทั้งหมด
+  // คลิกซ้ายลาก = เลือกช่วง → ปล่อย = ซูมเข้าช่วงนั้น · ดับเบิลคลิก = ซูมออกทั้งหมด
   double? _selA, _selB;
   double? _downX;
   bool _dragSel = false, _dragPan = false;
@@ -735,8 +735,8 @@ class _LogViewerPageState extends State<LogViewerPage> {
                     padding: EdgeInsets.fromLTRB(8, 2, 8, 6),
                     child: Text(
                         live
-                            ? 'ขอบขวา = ตอนนี้ · ลากซ้าย = เลือกช่วง → ดับเบิลคลิก = ซูม · คลิกขวาลาก / Ctrl + ลาก = ย้อนดู · ลูกกลิ้ง = ซูม · คลิก = ปักเคอร์เซอร์ · ย้อนดูได้ 10 นาทีล่าสุด'
-                            : 'คลิก = วางเส้นเหลือง · ลากซ้าย = เลือกช่วง → ดับเบิลคลิก = ซูมเข้า (ไม่มีช่วง = ซูมออกทั้งไฟล์) · คลิกขวาลาก / Ctrl + ลาก = เลื่อน · ลูกกลิ้ง = ซูม · Navigator ด้านล่าง = กระโดดไปช่วงนั้น',
+                            ? 'ขอบขวา = ตอนนี้ · ลากซ้ายแล้วปล่อย = ซูมเข้าช่วงนั้น · ดับเบิลคลิก = ซูมออก · คลิกขวาลาก / Ctrl + ลาก = ย้อนดู · ลูกกลิ้ง = ซูม · คลิก = ปักเคอร์เซอร์ · ย้อนดูได้ 10 นาทีล่าสุด'
+                            : 'คลิก = วางเส้นเหลือง · ลากซ้ายแล้วปล่อย = ซูมเข้าช่วงนั้น · ดับเบิลคลิก = ซูมออกทั้งไฟล์ · คลิกขวาลาก / Ctrl + ลาก = เลื่อน · ลูกกลิ้ง = ซูม · Navigator ด้านล่าง = กระโดดไปช่วงนั้น',
                         style: TextStyle(fontSize: 11.5, color: Ui.text3)),
                   ),
                 ]),
@@ -1366,8 +1366,21 @@ class _LogViewerPageState extends State<LogViewerPage> {
                                 _downX = null;
                                 if (x0 == null) return;
                                 if (_dragSel) {
+                                  // ลากแล้วปล่อย = ซูมเข้าช่วงนั้นทันที
                                   _dragSel = false;
-                                  if ((_selA! - _selB!).abs() < 0.05) setState(() => _selA = _selB = null);
+                                  final a = math.max(_tMin, math.min(_selA!, _selB!));
+                                  final b = math.min(_tMax, math.max(_selA!, _selB!));
+                                  setState(() {
+                                    _selA = _selB = null;
+                                    if (b - a >= 0.1) {
+                                      _t0 = a;
+                                      _t1 = b;
+                                      if (widget.live) {
+                                        _win = b - a;
+                                        _follow = false;
+                                      }
+                                    }
+                                  });
                                   return;
                                 }
                                 if (!_dragPan && (e.localPosition.dx - x0).abs() < 5) tap(e.localPosition.dx);
@@ -1379,21 +1392,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                               },
                               child: GestureDetector(
                                 onDoubleTap: () {
-                                  if (_selA != null) {
-                                    final a = math.max(_tMin, math.min(_selA!, _selB!));
-                                    final b = math.min(_tMax, math.max(_selA!, _selB!));
-                                    setState(() {
-                                      _selA = _selB = null;
-                                      if (b - a >= 0.1) {
-                                        _t0 = a;
-                                        _t1 = b;
-                                        if (widget.live) {
-                                          _win = b - a;
-                                          _follow = false;
-                                        }
-                                      }
-                                    });
-                                  } else {
+                                  {
                                     setState(() {
                                       _t0 = _tMin;
                                       _t1 = _tMax;
@@ -1782,7 +1781,7 @@ class _StripsPainter extends CustomPainter {
         }
       }
     }
-    // ช่วงที่ลากเลือก (ดับเบิลคลิก = ซูมเข้า)
+    // ช่วงที่กำลังลากเลือก (ปล่อย = ซูมเข้า)
     if (selA != null && selB != null) {
       final a = (math.min(selA!, selB!) - t0) / span, b = (math.max(selA!, selB!) - t0) / span;
       final x0 = l + a.clamp(0.0, 1.0) * w, x1 = l + b.clamp(0.0, 1.0) * w;
@@ -1794,7 +1793,7 @@ class _StripsPainter extends CustomPainter {
           ..strokeWidth = 1;
         c.drawLine(rc.topLeft, rc.bottomLeft, bp);
         c.drawLine(rc.topRight, rc.bottomRight, bp);
-        _txt(c, '${fmt(math.max(selA!, selB!) - math.min(selA!, selB!))} · ${tr('ดับเบิลคลิก = ซูม')}', Offset(x0 + 4, 2), col: const Color(0xFFFFD200), size: 11, bold: true, bg: const Color(0xAA000000));
+        _txt(c, fmt(math.max(selA!, selB!) - math.min(selA!, selB!)), Offset(x0 + 4, 2), col: const Color(0xFFFFD200), size: 11, bold: true, bg: const Color(0xAA000000));
       }
     }
     // เคอร์เซอร์
