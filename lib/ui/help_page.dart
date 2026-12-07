@@ -270,7 +270,7 @@ class HelpPage extends StatelessWidget {
       '1 ก้อน (เช่น 2610) = หลายสิบค่าในคำถามเดียว · "ถามก้อนทุก" 100 ms แนะนำ',
       'รถ K-Line (เช่น Jazz GD): ปุ่ม "รถ K-Line" มุมขวาบน (ทดลอง · Superlink เฟิร์มแวร์ 2026.12.06b ขึ้นไป) → สแกนตาราง → เฝ้าดูไบต์ที่เปลี่ยน → บันทึก/คัดลอกผลส่งมาช่วยจับคู่ค่า',
     ]),
-    (Icons.palette_outlined, 'หน้าตาโปรแกรม (MENU → อัปเดต / log → หน้าตาโปรแกรม (ขั้นสูง))', [
+    (Icons.palette_outlined, 'หน้าตาโปรแกรม (ปุ่มจานสีแถบล่าง · หรือ MENU → อัปเดต / log → หน้าตาโปรแกรม (ขั้นสูง))', [
       'ค่าเริ่มต้น: Didislivelog — ดำคาร์บอน หัวข้อ/ปุ่มส้ม ตัวเลขขาว ฟอนต์ Kanit · สีในตารางแบบเดิม (ไม่ต้องตั้งอะไร)',
       'ธีมอื่นให้เลือก: Classic (เดิม) · Carbon (ตัวเลข monospace) · HTS Blue · Racing Red · กลางแดด (ตัวใหญ่ ขอบชัด อ่านง่ายตอนแดดสะท้อน) · Light (พื้นขาว)',
       'ตัวหนังสือ: ฟอนต์ ปกติ / Kanit / Prompt / Sarabun · ตัวเลขตามธีม / ปกติ / Monospace · ขนาดทั้งโปรแกรม 80–140 %',
@@ -483,7 +483,7 @@ class HelpPage extends StatelessWidget {
       'One block (e.g. 2610) = dozens of values in one request · "Ask blocks every" 100 ms recommended',
       'K-Line cars (e.g. Jazz GD): "K-Line car" button top-right (experimental · Superlink firmware 2026.12.06b+) → scan tables → watch changing bytes → save/copy the results to map values',
     ]),
-    (Icons.palette_outlined, 'Appearance (MENU → Update / log → Appearance (advanced))', [
+    (Icons.palette_outlined, 'Appearance (palette button on the bottom bar · or MENU → Update / log → Appearance (advanced))', [
       'Default: Didislivelog — carbon black, orange headers/buttons, white numbers, Kanit font · original table colors (nothing to set)',
       'Other themes: Classic (original) · Carbon (monospace numbers) · HTS Blue · Racing Red · Sunlight (bigger text, strong borders) · Light (white background)',
       'Text: font Normal / Kanit / Prompt / Sarabun · numbers by theme / normal / monospace · overall size 80–140 %',

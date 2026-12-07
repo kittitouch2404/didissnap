@@ -637,6 +637,11 @@ class _DeskBar extends StatelessWidget {
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HondaScanPage(hub: hub))),
             ),
             IconButton(
+              tooltip: tr('หน้าตาโปรแกรม (ธีม · ฟอนต์ · ขนาดตัวหนังสือ · สี)'),
+              icon: Icon(Icons.palette_outlined, color: Ui.text2),
+              onPressed: () => showUiThemeDialog(context, hub.settings),
+            ),
+            IconButton(
               tooltip: tr('แจ้งเตือน (ตัวเลข = ยังไม่ได้ดู) · ตั้งค่าเตือน / อัดอัตโนมัติ'),
               icon: ValueListenableBuilder<int>(
                 valueListenable: DeskAlertLog.unread,

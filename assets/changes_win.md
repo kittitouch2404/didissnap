@@ -1,3 +1,8 @@
+## 1.2.14
+- ปุ่มจานสี (หน้าตาโปรแกรม: ธีม · ฟอนต์ · ขนาดตัวหนังสือ · สี) กลับมาที่แถบล่างแล้ว
+### EN
+- The palette button (Appearance: theme · font · text size · colors) is back on the bottom bar
+
 ## 1.2.13
 - ค่าใหม่ WB AFR: Wideband AFR ที่ต่อสายเข้า Superlink เอง (AEM X-Series / UEGO 0-5V) · ต้องใช้เฟิร์มแวร์ Superlink 2026.12.08a ขึ้นไป
 - Tactrix OpenPort (J2534): รถที่กล่องเครื่องไม่ตอบที่ 7E0 (เช่น Civic FD เกียร์ออโต้บางคัน) → ถามทุกกล่อง (7DF) หา ID ที่ตอบจริงแล้วใช้ตัวนั้นเอง
