@@ -99,9 +99,10 @@ SplitResult splitByCorners(LcLap ref, {double sens = 1}) {
 
 /// แผงตาราง Split report
 class SplitReport extends StatefulWidget {
-  const SplitReport({super.key, required this.ref, required this.laps, required this.colorOf, this.best});
+  const SplitReport({super.key, required this.ref, required this.laps, required this.ticked, required this.colorOf, this.best});
   final LcLap ref;
   final List<LcLap> laps; // ทุกรอบในไฟล์ที่เปิด
+  final List<LcLap> ticked; // รอบที่ติ๊กทางซ้าย (ค่าเริ่มต้นโชว์เฉพาะพวกนี้)
   final Color? Function(LcLap) colorOf; // สีของรอบที่ติ๊กอยู่ (null = ไม่ได้ติ๊ก)
   final LcLap? best;
 
@@ -111,6 +112,7 @@ class SplitReport extends StatefulWidget {
 
 class _SplitReportState extends State<SplitReport> {
   SplitMode _mode = SplitMode.corners;
+  bool _all = false; // false = เฉพาะรอบที่ติ๊กทางซ้าย · true = ทุกรอบในไฟล์
   double _sens = 1;
   int? _hiSeg;
 
@@ -139,7 +141,8 @@ class _SplitReportState extends State<SplitReport> {
       case SplitMode.sectors:
         bounds = ref.sectorD;
     }
-    final laps = [for (final l in widget.laps) if (mode == SplitMode.sectors ? (l.sectors?.length ?? 0) >= 2 : l.hasGps) l];
+    final src = _all ? widget.laps : [for (final l in widget.laps) if (widget.ticked.contains(l)) l];
+    final laps = [for (final l in src) if (mode == SplitMode.sectors ? (l.sectors?.length ?? 0) >= 2 : l.hasGps) l];
     final nSeg = mode == SplitMode.sectors ? (ref.sectors?.length ?? 0) : bounds.length + 1;
 
     // ---- เวลาแต่ละช่วงของทุกรอบ (ms · รวมกัน = เวลารอบ) ----
@@ -280,6 +283,12 @@ class _SplitReportState extends State<SplitReport> {
           child: Slider(value: _sens, min: 0.5, max: 2, divisions: 6, label: _sens.toStringAsFixed(2), onChanged: (v) => setState(() => _sens = v)),
         ),
       ],
+      FilterChip(
+        label: Text(_all ? tr('ทุกรอบในไฟล์') : tr('เฉพาะรอบที่ติ๊ก')),
+        tooltip: tr('ปิด = โชว์เฉพาะรอบที่ติ๊กทางซ้าย · เปิด = ทุกรอบในไฟล์ที่เปิด'),
+        selected: _all,
+        onSelected: (v) => setState(() => _all = v),
+      ),
       Text('${tr('รอบอ้างอิง')} L${ref.n} · $nSeg ${tr('ช่วง')} · ${rows.length} lap · ${tr('ดีสุดตามทฤษฎี')} ${_f(theo)}',
           style: TextStyle(color: Ui.text3, fontSize: 12)),
     ]);

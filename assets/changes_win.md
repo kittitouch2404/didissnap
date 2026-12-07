@@ -1,7 +1,9 @@
 ## 1.2.9
 - Split report: ช่องชื่อแถวกว้างขึ้น เลข "ดีสุดตามทฤษฎี" / เฉลี่ย / มัธยฐาน ไม่โดนตัด
+- Split report: โชว์เฉพาะรอบที่ติ๊กทางซ้าย (ค่าเริ่มต้น) · ชิป "ทุกรอบในไฟล์" = โชว์ทุกรอบ · สถิติคิดจากรอบที่โชว์
 ### EN
 - Split report: wider row-name column so best theoretical / average / median times are not cut off
+- Split report: shows only the laps ticked on the left (default) · "All laps in files" chip shows every lap · stats use the shown laps
 
 ## 1.2.8
 - Split report: แก้เวลาแต่ละช่วงที่โชว์ผิด (ใหญ่เกินจริง 1000 เท่า เช่น 120:23.28 → 7.223) · แถวสรุป เฉลี่ย / มัธยฐาน / ดีสุดตามทฤษฎี / ช้าสุด / ส่วนเบี่ยงเบน ถูกต้องแล้ว

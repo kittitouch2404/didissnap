@@ -620,6 +620,7 @@ class _LapComposePageState extends State<LapComposePage> {
           child: SplitReport(
             ref: r,
             laps: [for (final f in _files) ...f.laps],
+            ticked: _on,
             colorOf: (l) => _on.contains(l) ? _col(l) : null,
           ),
         ),
