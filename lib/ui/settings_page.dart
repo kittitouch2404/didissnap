@@ -40,6 +40,7 @@ import '../data/winserial.dart';
 import '../data/c3_link.dart' show C3SerialLink;
 import '../platform_info.dart';
 import 'service_page.dart';
+import 'honda_scan_page.dart';
 import 'ui_theme.dart';
 
 part 'settings_more.dart';
@@ -2557,7 +2558,7 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
   Widget build(BuildContext context) {
     final s = widget.s;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (kDesktop) _hondaCard(s),   // คอมเท่านั้น (มือถือยังไม่เปิด)
+      if (kDesktop || kLivelog) _hondaCard(s),   // คอม + Didislivelog (Didissnap มือถือยังไม่เปิด)
       const _Header('Custom PID (ตั้งค่าเอง แบบ Torque)'),
       for (var k = 0; k < AppSettings.nCustom; k++)
         Builder(builder: (_) {
@@ -2642,6 +2643,18 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
           if (_ecuMsg.isNotEmpty) Text(_ecuMsg, style: TextStyle(fontSize: 12.5, color: Ui.text2)),
         ]),
       ),
+      if (kLivelog)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+              icon: const Icon(Icons.manage_search),
+              label: const Text('สแกนค่า Honda (แบบ Windows · เลือกได้ 24 ค่า)'),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HondaScanPage(hub: widget.hub))),
+            ),
+          ),
+        ),
       if (kDesktop)
         const _Hint('แนะนำ: ใช้ "สแกนค่า Honda" (ไอคอนแว่นขยาย แถบด้านบน) แทนช่อง Custom PID — สแกนรถครั้งเดียวรู้ว่าอ่านอะไรได้บ้าง '
             'เลือกได้ 24 ค่า และถาม 1 ครั้งได้หลายค่า ไวกว่ามาก'),

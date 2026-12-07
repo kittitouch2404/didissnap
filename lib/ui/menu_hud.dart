@@ -280,9 +280,9 @@ class _HudMenuPageState extends State<HudMenuPage> {
               () => _open('บันทึก CSV', () => LogTab(settings: s, hub: hub))),
           if (!kDesktop) ('รถ / สำรอง', (langEn.value ? 'Cars: ${s.profiles.length} · using ${s.profiles[s.profCur]}' : '${s.profiles.length} คัน · ใช้ ${s.profiles[s.profCur]}'), Icons.directions_car_outlined,
               () => _open('รถ / สำรอง', () => ProfileTab(settings: s))),
-          (kDesktop ? 'Custom PID / Honda' : 'Custom PID',
-              '${kDesktop ? 'Honda ${s.hondaSel.length} ${tr('ค่า')} · ' : ''}${nCust == 0 ? 'Custom ยังไม่ได้ตั้ง' : 'Custom $nCust ${tr('ช่อง')}'}${s.cvtTempOn ? ' · CVT' : ''}', Icons.tune,
-              () => _open(kDesktop ? 'Custom PID / Honda / CVT' : 'Custom PID / CVT', () => CustomPidTab(settings: s, hub: hub))),
+          (kDesktop || kLivelog ? 'Custom PID / Honda' : 'Custom PID',
+              '${kDesktop || kLivelog ? 'Honda ${s.hondaSel.length} ${tr('ค่า')} · ' : ''}${nCust == 0 ? 'Custom ยังไม่ได้ตั้ง' : 'Custom $nCust ${tr('ช่อง')}'}${s.cvtTempOn ? ' · CVT' : ''}', Icons.tune,
+              () => _open(kDesktop || kLivelog ? 'Custom PID / Honda / CVT' : 'Custom PID / CVT', () => CustomPidTab(settings: s, hub: hub))),
           if (!kDesktop) ('เปิดอัตโนมัติ', s.autoWake ? 'จอรถตื่น · เปิด' : (s.autoBoot || s.autoPower || s.autoBt || s.autoBle ? 'เปิดอยู่' : 'ปิด'), Icons.power_settings_new,
               () => _open('เปิดอัตโนมัติ', () => AutoStartTab(settings: s))),
           if (!kLivelog) (kDesktop ? 'โลโก้' : 'โลโก้ / เสียง',
@@ -294,6 +294,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
               hub.updater.hasNew ? Icons.new_releases_outlined : Icons.system_update_alt, _toolsDialog),
         ];
         final small = <(String, VoidCallback)>[
+          if (kLivelog) ('สแกนค่า Honda', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HondaScanPage(hub: hub)))),
           ('โค้ดเครื่องยนต์', () => _open('โค้ดเครื่องยนต์ (DTC)', () => DtcTab(hub: hub))),
           if (!kDesktop) ('จอ ESP32', () => _open('จอ ESP32', () => Esp32Tab(settings: s, hub: hub))),
           ('คู่มือ', () => Navigator.of(context).push(MaterialPageRoute<void>(

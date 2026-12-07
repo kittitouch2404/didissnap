@@ -1878,6 +1878,8 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'สแกนค่า Honda (แบบ Windows · เลือกได้ 24 ค่า)': 'Honda scan (like Windows · up to 24 values)',
+  'สแกนค่า Honda': 'Honda scan',
   'เจอสนามแล้วเริ่มจับเวลาเอง': 'Auto start at known tracks',
   'ไปถึงสนามที่รู้จัก (ตั้งเส้นไว้แล้ว / สนามสำเร็จรูป) แล้ววิ่งผ่านเส้นสตาร์ต = เริ่มรอบ 1 ทันที ไม่ต้องกด START · ออกจากสนามเกิน 2.5 กม. 1 นาที = หยุด + บันทึกเอง': 'At a known track (your saved line / built-in track), crossing the start line starts lap 1 right away, no START needed · more than 2.5 km away for 1 minute = stop + save automatically',
   'คัดลอกข้อมูลสนาม': 'Copy track data',
