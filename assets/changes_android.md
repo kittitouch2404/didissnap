@@ -1,3 +1,10 @@
+## 1.0.66
+- Didislivelog: จอแข่ง จอดำ / จอฟ้า — แถบล่าง 2 ช่อง (ข้อมูลรอบ · นาฬิกา) แตะเลือกค่าได้เหมือนช่องอื่น · ตัวเลือกเพิ่ม Info (สนาม / รอบที่ / รอบล่าสุด / sector) และ Clock
+- Didislivelog: หน้าจับเวลา → "START แล้วเปิดจอแข่ง" เลือกได้ว่าจะเด้งไปหน้าไหน (จอแข่ง 5 ช่องสี / จอดำ / จอฟ้า)
+### EN
+- Didislivelog: dark / light race dash — the 2 bottom-bar slots (lap info · clock) can be tapped to choose a value like other boxes · new choices Info (track / lap / last lap / sector) and Clock
+- Didislivelog: lap timer → "Open race dash on START" can pick which page to jump to (5-box dash / dark / light blue)
+
 ## 1.0.65
 - Didislivelog: หน้าจอแข่งใหม่ 2 แบบ (ปัดหน้า / ตั้งที่ หน้าปัด → หน้าที่แสดง):
   · จอดำ — เกียร์ตัวใหญ่ซ้าย · ความเร็ว + รอบมุมขวาบน · แถบรอบโค้งสีขาว (เกินรอบตัด = แดง) · ช่องรอบที่ / เวลารอบ / 3 ค่าด้านล่าง

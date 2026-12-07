@@ -12,7 +12,7 @@ import '../data/hub.dart';
 import '../data/laptimer.dart';
 import '../data/native.dart';
 import '../i18n.dart';
-import '../platform_info.dart' show kDlFolder;
+import '../platform_info.dart' show kDlFolder, kLivelog;
 import 'lap_data_page.dart';
 import 'map_tiles.dart';
 import 'telemetry_ui.dart';
@@ -430,6 +430,21 @@ class _LapViewState extends State<LapView> {
                 selected: widget.hub.settings.lapDashAuto,
                 onSelected: (v) => setState(() => widget.hub.settings.lapDashAuto = v),
               ),
+              if (widget.hub.settings.lapDashAuto && kLivelog)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Text('เปิดหน้า'),
+                  const SizedBox(width: 6),
+                  DropdownButton<String>(
+                    value: widget.hub.settings.lapDashTarget,
+                    isDense: true,
+                    items: const [
+                      DropdownMenuItem(value: 'lapdash', child: Text('จอแข่ง (5 ช่องสี)')),
+                      DropdownMenuItem(value: 'aimdark', child: Text('จอแข่ง จอดำ')),
+                      DropdownMenuItem(value: 'aimlight', child: Text('จอแข่ง จอฟ้า')),
+                    ],
+                    onChanged: (v) => setState(() => widget.hub.settings.lapDashTarget = v ?? 'lapdash'),
+                  ),
+                ]),
               OutlinedButton.icon(
                 icon: const Icon(Icons.flag, size: 18),
                 label: const Text('ตั้งเส้น'),

@@ -1361,6 +1361,12 @@ class AppSettings extends ChangeNotifier {
 
   /// กด START จับเวลา → สลับไปจอแข่งเอง
   bool get lapDashAuto => _b('ldAuto', true);
+  /// กด START แล้วเด้งไปหน้าไหน (lapdash / aimdark / aimlight)
+  String get lapDashTarget => _s('ldTarget', 'lapdash');
+  set lapDashTarget(String v) {
+    _p.setString('ldTarget', v);
+    notifyListeners();
+  }
   /// เจอสนามที่รู้จัก + วิ่งผ่านเส้นสตาร์ต = เริ่มจับเวลาเอง (แอนดรอยด์)
   bool get lapAuto => _b('lapAuto', true);
   /// Didislivelog: ทำหน้าตั้งค่าครั้งแรกแล้ว / นำเข้าค่าจาก Didissnap แล้ว

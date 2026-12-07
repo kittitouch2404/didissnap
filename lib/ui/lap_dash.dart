@@ -26,6 +26,8 @@ const kLapDashLap = [
   ('lap:no', 'Lap', 'รอบที่'),
   ('lap:sec', 'Sector', 'ช่วง (sector)'),
   ('gear', 'Gear', 'เกียร์'),
+  ('info', 'Info', 'สนาม · รอบที่ · รอบล่าสุด · sector'),
+  ('clock', 'Clock', 'นาฬิกา'),
 ];
 
 const _kBg = [Colors.white, Colors.black, Color(0xFFF2D21B), Color(0xFFE3201B), Color(0xFF1DB954)];
@@ -70,6 +72,16 @@ class _Dash extends StatelessWidget {
         return (lt.active ? 'S${lt.curSector + 1}' : '-', 'Sector', '', null);
       case 'gear':
         return (f.gear, 'Gear', '', null);
+      case 'info':
+        return (
+          lt.active ? '${lt.cur?.trackName ?? ''} · L${lt.lapNo} · ${fmtLap(lt.lastLapMs)} · S${lt.curSector + 1}' : '-',
+          'Info',
+          '',
+          null
+        );
+      case 'clock':
+        final n = DateTime.now();
+        return ('${n.hour.toString().padLeft(2, '0')}:${n.minute.toString().padLeft(2, '0')}', 'Clock', '', null);
     }
     if (id.startsWith('m:')) {
       final name = id.substring(2);

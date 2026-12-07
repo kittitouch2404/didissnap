@@ -15,9 +15,9 @@ import 'live.dart';
 import 'ui_theme.dart';
 
 const _kDarkKey = 'aimDarkSlots';
-const _kDarkDef = ['m:SPEED', 'm:RPM', 'lap:no', 'lap:cur', 'm:IAT', 'm:COOLANT', 'm:VOLT'];
+const _kDarkDef = ['m:SPEED', 'm:RPM', 'lap:no', 'lap:cur', 'm:IAT', 'm:COOLANT', 'm:VOLT', 'info', 'clock'];
 const _kLightKey = 'aimLightSlots';
-const _kLightDef = ['m:SPEED', 'm:RPM', 'lap:no', 'lap:cur', 'm:IAT', 'm:COOLANT', 'm:VOLT'];
+const _kLightDef = ['m:SPEED', 'm:RPM', 'lap:no', 'lap:cur', 'm:IAT', 'm:COOLANT', 'm:VOLT', 'info', 'clock'];
 
 const _tab = [FontFeature.tabularFigures()];
 
@@ -138,16 +138,33 @@ List<(Color, bool)> _warns(Frame f) {
   ];
 }
 
-String _clock() {
-  final n = DateTime.now();
-  return '${n.hour.toString().padLeft(2, '0')}:${n.minute.toString().padLeft(2, '0')}';
+/// แถบล่าง: 2 ช่องเล็ก (ซ้าย = slot 7 · ขวา = slot 8) แตะเลือกค่าได้เหมือนช่องอื่น
+Widget _barSlot(BuildContext context, DataHub hub, Frame f, String key, List<String> def, int i, Color fg, {bool right = false}) {
+  final id = hub.settings.dashSlots(key, def)[i];
+  String txt;
+  if (id == 'info' && !hub.lap.active) {
+    txt = tr('กด START ในหน้าจับเวลา (หรือจากพิท) · แตะช่องเพื่อเลือกค่า');
+  } else {
+    final (v, lab, unit, _) = dashVal(hub, f, id);
+    txt = id == 'info' || id == 'clock' ? v : '$lab  $v${unit.isEmpty ? '' : ' $unit'}';
+  }
+  return GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: () async {
+      final p = await pickDashValue(context, hub, id);
+      if (p != null) hub.settings.setDashSlot(key, def, i, p);
+    },
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Text(txt,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: right ? TextAlign.right : TextAlign.left,
+          style: TextStyle(color: fg, fontSize: 14, fontWeight: FontWeight.w800, fontFeatures: _tab)),
+    ),
+  );
 }
 
-String _info(DataHub hub) {
-  final lt = hub.lap;
-  if (!lt.active) return tr('กด START ในหน้าจับเวลา (หรือจากพิท) · แตะช่องเพื่อเลือกค่า');
-  return '${lt.cur?.trackName ?? ''}  ·  L${lt.lapNo}  ·  ${tr('ล่าสุด')} ${fmtLap(lt.lastLapMs)}  ·  S${lt.curSector + 1}';
-}
 
 /// ช่องค่า: ตัวเลขใหญ่ + หน่วยเล็ก · ชื่อค่าใต้ตัวเลข · แตะ = เลือกค่า
 class _Cell extends StatelessWidget {
@@ -290,8 +307,9 @@ class AimDarkPage extends StatelessWidget {
                 color: const Color(0xFF15305A),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                 child: Row(children: [
-                  Expanded(child: Text(_info(hub), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700))),
-                  Text(_clock(), style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+                  Expanded(flex: 7, child: _barSlot(context, hub, f, _kDarkKey, _kDarkDef, 7, Colors.white)),
+                  const SizedBox(width: 10),
+                  Expanded(flex: 3, child: _barSlot(context, hub, f, _kDarkKey, _kDarkDef, 8, Colors.white, right: true)),
                 ]),
               ),
             ]),
@@ -400,10 +418,9 @@ class AimLightPage extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Row(children: [
-                          Expanded(
-                              child: Text(_info(hub),
-                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w800))),
-                          Text(_clock(), style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w900)),
+                          Expanded(flex: 7, child: _barSlot(context, hub, f, _kLightKey, _kLightDef, 7, ink)),
+                          const SizedBox(width: 10),
+                          Expanded(flex: 3, child: _barSlot(context, hub, f, _kLightKey, _kLightDef, 8, ink, right: true)),
                         ]),
                       ]),
                     ),

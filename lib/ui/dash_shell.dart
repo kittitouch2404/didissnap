@@ -154,7 +154,8 @@ class _DashShellState extends State<DashShell> {
     if (on == _lapOn) return;
     _lapOn = on;
     if (!on || kDesktop || !widget.settings.lapDashAuto || !mounted) return;
-    final i = _ids.indexOf('lapdash');
+    var i = _ids.indexOf(widget.settings.lapDashTarget);
+    if (i < 0) i = _ids.indexOf('lapdash');
     if (i < 0) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
     if (_pc.hasClients) _pc.jumpToPage(i);
