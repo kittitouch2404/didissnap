@@ -2264,7 +2264,7 @@ class CustomPidTab extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             _CustomPidSection(s: settings, hub: hub),
-            _CvtTempSection(s: settings, hub: hub),
+            if (!kLivelog) _CvtTempSection(s: settings, hub: hub), // Didislivelog: ไม่มี CVT TEMP
           ],
         ),
       );

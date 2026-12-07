@@ -751,7 +751,7 @@ class AppSettings extends ChangeNotifier {
   }
 
   // ---------- อุณหภูมิน้ำมันเกียร์ CVT (ทดลอง: PID เฉพาะยี่ห้อ ส่งไปที่กล่องเกียร์) ----------
-  bool get cvtTempOn => _b('cvtTempOn', false);
+  bool get cvtTempOn => !kLivelog && _b('cvtTempOn', false);
   set cvtTempOn(bool v) => _setB('cvtTempOn', v);
   /// header ของกล่องเกียร์ (CAN 11 บิต) ปกติ 7E1 -> ตอบกลับ 7E9
   String get cvtHdr => _s('cvtHdr', '7E1');
