@@ -36,6 +36,12 @@ const List<(String, String)> kPages = [
   ('gif5', 'GIF 5 (แบบหน้า 13 จอ CYD)'),
 ];
 
+/// ฟอนต์ที่เลือกได้สำหรับหน้าเตือน (family, ชื่อที่โชว์)
+const kAlertFonts = [
+  ('RussoOne', 'Russo One'), ('BlackOpsOne', 'Black Ops'), ('Bungee', 'Bungee'), ('Teko', 'Teko'),
+  ('Orbitron', 'Orbitron'), ('Audiowide', 'Audiowide'), ('BebasNeue', 'Bebas Neue'), ('Michroma', 'Michroma'), ('', 'เดิม (ตัวเอียง)'),
+];
+
 /// ปุ่มข้อความด่วนหน้า PIT (ค่าเริ่มต้น)
 const kPitQuickDef = ['BOX', 'PUSH', 'SLOW', 'น้ำร้อน ผ่อน', 'LAST LAP'];
 
@@ -1209,6 +1215,13 @@ class AppSettings extends ChangeNotifier {
   set shiftFullBg1(int v) => _setI('shiftFullBg1', v);
   int get shiftFullBg2 => _i('shiftFullBg2', 1);
   set shiftFullBg2(int v) => _setI('shiftFullBg2', v);
+  /// ฟอนต์หน้าเตือนเต็มจอ (SHIFT / น้ำร้อน / แบตต่ำ …) · '' = ฟอนต์เดิม (ตัวเอียง)
+  String get alertFont => _s('alertFont', 'RussoOne');
+  set alertFont(String v) {
+    _p.setString('alertFont', v);
+    notifyListeners();
+  }
+
   int get shiftFullTx => _i('shiftFullTx', 9);
   set shiftFullTx(int v) => _setI('shiftFullTx', v);
   bool get alertSpeed => _b('alertSpeed', false);

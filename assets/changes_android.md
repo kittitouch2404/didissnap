@@ -3,11 +3,13 @@
 - Didislivelog: หน้าตั้งค่าครั้งแรก (เปิดเองตอนเปิดแอปครั้งแรก · MENU → ตั้งค่าครั้งแรก): นำเข้าค่าตั้งจากไฟล์สำรองของ Didissnap · การเชื่อมต่อ Superlink · ส่งพิท · สแกน Honda · เส้นสตาร์ต
 - Didislivelog: ไฟล์ที่บันทึกอยู่ใน Download/Didislivelog
 - Didislivelog: เอาปุ่มจอ ESP32 ออกจาก MENU
+- เลือกฟอนต์หน้าเตือนเต็มจอได้ (MENU → ทริป / เตือน → หน้าเตือน SHIFT → ฟอนต์หน้าเตือน) · ค่าเริ่มต้น Russo One · ใช้กับ SHIFT และหน้าเตือนน้ำร้อน / แบตต่ำ ฯลฯ
 ### EN
 - Send logs to PC (MENU → Send logs to PC): packs dashboard logs + track laps (today / 7 days / all) into a .zip in Download → send it to the PC, then press "Import from head unit (.zip)" in the Windows program
 - Didislivelog: first-time setup page (opens on first launch · MENU → First-time setup): import settings from a Didissnap backup · Superlink connection · pit telemetry · Honda scan · start line
 - Didislivelog: saved files go to Download/Didislivelog
 - Didislivelog: ESP32 screen button removed from MENU
+- Choose the full-screen alert font (MENU → Trip / alerts → SHIFT alert → alert font) · default Russo One · used for SHIFT and coolant / battery alerts
 
 ## 1.0.63
 - แอปแยก Didislivelog (แอนดรอยด์): ใช้งานเหมือน Didissnap แต่ไม่มีหน้าปัดที่ไม่ใช้ (จอดิจิทัลรถแข่ง · เกจกลม · Sweep · Arc · Yellow box · Bar graph · Red stripe · ECU · Center tach · รูปพื้นหลัง · กราฟสด · GIF 1–5) · ไม่มีแท็บรูปพื้นหลัง / การ์ดโลโก้ / เสียง · หน้าเปิดแอปเป็นโลโก้ Didislivelog OBD2 แบบเดียวกับโปรแกรม Windows · ลงคู่กับ Didissnap ได้ · อัปเดตในตัวแยกกัน

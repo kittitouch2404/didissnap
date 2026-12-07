@@ -981,6 +981,7 @@ class _AlertFull extends StatefulWidget {
 }
 
 class _AlertFullState extends State<_AlertFull> {
+  String? get _af => widget.hub.settings.alertFont.isEmpty ? null : widget.hub.settings.alertFont;
   Timer? _t;
   bool _on = true;
 
@@ -1026,12 +1027,14 @@ class _AlertFullState extends State<_AlertFull> {
                 Icon(ic, size: 120, color: _on ? Colors.white : base),
                 const SizedBox(height: 8),
                 Text('เตือน!',
-                    style: TextStyle(fontSize: 40, fontWeight: FontWeight.w900, color: _on ? Colors.white : base, letterSpacing: 4)),
+                    style: TextStyle(fontSize: 40, fontWeight: FontWeight.w900, color: _on ? Colors.white : base, letterSpacing: 4,
+                        fontFamily: _af, fontFamilyFallback: const ['Kanit'])),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(a.$2,
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 64, fontWeight: FontWeight.w900, color: _on ? Colors.white : base)),
+                      style: TextStyle(fontSize: 64, fontWeight: FontWeight.w900, color: _on ? Colors.white : base,
+                          fontFamily: _af, fontFamilyFallback: const ['Kanit'])),
                 ),
                 const SizedBox(height: 18),
                 Text('แตะจอเพื่อปิด (เงียบ 2 นาที)',

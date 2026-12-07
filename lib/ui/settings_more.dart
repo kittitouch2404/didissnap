@@ -104,6 +104,27 @@ class TripAlertTab extends StatelessWidget {
         _ShiftColorRow('สีพื้น 1', s.shiftFullBg1, (i) => s.shiftFullBg1 = i),
         _ShiftColorRow('สีพื้น 2 (ตอนกระพริบ)', s.shiftFullBg2, (i) => s.shiftFullBg2 = i),
         _ShiftColorRow('สีตัวหนังสือ', s.shiftFullTx, (i) => s.shiftFullTx = i),
+        ListTile(
+          dense: true,
+          title: const Text('ฟอนต์หน้าเตือน (SHIFT / น้ำร้อน / แบตต่ำ …)'),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final f in kAlertFonts)
+                ChoiceChip(
+                  label: Text(f.$1.isEmpty ? tr(f.$2) : 'SHIFT',
+                      style: TextStyle(
+                          fontFamily: f.$1.isEmpty ? null : f.$1,
+                          fontStyle: f.$1.isEmpty ? FontStyle.italic : FontStyle.normal,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 18)),
+                  tooltip: f.$2,
+                  selected: s.alertFont == f.$1,
+                  onSelected: (_) => s.alertFont = f.$1,
+                ),
+            ]),
+          ),
+        ),
         _StepRow('ความสว่างหน้าเตือน', s.shiftFullBri, 10, 100, 10, (v) => s.shiftFullBri = v, unit: '%'),
         ListTile(
           dense: true,

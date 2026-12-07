@@ -1878,6 +1878,8 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'ฟอนต์หน้าเตือน (SHIFT / น้ำร้อน / แบตต่ำ …)': 'Alert font (SHIFT / hot coolant / low battery …)',
+  'เดิม (ตัวเอียง)': 'Original (italic)',
   'ตั้งค่าครั้งแรก': 'First-time setup',
   'ส่ง log ไปคอม': 'Send logs to PC',
   'รวม log หน้าปัด + รอบสนาม เป็นไฟล์ .zip ไว้ใน Download\nส่งไฟล์ไปคอม (LINE / Drive / สาย USB) แล้วในโปรแกรมบนคอมกด "นำเข้าจากจอรถ (.zip)"': 'Packs dashboard logs + track laps into a .zip in Download\nSend it to the PC (LINE / Drive / USB cable), then in the PC program press "Import from head unit (.zip)"',
