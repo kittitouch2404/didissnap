@@ -3,7 +3,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart' show PointerScrollEvent;
+import 'package:flutter/gestures.dart' show PointerScrollEvent, PointerDeviceKind, kPrimaryButton;
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyRepeatEvent, KeyEvent, LogicalKeyboardKey;
 import '../i18n.dart';
@@ -57,6 +57,10 @@ class _LogViewerPageState extends State<LogViewerPage> {
   List<int> _vis(List<int> p) => p.length > _n ? p.sublist(0, _n) : p;
   List<int> get _chan => [for (final p in _panels) ..._vis(p)];
   double _t0 = 0, _t1 = 1, _tMin = 0, _tMax = 1;
+  // ลากเลือกช่วง (คลิกซ้ายลาก) → ดับเบิลคลิก = ซูมเข้าช่วงนั้น · ไม่มีช่วง = ดับเบิลคลิกซูมออกทั้งหมด
+  double? _selA, _selB;
+  double? _downX;
+  bool _dragSel = false, _dragPan = false;
   double? _cur; // เวลาที่เคอร์เซอร์ชี้
   bool _pinned = false;
   int _stepMs = 0; // ก้าวของ ← → : 0 = ทีละแถวข้อมูล · มากกว่า 0 = มิลลิวินาที
@@ -167,6 +171,10 @@ class _LogViewerPageState extends State<LogViewerPage> {
         return true;
       }
       if (k != LogicalKeyboardKey.arrowLeft && k != LogicalKeyboardKey.arrowRight) return false;
+    }
+    if (k == LogicalKeyboardKey.escape && _selA != null) {
+      setState(() => _selA = _selB = null);
+      return true;
     }
     final big = HardwareKeyboard.instance.isShiftPressed;
     final span = _t1 - _t0;
@@ -727,8 +735,8 @@ class _LogViewerPageState extends State<LogViewerPage> {
                     padding: EdgeInsets.fromLTRB(8, 2, 8, 6),
                     child: Text(
                         live
-                            ? 'ขอบขวา = ตอนนี้ · ลากไปทางซ้าย = ย้อนดู (หยุดตาม) · ลูกกลิ้ง = ซูม · คลิก = ปักเคอร์เซอร์ · ย้อนดูได้ 10 นาทีล่าสุด'
-                            : 'คลิก = วางเส้นเหลือง · ลูกกลิ้ง = ซูม · ลากซ้ายขวา = เลื่อน · Navigator ด้านล่าง = กระโดดไปช่วงนั้น',
+                            ? 'ขอบขวา = ตอนนี้ · ลากซ้าย = เลือกช่วง → ดับเบิลคลิก = ซูม · คลิกขวาลาก / Ctrl + ลาก = ย้อนดู · ลูกกลิ้ง = ซูม · คลิก = ปักเคอร์เซอร์ · ย้อนดูได้ 10 นาทีล่าสุด'
+                            : 'คลิก = วางเส้นเหลือง · ลากซ้าย = เลือกช่วง → ดับเบิลคลิก = ซูมเข้า (ไม่มีช่วง = ซูมออกทั้งไฟล์) · คลิกขวาลาก / Ctrl + ลาก = เลื่อน · ลูกกลิ้ง = ซูม · Navigator ด้านล่าง = กระโดดไปช่วงนั้น',
                         style: TextStyle(fontSize: 11.5, color: Ui.text3)),
                   ),
                 ]),
@@ -1322,18 +1330,77 @@ class _LogViewerPageState extends State<LogViewerPage> {
                             const l = 8.0, rr = 8.0;
                             final w = box.maxWidth - l - rr;
                             double tAt(double x) => _t0 + ((x - l) / w).clamp(0.0, 1.0) * (_t1 - _t0);
+                            void tap(double x) => setState(() {
+                                  final t = tAt(x);
+                                  if (_selA != null && (t < math.min(_selA!, _selB!) || t > math.max(_selA!, _selB!))) _selA = _selB = null;
+                                  _pinned = true;
+                                  _cur = t;
+                                  if (widget.embedded) LogViewerPage.embedPinned = true;
+                                });
                             return Listener(
                               onPointerSignal: (e) {
                                 if (e is PointerScrollEvent) _zoom(e.scrollDelta.dy > 0 ? 1.25 : 0.8, tAt(e.localPosition.dx));
                               },
+                              // คลิกซ้ายลาก = เลือกช่วง · คลิกขวา / ปุ่มกลาง / Ctrl + ลาก = เลื่อนกราฟ · คลิกเฉย ๆ = วางเส้นเหลือง
+                              onPointerDown: (e) {
+                                _downX = e.localPosition.dx;
+                                _dragSel = false;
+                                _dragPan = e.kind == PointerDeviceKind.touch || (e.buttons & kPrimaryButton) == 0 || HardwareKeyboard.instance.isControlPressed;   // นิ้ว (จอสัมผัส) = เลื่อนแบบเดิม
+                              },
+                              onPointerMove: (e) {
+                                final x0 = _downX;
+                                if (x0 == null) return;
+                                if (_dragPan) {
+                                  _pan(-e.delta.dx / w * (_t1 - _t0));
+                                  return;
+                                }
+                                if (!_dragSel && (e.localPosition.dx - x0).abs() < 5) return;
+                                setState(() {
+                                  _dragSel = true;
+                                  _selA = tAt(x0);
+                                  _selB = tAt(e.localPosition.dx);
+                                });
+                              },
+                              onPointerUp: (e) {
+                                final x0 = _downX;
+                                _downX = null;
+                                if (x0 == null) return;
+                                if (_dragSel) {
+                                  _dragSel = false;
+                                  if ((_selA! - _selB!).abs() < 0.05) setState(() => _selA = _selB = null);
+                                  return;
+                                }
+                                if (!_dragPan && (e.localPosition.dx - x0).abs() < 5) tap(e.localPosition.dx);
+                                _dragPan = false;
+                              },
+                              onPointerCancel: (_) {
+                                _downX = null;
+                                _dragSel = _dragPan = false;
+                              },
                               child: GestureDetector(
-                                // เส้นเหลืองขึ้นเมื่อคลิกเท่านั้น (ชี้เมาส์เฉย ๆ ไม่ขยับ) · คลิกที่อื่น = ย้ายไปตรงนั้น
-                                onTapUp: (d) => setState(() {
-                                  _pinned = true;
-                                  _cur = tAt(d.localPosition.dx);
-                                  if (widget.embedded) LogViewerPage.embedPinned = true;
-                                }),
-                                onHorizontalDragUpdate: (d) => _pan(-d.delta.dx / w * (_t1 - _t0)),
+                                onDoubleTap: () {
+                                  if (_selA != null) {
+                                    final a = math.max(_tMin, math.min(_selA!, _selB!));
+                                    final b = math.min(_tMax, math.max(_selA!, _selB!));
+                                    setState(() {
+                                      _selA = _selB = null;
+                                      if (b - a >= 0.1) {
+                                        _t0 = a;
+                                        _t1 = b;
+                                        if (widget.live) {
+                                          _win = b - a;
+                                          _follow = false;
+                                        }
+                                      }
+                                    });
+                                  } else {
+                                    setState(() {
+                                      _t0 = _tMin;
+                                      _t1 = _tMax;
+                                      if (widget.live) _win = _tMax - _tMin;
+                                    });
+                                  }
+                                },
                                 child: MouseRegion(
                                   cursor: SystemMouseCursors.precise,
                                   child: CustomPaint(
@@ -1353,6 +1420,8 @@ class _LogViewerPageState extends State<LogViewerPage> {
                                       fmt: _fmt,
                                       pinned: _pinned,
                                       colOf: _colOf,
+                                      selA: _selA,
+                                      selB: _selB,
                                     ),
                                   ),
                                 ),
@@ -1449,7 +1518,10 @@ class _StripsPainter extends CustomPainter {
     this.lineW = 1.4,
     this.cursorW = 2,
     this.mega = false,
+    this.selA,
+    this.selB,
   });
+  final double? selA, selB;
   final bool mega; // ป้ายแบบ MegaLogViewer: Max/Min ซ้าย · ค่า + ชื่อ ขวา
   final Color Function(int) colOf;
   final int smooth;
@@ -1708,6 +1780,21 @@ class _StripsPainter extends CustomPainter {
           c.drawLine(Offset(x - 6, y), Offset(x + 6, y), pp);
           c.drawLine(Offset(x, y - 6), Offset(x, y + 6), pp);
         }
+      }
+    }
+    // ช่วงที่ลากเลือก (ดับเบิลคลิก = ซูมเข้า)
+    if (selA != null && selB != null) {
+      final a = (math.min(selA!, selB!) - t0) / span, b = (math.max(selA!, selB!) - t0) / span;
+      final x0 = l + a.clamp(0.0, 1.0) * w, x1 = l + b.clamp(0.0, 1.0) * w;
+      if (x1 > x0) {
+        final rc = Rect.fromLTRB(x0, 0, x1, size.height - axisH);
+        c.drawRect(rc, Paint()..color = const Color(0x33FFD200));
+        final bp = Paint()
+          ..color = const Color(0xCCFFD200)
+          ..strokeWidth = 1;
+        c.drawLine(rc.topLeft, rc.bottomLeft, bp);
+        c.drawLine(rc.topRight, rc.bottomRight, bp);
+        _txt(c, '${fmt(math.max(selA!, selB!) - math.min(selA!, selB!))} · ${tr('ดับเบิลคลิก = ซูม')}', Offset(x0 + 4, 2), col: const Color(0xFFFFD200), size: 11, bold: true, bg: const Color(0xAA000000));
       }
     }
     // เคอร์เซอร์

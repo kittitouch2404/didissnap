@@ -1,3 +1,8 @@
+## 1.2.15
+- Timeplot / MultiLog / Live data: คลิกซ้ายลาก = เลือกช่วง (แถบเหลือง บอกความยาวช่วง) → ดับเบิลคลิก = ซูมเข้าช่วงนั้น · ดับเบิลคลิกตอนไม่มีช่วง = ซูมออกทั้งไฟล์ · Esc = ยกเลิกช่วง · เลื่อนกราฟ = คลิกขวาลาก / Ctrl + ลาก (หรือ Ctrl + ← →)
+### EN
+- Timeplot / MultiLog / Live data: left-drag = select a range (yellow band showing its length) → double-click = zoom into it · double-click with no range = zoom out to the whole file · Esc = clear the range · pan = right-drag / Ctrl + drag (or Ctrl + ← →)
+
 ## 1.2.14
 - ปุ่มจานสี (หน้าตาโปรแกรม: ธีม · ฟอนต์ · ขนาดตัวหนังสือ · สี) กลับมาที่แถบล่างแล้ว
 ### EN
