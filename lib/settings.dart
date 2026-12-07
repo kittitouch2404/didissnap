@@ -856,6 +856,7 @@ class AppSettings extends ChangeNotifier {
       ];
     }
     for (final p in kPages) {
+      if (kLivelog && kLivelogNoPages.contains(p.$1)) continue;
       if (p.$1.startsWith('gif')) {
         if (done) continue;
         done = true;

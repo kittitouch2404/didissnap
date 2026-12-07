@@ -1,3 +1,8 @@
+## 1.0.63
+- แอปแยก Didislivelog (แอนดรอยด์): ใช้งานเหมือน Didissnap แต่ไม่มีหน้าปัดที่ไม่ใช้ (จอดิจิทัลรถแข่ง · เกจกลม · Sweep · Arc · Yellow box · Bar graph · Red stripe · ECU · Center tach · รูปพื้นหลัง · กราฟสด) · ลงคู่กับ Didissnap ได้ · อัปเดตในตัวแยกกัน
+### EN
+- Separate Didislivelog app (Android): works like Didissnap without the unused gauge pages (race digital · round gauge · Sweep · Arc · Yellow box · Bar graph · Red stripe · ECU · Center tach · background picture · live graph) · installs alongside Didissnap · updates separately
+
 ## 1.0.62
 - เจอสนามแล้วเริ่มจับเวลาเอง (หน้าจับเวลา → ชิป "เจอสนามแล้วเริ่มจับเวลาเอง" เปิดไว้เป็นค่าเริ่มต้น): ไปถึงสนามที่เคยตั้งเส้นไว้ / สนามสำเร็จรูป (≤ 2 กม.) แล้ววิ่งผ่านเส้นสตาร์ต = เริ่มรอบ 1 ทันที ไม่ต้องกด START · ออกห่างสนามเกิน 2.5 กม. นาน 1 นาที = หยุด + บันทึกเอง
 - รองรับสนามสำเร็จรูป (ไม่ต้องตั้งเส้นเอง) · หน้าสนาม → "คัดลอกข้อมูลสนาม" ส่งมาเพื่อใส่เป็นสนามสำเร็จรูปให้ทุกเครื่อง
