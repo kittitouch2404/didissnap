@@ -1,3 +1,10 @@
+## 1.2.7
+- Lap log composition: รายการไฟล์บอกจำนวน lap ของแต่ละไฟล์ (ป้ายเขียว "N lap" · เทา = ไม่มี lap)
+- Lap log composition: ใช้ลูกศรได้แบบหน้าดู log — ← → เลื่อนเคอร์เซอร์ (Shift ×10) · ↑ ↓ ซูม · Ctrl + ← → เลื่อนกราฟ · Home = ทั้งรอบ · คลิกกราฟ = วางเคอร์เซอร์
+### EN
+- Lap log composition: the file list shows how many laps each file has (green "N lap" · grey = no laps)
+- Lap log composition: arrow keys like the log viewer — ← → move cursor (Shift ×10) · ↑ ↓ zoom · Ctrl + ← → pan · Home = whole lap · click a graph = place cursor
+
 ## 1.2.6
 - ปุ่ม PEAK Hi/Lo ที่แถบล่าง เหลือแค่ PEAK (ใช้งานเหมือนเดิม: คลิก = โชว์ค่าสูงสุด/ต่ำสุด · คลิกขวา = ล้าง)
 - เอาการ์ด "รถ / สำรอง" และช่อง CAR บนแถบ MENU ออก (ไม่ได้ใช้แล้ว · ข้อมูลรถใช้ช่องชื่อรถที่แถบซ้ายล่างแทน)

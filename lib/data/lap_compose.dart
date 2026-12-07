@@ -242,6 +242,50 @@ class LcFile {
     return '${a.substring(6, 8)}/${a.substring(4, 6)} ${b.substring(0, 2)}:${b.substring(2, 4)}${kind == 'pit' ? ' · PIT' : ''}';
   }
 
+  static final _lapCnt = <String, (int, int)>{}; // path → (mtime ms, จำนวน lap)
+
+  /// นับจำนวน lap ในไฟล์แบบเร็ว (ใช้โชว์ในรายการไฟล์) · จำไว้ตามเวลาแก้ไขไฟล์
+  ///  ดูจากไฟล์รอบคู่กัน (_laps.json / lap_….json) ก่อน · ไม่มี = นับจากคอลัมน์ lap ใน csv
+  static Future<int> quickLapCount(String path) async {
+    try {
+      final f = File(path);
+      final mt = (await f.lastModified()).millisecondsSinceEpoch;
+      final c = _lapCnt[path];
+      if (c != null && c.$1 == mt) return c.$2;
+      var n = -1;
+      final car = path.toLowerCase().endsWith('_data.csv');
+      final jf = File(car ? path.replaceAll(RegExp(r'_data\.csv$'), '.json') : path.replaceAll(RegExp(r'\.csv$'), '_laps.json'));
+      if (await jf.exists()) {
+        try {
+          final l = (jsonDecode(await jf.readAsString()) as Map)['laps'];
+          if (l is List) n = l.length;
+        } catch (_) {}
+      }
+      if (n < 0) {
+        // นับจำนวนครั้งที่เลข lap เพิ่มขึ้น (= รอบที่วิ่งครบ)
+        final lines = await f.readAsLines();
+        final head = lines.isEmpty ? <String>[] : lines.first.split(',');
+        final iLap = head.length > 2 && head[0] == 'time_s' ? 2 : (head.length > 1 && head[0] == 't_s' ? 1 : -1);
+        n = 0;
+        if (iLap >= 0) {
+          int? prev;
+          for (final l in lines.skip(1)) {
+            final c = l.split(',');
+            if (c.length <= iLap) continue;
+            final v = int.tryParse(c[iLap]) ?? double.tryParse(c[iLap])?.round();
+            if (v == null) continue;
+            if (prev != null && v > prev && prev > 0) n++;
+            prev = v;
+          }
+        }
+      }
+      _lapCnt[path] = (mt, n);
+      return n;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   static bool isLapLog(String path) {
     final n = path.split(RegExp(r'[\\/]')).last.toLowerCase();
     return n.endsWith('.csv') && (n.startsWith('pit_') || n.endsWith('_data.csv'));

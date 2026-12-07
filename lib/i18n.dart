@@ -1878,6 +1878,8 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'ล้อเมาส์ = ซูม · ดับเบิลคลิก = ทั้งรอบ · ← → เลื่อนเคอร์เซอร์ (Shift ×10) · ↑ ↓ ซูม · Ctrl + ← → เลื่อนกราฟ · Home ทั้งรอบ': 'Mouse wheel = zoom · double-click = whole lap · ← → move cursor (Shift ×10) · ↑ ↓ zoom · Ctrl + ← → pan · Home = whole lap',
+  'ไม่มี lap': 'no laps',
   'ทศนิยม (แยกรายค่า)': 'Decimals (per value)',
   'ค่าที่มีจุดทศนิยม เลือกให้โชว์ 1 / 2 / 3 ตำแหน่ง (หรือไม่มีทศนิยม)': 'Values with decimals: show 1 / 2 / 3 places (or none)',
   'คืนทศนิยมเดิมทั้งหมด': 'Reset all decimals',

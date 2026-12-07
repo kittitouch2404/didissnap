@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart' show KeyDownEvent, KeyRepeatEvent, LogicalKeyboardKey, HardwareKeyboard;
 
 import '../data/hub.dart';
 import '../data/lap_compose.dart';
@@ -37,11 +38,13 @@ class LapComposePage extends StatefulWidget {
 class _LapComposePageState extends State<LapComposePage> {
   final _files = <LcFile>[];
   var _avail = <File>[];
+  final _lapN = <String, int>{}; // จำนวน lap ของแต่ละไฟล์ในรายการ
   final _on = <LcLap>[]; // รอบที่ติ๊ก (ตามลำดับ = สี)
   LcLap? _ref;
   bool _byDist = true;
   final _params = <String>[];
   double? _cur; // ตำแหน่งเคอร์เซอร์ (หน่วยแกน X)
+  final _keys = FocusNode(debugLabel: 'lapcomp');
   double? _xa, _xb; // ช่วงที่ซูม (null = ทั้งรอบ)
   bool _follow = false;
   String _msg = '';
@@ -66,6 +69,12 @@ class _LapComposePageState extends State<LapComposePage> {
     out.sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
     if (!mounted) return;
     setState(() => _avail = out);
+    // นับ lap ของแต่ละไฟล์ (ทีละไฟล์ ไม่ค้างหน้าจอ)
+    for (final f in out.take(60)) {
+      final n = await LcFile.quickLapCount(f.path);
+      if (!mounted) return;
+      if (_lapN[f.path] != n) setState(() => _lapN[f.path] = n);
+    }
     if (autoLoad && out.isNotEmpty && _files.isEmpty) await _load(out.first.path);
   }
 
@@ -215,6 +224,57 @@ class _LapComposePageState extends State<LapComposePage> {
 
   bool get _distOk => _on.isNotEmpty && _on.every((l) => l.hasGps);
 
+  @override
+  void dispose() {
+    _keys.dispose();
+    super.dispose();
+  }
+
+  /// คีย์ลัดแบบหน้าดู log: ← → เลื่อนเคอร์เซอร์ (Shift ×10) · Ctrl + ← → เลื่อนกราฟ · ↑ ↓ ซูม · Home ทั้งรอบ
+  KeyEventResult _onKey(FocusNode n, KeyEvent e) {
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
+    if (_on.isEmpty) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    final hk = HardwareKeyboard.instance;
+    final a = _a, b = _b, w = b - a;
+    if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.arrowRight) {
+      final dir = k == LogicalKeyboardKey.arrowRight ? 1.0 : -1.0;
+      if (hk.isControlPressed) {
+        // เลื่อนช่วงที่ซูม 10 %
+        if (_xa != null) {
+          final na = (a + dir * w * 0.1).clamp(0.0, math.max(0.0, _xMax - w)).toDouble();
+          setState(() {
+            _xa = na;
+            _xb = na + w;
+          });
+        }
+        return KeyEventResult.handled;
+      }
+      // ก้าวละ 5 m (ระยะทาง) / 0.1 s (เวลา) · Shift = ×10
+      final step = (_byDist ? 5.0 : 0.1) * (hk.isShiftPressed ? 10 : 1);
+      final c = ((_cur ?? (a + w / 2)) + dir * step).clamp(0.0, _xMax).toDouble();
+      setState(() {
+        _cur = c;
+        // เคอร์เซอร์ออกนอกจอ → เลื่อนกราฟตาม
+        if (_xa != null && (c < a || c > b)) {
+          final na = (c < a ? c - w * 0.1 : c - w * 0.9).clamp(0.0, math.max(0.0, _xMax - w)).toDouble();
+          _xa = na;
+          _xb = na + w;
+        }
+      });
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.arrowDown) {
+      _zoom(_cur ?? (a + w / 2), k == LogicalKeyboardKey.arrowUp ? 0.8 : 1.25);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.home) {
+      setState(() => _xa = _xb = null);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   void _zoom(double at, double f) {
     final a = _a, b = _b;
     var na = at - (at - a) * f, nb = at + (b - at) * f;
@@ -278,7 +338,11 @@ class _LapComposePageState extends State<LapComposePage> {
           const SizedBox(width: 6),
         ],
       ),
-      body: Padding(
+      body: Focus(
+        focusNode: _keys,
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: Padding(
         padding: const EdgeInsets.all(8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           FoldSide(s: widget.hub.settings, id: 'lapcomp', label: 'รอบ', width: 290, child: _left()),
@@ -287,6 +351,7 @@ class _LapComposePageState extends State<LapComposePage> {
           const SizedBox(width: 8),
           _isOpen('lc_map') ? SizedBox(width: 400, child: _mapPanel()) : _vStrip('lc_map', 'แผนที่'),
         ]),
+      ),
       ),
     );
   }
@@ -357,6 +422,22 @@ class _LapComposePageState extends State<LapComposePage> {
     return [h == null ? Expanded(child: w) : SizedBox(height: h, child: w), const SizedBox(height: 4)];
   }
 
+  /// ป้ายจำนวน lap (เขียว = มี lap · เทา = ไม่มี · ว่าง = กำลังนับ)
+  Widget _lapTag(int? n) {
+    if (n == null) return const SizedBox(width: 44);
+    final has = n > 0;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: has ? const Color(0xFF22B455).withValues(alpha: 0.22) : Colors.white10,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: has ? const Color(0xFF22B455) : Colors.white24),
+      ),
+      child: Text(has ? '$n lap' : tr('ไม่มี lap'),
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: has ? const Color(0xFF7CE3A0) : Ui.text3)),
+    );
+  }
+
   // ---------- ซ้าย: ไฟล์ + รอบ ----------
   Widget _left() {
     final notLoaded = _avail.where((f) => !_files.any((x) => x.path == f.path)).toList();
@@ -373,7 +454,11 @@ class _LapComposePageState extends State<LapComposePage> {
             for (final f in notLoaded.take(60))
               DropdownMenuItem(
                 value: f.path,
-                child: Text(f.path.split(RegExp(r'[\\/]')).last, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                child: Row(children: [
+                  Expanded(child: Text(f.path.split(RegExp(r'[\\/]')).last, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
+                  const SizedBox(width: 6),
+                  _lapTag(_lapN[f.path]),
+                ]),
               ),
           ],
           onChanged: (p) {
@@ -566,7 +651,7 @@ class _LapComposePageState extends State<LapComposePage> {
         if (_xa != null)
           TextButton.icon(
               onPressed: () => setState(() => _xa = _xb = null), icon: const Icon(Icons.zoom_out_map, size: 18), label: const Text('ดูทั้งรอบ')),
-        Text(tr('ล้อเมาส์ = ซูม · ดับเบิลคลิก = ทั้งรอบ'), style: TextStyle(fontSize: 11, color: Ui.text3)),
+        Text(tr('ล้อเมาส์ = ซูม · ดับเบิลคลิก = ทั้งรอบ · ← → เลื่อนเคอร์เซอร์ (Shift ×10) · ↑ ↓ ซูม · Ctrl + ← → เลื่อนกราฟ · Home ทั้งรอบ'), style: TextStyle(fontSize: 11, color: Ui.text3)),
       ]),
     );
   }
@@ -585,6 +670,11 @@ class _LapComposePageState extends State<LapComposePage> {
             onHover: (e) => setState(() => _cur = xOf(e.localPosition.dx)),
             child: GestureDetector(
               onDoubleTap: () => setState(() => _xa = _xb = null),
+              // คลิก = วางเคอร์เซอร์ + ให้ลูกศรใช้งานได้
+              onTapDown: (e) {
+                _keys.requestFocus();
+                setState(() => _cur = xOf(e.localPosition.dx));
+              },
               onHorizontalDragUpdate: (e) => setState(() {
                 // ลากซ้าย/ขวา = เลื่อนช่วงที่ซูม
                 if (_xa == null) return;
