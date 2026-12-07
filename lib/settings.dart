@@ -796,10 +796,10 @@ class AppSettings extends ChangeNotifier {
 
   // ---------- คลิปตอนเปิดแอป ----------
   /// ตอนเปิดแอป: 0 = เข้าหน้าปัดเลย, 1 = คลิปวิดีโอ, 2 = โลโก้สุ่มแบบจอ ESP32-S3 (ค่าเริ่มต้น)
-  int get bootMode => _i('bootMode', 2);
+  int get bootMode => kLivelog ? 0 : _i('bootMode', 2); // Didislivelog: ไม่มีโลโก้ตอนเปิด
   set bootMode(int v) => _setI('bootMode', v);
   /// เสียงตอนบิดกุญแจ: 0 ปิด, 1 8-bit, 2 Whoosh, 3 เครื่องยนต์, 4 ไฟล์ของฉัน
-  int get keySound => _i('keySound', 1);
+  int get keySound => kLivelog ? 0 : _i('keySound', 1); // Didislivelog: ไม่มีเสียงบิดกุญแจ
   set keySound(int v) => _setI('keySound', v);
   String get keySoundPath => _s('keySoundPath', '');
   set keySoundPath(String v) {
@@ -812,7 +812,7 @@ class AppSettings extends ChangeNotifier {
   bool get keySoundAlways => _b('keySoundAlways', false);
   set keySoundAlways(bool v) => _setB('keySoundAlways', v);
   /// โลโก้ของฉัน (เล่นต่อจากโลโก้สุ่ม OYT): รูป / GIF / วิดีโอ
-  bool get myLogoOn => _b('myLogoOn', false);
+  bool get myLogoOn => !kLivelog && _b('myLogoOn', false);
   set myLogoOn(bool v) => _setB('myLogoOn', v);
   String get myLogoPath => _s('myLogoPath', '');
   set myLogoPath(String v) {

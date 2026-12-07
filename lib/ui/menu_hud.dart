@@ -111,7 +111,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
 
   void _openDisplay() => _openTabs('หน้าปัด', [
         ('หน้าปัด', () => DisplayTab(settings: s, hub: hub)),
-        if (!kDesktop) ('รูปพื้นหลัง', () => PicturesTab(settings: s, hub: hub)),
+        if (!kDesktop && !kLivelog) ('รูปพื้นหลัง', () => PicturesTab(settings: s, hub: hub)),
         if (!kDesktop) ('เกียร์', () => GearTab(settings: s, hub: hub)),
         ('ปรับค่า', () => CalTab(settings: s, hub: hub)),
       ]);
@@ -273,7 +273,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
         final cards = <(String, String, IconData, VoidCallback)>[
           ('การเชื่อมต่อ', hub.fwWarnings.isNotEmpty ? '⚠ ${hub.fwWarnings.first}' : '$src · ${tr(conn ? 'ต่อแล้ว' : 'ยังไม่ต่อ')}${!kDesktop && s.cydLink ? ' · CYD' : ''}', Icons.wifi_tethering,
               () => _open('การเชื่อมต่อ', () => ConnectionTab(settings: s, hub: hub))),
-          ('หน้าปัด', kDesktop ? '${s.pages.length} ${tr('หน้า')} · ${tr('หน่วย')} · ${tr('ปรับค่า')}' : 'redline ${s.redline} · ${s.pages.length} ${tr('หน้า')} · ${tr('รูป')} · ${tr('เกียร์')}', Icons.speed, _openDisplay),
+          ('หน้าปัด', kDesktop ? '${s.pages.length} ${tr('หน้า')} · ${tr('หน่วย')} · ${tr('ปรับค่า')}' : 'redline ${s.redline} · ${s.pages.length} ${tr('หน้า')}${kLivelog ? '' : ' · ${tr('รูป')}'} · ${tr('เกียร์')}', Icons.speed, _openDisplay),
           if (!kDesktop) ('ทริป / เตือน', 'A ${s.live('tripA').toStringAsFixed(1)} km$avg', Icons.warning_amber_rounded,
               () => _open('ทริป / เตือน', () => TripAlertTab(settings: s, hub: hub))),
           ('บันทึก CSV', '$_csv ${tr('ไฟล์')} · ${s.logOn ? '${s.logHz} Hz' : tr('ปิด')}', Icons.table_chart_outlined,
@@ -285,7 +285,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
               () => _open(kDesktop ? 'Custom PID / Honda / CVT' : 'Custom PID / CVT', () => CustomPidTab(settings: s, hub: hub))),
           if (!kDesktop) ('เปิดอัตโนมัติ', s.autoWake ? 'จอรถตื่น · เปิด' : (s.autoBoot || s.autoPower || s.autoBt || s.autoBle ? 'เปิดอยู่' : 'ปิด'), Icons.power_settings_new,
               () => _open('เปิดอัตโนมัติ', () => AutoStartTab(settings: s))),
-          (kDesktop ? 'โลโก้' : 'โลโก้ / เสียง',
+          if (!kLivelog) (kDesktop ? 'โลโก้' : 'โลโก้ / เสียง',
               kDesktop
                   ? 'Didislivelog · ${tr('โลโก้ของฉัน')} ${tr(s.myLogoOn && s.myLogoPath.isNotEmpty ? 'เปิด' : 'ปิด')}'
                   : '${switch (s.bootMode) { 2 => 'OYT สุ่ม', 1 => 'คลิป', _ => 'ไม่มีโลโก้' }} · ${KeySound.builtIn[s.keySound.clamp(0, KeySound.builtIn.length - 1)].$1}',

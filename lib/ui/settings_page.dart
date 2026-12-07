@@ -628,6 +628,7 @@ class _DisplayTabState extends State<DisplayTab> {
             value: s.flip,
             onChanged: (v) => s.flip = v,
           ),
+          if (!kLivelog) ...[ // Didislivelog: ไม่มีโลโก้ / เสียง
           KeyedSubtree(key: _logoKey, child: const _Header('ตอนเปิดแอป')),
           for (final (v, t, sub) in const [
             (2, 'โลโก้สุ่ม OYT (แบบจอ ESP32-S3 4.3")', 'สุ่มสี 8 สี + ฟอนต์ 8/16/32-bit ทุกครั้ง ~6 วินาที (แตะจอเพื่อข้าม)'),
@@ -756,6 +757,7 @@ class _DisplayTabState extends State<DisplayTab> {
             value: s.bootSound,
             onChanged: s.bootMode == 1 ? (v) => s.bootSound = v : null,
           ),
+          ],
           ],
           if (!kDesktop)
           ListTile(
