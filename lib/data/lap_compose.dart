@@ -70,11 +70,37 @@ class LcLap {
     return (i, span <= 0 ? 0.0 : (x - a[i]) / span);
   }
 
+  // ระยะ → เวลา แบบเรียบ: GPS อัปเดตช้ากว่าค่ารถ ทำให้ระยะซ้ำหลายแถว (ขั้นบันได)
+  //  ใช้เฉพาะแถวที่ระยะเพิ่มจริง (เวลาแรกที่ไปถึงระยะนั้น) แล้วลากเส้นตรงระหว่างจุด
+  List<double>? _md, _mt;
+  void _mono() {
+    if (_md != null) return;
+    final md = <double>[], mt = <double>[];
+    var last = double.negativeInfinity;
+    for (var i = 0; i < d.length && i < t.length; i++) {
+      if (d[i] > last + 0.05) {
+        md.add(d[i]);
+        mt.add(t[i]);
+        last = d[i];
+      }
+    }
+    if (md.isNotEmpty && t.isNotEmpty && mt.last < t.last && d.last >= md.last) {
+      // ปลายรอบ: ใช้เวลาจบรอบจริง
+      md.add(md.last + 0.01);
+      mt.add(t.last);
+    }
+    _md = md;
+    _mt = mt;
+  }
+
   double tAtD(double dd) {
     if (d.isEmpty) return 0;
-    final (i, f) = _pos(d, dd);
-    if (i + 1 >= t.length) return t[i];
-    return t[i] + (t[i + 1] - t[i]) * f;
+    _mono();
+    final md = _md!, mt = _mt!;
+    if (md.length < 2) return t.first;
+    final (i, f) = _pos(md, dd);
+    if (i + 1 >= mt.length) return mt[i];
+    return mt[i] + (mt[i + 1] - mt[i]) * f;
   }
 
   double dAtT(double tt) {

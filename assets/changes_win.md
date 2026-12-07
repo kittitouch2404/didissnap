@@ -1,8 +1,12 @@
 ## 1.2.7
 - Lap log composition: รายการไฟล์บอกจำนวน lap ของแต่ละไฟล์ (ป้ายเขียว "N lap" · เทา = ไม่มี lap)
+- Lap log composition: กราฟ Gap เปลี่ยนชื่อเป็น "Time compared" และเรียบขึ้น ไม่ยึกยัก (เดิม GPS อัปเดตช้ากว่าค่ารถ ทำให้ระยะเป็นขั้นบันได)
+- Lap log composition: หน้าใหม่ "Split report" (ปุ่มด้านบน กราฟ / Split report) — ตัดเวลาตามโค้งอัตโนมัติจาก GPS ของรอบอ้างอิง · ตารางทุก lap × ทุกช่วง · ช่วงดีสุดสีเขียว ช้าสุดสีแดง · รอบดีสุดพื้นเหลือง · แถวสรุป เฉลี่ย / มัธยฐาน / ดีสุดตามทฤษฎี / ช้าสุด / ส่วนเบี่ยงเบน · แผนที่ย่อมีเลขช่วง คลิกเลขช่วง = ไฮไลต์ · เลือกแบ่งตาม โค้ง / 10 ช่วงเท่ากัน / Sector · ปรับความไวหาโค้งได้
 - Lap log composition: ใช้ลูกศรได้แบบหน้าดู log — ← → เลื่อนเคอร์เซอร์ (Shift ×10) · ↑ ↓ ซูม · Ctrl + ← → เลื่อนกราฟ · Home = ทั้งรอบ · คลิกกราฟ = วางเคอร์เซอร์
 ### EN
 - Lap log composition: the file list shows how many laps each file has (green "N lap" · grey = no laps)
+- Lap log composition: Gap graph renamed "Time compared" and now smooth (GPS updates slower than car data made the distance step-like)
+- Lap log composition: new "Split report" view (Graph / Split report at the top) — auto-splits by corners from the reference lap GPS · table of every lap × every segment · best segment green, slowest red · best lap yellow · average / median / best theoretical / slowest / std deviation rows · mini map with segment numbers, click a number = highlight · split by corners / 10 equal parts / sectors · corner sensitivity slider
 - Lap log composition: arrow keys like the log viewer — ← → move cursor (Shift ×10) · ↑ ↓ zoom · Ctrl + ← → pan · Home = whole lap · click a graph = place cursor
 
 ## 1.2.6

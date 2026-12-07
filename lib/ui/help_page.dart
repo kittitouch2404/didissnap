@@ -316,9 +316,10 @@ class HelpPage extends StatelessWidget {
     ]),
     (Icons.compare_arrows, 'Lap log composition (เทียบรอบสนาม)', [
       'เปิดไฟล์ pit_….csv หรือไฟล์จากรถ lap_…_data.csv (+ .json) · ติ๊กรอบที่จะเทียบ · รอบดีสุดสีเขียว · REF = รอบอ้างอิง',
-      'แกน X ระยะทาง (ทุกรอบยาวเท่ารอบอ้างอิง) หรือเวลา · กราฟ Gap ช้า/เร็วกว่ารอบอ้างอิง · เลือกค่าได้ 4 ค่า + GPS Speed · ล้อเมาส์ซูม',
+      'แกน X ระยะทาง (ทุกรอบยาวเท่ารอบอ้างอิง) หรือเวลา · กราฟ Time compared (ช้า/เร็วกว่ารอบอ้างอิง) · เลือกค่าได้ 4 ค่า + GPS Speed · ล้อเมาส์ซูม',
       'ตาราง เวลารอบ / Gap / S1–S3 / ระยะ / V max / V min / RPM max / TPS ≥95% · แถบ คันเร่งสุด / เบรกหนัก / เข้าโค้ง',
       'แผนที่ด้านขวา: เส้นทางทุกรอบ + จุดรถตามเคอร์เซอร์ · ต้องกด START จับเวลาในรถก่อน ถึงจะแยกเป็นรอบได้',
+      'Split report (ปุ่มด้านบน): ตัดเวลาตามโค้งอัตโนมัติ · ตารางทุก lap × ทุกช่วง · เขียว = ช่วงดีสุด · แดง = ช้าสุด · ดีสุดตามทฤษฎี / เฉลี่ย / มัธยฐาน · เลือกแบ่งตาม โค้ง / 10 ช่วง / Sector',
       'รายการไฟล์บอกจำนวน lap · คีย์บอร์ด: ← → เลื่อนเคอร์เซอร์ (Shift ×10) · ↑ ↓ ซูม · Ctrl + ← → เลื่อนกราฟ · Home = ทั้งรอบ',
       'พับได้ทุกหัวข้อ: ˅ ที่มุมของกราฟ (ซ้ายบน) / ตาราง / สรุปการขับ (ขวาบน) · › ที่หัวแผนที่ · คลิกแถบชื่อ = เปิดกลับ',
     ]),
@@ -527,9 +528,10 @@ class HelpPage extends StatelessWidget {
     ]),
     (Icons.compare_arrows, 'Lap log composition (compare laps)', [
       'Open pit_….csv or the car\'s lap_…_data.csv (+ .json) · tick laps to compare · best lap in green · REF = reference lap',
-      'X axis by distance (laps scaled to the reference) or time · gap-to-reference graph · up to 4 values + GPS speed · mouse wheel zoom',
+      'X axis by distance (laps scaled to the reference) or time · Time compared graph (gap to reference) · up to 4 values + GPS speed · mouse wheel zoom',
       'Table: lap time / gap / S1–S3 / distance / V max / V min / RPM max / TPS ≥95% · full throttle / heavy braking / cornering bars',
       'Map on the right: every lap + car dot at the cursor · press START lap timing in the car first so laps can be split',
+      'Split report (button at the top): auto split by corners · table of every lap × segment · green = best segment · red = slowest · best theoretical / average / median · split by corners / 10 parts / sectors',
       'The file list shows the lap count · keys: ← → move cursor (Shift ×10) · ↑ ↓ zoom · Ctrl + ← → pan · Home = whole lap',
       'Every section collapses: ˅ in the corner of a graph (top-left) / table / driving summary (top-right) · › on the map header · click the title bar to reopen',
     ]),

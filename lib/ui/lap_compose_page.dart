@@ -13,6 +13,7 @@ import '../data/services.dart' show DataLogger;
 import '../i18n.dart';
 import 'lap_page.dart' show MapStyleButton;
 import 'map_tiles.dart';
+import 'lap_split_report.dart';
 import 'fold_side.dart';
 import 'ui_theme.dart';
 
@@ -44,9 +45,10 @@ class _LapComposePageState extends State<LapComposePage> {
   bool _byDist = true;
   final _params = <String>[];
   double? _cur; // ตำแหน่งเคอร์เซอร์ (หน่วยแกน X)
-  final _keys = FocusNode(debugLabel: 'lapcomp');
+  final _kf = FocusNode(debugLabel: 'lapcomp');
   double? _xa, _xb; // ช่วงที่ซูม (null = ทั้งรอบ)
   bool _follow = false;
+  bool _split = false; // true = หน้า Split report (ตัดเวลาตามโค้ง)
   String _msg = '';
   bool _busy = false;
   int _tagN = 0;
@@ -226,7 +228,7 @@ class _LapComposePageState extends State<LapComposePage> {
 
   @override
   void dispose() {
-    _keys.dispose();
+    _kf.dispose();
     super.dispose();
   }
 
@@ -317,6 +319,22 @@ class _LapComposePageState extends State<LapComposePage> {
         xs.add(x);
         ys.add(l.tAtD(_real(l, x)) - r.tAtD(x));
       }
+      // เกลี่ยเส้น (เฉลี่ย ±3 จุด ≈ ±1.5 % ของรอบ) ให้อ่านง่าย ไม่ยึกยัก
+      final sm = List<double?>.filled(ys.length, null);
+      for (var i = 0; i < ys.length; i++) {
+        var sum = 0.0, c = 0;
+        for (var j = math.max(0, i - 3); j <= math.min(ys.length - 1, i + 3); j++) {
+          final y = ys[j];
+          if (y != null && y.isFinite) {
+            sum += y;
+            c++;
+          }
+        }
+        sm[i] = c == 0 ? null : sum / c;
+      }
+      ys
+        ..clear()
+        ..addAll(sm);
       out.add(_Ser(_col(l), xs, ys, 'L${l.n}', 1.8));
     }
     return out;
@@ -339,7 +357,7 @@ class _LapComposePageState extends State<LapComposePage> {
         ],
       ),
       body: Focus(
-        focusNode: _keys,
+        focusNode: _kf,
         autofocus: true,
         onKeyEvent: _onKey,
         child: Padding(
@@ -594,10 +612,23 @@ class _LapComposePageState extends State<LapComposePage> {
     }
     final xu = _byDist ? 'm' : 's';
     final gap = _byDist && _on.length > 1;
+    if (_split) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _toolbar(),
+        const SizedBox(height: 6),
+        Expanded(
+          child: SplitReport(
+            ref: r,
+            laps: [for (final f in _files) ...f.laps],
+            colorOf: (l) => _on.contains(l) ? _col(l) : null,
+          ),
+        ),
+      ]);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _toolbar(),
       const SizedBox(height: 6),
-      if (gap) ..._foldChart('lc_gap', 'Gap ${tr('เทียบรอบอ้างอิง')} (s)', _chart('Gap ${tr('เทียบรอบอ้างอิง')} (s)', _gapSer(), zero: true, dec: 2),
+      if (gap) ..._foldChart('lc_gap', 'Time compared (${tr('เทียบรอบอ้างอิง')}, s)', _chart('Time compared (${tr('เทียบรอบอ้างอิง')}, s)', _gapSer(), zero: true, dec: 2),
           h: _params.any((p) => _isOpen('lc_p_$p')) ? 150 : null),
       for (final p in _params) ..._foldChart('lc_p_$p', p, _chart(p, _serOf(p))),
       if (_params.isEmpty) Expanded(child: Center(child: Text('ยังไม่ได้เลือกค่า', style: TextStyle(color: Ui.text3)))),
@@ -618,7 +649,16 @@ class _LapComposePageState extends State<LapComposePage> {
       color: Ui.panel,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 14, runSpacing: 4, children: [
-        Row(mainAxisSize: MainAxisSize.min, children: [
+        SegmentedButton<bool>(
+          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          segments: [
+            ButtonSegment(value: false, icon: const Icon(Icons.show_chart, size: 16), label: Text(tr('กราฟ'))),
+            const ButtonSegment(value: true, icon: Icon(Icons.table_chart_outlined, size: 16), label: Text('Split report')),
+          ],
+          selected: {_split},
+          onSelectionChanged: (v) => setState(() => _split = v.first),
+        ),
+        if (!_split) Row(mainAxisSize: MainAxisSize.min, children: [
           lab(tr('แกน X')),
           SegmentedButton<bool>(
             style: const ButtonStyle(visualDensity: VisualDensity.compact),
@@ -647,11 +687,11 @@ class _LapComposePageState extends State<LapComposePage> {
             }),
           ),
         ]),
-        OutlinedButton.icon(onPressed: _chooseParams, icon: const Icon(Icons.tune, size: 18), label: Text('${tr('เลือกค่า')} (${_params.length}/4)')),
-        if (_xa != null)
+        if (!_split) OutlinedButton.icon(onPressed: _chooseParams, icon: const Icon(Icons.tune, size: 18), label: Text('${tr('เลือกค่า')} (${_params.length}/4)')),
+        if (_xa != null && !_split)
           TextButton.icon(
               onPressed: () => setState(() => _xa = _xb = null), icon: const Icon(Icons.zoom_out_map, size: 18), label: const Text('ดูทั้งรอบ')),
-        Text(tr('ล้อเมาส์ = ซูม · ดับเบิลคลิก = ทั้งรอบ · ← → เลื่อนเคอร์เซอร์ (Shift ×10) · ↑ ↓ ซูม · Ctrl + ← → เลื่อนกราฟ · Home ทั้งรอบ'), style: TextStyle(fontSize: 11, color: Ui.text3)),
+        if (!_split) Text(tr('ล้อเมาส์ = ซูม · ดับเบิลคลิก = ทั้งรอบ · ← → เลื่อนเคอร์เซอร์ (Shift ×10) · ↑ ↓ ซูม · Ctrl + ← → เลื่อนกราฟ · Home ทั้งรอบ'), style: TextStyle(fontSize: 11, color: Ui.text3)),
       ]),
     );
   }
@@ -672,7 +712,7 @@ class _LapComposePageState extends State<LapComposePage> {
               onDoubleTap: () => setState(() => _xa = _xb = null),
               // คลิก = วางเคอร์เซอร์ + ให้ลูกศรใช้งานได้
               onTapDown: (e) {
-                _keys.requestFocus();
+                _kf.requestFocus();
                 setState(() => _cur = xOf(e.localPosition.dx));
               },
               onHorizontalDragUpdate: (e) => setState(() {
