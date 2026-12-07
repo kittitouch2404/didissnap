@@ -246,8 +246,15 @@ class _ConnectionTabState extends State<ConnectionTab> {
                 ]),
               ),
             const _Header('แหล่งข้อมูล'),
-            if (kDesktop)
-              for (final o in const [
+            if (kDesktop || kLivelog)
+              for (final o in kLivelog
+                  ? const [
+                      (-1, 'จำลอง (Demo)', 'ทดสอบหน้าจอโดยไม่ต้องต่อรถ'),
+                      (2, 'Superlink · Bluetooth', 'Bluetooth แบบธรรมดา (Classic)'),
+                      (0, 'Superlink · Bluetooth BLE  ★', 'Bluetooth BLE · ครั้งแรกกด BOOT ที่ Superlink ค้าง 6 วิ (เปิดโหมดจับคู่)'),
+                      (1, 'Superlink · WiFi', 'จอรถกับ Superlink ต่อฮอตสปอต / WiFi เดียวกัน'),
+                    ]
+                  : const [
                 (-1, 'จำลอง (Demo)', 'ทดสอบหน้าจอโดยไม่ต้องต่อรถ'),
                 (3, 'Superlink · สาย USB  ★', 'เสียบสาย USB จาก Superlink เข้าคอม — หา CAN ก่อน ไม่เจอค่อยหา K-Line เอง (Honda / Toyota / ฯลฯ)'),
                 (0, 'Superlink · Bluetooth BLE', 'ใช้ Bluetooth ในโน้ตบุ๊ก ไม่ต้องเสียบสาย · ครั้งแรกกด BOOT ที่ Superlink ค้าง 6 วิ (เปิดโหมดจับคู่) · นับเป็น 1 ใน 3 จอ BLE'),
@@ -278,7 +285,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
                 )
             else
             for (final t in SourceType.values)
-              if (t != SourceType.comElm && t != SourceType.j2534 && (!kLivelog || t == SourceType.c3))
+              if (t != SourceType.comElm && t != SourceType.j2534)
               RadioListTile<SourceType>(
                 dense: true,
                 value: t,
@@ -3129,8 +3136,8 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
                 _ => 'Superlink ยังไม่ได้ตั้ง WiFi',
               };
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (!kDesktop) const _Header('ช่องทางต่อ Superlink'),
-          if (!kDesktop) Padding(
+          if (!kDesktop && !kLivelog) const _Header('ช่องทางต่อ Superlink'),
+          if (!kDesktop && !kLivelog) Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
             child: Align(
               alignment: Alignment.centerLeft,

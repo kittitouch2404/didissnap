@@ -190,7 +190,7 @@ class AppSettings extends ChangeNotifier {
   // ---------- การเชื่อมต่อ ----------
   SourceType get source {
     final i = _i('source', 0);
-    if (kLivelog) return SourceType.c3; // Didislivelog: ต่อ Superlink อย่างเดียว (BLE / Bluetooth / WiFi)
+    if (kLivelog) return i == SourceType.c3.index ? SourceType.c3 : SourceType.demo; // Didislivelog: Demo / Superlink (Bluetooth / BLE / WiFi)
     if (kDesktop) return i == SourceType.c3.index ? SourceType.c3 : i == SourceType.j2534.index ? SourceType.j2534 : SourceType.demo;   // คอม: Demo / Superlink / J2534
     return (i >= 0 && i < SourceType.values.length)
         ? SourceType.values[i]
