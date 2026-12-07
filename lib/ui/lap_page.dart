@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:path_provider/path_provider.dart';
 
 import '../data/hub.dart';
@@ -415,6 +416,15 @@ class _LapViewState extends State<LapView> {
                       label: const Text('START', style: TextStyle(fontWeight: FontWeight.w900)),
                     ),
               FilterChip(
+                label: const Text('เจอสนามแล้วเริ่มจับเวลาเอง'),
+                tooltip: tr('ไปถึงสนามที่รู้จัก (ตั้งเส้นไว้แล้ว / สนามสำเร็จรูป) แล้ววิ่งผ่านเส้นสตาร์ต = เริ่มรอบ 1 ทันที ไม่ต้องกด START · ออกจากสนามเกิน 2.5 กม. 1 นาที = หยุด + บันทึกเอง'),
+                selected: widget.hub.settings.lapAuto,
+                onSelected: (v) => setState(() {
+                  widget.hub.settings.lapAuto = v;
+                  lt.setAuto(v);
+                }),
+              ),
+              FilterChip(
                 label: const Text('START แล้วเปิดจอแข่ง'),
                 selected: widget.hub.settings.lapDashAuto,
                 onSelected: (v) => setState(() => widget.hub.settings.lapDashAuto = v),
@@ -662,9 +672,28 @@ class _TracksDialog extends StatelessWidget {
                           ),
                         ]),
                       ),
+                    for (final t in lt.builtin)
+                      ListTile(
+                        leading: Icon(identical(t, lt.line) ? Icons.radio_button_checked : Icons.verified_outlined,
+                            color: identical(t, lt.line) ? kAccent : kGreen),
+                        title: Text('${t.name}  (สำเร็จรูป)'),
+                        subtitle: Text('${t.lat.toStringAsFixed(5)}, ${t.lon.toStringAsFixed(5)} · ทิศ ${t.hdg.round()}°'),
+                        onTap: () => lt.useTrack(t),
+                      ),
                   ]),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('ปิด'))],
+          actions: [
+            if (lt.tracks.isNotEmpty)
+              TextButton.icon(
+                icon: const Icon(Icons.copy, size: 18),
+                label: const Text('คัดลอกข้อมูลสนาม'),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: jsonEncode([for (final t in lt.tracks) t.toJson()])));
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('คัดลอกแล้ว — วางส่งให้ผู้พัฒนาเพื่อใส่เป็นสนามสำเร็จรูป')));
+                },
+              ),
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('ปิด')),
+          ],
         ),
       );
 }

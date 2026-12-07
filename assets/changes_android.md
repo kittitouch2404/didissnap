@@ -1,3 +1,12 @@
+## 1.0.62
+- เจอสนามแล้วเริ่มจับเวลาเอง (หน้าจับเวลา → ชิป "เจอสนามแล้วเริ่มจับเวลาเอง" เปิดไว้เป็นค่าเริ่มต้น): ไปถึงสนามที่เคยตั้งเส้นไว้ / สนามสำเร็จรูป (≤ 2 กม.) แล้ววิ่งผ่านเส้นสตาร์ต = เริ่มรอบ 1 ทันที ไม่ต้องกด START · ออกห่างสนามเกิน 2.5 กม. นาน 1 นาที = หยุด + บันทึกเอง
+- รองรับสนามสำเร็จรูป (ไม่ต้องตั้งเส้นเอง) · หน้าสนาม → "คัดลอกข้อมูลสนาม" ส่งมาเพื่อใส่เป็นสนามสำเร็จรูปให้ทุกเครื่อง
+- ตั้งทศนิยมแยกรายค่าได้ (หน่วย → ทศนิยม): ไม่มี / 1 / 2 / 3 ตำแหน่ง
+### EN
+- Auto start at known tracks (lap timer → "Auto start at known tracks", on by default): at a saved / built-in track (≤ 2 km), crossing the start line starts lap 1 right away, no START needed · more than 2.5 km away for 1 minute = stop + save automatically
+- Built-in tracks supported (no need to set the line) · track list → "Copy track data" to send it in as a built-in track for everyone
+- Decimal places per value (Units → Decimals): none / 1 / 2 / 3
+
 ## 1.0.60
 - สแกน Honda K-Line (ทดลอง · ผ่าน Superlink เฟิร์มแวร์ 2026.12.06b): หน้าสแกนค่า Honda → ปุ่ม "รถ K-Line" · สแกนตาราง / เฝ้าดูไบต์ที่เปลี่ยน / บันทึกผล
 - MegaLog: แต่ละ Graph ตั้งได้ 2–6 ค่า · ช่องเกจด้านล่างปรับความสูง / สีได้

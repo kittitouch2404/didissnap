@@ -70,6 +70,7 @@ class _DashShellState extends State<DashShell> {
     widget.settings.addListener(_onSettings);
     _lapOn = widget.hub.lap.active;
     widget.hub.lap.addListener(_onLap);
+    if (!kDesktop) widget.hub.lap.setAuto(widget.settings.lapAuto);
     _linkWas = widget.hub.state;
     _offWas = widget.hub.userOff;
     widget.hub.addListener(_onLink);

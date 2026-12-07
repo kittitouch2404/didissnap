@@ -1322,6 +1322,9 @@ class AppSettings extends ChangeNotifier {
 
   /// กด START จับเวลา → สลับไปจอแข่งเอง
   bool get lapDashAuto => _b('ldAuto', true);
+  /// เจอสนามที่รู้จัก + วิ่งผ่านเส้นสตาร์ต = เริ่มจับเวลาเอง (แอนดรอยด์)
+  bool get lapAuto => _b('lapAuto', true);
+  set lapAuto(bool v) => _setB('lapAuto', v);
   set lapDashAuto(bool v) => _setB('ldAuto', v);
 
   /// หน้า PIT: แบบแผนที่ (0 ไม่มี · 1 มืด · 2 ถนน · 3 ดาวเทียม)

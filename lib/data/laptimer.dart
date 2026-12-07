@@ -11,6 +11,7 @@ import 'app_log.dart';
 import 'hub.dart';
 import 'native.dart';
 import 'services.dart' show GMetric, kGMetrics, metricOn, gInfoRaw;
+import 'tracks_th.dart';
 
 // ======================================================================
 //  จับเวลาสนาม (GPS Lap Timer)
@@ -267,6 +268,67 @@ class LapTimer extends ChangeNotifier {
   int _gpsT0 = 0; // เวลา GPS ตอนเริ่ม session
   bool beep = true;
 
+  // ---------------- เจอสนามแล้วเริ่มเอง ----------------
+  /// เปิด GPS รอไว้ · วิ่งผ่านเส้นสตาร์ตของสนามที่รู้จัก (≤ 2 กม.) = เริ่มจับเวลาเอง รอบแรกเริ่มทันที
+  bool autoArm = false;
+  bool autoStarted = false; // session นี้เริ่มเอง (ออกห่างสนาม = หยุดเอง)
+  double? _aLat, _aLon;
+  int _aT = 0;
+  DateTime? _farSince;
+  /// สนามสำเร็จรูป (ไม่อยู่ในรายการของผู้ใช้)
+  final builtin = builtinTracks();
+
+  void setAuto(bool on) {
+    autoArm = on;
+    _syncGps();
+  }
+
+  void _autoCheck(int t, double la, double lo, double ha) {
+    if (!autoArm || (ha >= 0 && ha > 25)) {
+      _aLat = la;
+      _aLon = lo;
+      _aT = t;
+      return;
+    }
+    if (!active) {
+      if (line == null) _autoLine(la, lo);
+      final ln = line, pla = _aLat, plo = _aLon;
+      if (ln != null && pla != null && plo != null && (gpsKmh ?? 0) >= 15) {
+        final f = ln.cross(pla, plo, la, lo);
+        if (f != null) {
+          // วิ่งผ่านเส้นสตาร์ต → เริ่ม session แล้วป้อน 2 จุดนี้ให้ตัดเป็นจุดเริ่มรอบ 1
+          AppLog.i('Lap auto start: ${ln.name}');
+          final pt = _aT;
+          startSession().then((_) {
+            if (cur == null || cur!.pts.isNotEmpty) return;
+            autoStarted = true;
+            _lastCross = DateTime.fromMillisecondsSinceEpoch(0);
+            _record(pt, pla, plo);
+            _record(t, la, lo);
+            notifyListeners();
+          });
+        }
+      }
+    } else if (autoStarted) {
+      // ออกห่างเส้นสตาร์ตเกิน 2.5 กม. นาน 1 นาที = เลิกวิ่งแล้ว → หยุดเอง (บันทึกไฟล์)
+      final ln = line;
+      final far = ln != null && GeoProj(ln.lat, ln.lon).xy(la, lo).distance > 2500;
+      if (!far) {
+        _farSince = null;
+      } else {
+        _farSince ??= DateTime.now();
+        if (DateTime.now().difference(_farSince!).inSeconds > 60) {
+          _farSince = null;
+          AppLog.i('Lap auto stop (left the track)');
+          stopSession();
+        }
+      }
+    }
+    _aLat = la;
+    _aLon = lo;
+    _aT = t;
+  }
+
   // ---------------- เปิด/ปิด GPS ----------------
   void view(bool open) {
     _views = math.max(0, _views + (open ? 1 : -1));
@@ -274,7 +336,7 @@ class LapTimer extends ChangeNotifier {
   }
 
   Future<void> _syncGps() async {
-    final want = _views > 0 || active;
+    final want = _views > 0 || active || autoArm;
     if (want && _sub == null) {
       if (!await Native.gpsPermission()) {
         err = 'ยังไม่ได้อนุญาตตำแหน่ง (GPS) — กดอนุญาตแล้วเปิดหน้านี้ใหม่';
@@ -331,7 +393,10 @@ class LapTimer extends ChangeNotifier {
       _hLat = la;
       _hLon = lo;
     }
+    final wasActive = active;
     if (active && (ha < 0 || ha <= 25)) _record(t, la, lo);
+    _autoCheck(t, la, lo, ha);
+    if (!wasActive && !active && _views == 0) return; // รออยู่เฉย ๆ ไม่ต้องวาดจอใหม่
     notifyListeners();
   }
 
@@ -516,6 +581,7 @@ class LapTimer extends ChangeNotifier {
   // ---------------- คำสั่ง ----------------
   Future<void> startSession() async {
     if (active) return;
+    autoStarted = false;
     cur = LapSession(DateTime.now());
     _curT0 = null;
     _curTrace.clear();
@@ -530,6 +596,7 @@ class LapTimer extends ChangeNotifier {
   Future<void> stopSession() async {
     final s = cur;
     if (s == null) return;
+    autoStarted = false;
     await _logStop();
     if (s.pts.length > 5) {
       await _save();
@@ -632,10 +699,10 @@ class LapTimer extends ChangeNotifier {
     notifyListeners();
   }
 
-  LapLine? _nearest(double la, double lo, double maxM) {
+  LapLine? _nearest(double la, double lo, double maxM, {bool withBuiltin = false}) {
     LapLine? best;
     var bd = maxM;
-    for (final t in tracks) {
+    for (final t in [...tracks, if (withBuiltin) ...builtin.where((b) => !tracks.any((u) => GeoProj(u.lat, u.lon).xy(b.lat, b.lon).distance < 1500))]) {
       final d = GeoProj(la, lo).xy(t.lat, t.lon).distance;
       if (d <= bd) {
         bd = d;
@@ -646,7 +713,7 @@ class LapTimer extends ChangeNotifier {
   }
 
   void _autoLine(double la, double lo) {
-    final t = _nearest(la, lo, 2000);
+    final t = _nearest(la, lo, 2000, withBuiltin: true);
     if (t != null) line = t;
   }
 
