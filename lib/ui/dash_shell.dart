@@ -180,7 +180,7 @@ class _DashShellState extends State<DashShell> {
       return true;
     }
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return false;   // อยู่ในเมนู = ไม่แย่งคีย์
-    if (LiveGraphState.capturing &&
+    if ((LiveGraphState.capturing || (LogViewerPage.embedPinned && _page < _ids.length && _ids[_page] == 'loglive')) &&
         (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.arrowRight)) return false;   // กราฟปักเส้นเหลืองอยู่ = ใช้เลื่อนเส้น
     if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.pageUp) {
       _go(-1);

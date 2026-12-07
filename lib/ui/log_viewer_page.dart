@@ -23,6 +23,9 @@ import '../platform_info.dart' show kDesktop;
 import 'car_import.dart';
 
 class LogViewerPage extends StatefulWidget {
+  /// หน้า Live data ในหน้าปัด (embedded) วางเส้นเหลืองไว้ = ← → ใช้เลื่อนเส้น ไม่เปลี่ยนหน้า (dash_shell เช็กค่านี้)
+  static bool embedPinned = false;
+
   const LogViewerPage({super.key, required this.hub, this.mega = false, this.live = false, this.embedded = false});
 
   /// true = อยู่ในหน้าหลัก (Prev / Next) — ไม่รับคีย์ลูกศร (ใช้เปลี่ยนหน้า)
@@ -130,6 +133,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
         _follow = true;
         _pinned = false;
         _cur = null;
+        if (widget.embedded) LogViewerPage.embedPinned = false;
       });
 
   void _onSet() {
@@ -142,14 +146,28 @@ class _LogViewerPageState extends State<LogViewerPage> {
     _play?.cancel();
     widget.hub.settings.removeListener(_onSet);
     HardwareKeyboard.instance.removeHandler(_key);
+    if (widget.embedded) LogViewerPage.embedPinned = false;
     super.dispose();
   }
 
   // ---- คีย์ลัด: ← → เส้นเหลืองทีละแถว (กราฟนิ่ง) · Ctrl + ← → เลื่อนกราฟ · ↑ ซูมเข้า · ↓ ซูมออก · Shift = ก้าวใหญ่ · Home = ดูทั้งไฟล์
   bool _key(KeyEvent e) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return false;
-    if (widget.embedded || _run == null || !mounted || ModalRoute.of(context)?.isCurrent != true) return false;
+    if (_run == null || !mounted || ModalRoute.of(context)?.isCurrent != true) return false;
     final k = e.logicalKey;
+    if (widget.embedded) {
+      // หน้า Live data ในหน้าปัด: ยังไม่ได้คลิกวางเส้น = ← → เปลี่ยนหน้าตามเดิม · วางเส้นแล้ว = ← → เลื่อนเส้น · Esc = เอาเส้นออก
+      if (!_pinned) return false;
+      if (k == LogicalKeyboardKey.escape) {
+        setState(() {
+          _pinned = false;
+          _cur = null;
+        });
+        LogViewerPage.embedPinned = false;
+        return true;
+      }
+      if (k != LogicalKeyboardKey.arrowLeft && k != LogicalKeyboardKey.arrowRight) return false;
+    }
     final big = HardwareKeyboard.instance.isShiftPressed;
     final span = _t1 - _t0;
     final mid = (_cur != null && _cur! >= _t0 && _cur! <= _t1) ? _cur! : (_t0 + _t1) / 2;
@@ -1313,6 +1331,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                                 onTapUp: (d) => setState(() {
                                   _pinned = true;
                                   _cur = tAt(d.localPosition.dx);
+                                  if (widget.embedded) LogViewerPage.embedPinned = true;
                                 }),
                                 onHorizontalDragUpdate: (d) => _pan(-d.delta.dx / w * (_t1 - _t0)),
                                 child: MouseRegion(

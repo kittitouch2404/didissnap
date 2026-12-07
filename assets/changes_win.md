@@ -1,3 +1,8 @@
+## 1.2.12
+- Live data (หน้า 2): คลิกวางเส้นเหลืองแล้ว ← → เลื่อนเส้นเหลือง (Shift = ก้าวใหญ่ · Ctrl + ← → เลื่อนกราฟ) ไม่เปลี่ยนหน้าแล้ว · Esc = เอาเส้นออก แล้ว ← → กลับมาเปลี่ยนหน้า
+### EN
+- Live data (page 2): after clicking to place the yellow cursor, ← → move the cursor (Shift = big step · Ctrl + ← → pan) instead of changing pages · Esc = remove the cursor, then ← → change pages again
+
 ## 1.2.11
 - นำเข้า log จากจอรถ: Lap log composition / Timeplot / MultiLog → ปุ่ม "นำเข้าจากจอรถ (.zip)" → เลือกไฟล์ didislivelog_logs_….zip (จาก MENU → ส่ง log ไปคอม ในจอรถ) · ไฟล์เข้าโฟลเดอร์ชื่อรถ / รอบสนาม เปิดดูได้ทันที · ไฟล์ซ้ำข้ามให้เอง
 ### EN
