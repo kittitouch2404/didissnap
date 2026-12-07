@@ -45,6 +45,9 @@ jobs:
             printf '\nandroid {\n    defaultConfig {\n        applicationId "com.didissnap.livelog"\n    }\n}\n' >> "$f"
           fi
           grep -n 'android:label="Didislivelog"' android/app/src/main/AndroidManifest.xml
+          # โลโก้แบบโปรแกรม Windows
+          cp -r assets/icon/livelog_android/mipmap-* android/app/src/main/res/
+          ls -la android/app/src/main/res/mipmap-xxxhdpi
 
       # lint ของ Android (ตอน build release) พังเองกับไลบรารีบางตัว (image_picker) → ปิดเฉพาะ lint ตอน release
       - name: Disable release lint
