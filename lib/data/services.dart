@@ -67,6 +67,8 @@ final List<GMetric> kGMetrics = [
       final sel = s.hondaSel;
       return k < sel.length ? HondaLive.value(sel[k]) : null;
     }, honda: k),
+  // Wideband AFR ที่ต่อเข้า Superlink เอง (ต่อท้ายสุด ไม่ให้ลำดับค่าเดิมเลื่อน)
+  GMetric('WB AFR', '', 10, 20, 2, (d, s) => d.wbAfr != null && DateTime.now().difference(d.wbAt).inSeconds < 3 ? d.wbAfr : null),
 ];
 
 AppSettings? _metricSettings;
@@ -129,6 +131,7 @@ int gDec(GMetric m, AppSettings s) => unitConv(m.name, gInfoRaw(m, s).$2, metric
 bool metricOn(GMetric m, AppSettings s) {
   if (m.custom != null) return s.customPid(m.custom!).valid;
   if (m.honda != null) return m.honda! < s.hondaSel.length && HondaDb.byKey.containsKey(s.hondaSel[m.honda!]);
+  if (m.name == 'WB AFR') return CarData.wbSeen;
   return true;
 }
 

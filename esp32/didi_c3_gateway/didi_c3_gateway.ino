@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.06b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.08a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.06b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.08a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -74,6 +74,18 @@
 #endif
 #define USE_VBAT 0      // 1 = ต่อสายวัดแบตที่ GPIO3 แล้ว (ดู README) · 0 = ไม่ต่อ
 #define PIN_VBAT 3      // วัดแบต: 12V ──[100k]──┬── GPIO3 ──[18k]── GND  (ไม่ต่อ = ใช้ค่าแบตจาก ECU ถ้ามี)
+// ---- Wideband AFR แยก (กล่อง AEM X-Series / UEGO สายอนาล็อก 0-5V) ----
+//  สายขาว (Analog +) ──[10k]──┬── PIN_WB ──[10k]── GND ── สายน้ำตาล (Analog −) ต่อ GND ของบอร์ดด้วย
+//  แบ่งครึ่ง 5V → 2.5V (ADC รับได้) · ไม่ต่อสาย = อ่านได้ ~0V → ส่ง "ไม่มีค่า" (แอปไม่โชว์ WB AFR)
+#define USE_WB 1
+#if IS_ESP32
+#define PIN_WB 34       // ESP32 30 ขา: GPIO34 (ขาอ่านอย่างเดียว ADC1)
+#else
+#define PIN_WB 0        // C3 Super Mini: GPIO0 (ADC1)
+#endif
+#define WB_DIV 2.0f     // ตัวแบ่งแรงดัน 10k / 10k
+#define WB_A 2.375f     // AEM X-Series (เบนซิน): AFR = 2.375 × V + 7.3125 · 0.5V = 8.5 · 4.5V = 18.0
+#define WB_B 7.3125f
 #define VBAT_RATIO ((100.0f + 18.0f) / 18.0f)
 // ประหยัดแบตตอนดับรถ
 #define RUN_V 13.0f         // แบต ≥ นี้ = เครื่องติด (ไดชาร์จทำงาน) → ตื่นทำงาน
@@ -90,6 +102,17 @@ static bool demo = false;
 
 // ---------------------------------------------------------------- แบต (ADC) + หลับ
 static float vbat = 0;                 // แรงดันแบตที่วัดได้ (0 = ไม่ได้ต่อสายวัด)
+static float wbAfr = -999;             // Wideband AFR (-999 = ไม่ได้ต่อ / เซนเซอร์ยังไม่พร้อม)
+static void readWb() {
+  if (!USE_WB) return;
+  uint32_t mv = 0;
+  for (int i = 0; i < 4; i++) mv += analogReadMilliVolts(PIN_WB);
+  float v = mv / 4.f / 1000.f * WB_DIV;
+  // AEM ส่ง 0.5-4.5V (8.5-18 AFR) · ต่ำ/สูงกว่านี้ = ไม่ได้ต่อสาย หรือเซนเซอร์กำลังอุ่น
+  if (v < 0.3f || v > 4.8f) { wbAfr = -999; return; }
+  float a = WB_A * v + WB_B;
+  wbAfr = wbAfr < 0 ? a : wbAfr + (a - wbAfr) * .5f;
+}
 RTC_DATA_ATTR static uint8_t rtcProto = 0;   // โปรโตคอลที่ต่อรถได้ล่าสุด (จำข้ามการหลับ → ตื่นมาลองตัวนั้นตัวเดียว เร็วกว่า)
 static float readVbat() {
   if (!USE_VBAT) return 0;
@@ -654,6 +677,8 @@ static void sendData() {
   m.map = calc(DC_MAP, R.map); m.maf = fmaxf(0, calc(DC_MAF, R.maf)); m.fuel = R.fuel; m.stft = R.stft;
   m.afr = R.afrMode == 2 ? R.afr : calc(DC_AFR, R.afr);
   m.timing = calc(DC_TIMING, R.timing); m.oil = calc(DC_OIL, R.oil);
+  readWb();
+  m.wb = demo ? (R.tps > 20 ? 12.4f : 14.6f) + sinf(millis() / 400.f) * .2f : wbAfr;
   tx(&m, sizeof(m));
 }
 // ค่า Custom ทุกช่อง (4 ครั้ง/วินาที) + ชื่อ/หน่วยทีละช่อง + คำตอบดิบที่ได้ใหม่
@@ -1010,7 +1035,8 @@ void setup() {
   canRx = prefs.getInt("canrx", PIN_CAN_RX);
   if (canRx != PIN_CAN_RX && (canRx != 3 || IS_ESP32)) canRx = PIN_CAN_RX;
   kline::begin(PIN_K_RX, PIN_K_TX);
-  if (USE_VBAT) analogSetPinAttenuation(PIN_VBAT, ADC_11db);   // ไม่วัดแบต → GPIO3 ว่าง (ใช้เป็นขา CAN RX ได้)
+  if (USE_VBAT) analogSetPinAttenuation(PIN_VBAT, ADC_11db);
+  if (USE_WB) analogSetPinAttenuation(PIN_WB, ADC_11db);   // ไม่วัดแบต → GPIO3 ว่าง (ใช้เป็นขา CAN RX ได้)
   vbat = readVbat();
   // ตื่นจากหลับ (ไม่มีสายวัดแบต): ยังไม่เปิด WiFi — ลองเรียกรถรอบเดียวก่อน ไม่ตอบ = หลับต่อทันที
   if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER && !vbat && !demo) {

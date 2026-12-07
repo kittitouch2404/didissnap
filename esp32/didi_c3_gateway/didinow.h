@@ -63,6 +63,7 @@ struct __attribute__((packed)) DidiNowGw {
   uint32_t rpmT;      // millis() ฝั่ง C3 ตอนได้ค่ารอบล่าสุด
   float rpm, spd, ect, iat, volt, load, tps, map, maf, fuel, stft, afr;
   float timing, oil;  // องศาจุดระเบิด (0E) / น้ำมันเครื่อง (5C) · -999 = รถไม่รองรับ
+  float wb;           // Wideband AFR จากสายอนาล็อกที่ต่อเข้า Superlink เอง · -999 = ไม่ได้ต่อ (fw 2026.12.08a+)
 };
 // จอ -> C3 ใช้ DidiNowCmd โดย type = DN_GWCMD (คำตอบ DTC กลับมาเป็น DidiNowDtc เลข id เดียวกัน)
 // C3 -> จอ: ข้อความสถานะ/ผลตรวจสาย ตอนยังหารถไม่เจอ (โชว์ในเมนู OBD ไม่ต้องต่อคอมดู Serial)

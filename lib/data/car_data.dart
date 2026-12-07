@@ -73,6 +73,11 @@ class CarData {
   double speedRaw = 0; // ความเร็วดิบจาก OBD (ก่อนชดเชย) ใช้เทียบกับ GPS
   double? oil; // อุณหภูมิน้ำมันเครื่อง °C (PID 5C บางรุ่นมี)
   double? timing; // องศาจุดระเบิด ° ก่อนศูนย์ตายบน (PID 0E)
+  /// Wideband AFR ที่ต่อสายเข้า Superlink เอง (AEM 0-5V) · null = ไม่ได้ต่อ
+  double? wbAfr;
+  DateTime wbAt = DateTime(0);
+  /// เคยได้ค่า WB AFR แล้ว (โชว์ในรายการค่า)
+  static bool wbSeen = false;
   /// อัตราสิ้นเปลือง: ลิตร/ชม. จาก MAF ล่าสุด + ตัวนับสำหรับค่าเฉลี่ย (นับเฉพาะช่วงที่อ่าน MAF ได้ต่อเนื่อง)
   double? fuelLph;
   double fuelUsedL = 0, fuelKm = 0;

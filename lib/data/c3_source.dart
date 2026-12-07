@@ -241,6 +241,16 @@ class C3Source implements CarSource {
       if (t > -100) d.timing = t;
       if (o > -100) d.oil = o;
     }
+    if (n >= 76) {
+      final w = f(72);
+      if (w > 5 && w < 30) {
+        d.wbAfr = w;
+        d.wbAt = DateTime.now();
+        CarData.wbSeen = true;
+      } else {
+        d.wbAfr = null;
+      }
+    }
     if (hub.pidPageViews > 0) _fastPids(d);
   }
 
