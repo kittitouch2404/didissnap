@@ -502,6 +502,70 @@ static void sniff(unsigned long baud) {
   logf_("sniff CAN %lu: %d frames in 0.6s%s%s", baud, cnt, cnt ? " ids" : " (bus silent / wrong speed / ignition off?)", ids);
 }
 
+// ID กล่องเครื่องที่ถามตรง (ค่าเริ่มต้น 7E0 / 18DA10F1) · บางรถ (เช่น Honda เกียร์ออโต้บางรุ่น)
+//  กล่องไม่ตอบที่ 7E0 แต่ตอบเมื่อถามแบบ "ทุกกล่อง" (7DF / 18DB33F1) → หา ID ที่ตอบจริงแล้วใช้ตัวนั้น
+static unsigned long eng11 = 0x7E0, eng29 = 0x18DA10F1UL;
+
+// ถามแบบทุกกล่องผ่านช่อง CAN ดิบ (ไม่ต้องมีตัวกรอง flow control) · คืน 11 / 29 = เจอ (ตั้ง eng11 / eng29 แล้ว) · 0 = ไม่มีใครตอบ
+static int discover(unsigned long baud) {
+  chClose();
+  unsigned long c2;
+  long r = pConnect(dev, 5 /* CAN */, F_CAN_BOTH, baud, &c2);
+  int both = r == 0;
+  if (r != 0) r = pConnect(dev, 5, 0, baud, &c2);
+  if (r != 0) {
+    logf_("discover: connect CAN %lu failed: %ld %s", baud, r, lastErr());
+    return 0;
+  }
+  PASSTHRU_MSG m, p;
+  memset(&m, 0, sizeof(m));
+  m.ProtocolID = 5;
+  m.DataSize = 4;
+  p = m;
+  unsigned long fid;
+  pStartF(c2, PASS_FILTER, &m, &p, NULL, &fid);
+  int found = 0;
+  for (int pass = 0; pass < 2 && !found; pass++) {
+    int is29 = pass == 1;
+    if (is29 && !both) break;
+    PASSTHRU_MSG t;
+    memset(&t, 0, sizeof(t));
+    t.ProtocolID = 5;
+    t.TxFlags = is29 ? F_CAN_29BIT : 0;
+    putId(t.Data, is29 ? 0x18DB33F1UL : 0x7DF);
+    const unsigned char q[8] = {0x02, 0x01, 0x00, 0x55, 0x55, 0x55, 0x55, 0x55};
+    memcpy(t.Data + 4, q, 8);
+    t.DataSize = 12;
+    unsigned long c = 1;
+    pIoctl(c2, IO_CLEAR_RX, NULL, NULL);
+    r = pWrite(c2, &t, &c, 200);
+    logf_("discover: ask all %s -> %ld", is29 ? "18DB33F1" : "7DF", r);
+    DWORD end = now() + 400;
+    while ((long)(end - now()) > 0) {
+      PASSTHRU_MSG in;
+      unsigned long k = 1;
+      pRead(c2, &in, &k, 20);
+      if (k == 0 || in.DataSize < 6 || (in.RxStatus & RX_TX_MSG)) continue;
+      unsigned long id = ((unsigned long)in.Data[0] << 24) | ((unsigned long)in.Data[1] << 16) | ((unsigned long)in.Data[2] << 8) | in.Data[3];
+      if (in.Data[5] != 0x41) continue;   // ต้องเป็นคำตอบ 41 00
+      if (!is29 && id >= 0x7E8 && id <= 0x7EF) {
+        eng11 = id - 8;
+        logf_("discover: engine answers at %lX (ask %lX)", id, eng11);
+        found = 11;
+        break;
+      }
+      if (is29 && (id & 0x1FFFFF00UL) == 0x18DAF100UL) {
+        eng29 = 0x18DA00F1UL | ((id & 0xFF) << 8);
+        logf_("discover: engine answers at %08lX (ask %08lX)", id, eng29);
+        found = 29;
+        break;
+      }
+    }
+  }
+  pDisconnect(c2);
+  return found;
+}
+
 static int detect2(int sp);
 static int detect(int sp) {
   vlog = 1;
@@ -526,7 +590,7 @@ static int detect2(int sp) {
         continue;
       }
     }
-    unsigned long tx = can[i].is29 ? 0x18DA10F1UL : 0x7E0;
+    unsigned long tx = can[i].is29 ? eng29 : eng11;
     outN = 0;
     int r = canReq(tx, can[i].is29, kTest, 2, 1, 500);
     if (r <= 0 && (chFlags & F_CAN_BOTH)) {
@@ -538,6 +602,25 @@ static int detect2(int sp) {
     if (r > 0) {
       dpn = can[i].dpn;
       logf_("found CAN dpn %d", dpn);
+      return 1;
+    }
+  }
+  // กล่องเครื่องไม่ตอบที่ ID มาตรฐาน → ถามทุกกล่องหา ID ที่ตอบจริง แล้วลองอีกครั้ง
+  for (int b = 0; b < 2; b++) {
+    if (gone()) return 0;
+    unsigned long baud = b ? 250000 : 500000;
+    if (sp && sp != (b ? 8 : 6) && sp != (b ? 9 : 7)) continue;
+    int f = discover(baud);
+    if (!f) continue;
+    int is29 = f == 29;
+    if (!canOpenBest(baud, is29)) continue;
+    outN = 0;
+    int r = canReq(is29 ? eng29 : eng11, is29, kTest, 2, 1, 500);
+    outN = 0;
+    out[0] = 0;
+    if (r > 0) {
+      dpn = b ? (is29 ? 9 : 8) : (is29 ? 7 : 6);
+      logf_("found CAN dpn %d (engine %08lX)", dpn, is29 ? eng29 : eng11);
       return 1;
     }
   }
@@ -645,7 +728,7 @@ static void doObd2(const char *s) {
     int is29 = hdr29;
     if (tx == 0) {
       int d29 = (dpn == 7 || dpn == 9);
-      tx = d29 ? 0x18DA10F1UL : 0x7E0;
+      tx = d29 ? eng29 : eng11;
       is29 = d29;
     }
     r = canReq(tx, is29, d, n, maxResp > 0 ? maxResp : 1, 300);

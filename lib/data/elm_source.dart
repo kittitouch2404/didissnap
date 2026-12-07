@@ -13,6 +13,7 @@ import 'honda_db.dart';
 import 'hub.dart';
 import 'native.dart';
 import 'pids.dart';
+import '../i18n.dart' show tr;
 import 'winserial.dart';
 
 // ======================================================================
@@ -510,7 +511,7 @@ class ElmSource implements CarSource {
         () => ses.cmd('0100', timeout: const Duration(seconds: 20)));
     if (!r.replaceAll(' ', '').contains('4100')) {
       if (r.contains('UNABLE') || r.contains('NO DATA') || r.contains('ERROR')) {
-        throw Exception('ต่อ ECU ไม่ได้ — เปิดสวิตช์กุญแจ (ON) หรือยัง? [$r]');
+        throw Exception('${tr('ต่อ ECU ไม่ได้ — เปิดสวิตช์กุญแจ (ON) หรือยัง?')} [$r]');
       }
       throw Exception('ECU ตอบไม่ถูกต้อง: $r');
     }
