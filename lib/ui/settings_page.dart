@@ -278,7 +278,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
                 )
             else
             for (final t in SourceType.values)
-              if (t != SourceType.comElm && t != SourceType.j2534 && !(kLivelog && (t == SourceType.btElm || t == SourceType.wifiElm)))
+              if (t != SourceType.comElm && t != SourceType.j2534 && (!kLivelog || t == SourceType.c3))
               RadioListTile<SourceType>(
                 dense: true,
                 value: t,
