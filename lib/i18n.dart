@@ -1878,6 +1878,7 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'ธีมทั้งโปรแกรม...': 'Theme for the whole program...',
   'ดับเบิลคลิก = ซูม': 'double-click = zoom',
   'ต่อ ECU ไม่ได้ — เปิดสวิตช์กุญแจ (ON) หรือยัง?': 'Cannot reach the ECU — is the ignition ON?',
   'สนาม · รอบที่ · รอบล่าสุด · sector': 'track · lap no. · last lap · sector',

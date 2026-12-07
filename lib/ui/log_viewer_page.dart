@@ -574,6 +574,12 @@ class _LogViewerPageState extends State<LogViewerPage> {
                 SizedBox(width: widget.embedded && !kDesktop ? 90 : 10),
               ]
             : [
+          if (kDesktop)
+            IconButton(
+              tooltip: tr('หน้าตาโปรแกรม (ธีม · ฟอนต์ · ขนาดตัวหนังสือ · สี)'),
+              icon: const Icon(Icons.palette_outlined),
+              onPressed: () => showUiThemeDialog(context, widget.hub.settings),
+            ),
           if (r != null)
             TextButton.icon(
               icon: const Icon(Icons.zoom_out_map),
@@ -850,6 +856,12 @@ class _LogViewerPageState extends State<LogViewerPage> {
         toolbarHeight: 44,
         title: Text(r == null ? 'MultiLog' : 'MultiLog · ${r.name} (${r.source})', style: const TextStyle(fontSize: 16)),
         actions: [
+          if (kDesktop)
+            IconButton(
+              tooltip: tr('หน้าตาโปรแกรม (ธีม · ฟอนต์ · ขนาดตัวหนังสือ · สี)'),
+              icon: const Icon(Icons.palette_outlined),
+              onPressed: () => showUiThemeDialog(context, widget.hub.settings),
+            ),
           TextButton.icon(
             icon: const Icon(Icons.folder_open, size: 18),
             label: const Text('เปิดไฟล์อื่น'),
@@ -1181,12 +1193,15 @@ class _LogViewerPageState extends State<LogViewerPage> {
               iconSize: 16,
               icon: Icon(Icons.palette_outlined, size: 16, color: Ui.text3),
               itemBuilder: (_) => const [
+                PopupMenuItem(value: 'theme', child: Text('ธีมทั้งโปรแกรม...')),
                 PopupMenuItem(value: 'bg', child: Text('สีพื้นหลัง')),
                 PopupMenuItem(value: 'tile', child: Text('สีช่องค่า')),
                 PopupMenuItem(value: 'reset', child: Text('สีเดิม')),
               ],
               onSelected: (v) async {
-                if (v == 'reset') {
+                if (v == 'theme') {
+                  await showUiThemeDialog(context, st);
+                } else if (v == 'reset') {
                   st.logGaugeBg = 0;
                   st.logGaugeTile = 0;
                 } else {
@@ -1262,8 +1277,8 @@ class _LogViewerPageState extends State<LogViewerPage> {
       final tileBg = st.logGaugeTile == 0 ? Ui.tile : Color(st.logGaugeTile);
       // ช่องสีอ่อน (เช่น ขาว) → ตัวหนังสือดำ · สีค่าที่ติ๊กไว้ทำให้เข้มขึ้นจะได้อ่านออก
       final light = tileBg.computeLuminance() > 0.45;
-      final txtCol = light ? const Color(0xFF111111) : Ui.text;
-      final bdCol = light ? const Color(0x33000000) : Ui.border;
+      final txtCol = light == Ui.light ? Ui.text : (light ? const Color(0xFF111111) : const Color(0xFFEDEDED));
+      final bdCol = light == Ui.light ? Ui.border : (light ? const Color(0x33000000) : const Color(0x33FFFFFF));
       Color chCol(Color c) {
         if (!light) return c;
         final h = HSLColor.fromColor(c);

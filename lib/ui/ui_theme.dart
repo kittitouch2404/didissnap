@@ -136,6 +136,13 @@ class Ui {
       colorScheme: ColorScheme.fromSeed(seedColor: _on ? accent : seed, brightness: b).copyWith(
         surface: _on ? panel : null,
         onSurface: _on ? text : null,
+        // หน้าต่าง / เมนูเด้ง ใช้สีแผงของธีม (เดิมได้สีน้ำตาลจากสีเน้นส้ม)
+        surfaceContainerLowest: _on ? bg : null,
+        surfaceContainerLow: _on ? panel : null,
+        surfaceContainer: _on ? panel : null,
+        surfaceContainerHigh: _on ? Color.lerp(panel, text, 0.04) : null,
+        surfaceContainerHighest: _on ? Color.lerp(panel, text, 0.08) : null,
+        surfaceTint: _on ? Colors.transparent : null,
       ),
       scaffoldBackgroundColor: _on ? bg : const Color(0xFF0B0B0B),
     );
