@@ -183,7 +183,7 @@ class _SplitReportState extends State<SplitReport> {
     final bestLap = rows.map((r) => r.$1).reduce((a, b) => a.ms <= b.ms ? a : b);
     final theo = bestS.fold(0.0, (a, b) => a + b);
 
-    const cw = 74.0, lw = 150.0;
+    const cw = 74.0, lw = 215.0;
     final hiC = Ui.accent;
     Widget cell(String s, {Color? c, bool bold = false, double w = cw, Color? bg, TextAlign al = TextAlign.right}) => Container(
           width: w,
