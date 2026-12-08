@@ -1,3 +1,8 @@
+## 1.2.24
+- Superlink กล่องแต่ง: ต่อไม่ติดจะบอกสาเหตุ — "bus silent" (สาย / ไฟ / ขา RX) · "no id 1000 (saw …)" (ID ไม่ตรง) · "not stream" (โหมดในกล่องไม่ใช่) · ลองขา RX GPIO3 ให้เองด้วย (เฟิร์มแวร์ 2026.12.09c) · หัวข้อ "กล่อง ECU" มีภาษาอังกฤษแล้ว
+### EN
+- Superlink aftermarket ECUs: when it cannot connect it now says why — "bus silent" (wires / power / RX pin) · "no id 1000 (saw …)" (ID mismatch) · "not stream" (wrong mode on the ECU) · also tries RX on GPIO3 (firmware 2026.12.09c) · the "ECU" section is translated to English
+
 ## 1.2.23
 - Superlink + กล่องแต่ง: ตั้งค่า → การเชื่อมต่อ → "กล่อง ECU" เลือกได้ Link ECU (Generic Dash) · MaxxECU (Default CAN 1.2 / 1.3) · FuelTech (FTCAN 2.0) → Superlink ฟังสตรีมจากกล่องอย่างเดียว (ไม่ส่งอะไรออกบัส · หาความเร็วบัสเอง) · ได้ค่าหลักเข้าเกจครบ + ค่าใหม่ "ECU …" ~40 ค่า (บูส / เป้าบูส · Lambda 1-2 / เป้า · Ethanol · หัวฉีด · เกียร์ · มุมแคม · แรงดันน้ำมัน / เชื้อเพลิง / น้ำ · EGT · ความเร็ว 4 ล้อ · Knock · Cut ฯลฯ ตามที่กล่องส่ง) · ต้องเฟิร์มแวร์ Superlink 2026.12.09a
 ### EN
