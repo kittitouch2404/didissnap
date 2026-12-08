@@ -1127,17 +1127,22 @@ static bool linkConnect() {
   const uint32_t* br = ecuKind == 2 ? kMaxxBr : kLinkBr;
   int nbr = ecuKind == 3 ? 1 : 2;   // FuelTech = 1 Mbps เสมอ
   const char* nm = ecuKind == 1 ? "Link ECU" : ecuKind == 2 ? "MaxxECU" : "FuelTech";
-  for (int i = 0; i < nbr; i++) {
+  // ขา RX: ขาที่จำไว้ก่อน แล้วลองอีกขา (C3: GPIO5 / GPIO3) · เจอแล้วจำขานั้น
+  int pins[2] = {canRx, canRx == PIN_CAN_RX ? 3 : PIN_CAN_RX};
+  int npin = (USE_VBAT || IS_ESP32) ? 1 : 2;
+  for (int j = 0; j < nbr * npin; j++) {
+    int i = j % nbr, rx = pins[j / nbr];
     char m[59];
-    snprintf(m, sizeof(m), "%s: listening %uk", nm, (unsigned)(br[i] / 1000));
+    snprintf(m, sizeof(m), "%s: listening %uk (RX GPIO%d)", nm, (unsigned)(br[i] / 1000), rx);
     setDiag(m);
     // โหมดปกติ (ตอบ ACK ให้กล่อง) แต่ไม่ส่งข้อความใด ๆ ออกบัส · รับทุก ID
-    if (!canobd::start(PIN_CAN_TX, canRx, br[i], false, false, false)) continue;
+    if (!canobd::start(PIN_CAN_TX, rx, br[i], false, false, false)) continue;
     uint32_t t0 = millis();
     int n = 0;
     twai_message_t fr;
     while (millis() - t0 < 600) if (twai_receive(&fr, pdMS_TO_TICKS(20)) == ESP_OK && ecuMatch(fr)) { n++; ecuParse(fr); }
     if (n >= 3) {
+      if (rx != canRx) { canRx = rx; prefs.putInt("canrx", canRx); Serial.printf("[ecu] CAN RX on GPIO%d\n", rx); }
       proto = ecuKind == 1 ? (br[i] == 1000000 ? DN_P_LINK1M : DN_P_LINK500)
             : ecuKind == 2 ? (br[i] == 1000000 ? DN_P_MAXX1M : DN_P_MAXX500) : DN_P_FTCAN;
       return true;
