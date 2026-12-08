@@ -375,7 +375,7 @@ class AppSettings extends ChangeNotifier {
   String tileStyle(String name) => _kv('tileStyles')[name] ?? 'A';
   /// กล่อง ECU แต่ง: 0 = กล่องเดิม (OBD / Honda) · 1 = Link (Generic Dash) · 2 = MaxxECU (Default) · 3 = FuelTech (FTCAN 2.0)
   ///  Superlink ฟังสตรีมจากกล่องอย่างเดียว แทนการถาม OBD
-  int get ecuKind => _i('ecuKind', 0).clamp(0, 3);
+  int get ecuKind => _i('ecuKind', 0).clamp(0, 4); // 4 = หาเอง
   set ecuKind(int v) => _setI('ecuKind', v);
   bool get linkEcu => ecuKind != 0;
   int get linkId => _i('linkId', 1000);

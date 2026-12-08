@@ -13,7 +13,8 @@ enum : uint8_t { DN_DATA = 1, DN_CMD = 2, DN_DTC = 3, DN_GW = 4, DN_GWCMD = 5, D
                  DN_BLKSET = 21, DN_BLK = 22, DN_LINKX = 23 };
 enum : uint8_t { DN_LINK_DEMO = 0, DN_LINK_WAIT = 1, DN_LINK_OK = 2 };
 enum : uint8_t { DN_CMD_DTC_READ = 1, DN_CMD_DTC_CLEAR = 2, DN_CMD_MODE_AUTO = 3, DN_CMD_MODE_DEMO = 4,
-                 DN_CMD_DYNO = 5, DN_CMD_MODE_LINK = 6, DN_CMD_MODE_MAXX = 7, DN_CMD_MODE_FT = 8 };
+                 DN_CMD_DYNO = 5, DN_CMD_MODE_LINK = 6, DN_CMD_MODE_MAXX = 7, DN_CMD_MODE_FT = 8, DN_CMD_MODE_ECUAUTO = 9 };
+// ECUAUTO: หาเอง Link → MaxxECU → FuelTech (ฟังอย่างเดียว) ไม่เจอค่อยถาม OBD ปกติ · id = CAN ID ของ Link (0 = 1000)
 // LINK / MAXX / FT: ฟังสตรีมจากกล่องแต่ง (ไม่ส่งอะไรออกบัส) · id = CAN ID (Link 0 = 1000 · MaxxECU 0 = 0x520)   // DYNO: แอปส่งทุก 1 วิ ตอนวัดแรงม้า → C3 ถามแค่รอบ/ความเร็ว/TPS ให้ถี่ที่สุด (หมดอายุเองใน 2.5 วิ)
 // โปรโตคอลที่ C3 ใช้คุยกับรถ
 enum : uint8_t { DN_P_NONE = 0, DN_P_DEMO = 1, DN_P_CAN500 = 2, DN_P_CAN250 = 3, DN_P_ISO9141 = 4, DN_P_KWPFAST = 5, DN_P_KWPSLOW = 6,

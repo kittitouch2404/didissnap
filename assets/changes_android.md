@@ -1,3 +1,8 @@
+## 1.0.74
+- Superlink: "กล่อง ECU" มีตัวเลือก "หาเองอัตโนมัติ" — ฟังหา Link / MaxxECU / FuelTech เอง (ฟังเงียบก่อน ไม่รบกวนบัส) ไม่เจอค่อยถาม OBD ปกติ · รถหลุดแล้วหาใหม่เอง · ต้องเฟิร์มแวร์ 2026.12.10a
+### EN
+- Superlink: "ECU" now has "Auto-detect" — listens for Link / MaxxECU / FuelTech by itself (silent listen first, does not disturb the bus), otherwise asks OBD as usual · re-detects after the car drops · needs firmware 2026.12.10a
+
 ## 1.0.73
 - Superlink + กล่องแต่ง: ตั้งค่า → การเชื่อมต่อ → "กล่อง ECU" เลือกได้ Link ECU (Generic Dash) · MaxxECU (Default CAN 1.2 / 1.3) · FuelTech (FTCAN 2.0) → Superlink ฟังสตรีมจากกล่องอย่างเดียว (ไม่ส่งอะไรออกบัส · หาความเร็วบัสเอง) · ได้ค่าหลักเข้าเกจครบ + ค่าใหม่ "ECU …" ~40 ค่า (บูส / เป้าบูส · Lambda 1-2 / เป้า · Ethanol · หัวฉีด · เกียร์ · มุมแคม · แรงดันน้ำมัน / เชื้อเพลิง / น้ำ · EGT · ความเร็ว 4 ล้อ · Knock · Cut ฯลฯ ตามที่กล่องส่ง) · ต้องเฟิร์มแวร์ Superlink 2026.12.09a
 ### EN

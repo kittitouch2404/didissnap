@@ -603,6 +603,7 @@ class C3Source implements CarSource {
     if (s.ecuKind == 1) out.add(_cmd(6, s.linkId));
     if (s.ecuKind == 2) out.add(_cmd(7, s.maxxId));
     if (s.ecuKind == 3) out.add(_cmd(8, 0));
+    if (s.ecuKind == 4) out.add(_cmd(9, s.linkId));
     return out;
   }
 

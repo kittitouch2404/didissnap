@@ -301,6 +301,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
             if (s.source == SourceType.c3) ...[
               const _Header('กล่อง ECU'),
               for (final (k, t, sub) in const [
+                (4, 'หาเองอัตโนมัติ (Link / MaxxECU / FuelTech / OBD)', 'ฟังหากล่องแต่งก่อน (Link → MaxxECU → FuelTech) ไม่เจอค่อยถาม OBD ปกติ · ต้องเฟิร์มแวร์ 2026.12.10a ขึ้นไป'),
                 (0, 'กล่องเดิมรถ (OBD / Honda)', 'ถามค่าผ่าน OBD2 · สแกนค่า Honda ได้'),
                 (1, 'Link ECU (G4X / G4+) · Generic Dash', 'ฟังสตรีม Generic Dash · หา 1 Mbps / 500k เอง'),
                 (2, 'MaxxECU · Default CAN 1.2 / 1.3', 'ฟังสตรีม MaxxECU Default (ID 0x520-0x542) · หา 500k / 1 Mbps เอง'),
@@ -312,7 +313,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
                   groupValue: s.ecuKind,
                   onChanged: (v) => setState(() => s.ecuKind = v ?? 0),
                   title: Text(t),
-                  subtitle: Text(k == 0 ? sub : '${tr(sub)} · ${tr('Superlink ฟังอย่างเดียว ไม่ส่งอะไรออกบัส · ต้องเฟิร์มแวร์ 2026.12.09a ขึ้นไป')}'),
+                  subtitle: Text(k == 0 || k == 4 ? tr(sub) : '${tr(sub)} · ${tr('Superlink ฟังอย่างเดียว ไม่ส่งอะไรออกบัส · ต้องเฟิร์มแวร์ 2026.12.09a ขึ้นไป')}'),
                 ),
               if (s.ecuKind == 2)
                 const _Hint('ตั้งที่กล่อง (MTune → CAN Bus → CAN settings): Default CAN output protocol = MaxxECU Default 1.3 (หรือ 1.2) · CAN ID offset = 0 · '
@@ -321,7 +322,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
               if (s.ecuKind == 3)
                 const _Hint('ตั้งที่กล่อง FuelTech: เปิด CAN / FTCAN 2.0 (FT450 ขึ้นไปเปิดอยู่แล้ว) · ต่อสาย CAN H / L ของกล่อง (ดูสีสายในคู่มือรุ่นนั้น) เข้า Superlink · '
                     'ได้ RPM · MAP · TPS · น้ำ · อากาศ · AFR · น้ำมันเครื่อง · ความเร็ว · องศาไฟ / แบต (ถ้ากล่องส่งแบบเต็ม) + ค่า ECU ... (แรงดันน้ำมัน / เชื้อเพลิง / น้ำ · เกียร์ · ความเร็ว 4 ล้อ · หัวฉีด ฯลฯ)'),
-              if (s.ecuKind == 1) ...[
+              if (s.ecuKind == 1 || s.ecuKind == 4) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                   child: Row(children: [

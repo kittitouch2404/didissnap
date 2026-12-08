@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.09c"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.10a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.09c"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.10a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -182,8 +182,11 @@ struct Raw {
 static uint8_t proto = DN_P_NONE;
 // ---- Link ECU "Generic Dash" (ฟังอย่างเดียว · ไม่ส่งคำถามออกบัส)
 // ---- กล่อง ECU แต่ง (ฟังสตรีมอย่างเดียว · ไม่ส่งคำถามออกบัส): 1 Link Generic Dash · 2 MaxxECU Default · 3 FuelTech FTCAN 2.0
-static uint8_t ecuKind = 0;
-#define linkMode (ecuKind != 0)
+static uint8_t ecuKind = 0;     // ที่ตั้งจากแอป · 4 = หาเอง (Link / MaxxECU / FuelTech แล้วค่อย OBD)
+static uint8_t ecuRun = 0;      // กล่องที่ใช้อยู่จริง (1-3) · ตอนหาเอง = ที่เจอ
+static bool autoObd = false;    // หาเองแล้วไม่เจอกล่องแต่ง → ใช้ OBD ปกติ (จนรถหลุด)
+static int obdTries = 0;
+#define linkMode (ecuKind != 0 && !(ecuKind == 4 && autoObd))
 static volatile uint8_t linkWant = 0;   // 1-3 = เข้าโหมดกล่องนั้น · 255 = กลับ OBD
 static uint32_t linkId = 1000;          // Link: CAN ID ของสตรีม · MaxxECU: ID แรก (ปกติ 0x520)
 static float lx[DN_NLINKX];
@@ -599,8 +602,8 @@ static void gotCmd(const uint8_t* d, int n) {
   if (c->magic != DIDINOW_MAGIC) return;
   if (c->type == DN_WIFI) { c3wifi::command(d, n); return; }
   if (c->type == DN_GWCMD && c->cmd == DN_CMD_DYNO) { dynoUntil = millis() + 2500; return; }
-  if (c->type == DN_GWCMD && (c->cmd == DN_CMD_MODE_LINK || c->cmd == DN_CMD_MODE_MAXX || c->cmd == DN_CMD_MODE_FT)) {
-    uint8_t k = c->cmd == DN_CMD_MODE_LINK ? 1 : c->cmd == DN_CMD_MODE_MAXX ? 2 : 3;
+  if (c->type == DN_GWCMD && (c->cmd == DN_CMD_MODE_LINK || c->cmd == DN_CMD_MODE_MAXX || c->cmd == DN_CMD_MODE_FT || c->cmd == DN_CMD_MODE_ECUAUTO)) {
+    uint8_t k = c->cmd == DN_CMD_MODE_LINK ? 1 : c->cmd == DN_CMD_MODE_MAXX ? 2 : c->cmd == DN_CMD_MODE_FT ? 3 : 4;
     uint32_t id = c->id ? c->id : (k == 2 ? 0x520 : 1000);
     if (ecuKind != k || id != linkId) { linkId = id; linkWant = k; }   // ทำใน obdTask (ไม่ยุ่ง TWAI จาก callback)
     return;
@@ -1111,22 +1114,70 @@ static void ftParse(const twai_message_t& m) {
 
 static bool ecuMatch(const twai_message_t& m) {
   if (m.rtr) return false;
-  if (ecuKind == 1) return m.identifier == linkId;
-  if (ecuKind == 2) return !m.extd && m.identifier >= linkId && m.identifier <= linkId + 0x22;
+  if (ecuRun == 1) return m.identifier == linkId;
+  if (ecuRun == 2) return !m.extd && m.identifier >= linkId && m.identifier <= linkId + 0x22;
   return m.extd && ((m.identifier >> 11) & 7) <= 2 && ((m.identifier & 0x7FF) >= 0x600 && (m.identifier & 0x7FF) <= 0x608 || (m.identifier & 0xFF) == 0xFF);
 }
 static void ecuParse(const twai_message_t& m) {
-  if (ecuKind == 1) linkParse(m);
-  else if (ecuKind == 2) maxxParse(m);
+  if (ecuRun == 1) linkParse(m);
+  else if (ecuRun == 2) maxxParse(m);
   else ftParse(m);
 }
+// หาเอง: ฟัง 500k / 1M แล้วดูลายเซ็นของแต่ละยี่ห้อ (ไม่ส่งอะไรออกบัส) · คืน 1-3 = เจอ · 0 = ไม่เจอ
+//  Link: ID 1000 · ไบต์ 1 = 0 · เลขเฟรม (ไบต์ 0) ต่างกัน ≥ 3 · MaxxECU: ID 0x520 + 0x521 + 0x530 ครบ · FuelTech: ID 29 บิต 0x600-0x608 / real-time
+static uint8_t ecuDetect() {
+  static const uint32_t br[2] = {1000000, 500000};
+  int pins[2] = {canRx, canRx == PIN_CAN_RX ? 3 : PIN_CAN_RX};
+  int npin = (USE_VBAT || IS_ESP32) ? 1 : 2;
+  for (int j = 0; j < 2 * npin; j++) {
+    int rx = pins[j / 2];
+    // รอบแรกฟังเงียบ (ความเร็วผิดจะไม่รบกวนบัส) · ได้ยินเฟรมไม่มี error = ความเร็วถูก → รอบสองตอบ ACK
+    //  (ต่อกับกล่องแต่งตัวเดียว ไม่มีใครตอบ ACK กล่องจะส่งเฟรมเดิมซ้ำ ดูลายเซ็นไม่ออก)
+    for (int pass = 0; pass < 2; pass++) {
+      char m[59];
+      snprintf(m, sizeof(m), "auto ECU: listening %uk (RX GPIO%d)", (unsigned)(br[j % 2] / 1000), rx);
+      setDiag(m);
+      if (!canobd::start(PIN_CAN_TX, rx, br[j % 2], pass == 0, false, false)) break;
+      uint32_t t0 = millis();
+      uint16_t linkIdx = 0;
+      uint8_t maxx = 0;
+      int ft = 0, any = 0;
+      twai_message_t f;
+      while (millis() - t0 < 700) {
+        if (twai_receive(&f, pdMS_TO_TICKS(20)) != ESP_OK || f.rtr) continue;
+        any++;
+        if (f.identifier == linkId && f.data_length_code == 8 && f.data[1] == 0 && f.data[0] < 16) linkIdx |= 1 << f.data[0];
+        if (!f.extd) {
+          if (f.identifier == 0x520) maxx |= 1;
+          if (f.identifier == 0x521) maxx |= 2;
+          if (f.identifier == 0x530) maxx |= 4;
+        } else {
+          uint16_t msg = f.identifier & 0x7FF;
+          uint8_t df = (f.identifier >> 11) & 7;
+          if ((df == 0 && msg >= 0x600 && msg <= 0x608) || (df == 2 && (msg & 0xFF) == 0xFF)) ft++;
+        }
+      }
+      twai_status_info_t st = {};
+      twai_get_status_info(&st);
+      canobd::stop();
+      if (!any || st.rx_error_counter >= 16) break;   // เงียบ / ความเร็วผิด → ลองความเร็วถัดไป
+      if (rx != canRx) { canRx = rx; prefs.putInt("canrx", canRx); }
+      if (__builtin_popcount(linkIdx) >= 3) return 1;
+      if (maxx == 7) return 2;
+      if (ft >= 5) return 3;
+      if (pass == 1) return 0;   // บัสปกติแต่ไม่ใช่กล่องแต่ง → OBD
+    }
+  }
+  return 0;
+}
+
 // หากล่อง: ลองความเร็วบัสที่กล่องนั้นใช้ · ต้องเห็นเฟรมของกล่องภายใน 0.6 วิ
 static bool linkConnect() {
   static const uint32_t kLinkBr[2] = {1000000, 500000};
   static const uint32_t kMaxxBr[2] = {500000, 1000000};
-  const uint32_t* br = ecuKind == 2 ? kMaxxBr : kLinkBr;
-  int nbr = ecuKind == 3 ? 1 : 2;   // FuelTech = 1 Mbps เสมอ
-  const char* nm = ecuKind == 1 ? "Link ECU" : ecuKind == 2 ? "MaxxECU" : "FuelTech";
+  const uint32_t* br = ecuRun == 2 ? kMaxxBr : kLinkBr;
+  int nbr = ecuRun == 3 ? 1 : 2;   // FuelTech = 1 Mbps เสมอ
+  const char* nm = ecuRun == 1 ? "Link ECU" : ecuRun == 2 ? "MaxxECU" : "FuelTech";
   // ขา RX: ขาที่จำไว้ก่อน แล้วลองอีกขา (C3: GPIO5 / GPIO3) · เจอแล้วจำขานั้น
   int pins[2] = {canRx, canRx == PIN_CAN_RX ? 3 : PIN_CAN_RX};
   int heard = 0, bestErr = 0;      // บอกสาเหตุ: บัสเงียบ (สาย / ไฟโมดูล) หรือมีเฟรมแต่ไม่ใช่ของกล่อง (ตั้ง CAN ที่กล่อง)
@@ -1154,8 +1205,8 @@ static bool linkConnect() {
     { twai_status_info_t st = {}; twai_get_status_info(&st); bestErr = max(bestErr, (int)st.rx_error_counter); }
     if (n >= 3) {
       if (rx != canRx) { canRx = rx; prefs.putInt("canrx", canRx); Serial.printf("[ecu] CAN RX on GPIO%d\n", rx); }
-      proto = ecuKind == 1 ? (br[i] == 1000000 ? DN_P_LINK1M : DN_P_LINK500)
-            : ecuKind == 2 ? (br[i] == 1000000 ? DN_P_MAXX1M : DN_P_MAXX500) : DN_P_FTCAN;
+      proto = ecuRun == 1 ? (br[i] == 1000000 ? DN_P_LINK1M : DN_P_LINK500)
+            : ecuRun == 2 ? (br[i] == 1000000 ? DN_P_MAXX1M : DN_P_MAXX500) : DN_P_FTCAN;
       return true;
     }
     canobd::stop();
@@ -1172,6 +1223,16 @@ static void linkLoop() {
     for (int i = 0; i < DN_NLINKX; i++) lx[i] = -999;
     linkBase = -1;
     ftNeed = 0;
+    if (ecuKind == 4) {
+      uint8_t k = ecuDetect();
+      if (!k) {
+        autoObd = true;   // ไม่ใช่กล่องแต่ง → ถาม OBD ตามปกติ (หลุดเมื่อไหร่ค่อยหาใหม่)
+        Serial.println("[ecu] auto: no aftermarket stream -> OBD");
+        return;
+      }
+      ecuRun = k;
+      Serial.printf("[ecu] auto: found %s\n", k == 1 ? "Link" : k == 2 ? "MaxxECU" : "FuelTech");
+    } else ecuRun = ecuKind;
     if (linkConnect()) { carLink = DN_LINK_OK; lastOk = millis(); Serial.printf("[ecu] connected %s\n", DN_P_NAME[proto]); }
     else vTaskDelay(pdMS_TO_TICKS(1500));
     return;
@@ -1187,7 +1248,7 @@ static void sendLinkX(uint32_t now) {
   if (now - last < 100) return;
   last = now;
   DidiNowLinkX m = {};
-  m.magic = DIDINOW_MAGIC; m.type = DN_LINKX; m.base = ecuKind == 1 ? (linkBase < 0 ? 255 : linkBase) : ecuKind; m.frames = linkFps;
+  m.magic = DIDINOW_MAGIC; m.type = DN_LINKX; m.base = ecuRun == 1 ? (linkBase < 0 ? 255 : linkBase) : ecuRun; m.frames = linkFps;
   for (int i = 0; i < DN_NLINKX; i++) m.v[i] = lx[i];
   tx(&m, sizeof(m));
 }
@@ -1202,10 +1263,13 @@ static void obdTask(void*) {
       uint8_t k = linkWant == 255 ? 0 : linkWant;
       linkWant = 0;
       ecuKind = k;
+      ecuRun = k <= 3 ? k : 0;
+      autoObd = false;
+      obdTries = 0;
       if (k) { demo = false; prefs.putBool("demo", false); prefs.putUInt("linkid", linkId); }
       prefs.putUChar("ecuk", k);
       disconnect();
-      Serial.printf("[mode] %s\n", k == 1 ? "Link ECU Generic Dash" : k == 2 ? "MaxxECU" : k == 3 ? "FuelTech FTCAN" : "OBD (auto)");
+      Serial.printf("[mode] %s\n", k == 1 ? "Link ECU Generic Dash" : k == 2 ? "MaxxECU" : k == 3 ? "FuelTech FTCAN" : k == 4 ? "auto ECU" : "OBD (auto)");
       continue;
     }
     if (demo) { handleRaw(); vTaskDelay(pdMS_TO_TICKS(100)); continue; }
@@ -1216,8 +1280,10 @@ static void obdTask(void*) {
       hkEnd();
       continue;
     }
+    if (carLink != DN_LINK_OK && ecuKind == 4 && autoObd && obdTries >= 1) { autoObd = false; obdTries = 0; continue; }   // หาเอง: ไม่เจอรถ OBD → กลับไปหากล่องแต่งอีกรอบ
     if (carLink != DN_LINK_OK) {
-      if (connect()) { carLink = DN_LINK_OK; fails = 0; lastOk = millis(); rtcProto = proto; Serial.printf("[obd] connected: %s\n", DN_P_NAME[proto]); }
+      if (ecuKind == 4) obdTries++;
+      if (connect()) { carLink = DN_LINK_OK; fails = 0; obdTries = 0; lastOk = millis(); rtcProto = proto; Serial.printf("[obd] connected: %s\n", DN_P_NAME[proto]); }
       else {
         // ไม่เจอรถ: โชว์ผลฝั่ง CAN ค้างไว้ 3 วิ (ข้อความ K-line วิ่งผ่านเร็ว ไม่บังสาเหตุฝั่ง CAN)
         if (canDiag.length()) setDiag(canDiag.c_str());
@@ -1276,7 +1342,8 @@ void setup() {
   prefs.begin("didic3", false);
   demo = prefs.getBool("demo", false);
   ecuKind = prefs.getUChar("ecuk", 0);
-  if (ecuKind > 3) ecuKind = 0;
+  if (ecuKind > 4) ecuKind = 0;
+  ecuRun = ecuKind <= 3 ? ecuKind : 0;
   linkId = prefs.getUInt("linkid", 1000);
   for (int i = 0; i < DN_NLINKX; i++) lx[i] = -999;
   custLoad();
@@ -1290,7 +1357,7 @@ void setup() {
   // ตื่นจากหลับ (ไม่มีสายวัดแบต): ยังไม่เปิด WiFi — ลองเรียกรถรอบเดียวก่อน ไม่ตอบ = หลับต่อทันที
   if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER && !vbat && !demo) {
     bool ok = false;
-    if (linkMode) ok = linkConnect();
+    if (linkMode && ecuKind != 4) ok = linkConnect();
     else if (rtcProto == DN_P_ISO9141 || rtcProto == DN_P_KWPSLOW) ok = tryK(false, true);
     else if (rtcProto == DN_P_KWPFAST) ok = tryK(true);
     else if (rtcProto == DN_P_CAN500 || rtcProto == DN_P_CAN500X) ok = tryCan(500000, DN_P_CAN500, DN_P_CAN500X);
