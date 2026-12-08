@@ -140,6 +140,7 @@ class DataHub extends ChangeNotifier {
   Future<void> disconnectUser() async {
     if (userOff) return;
     userOff = true;
+    if (state == LinkState.connected) history.gap();
     final g = ++_gen;
     final old = _src;
     _src = null;
@@ -216,6 +217,7 @@ class DataHub extends ChangeNotifier {
     } else if (s != LinkState.connected && state == LinkState.connected) {
       linkDrops++;
       connectedAt = null;
+      history.gap();
     }
     state = s;
     message = msg;

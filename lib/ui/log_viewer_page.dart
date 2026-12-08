@@ -98,8 +98,20 @@ class _LogViewerPageState extends State<LogViewerPage> {
   final _seen = <int>{}; // ค่าที่เคยมีข้อมูล
   bool _autoLayout = true; // ยังไม่ได้เลือกค่าเอง → จัดตาม Layout ใหม่เมื่อมีค่าเพิ่ม
 
+  bool _wasConn = false;
+
   void _liveTick() {
     if (!mounted) return;
+    // ตัดการเชื่อมต่อ (F3 / หลุด) = เส้นหยุดนิ่งตรงนั้นเลย ไม่เลื่อนต่อ · ต่อใหม่ = กลับมาวิ่งสดเอง
+    final conn = widget.hub.state == LinkState.connected;
+    if (!conn) {
+      if (_wasConn) setState(() => _follow = false);
+      _wasConn = false;
+      if (_run != null) return;
+    } else if (!_wasConn) {
+      _wasConn = true;
+      if (_run != null && !_pinned) _follow = true;
+    }
     final h = widget.hub.history, s = widget.hub.settings;
     final v = h.v;
     final len = v.isEmpty ? 0 : v[0].length;

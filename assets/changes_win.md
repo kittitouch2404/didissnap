@@ -1,3 +1,8 @@
+## 1.2.21
+- Live data (กราฟสด): กด F3 ตัดการเชื่อมต่อ / สายหลุด → เส้นหยุดนิ่งตรงนั้นทันที ไม่เลื่อนต่อ (ขึ้นปุ่ม "กลับไปดูสด") · ต่อใหม่แล้ววิ่งสดต่อเอง และเส้นไม่ลากเชื่อมข้ามช่วงที่ตัดไป
+### EN
+- Live data (live graph): pressing F3 to disconnect / a dropped link → the lines freeze right there instead of scrolling on ("back to live" shows) · reconnecting resumes live by itself, and lines are not joined across the disconnected gap
+
 ## 1.2.20
 - แก้: เมนูเด้ง (พรีเซ็ต · ดู log ▴ · รถ ▴ ฯลฯ) ตัวหนังสือทะลุกรอบเมื่อขยายขนาดตัวหนังสือ — เมนูกว้างขึ้นตามตัวหนังสือ (สูงสุด 520) และขึ้นบรรทัดใหม่แทนการล้น
 ### EN

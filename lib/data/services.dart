@@ -152,6 +152,16 @@ class History {
     }
     n++;
   }
+
+  /// ช่องว่าง 1 จุด (ตัด / ต่อใหม่) · เส้นกราฟจะไม่ลากเชื่อมข้ามช่วงที่ไม่ได้ต่อ
+  void gap() {
+    if (v.isEmpty || v[0].isEmpty || v[0].last.isNaN) return;
+    for (final l in v) {
+      l.add(double.nan);
+      if (l.length > keep) l.removeRange(0, l.length - keep);
+    }
+    n++;
+  }
 }
 
 // ======================================================================
