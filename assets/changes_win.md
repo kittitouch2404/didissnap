@@ -1,3 +1,8 @@
+## 1.2.22
+- Custom PID: ปุ่ม "เทอร์โบ / ไดเร็กอินเจ็กชัน (OBD มาตรฐาน)" — ใส่ Boost CMD / Boost จริง (PID 70) · แรงดันรางหัวฉีด DI (PID 23 / 59) · เวสต์เกต สั่ง / จริง (PID 72) · แรงดันก่อนเทอร์โบ (PID 6F) ลงช่อง 1-4 ได้กดเดียว (สำหรับ Civic FC / FE 1.5T ที่ค่าเหล่านี้ไม่มีในสแกนค่า Honda) · หน้า PID ที่รถรองรับ แสดง 6F / 70 / 72 แล้ว
+### EN
+- Custom PID: "Turbo / direct injection (standard OBD)" button — one tap puts Boost CMD / actual boost (PID 70) · DI fuel rail pressure (PID 23 / 59) · wastegate command / position (PID 72) · turbo inlet pressure (PID 6F) into slots 1-4 (for Civic FC / FE 1.5T, where these are not in the Honda scan) · the supported-PID page now shows 6F / 70 / 72
+
 ## 1.2.21
 - Live data (กราฟสด): กด F3 ตัดการเชื่อมต่อ / สายหลุด → เส้นหยุดนิ่งตรงนั้นทันที ไม่เลื่อนต่อ (ขึ้นปุ่ม "กลับไปดูสด") · ต่อใหม่แล้ววิ่งสดต่อเอง และเส้นไม่ลากเชื่อมข้ามช่วงที่ตัดไป
 - หน้าจูน (AFR table · Tuning): รถที่ไม่ตอบ PID มาตรฐาน (AFR / Lambda / STFT / องศาไฟ ขึ้น "–") → ใช้ WB AFR จาก Superlink หรือค่าจากกล่อง Honda ที่ติ๊กไว้ในหน้าสแกน (Air Fuel Ratio · AF Lambda · ST Fuel Trim · Spark Advance) แทนให้เอง

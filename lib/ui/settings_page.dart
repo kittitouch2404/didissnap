@@ -2595,10 +2595,81 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
           ),
         ),
       ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.air),
+            label: const Text('เทอร์โบ / ไดเร็กอินเจ็กชัน (OBD มาตรฐาน)'),
+            onPressed: _turboPids,
+          ),
+        ),
+      ),
       const _Hint('เลือกโชว์ได้ในช่องขวาของหน้า GIF (CUSTOM 1-4) และส่งต่อให้จอ CYD ด้วย\n'
           'ตัวอย่าง: น้ำมันเครื่อง 015C สูตร A-40 · องศาไฟ 010E สูตร A/2-64 · แรงดันเซนเซอร์ A/F 0134 สูตร (C*256+D)/256-128\n'
           'ไฟล์ Torque: หาได้จากเว็บ/กลุ่มรถรุ่นนั้น (ค้น "torque pid csv" + รุ่นรถ) → เลือกค่าที่อยากได้ใส่ช่อง 1-4'),
     ]);
+  }
+
+  // ---- PID มาตรฐาน SAE J1979 สำหรับเครื่องเทอร์โบ / ไดเร็กอินเจ็กชัน (เช่น Civic FC / FE 1.5T) ----
+  static const _kTurbo = [
+    ('BOOST CMD', 'บูสที่กล่องสั่ง', '0170', '((B*256+C)*0.03125-101.3)/100', 'bar', -1.0, 2.0, 2),
+    ('BOOST ACT', 'บูสจริง (เซนเซอร์บูส)', '0170', '((D*256+E)*0.03125-101.3)/100', 'bar', -1.0, 2.0, 2),
+    ('RAIL PRESS', 'แรงดันรางหัวฉีด (DI · PID 23)', '0123', '(A*256+B)/100', 'MPa', 0.0, 25.0, 1),
+    ('RAIL ABS', 'แรงดันรางหัวฉีด absolute (PID 59)', '0159', '(A*256+B)/100', 'MPa', 0.0, 25.0, 1),
+    ('WG CMD', 'เวสต์เกตที่สั่ง', '0172', 'B*100/255', '%', 0.0, 100.0, 0),
+    ('WG POS', 'เวสต์เกตจริง', '0172', 'C*100/255', '%', 0.0, 100.0, 0),
+    ('TURBO IN', 'แรงดันก่อนเทอร์โบ', '016F', 'B', 'kPa', 0.0, 255.0, 0),
+  ];
+
+  Future<void> _turboPids() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        return AlertDialog(
+          title: const Text('เทอร์โบ / ไดเร็กอินเจ็กชัน'),
+          content: SizedBox(
+            width: 520,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('ค่า OBD มาตรฐาน (SAE J1979) ที่รถเทอร์โบรุ่นใหม่มักรองรับ เช่น Civic FC / FE 1.5T · ถ้ารถไม่รองรับจะขึ้น --\n'
+                  'เช็คก่อนได้ที่ "PID ที่รถรองรับ" (หา 23 / 59 / 6F / 70 / 72)', style: TextStyle(fontSize: 12.5)),
+              const SizedBox(height: 8),
+              for (final t in _kTurbo)
+                ListTile(
+                  dense: true,
+                  title: Text('${t.$1} — ${t.$2}'),
+                  subtitle: Text('${t.$3} · ${t.$4} (${t.$5})'),
+                  trailing: PopupMenuButton<int>(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    tooltip: tr('ใส่ช่อง'),
+                    icon: const Icon(Icons.add_circle_outline),
+                    itemBuilder: (_) => [
+                      for (var k = 0; k < AppSettings.nCustom; k++)
+                        PopupMenuItem(
+                          value: k,
+                          child: Text('ใส่ช่อง ${k + 1}${widget.s.customPid(k).valid ? ' (แทน ${widget.s.customPid(k).label})' : ''}'),
+                        ),
+                    ],
+                    onSelected: (k) {
+                      widget.s.setCustomPid(
+                          k,
+                          CustomPid({
+                            'on': true, 'name': t.$1, 'unit': t.$5, 'hdr': '', 'cmd': t.$3,
+                            'f': t.$4, 'lo': t.$6, 'hi': t.$7, 'dec': t.$8,
+                          }));
+                      set(() {});
+                      if (mounted) setState(() {});
+                      ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('ใส่ "${t.$1}" ในช่อง ${k + 1} แล้ว')));
+                    },
+                  ),
+                ),
+            ]),
+          ),
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('ปิด'))],
+        );
+      }),
+    );
   }
 
   // ---- รุ่นรถ Honda: เลือกรุ่น + ค่าเฉพาะ Honda (สูงสุด 4) → ใส่ลง Custom PID 1-4 ----
