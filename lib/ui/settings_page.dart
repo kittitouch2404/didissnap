@@ -315,6 +315,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
                   title: Text(t),
                   subtitle: Text(k == 0 || k == 4 ? tr(sub) : '${tr(sub)} · ${tr('Superlink ฟังอย่างเดียว ไม่ส่งอะไรออกบัส · ต้องเฟิร์มแวร์ 2026.12.09a ขึ้นไป')}'),
                 ),
+              if (s.ecuKind != 0) _EcuFound(hub: hub),
               if (s.ecuKind == 2)
                 const _Hint('ตั้งที่กล่อง (MTune → CAN Bus → CAN settings): Default CAN output protocol = MaxxECU Default 1.3 (หรือ 1.2) · CAN ID offset = 0 · '
                     'ต่อ CAN H / L ของกล่อง (CAN 1) เข้า Superlink · ได้ RPM · MAP · TPS · น้ำ · อากาศ · แบต · AFR · องศาไฟ · น้ำมันเครื่อง · ความเร็ว '
@@ -3914,5 +3915,55 @@ class _J2534SectionState extends State<_J2534Section> {
           'อ่านอย่างเดียว ไม่มีคำสั่งแฟลชกล่อง · ใช้กับสาย J2534 ยี่ห้ออื่นที่ลงไดรเวอร์ไว้ได้ด้วย\n'
           'รถ Honda CAN: ใช้หน้าสแกนค่า Honda ได้เหมือนตอนใช้ Superlink'),
     ]);
+  }
+}
+
+
+/// ค่าที่กล่องแต่งส่งมาจริง (สแกนเองจากสตรีม) · ค่าเหล่านี้ขึ้นในรายการเลือกค่าของหน้าเกจ / กราฟ / log
+class _EcuFound extends StatefulWidget {
+  const _EcuFound({required this.hub});
+  final DataHub hub;
+  @override
+  State<_EcuFound> createState() => _EcuFoundState();
+}
+
+class _EcuFoundState extends State<_EcuFound> {
+  Timer? _t;
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.hub.data;
+    final found = [for (final e in kEcuX) if (CarData.linkxSeen[e.$1]) e];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+            CarData.linkSeen
+                ? '${tr('ค่าที่เจอจากกล่อง')} (${found.length}) · ${tr('ขึ้นในรายการเลือกค่าของหน้าเกจ / กราฟ / log เอง')}'
+                : tr('ยังไม่ได้รับสตรีมจากกล่อง — ต่อแล้วค่าที่กล่องส่งมาจะขึ้นตรงนี้เอง'),
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Ui.text2)),
+        const SizedBox(height: 4),
+        Wrap(spacing: 6, runSpacing: 4, children: [
+          for (final e in found)
+            Chip(
+              visualDensity: VisualDensity.compact,
+              label: Text('${e.$2.substring(4)}  ${d.lx(e.$1)?.toStringAsFixed(e.$6) ?? '--'} ${e.$3}', style: const TextStyle(fontSize: 12)),
+            ),
+        ]),
+      ]),
+    );
   }
 }

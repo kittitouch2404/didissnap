@@ -1,7 +1,9 @@
 ## 1.2.25
 - Superlink: "กล่อง ECU" มีตัวเลือก "หาเองอัตโนมัติ" — ฟังหา Link / MaxxECU / FuelTech เอง (ฟังเงียบก่อน ไม่รบกวนบัส) ไม่เจอค่อยถาม OBD ปกติ · รถหลุดแล้วหาใหม่เอง · ต้องเฟิร์มแวร์ 2026.12.10a
+- กล่องแต่ง: สแกนค่าที่กล่องส่งมาจริงเอง — หน้าการเชื่อมต่อโชว์ "ค่าที่เจอจากกล่อง" พร้อมค่าสด · รายการเลือกค่า (เกจ / กราฟ / log) ขึ้นเฉพาะค่า ECU … ที่กล่องมีจริง
 ### EN
 - Superlink: "ECU" now has "Auto-detect" — listens for Link / MaxxECU / FuelTech by itself (silent listen first, does not disturb the bus), otherwise asks OBD as usual · re-detects after the car drops · needs firmware 2026.12.10a
+- Aftermarket ECUs: values the ECU really sends are found automatically — the Connection page shows "Values found from the ECU" with live values · value pickers (gauges / graphs / logs) list only the ECU … values the ECU actually has
 
 ## 1.2.24
 - Superlink กล่องแต่ง: ต่อไม่ติดจะบอกสาเหตุ — "bus silent" (สาย / ไฟ / ขา RX) · "no id 1000 (saw …)" (ID ไม่ตรง) · "not stream" (โหมดในกล่องไม่ใช่) · ลองขา RX GPIO3 ให้เองด้วย (เฟิร์มแวร์ 2026.12.09c) · หัวข้อ "กล่อง ECU" มีภาษาอังกฤษแล้ว

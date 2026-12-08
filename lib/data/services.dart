@@ -27,6 +27,25 @@ class GMetric {
   final double? Function(CarData d, AppSettings s) get;
 }
 
+/// ค่าเพิ่มจากกล่องแต่ง: (ช่องใน DN_LINKX, ชื่อ, หน่วย, ต่ำ, สูง, ทศนิยม)
+const kEcuX = [
+    (0, 'ECU BOOST', 'kPa', -100.0, 250.0, 0), (1, 'ECU BARO', 'kPa', 80.0, 110.0, 1), (2, 'ECU INJ DUTY', '%', 0.0, 100.0, 1),
+    (3, 'ECU ETHANOL', '%', 0.0, 100.0, 0), (4, 'ECU INJ PW', 'ms', 0.0, 20.0, 2), (5, 'ECU GEAR', '', 0.0, 6.0, 0),
+    (6, 'ECU INJ TIMING', '°', 0.0, 720.0, 0), (7, 'ECU CAM IN 1', '°', -50.0, 50.0, 1), (8, 'ECU CAM IN 2', '°', -50.0, 50.0, 1),
+    (9, 'ECU CAM EX 1', '°', -50.0, 50.0, 1), (10, 'ECU CAM EX 2', '°', -50.0, 50.0, 1), (29, 'ECU LAMBDA 1', 'λ', 0.6, 1.4, 3),
+    (11, 'ECU LAMBDA 2', 'λ', 0.6, 1.4, 3), (30, 'ECU LAMBDA TARGET', 'λ', 0.6, 1.4, 3), (31, 'ECU BOOST TARGET', 'kPa', 0.0, 300.0, 0),
+    (32, 'ECU FUEL TRIM', '%', -25.0, 25.0, 1), (14, 'ECU FUEL PRESS', 'kPa', 0.0, 600.0, 0), (15, 'ECU OIL PRESS', 'kPa', 0.0, 800.0, 0),
+    (34, 'ECU WATER PRESS', 'kPa', 0.0, 300.0, 0), (33, 'ECU EGT MAX', '°C', 0.0, 1100.0, 0), (35, 'ECU TRANS TEMP', '°C', 20.0, 150.0, 0),
+    (16, 'ECU WHEEL LF', 'km/h', 0.0, 300.0, 1), (17, 'ECU WHEEL LR', 'km/h', 0.0, 300.0, 1), (18, 'ECU WHEEL RF', 'km/h', 0.0, 300.0, 1),
+    (19, 'ECU WHEEL RR', 'km/h', 0.0, 300.0, 1), (38, 'ECU SLIP', '%', 0.0, 100.0, 1), (36, 'ECU IGN CUT', '%', 0.0, 100.0, 0),
+    (37, 'ECU FUEL CUT', '%', 0.0, 100.0, 0), (39, 'ECU FUEL FLOW', 'L/min', 0.0, 10.0, 2),
+    (20, 'ECU KNOCK 1', '', 0.0, 1000.0, 0), (21, 'ECU KNOCK 2', '', 0.0, 1000.0, 0), (22, 'ECU KNOCK 3', '', 0.0, 1000.0, 0),
+    (23, 'ECU KNOCK 4', '', 0.0, 1000.0, 0), (24, 'ECU KNOCK 5', '', 0.0, 1000.0, 0), (25, 'ECU KNOCK 6', '', 0.0, 1000.0, 0),
+    (26, 'ECU KNOCK 7', '', 0.0, 1000.0, 0), (27, 'ECU KNOCK 8', '', 0.0, 1000.0, 0), (13, 'ECU FAULT', '', 0.0, 1000.0, 0),
+    (12, 'ECU TRIG ERR', '', 0.0, 1000.0, 0),
+];
+final kEcuSlot = {for (final e in kEcuX) e.$2: e.$1};
+
 final List<GMetric> kGMetrics = [
   GMetric('RPM', 'rpm', 0, 8000, 0, (d, s) => d.rpm),
   GMetric('SPEED', 'km/h', 0, 200, 0, (d, s) => d.speed),
@@ -70,22 +89,7 @@ final List<GMetric> kGMetrics = [
   // Wideband AFR ที่ต่อเข้า Superlink เอง (ต่อท้ายสุด ไม่ให้ลำดับค่าเดิมเลื่อน)
   GMetric('WB AFR', '', 10, 20, 2, (d, s) => d.wbAfr != null && DateTime.now().difference(d.wbAt).inSeconds < 3 ? d.wbAfr : null),
   // ---- กล่องแต่ง Link / MaxxECU / FuelTech (Superlink ฟังสตรีม) · ต่อท้ายเสมอ (ดัชนีเดิมไม่เลื่อน)
-  for (final (k, n, u, lo, hi, dc) in const [
-    (0, 'ECU BOOST', 'kPa', -100.0, 250.0, 0), (1, 'ECU BARO', 'kPa', 80.0, 110.0, 1), (2, 'ECU INJ DUTY', '%', 0.0, 100.0, 1),
-    (3, 'ECU ETHANOL', '%', 0.0, 100.0, 0), (4, 'ECU INJ PW', 'ms', 0.0, 20.0, 2), (5, 'ECU GEAR', '', 0.0, 6.0, 0),
-    (6, 'ECU INJ TIMING', '°', 0.0, 720.0, 0), (7, 'ECU CAM IN 1', '°', -50.0, 50.0, 1), (8, 'ECU CAM IN 2', '°', -50.0, 50.0, 1),
-    (9, 'ECU CAM EX 1', '°', -50.0, 50.0, 1), (10, 'ECU CAM EX 2', '°', -50.0, 50.0, 1), (29, 'ECU LAMBDA 1', 'λ', 0.6, 1.4, 3),
-    (11, 'ECU LAMBDA 2', 'λ', 0.6, 1.4, 3), (30, 'ECU LAMBDA TARGET', 'λ', 0.6, 1.4, 3), (31, 'ECU BOOST TARGET', 'kPa', 0.0, 300.0, 0),
-    (32, 'ECU FUEL TRIM', '%', -25.0, 25.0, 1), (14, 'ECU FUEL PRESS', 'kPa', 0.0, 600.0, 0), (15, 'ECU OIL PRESS', 'kPa', 0.0, 800.0, 0),
-    (34, 'ECU WATER PRESS', 'kPa', 0.0, 300.0, 0), (33, 'ECU EGT MAX', '°C', 0.0, 1100.0, 0), (35, 'ECU TRANS TEMP', '°C', 20.0, 150.0, 0),
-    (16, 'ECU WHEEL LF', 'km/h', 0.0, 300.0, 1), (17, 'ECU WHEEL LR', 'km/h', 0.0, 300.0, 1), (18, 'ECU WHEEL RF', 'km/h', 0.0, 300.0, 1),
-    (19, 'ECU WHEEL RR', 'km/h', 0.0, 300.0, 1), (38, 'ECU SLIP', '%', 0.0, 100.0, 1), (36, 'ECU IGN CUT', '%', 0.0, 100.0, 0),
-    (37, 'ECU FUEL CUT', '%', 0.0, 100.0, 0), (39, 'ECU FUEL FLOW', 'L/min', 0.0, 10.0, 2),
-    (20, 'ECU KNOCK 1', '', 0.0, 1000.0, 0), (21, 'ECU KNOCK 2', '', 0.0, 1000.0, 0), (22, 'ECU KNOCK 3', '', 0.0, 1000.0, 0),
-    (23, 'ECU KNOCK 4', '', 0.0, 1000.0, 0), (24, 'ECU KNOCK 5', '', 0.0, 1000.0, 0), (25, 'ECU KNOCK 6', '', 0.0, 1000.0, 0),
-    (26, 'ECU KNOCK 7', '', 0.0, 1000.0, 0), (27, 'ECU KNOCK 8', '', 0.0, 1000.0, 0), (13, 'ECU FAULT', '', 0.0, 1000.0, 0),
-    (12, 'ECU TRIG ERR', '', 0.0, 1000.0, 0),
-  ])
+  for (final (k, n, u, lo, hi, dc) in kEcuX)
     GMetric(n, u, lo, hi, dc, (d, s) => d.lx(k)),
 ];
 
@@ -150,7 +154,8 @@ bool metricOn(GMetric m, AppSettings s) {
   if (m.custom != null) return s.customPid(m.custom!).valid;
   if (m.honda != null) return m.honda! < s.hondaSel.length && HondaDb.byKey.containsKey(s.hondaSel[m.honda!]);
   if (m.name == 'WB AFR') return CarData.wbSeen;
-  if (m.name.startsWith('ECU ') && m.name.length > 4) return CarData.linkSeen;
+  final es = kEcuSlot[m.name];
+  if (es != null) return CarData.linkSeen && CarData.linkxSeen[es]; // โชว์เฉพาะค่าที่กล่องส่งมาจริง (สแกนเอง)
   return true;
 }
 

@@ -154,6 +154,7 @@ class C3Source implements CarSource {
             for (var i = 0; i < n; i++) {
               final v = b.getFloat32(8 + i * 4, Endian.little);
               d.linkx[i] = v <= -998 || v.isNaN ? null : v;
+              if (d.linkx[i] != null && d.linkx[i] != 0) CarData.linkxSeen[i] = true;
             }
             d.linkAt = DateTime.now();
             CarData.linkSeen = true;
@@ -217,6 +218,7 @@ class C3Source implements CarSource {
       // เพิ่งต่อรถได้ (อาจเป็นรถคันใหม่) → อ่านรายการ PID ใหม่
       d.supportedPids.clear();
       d.pidBytes.clear();
+      CarData.linkxSeen.fillRange(0, CarData.linkxSeen.length, false); // รถ / กล่องใหม่ → สแกนค่าใหม่
       _pidMaskTry = 0;
     }
     _link = link;

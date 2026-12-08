@@ -82,6 +82,8 @@ class CarData {
   final List<double?> linkx = List<double?>.filled(40, null);
   DateTime linkAt = DateTime.fromMillisecondsSinceEpoch(0);
   static bool linkSeen = false;
+  /// ช่องที่กล่องส่งค่ามาจริง (ไม่ใช่ 0 อย่างน้อยครั้งหนึ่ง) — ใช้ซ่อนค่าที่กล่องไม่มี
+  static final List<bool> linkxSeen = List<bool>.filled(40, false);
   double? lx(int i) => DateTime.now().difference(linkAt).inSeconds < 3 ? linkx[i] : null;
   /// อัตราสิ้นเปลือง: ลิตร/ชม. จาก MAF ล่าสุด + ตัวนับสำหรับค่าเฉลี่ย (นับเฉพาะช่วงที่อ่าน MAF ได้ต่อเนื่อง)
   double? fuelLph;
