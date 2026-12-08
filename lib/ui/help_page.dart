@@ -279,7 +279,7 @@ class HelpPage extends StatelessWidget {
       'คืนค่าเริ่มต้น = ล้างที่ปรับย่อยทั้งหมด (ธีมที่เลือกยังอยู่) · มีผลกับโปรแกรมบนคอมเท่านั้น',
     ]),
     (Icons.stacked_line_chart, 'MultiLog (หน้าตาแบบ MegaLogViewer HD)', [
-      'เปิดจากไอคอนกราฟซ้อนที่แถบล่าง · ใช้ไฟล์ชุดเดียวกับหน้า Timeplot',
+      'เปิดจากปุ่ม "ดู log ▴" ที่แถบล่าง → MultiLog · ใช้ไฟล์ชุดเดียวกับหน้า Timeplot',
       'แท็บด้านบน = Logger Layout กดสลับได้ทันที · ปุ่มแก้ = จัดแล้วตั้งชื่อบันทึก · ถังขยะ = ลบ Layout ของเรา',
       'แถบซ้ายสลับ "ไฟล์" / "Quick Views" · ‹ = พับแถบซ้าย',
       'Quick Views: "ค่าต่อ Graph" ด้านบนตั้งที่เดียว (2–6) ทุก Graph ใช้เท่ากัน · ช่องว่าง = "ช่อง n — เลือกค่า" ไม่วาดในกราฟ · ค่าที่เกินจำนวนซ่อนไว้',
@@ -492,7 +492,7 @@ class HelpPage extends StatelessWidget {
       'Reset clears all fine-tuning (the chosen theme stays) · applies to the PC program only',
     ]),
     (Icons.stacked_line_chart, 'MultiLog (MegaLogViewer HD style)', [
-      'Open from the stacked-graph icon in the bottom bar · uses the same files as Timeplot',
+      'Open from the "Logs ▴" button on the bottom bar → MultiLog · uses the same files as Timeplot',
       'Tabs at the top = Logger Layouts · edit = arrange and save · bin = delete your layout',
       'Left panel switches "Files" / "Quick Views" · ‹ = collapse it',
       'Quick Views: "Values per graph" at the top is one setting (2–6) for every graph · empty slots show "Slot n — choose" and are not drawn · extra values are hidden',

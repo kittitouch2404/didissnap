@@ -552,6 +552,45 @@ class _DeskBar extends StatelessWidget {
   final int next;
   final VoidCallback onPrev, onNext, onRec, onPeak, onPeakReset, onSession, onDeskSettings, onMenu;
 
+  /// ปุ่มกลุ่ม (กดแล้วเมนูเด้ง) · แต่ละรายการ = (ไอคอน, ชื่อ, คำอธิบาย, หน้า)
+  Widget _group(BuildContext context, String t, IconData ic, List<(IconData, String, String, Widget Function())> items) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: PopupMenuButton<int>(
+        tooltip: tr(t),
+        position: PopupMenuPosition.over,
+        offset: Offset(0, -12.0 - 56 * items.length),
+        onSelected: (i) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => items[i].$4())),
+        itemBuilder: (_) => [
+          for (var i = 0; i < items.length; i++)
+            PopupMenuItem(
+              value: i,
+              height: 52,
+              child: Row(children: [
+                Icon(items[i].$1, size: 22, color: Ui.accent),
+                const SizedBox(width: 12),
+                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(items[i].$2, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: Ui.text)),
+                  Text(items[i].$3, style: TextStyle(fontSize: 11.5, color: Ui.text3)),
+                ]),
+              ]),
+            ),
+        ],
+        child: Container(
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(border: Border.all(color: Ui.border), borderRadius: BorderRadius.circular(19)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(ic, size: 19, color: Ui.text2),
+            const SizedBox(width: 6),
+            Text(t, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Ui.text)),
+            Icon(Icons.arrow_drop_up, size: 20, color: Ui.text2),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _b(String t, IconData ic, VoidCallback on, {Color? c, bool active = false, VoidCallback? onLong, String? tip}) {
     final col = c ?? Ui.text;
     return Expanded(
@@ -601,41 +640,18 @@ class _DeskBar extends StatelessWidget {
                 c: peakOn ? color : null, active: peakOn, onLong: onPeakReset, tip: 'P · คลิกขวา / กดค้าง = ล้างค่า'),
             _b('Next', Icons.chevron_right, onNext, tip: '→ / Page Down'),
             const SizedBox(width: 6),
-            IconButton(
-              tooltip: tr('Timeplot'),
-              icon: Icon(Icons.timeline, color: Ui.text2),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogViewerPage(hub: hub))),
-            ),
-            IconButton(
-              tooltip: tr('MultiLog (Quick Views + มาตรวัดทุกค่า + เล่นย้อน log)'),
-              icon: Icon(Icons.stacked_line_chart, color: Ui.text2),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogViewerPage(hub: hub, mega: true))),
-            ),
-            IconButton(
-              tooltip: 'XY Scatter Plot',
-              icon: Icon(Icons.scatter_plot_outlined, color: Ui.text2),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => XyPlotPage(hub: hub))),
-            ),
-            IconButton(
-              tooltip: tr('ตารางน้ำมัน / ไฟ'),
-              icon: Icon(Icons.grid_on, color: Ui.text2),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MapTablePage(hub: hub))),
-            ),
-            IconButton(
-              tooltip: tr('PIT · ดูค่าสดจากรถในสนาม (Telemetry)'),
-              icon: Icon(Icons.podcasts, color: Ui.text2),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PitPage(hub: hub))),
-            ),
-            IconButton(
-              tooltip: tr('Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)'),
-              icon: Icon(Icons.compare_arrows, color: Ui.text2),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LapComposePage(hub: hub))),
-            ),
-            IconButton(
-              tooltip: tr('สแกนค่า Honda (อ่านค่าจากกล่องเครื่องโดยตรง · เลือกได้ 24 ค่า)'),
-              icon: Icon(Icons.manage_search, color: Ui.text2),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HondaScanPage(hub: hub))),
-            ),
+            _group(context, 'ดู log', Icons.insights, [
+              (Icons.timeline, 'Timeplot', 'กราฟ log ตามเวลา', () => LogViewerPage(hub: hub)),
+              (Icons.stacked_line_chart, 'MultiLog', 'Quick Views + มาตรวัดทุกค่า + เล่นย้อน log', () => LogViewerPage(hub: hub, mega: true)),
+              (Icons.scatter_plot_outlined, 'XY Scatter Plot', 'จุดค่าคู่กัน เช่น RPM × MAP', () => XyPlotPage(hub: hub)),
+              (Icons.grid_on, 'ตารางน้ำมัน / ไฟ', 'ค่าเฉลี่ยตามช่องรอบ × โหลด', () => MapTablePage(hub: hub)),
+              (Icons.compare_arrows, 'Lap log composition', 'เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)', () => LapComposePage(hub: hub)),
+            ]),
+            _group(context, 'รถ', Icons.directions_car_outlined, [
+              (Icons.podcasts, 'PIT', 'ดูค่าสดจากรถในสนาม (Telemetry)', () => PitPage(hub: hub)),
+              (Icons.manage_search, 'สแกนค่า Honda', 'อ่านค่าจากกล่องเครื่องโดยตรง · เลือกได้ 24 ค่า', () => HondaScanPage(hub: hub)),
+            ]),
+            const SizedBox(width: 4),
             IconButton(
               tooltip: tr('หน้าตาโปรแกรม (ธีม · ฟอนต์ · ขนาดตัวหนังสือ · สี)'),
               icon: Icon(Icons.palette_outlined, color: Ui.text2),
