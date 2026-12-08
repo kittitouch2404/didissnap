@@ -69,6 +69,20 @@ final List<GMetric> kGMetrics = [
     }, honda: k),
   // Wideband AFR ที่ต่อเข้า Superlink เอง (ต่อท้ายสุด ไม่ให้ลำดับค่าเดิมเลื่อน)
   GMetric('WB AFR', '', 10, 20, 2, (d, s) => d.wbAfr != null && DateTime.now().difference(d.wbAt).inSeconds < 3 ? d.wbAfr : null),
+  // ---- Link ECU Generic Dash (Superlink โหมด Link) · ต่อท้ายเสมอ (ดัชนีเดิมไม่เลื่อน)
+  for (final (k, n, u, lo, hi, dc) in const [
+    (0, 'LINK MGP', 'kPa', -100.0, 200.0, 0), (1, 'LINK BARO', 'kPa', 80.0, 110.0, 1), (2, 'LINK INJ DUTY', '%', 0.0, 100.0, 1),
+    (4, 'LINK INJ PW', 'ms', 0.0, 20.0, 2), (5, 'LINK GEAR', '', 0.0, 6.0, 0), (6, 'LINK INJ TIMING', '°', 0.0, 720.0, 0),
+    (7, 'LINK CAM IN L', '°', -50.0, 50.0, 1), (8, 'LINK CAM IN R', '°', -50.0, 50.0, 1), (9, 'LINK CAM EX L', '°', -50.0, 50.0, 1),
+    (10, 'LINK CAM EX R', '°', -50.0, 50.0, 1), (29, 'LINK LAMBDA 1', 'λ', 0.6, 1.4, 3), (11, 'LINK LAMBDA 2', 'λ', 0.6, 1.4, 3),
+    (14, 'LINK FUEL PRESS', 'kPa', 0.0, 600.0, 0), (15, 'LINK OIL PRESS', 'kPa', 0.0, 800.0, 0), (16, 'LINK WHEEL LF', 'km/h', 0.0, 300.0, 1),
+    (17, 'LINK WHEEL LR', 'km/h', 0.0, 300.0, 1), (18, 'LINK WHEEL RF', 'km/h', 0.0, 300.0, 1), (19, 'LINK WHEEL RR', 'km/h', 0.0, 300.0, 1),
+    (20, 'LINK KNOCK 1', '', 0.0, 1000.0, 0), (21, 'LINK KNOCK 2', '', 0.0, 1000.0, 0), (22, 'LINK KNOCK 3', '', 0.0, 1000.0, 0),
+    (23, 'LINK KNOCK 4', '', 0.0, 1000.0, 0), (24, 'LINK KNOCK 5', '', 0.0, 1000.0, 0), (25, 'LINK KNOCK 6', '', 0.0, 1000.0, 0),
+    (26, 'LINK KNOCK 7', '', 0.0, 1000.0, 0), (27, 'LINK KNOCK 8', '', 0.0, 1000.0, 0), (13, 'LINK FAULT', '', 0.0, 1000.0, 0),
+    (12, 'LINK TRIG ERR', '', 0.0, 1000.0, 0),
+  ])
+    GMetric(n, u, lo, hi, dc, (d, s) => d.lx(k)),
 ];
 
 AppSettings? _metricSettings;
@@ -132,6 +146,7 @@ bool metricOn(GMetric m, AppSettings s) {
   if (m.custom != null) return s.customPid(m.custom!).valid;
   if (m.honda != null) return m.honda! < s.hondaSel.length && HondaDb.byKey.containsKey(s.hondaSel[m.honda!]);
   if (m.name == 'WB AFR') return CarData.wbSeen;
+  if (m.name.startsWith('LINK ')) return CarData.linkSeen;
   return true;
 }
 

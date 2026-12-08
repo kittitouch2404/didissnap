@@ -1,3 +1,8 @@
+## 1.0.73
+- Superlink + Link ECU (G4X / G4+): ตั้งค่า → การเชื่อมต่อ → กล่อง ECU = "Link ECU · Generic Dash" → Superlink ฟังสตรีมจากกล่อง Link อย่างเดียว (ไม่ส่งอะไรออกบัส · หา 1 Mbps / 500k เอง) · ได้ RPM / MAP / TPS / น้ำ / อากาศ / แบต / AFR (Lambda 1) / องศาไฟ / น้ำมันเครื่อง / ความเร็ว + ค่า LINK เพิ่ม: MGP · Baro · Inj duty / PW · เกียร์ · มุมแคม 4 ตัว · Lambda 2 · แรงดันน้ำมัน / เชื้อเพลิง · ความเร็ว 4 ล้อ · Knock 1-8 · Fault · ต้องเฟิร์มแวร์ Superlink 2026.12.09a
+### EN
+- Superlink + Link ECU (G4X / G4+): Settings → Connection → ECU = "Link ECU · Generic Dash" → Superlink just listens to the Link stream (sends nothing on the bus · finds 1 Mbps / 500k itself) · gives RPM / MAP / TPS / coolant / intake / battery / AFR (Lambda 1) / ignition / oil temp / speed + extra LINK values: MGP · Baro · inj duty / PW · gear · 4 cam angles · Lambda 2 · oil / fuel pressure · 4 wheel speeds · knock 1-8 · fault · needs Superlink firmware 2026.12.09a
+
 ## 1.0.72
 - สแกนค่า Honda: มีแถบ "OBD มาตรฐาน · เทอร์โบ / ไดเร็กอินเจ็กชัน" — Boost CMD / Boost จริง / แรงดันรางหัวฉีด / เวสต์เกต / แรงดันก่อนเทอร์โบ กดติ๊กได้ในหน้าเดียวกัน (บอกว่ารถรองรับไหม · ค่าสดขึ้นบนปุ่ม · ใช้ช่อง CUSTOM 1-4)
 - Custom PID: ปุ่ม "เทอร์โบ / ไดเร็กอินเจ็กชัน (OBD มาตรฐาน)" — ใส่ Boost CMD / Boost จริง (PID 70) · แรงดันรางหัวฉีด DI (PID 23 / 59) · เวสต์เกต สั่ง / จริง (PID 72) · แรงดันก่อนเทอร์โบ (PID 6F) ลงช่อง 1-4 ได้กดเดียว (สำหรับ Civic FC / FE 1.5T ที่ค่าเหล่านี้ไม่มีในสแกนค่า Honda) · หน้า PID ที่รถรองรับ แสดง 6F / 70 / 72 แล้ว

@@ -373,6 +373,12 @@ class AppSettings extends ChangeNotifier {
 
   /// แบบช่องของแต่ละค่า: A เรียบ · B มินิกราฟ · C แถบระดับ · D สีพื้นตามเกณฑ์ · E แถบโซนสี · F แถบ LED
   String tileStyle(String name) => _kv('tileStyles')[name] ?? 'A';
+  /// กล่อง Link ECU (G4X / G4+): ให้ Superlink ฟังสตรีม "Generic Dash" แทนการถาม OBD
+  bool get linkEcu => _b('linkEcu', false);
+  set linkEcu(bool v) => _setB('linkEcu', v);
+  int get linkId => _i('linkId', 1000);
+  set linkId(int v) => _setI('linkId', v);
+
   /// พรีเซ็ตค่า Honda ที่บันทึกเอง: ชื่อ → key คั่นด้วย ,
   Map<String, List<String>> get hondaPresets => {for (final e in _kv('hondaPresets').entries) e.key: e.value.split(',').where((x) => x.isNotEmpty).toList()};
   void setHondaPreset(String name, List<String>? keys) {

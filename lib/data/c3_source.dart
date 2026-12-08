@@ -23,7 +23,8 @@ import 'honda_db.dart';
 class C3Source implements CarSource {
   late final C3Link _tr; // BLE หรือ WiFi (ตามที่ตั้ง)
   static const int _magic = 0x31444944; // "DID1"
-  static const _proto = ['search', 'DEMO', 'CAN 500k', 'CAN 250k', 'K ISO9141', 'K KWP fast', 'K KWP slow', 'CAN 500k 29bit', 'CAN 250k 29bit'];
+  static const _proto = ['search', 'DEMO', 'CAN 500k', 'CAN 250k', 'K ISO9141', 'K KWP fast', 'K KWP slow', 'CAN 500k 29bit', 'CAN 250k 29bit',
+      'Link ECU 1M', 'Link ECU 500k'];
 
   DataHub? _hub;
   StreamSubscription<dynamic>? _sub;
@@ -145,6 +146,18 @@ class C3Source implements CarSource {
         _authIn(e);
       case 22: // DN_BLK: ก้อนข้อมูล Honda (ถามวน / สแกน)
         HondaLive.onBlk(e);
+      case 23: // DN_LINKX: ค่าเพิ่มจาก Link ECU Generic Dash
+        if (e.length >= 8 + 30 * 4) {
+          final d = _hub?.data;
+          if (d != null) {
+            for (var i = 0; i < 30; i++) {
+              final v = b.getFloat32(8 + i * 4, Endian.little);
+              d.linkx[i] = v <= -998 || v.isNaN ? null : v;
+            }
+            d.linkAt = DateTime.now();
+            CarData.linkSeen = true;
+          }
+        }
       case 19: // DN_WIFIST: สถานะ WiFi ของ C3
         _hub?.c3wifi.onStatus(e);
     }
@@ -207,6 +220,11 @@ class C3Source implements CarSource {
     }
     _link = link;
     _proto0 = b.getUint8(6);
+    // กล่องยังอยู่โหมด Link แต่ในแอปปิดไปแล้ว → สั่งกลับโหมด OBD (ไม่เกินทุก 3 วิ)
+    if ((_proto0 == 9 || _proto0 == 10) && !hub.settings.linkEcu && DateTime.now().difference(_linkOffAt).inSeconds >= 3) {
+      _linkOffAt = DateTime.now();
+      _tr.write(_cmd(3, 0));
+    }
     final afrMode = b.getUint8(7);
     _rate = b.getUint16(10, Endian.little);
     _last = DateTime.now();
@@ -380,6 +398,8 @@ class C3Source implements CarSource {
       return null;
     }
   }
+
+  DateTime _linkOffAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   Uint8List _cmd(int cmd, int id) {
     final b = ByteData(8);
@@ -578,6 +598,8 @@ class C3Source implements CarSource {
     final fw = (_hub?.c3ota.fwVer ?? '').split(' ').last;
     final oldFw = RegExp(r'^\d{4}\.\d{2}\.\d{2}').hasMatch(fw) && fw.compareTo('2026.12.06a') < 0;
     out.add(HondaLive.packet(HondaLive.neededDids(s), gapMs: s.hondaGap == 0 && (oldFw || fw.isEmpty) ? 50 : s.hondaGap));
+    // Link ECU Generic Dash: ให้ Superlink ฟังสตรีมจากกล่อง (ไม่ส่งอะไรออกบัส) · ต้องเฟิร์มแวร์ 2026.12.09a ขึ้นไป
+    if (s.linkEcu) out.add(_cmd(6, s.linkId));
     return out;
   }
 

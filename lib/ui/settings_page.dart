@@ -298,6 +298,52 @@ class _ConnectionTabState extends State<ConnectionTab> {
                 title: Text(_title(t)),
                 subtitle: Text(_sub(t)),
               ),
+            if (s.source == SourceType.c3) ...[
+              const _Header('กล่อง ECU'),
+              RadioListTile<bool>(
+                dense: true,
+                value: false,
+                groupValue: s.linkEcu,
+                onChanged: (v) => setState(() => s.linkEcu = false),
+                title: const Text('กล่องเดิมรถ (OBD / Honda)'),
+                subtitle: const Text('ถามค่าผ่าน OBD2 · สแกนค่า Honda ได้'),
+              ),
+              RadioListTile<bool>(
+                dense: true,
+                value: true,
+                groupValue: s.linkEcu,
+                onChanged: (v) => setState(() => s.linkEcu = true),
+                title: const Text('Link ECU (G4X / G4+) · Generic Dash'),
+                subtitle: const Text('Superlink ฟังสตรีมจากกล่อง Link อย่างเดียว (ไม่ส่งอะไรออกบัส) · หา 1 Mbps / 500k เอง · ต้องเฟิร์มแวร์ 2026.12.09a ขึ้นไป'),
+              ),
+              if (s.linkEcu) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Row(children: [
+                    const Text('CAN ID ของสตรีม'),
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      width: 90,
+                      child: TextFormField(
+                        initialValue: '${s.linkId}',
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(isDense: true, border: OutlineInputBorder()),
+                        onChanged: (v) {
+                          final n = int.tryParse(v.trim());
+                          if (n != null && n > 0 && n < 0x1FFFFFFF) s.linkId = n;
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text('(เลขฐานสิบ · ค่าปกติ 1000)', style: TextStyle(color: Ui.text3, fontSize: 12)),
+                  ]),
+                ),
+                const _Hint('ตั้งที่กล่อง (PCLink → ECU Controls → CAN Setup): เลือก CAN module ที่ต่อกับ Superlink → ช่องว่าง → Mode = Transmit Generic Dash · '
+                    'CAN ID = 1000 · Bit rate 1 Mbps หรือ 500 Kbps · Transmit rate 20-50 Hz\n'
+                    'ต่อสาย CAN H / L ของกล่อง Link เข้า Superlink (ปลั๊ก OBD ขา 6 / 14 ถ้าเดินสายไว้) · ได้ RPM · MAP · MGP · TPS · น้ำ · อากาศ · แบต · Lambda 1-2 · '
+                    'องศาไฟ · มุมแคม · แรงดันน้ำมัน / เชื้อเพลิง · ความเร็ว 4 ล้อ · Knock 1-8 (ค่า LINK ...)'),
+              ],
+            ],
             if (s.source == SourceType.c3) _C3WifiSection(hub: hub),
             if (s.source == SourceType.c3 && (!kDesktop || s.c3Link != 3)) _C3PairSection(hub: hub),
             if (s.source == SourceType.c3) _C3OtaSection(hub: hub),

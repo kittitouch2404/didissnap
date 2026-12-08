@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.08a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.09a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.08a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.09a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -180,6 +180,14 @@ struct Raw {
   uint8_t afrMode = 0;
 } R;
 static uint8_t proto = DN_P_NONE;
+// ---- Link ECU "Generic Dash" (ฟังอย่างเดียว · ไม่ส่งคำถามออกบัส)
+static bool linkMode = false;
+static volatile uint8_t linkWant = 0;   // 1 = เข้าโหมด Link · 2 = กลับ OBD
+static uint32_t linkId = 1000;
+static float lx[DN_NLINKX];
+static int linkBase = -1;          // เลขเฟรมของเฟรม RPM/MAP/MGP (หาเองจากข้อมูล)
+static uint16_t linkFps = 0;
+static uint32_t linkFrames = 0;
 static uint8_t carLink = DN_LINK_WAIT;
 static uint32_t lastOk = 0, answers = 0, rateT = 0;
 static uint16_t rate = 0;
@@ -589,6 +597,12 @@ static void gotCmd(const uint8_t* d, int n) {
   if (c->magic != DIDINOW_MAGIC) return;
   if (c->type == DN_WIFI) { c3wifi::command(d, n); return; }
   if (c->type == DN_GWCMD && c->cmd == DN_CMD_DYNO) { dynoUntil = millis() + 2500; return; }
+  if (c->type == DN_GWCMD && c->cmd == DN_CMD_MODE_LINK) {
+    uint32_t id = c->id ? c->id : 1000;
+    if (!linkMode || id != linkId) { linkId = id; linkWant = 1; }   // ทำใน obdTask (ไม่ยุ่ง TWAI จาก callback)
+    return;
+  }
+  if (c->type == DN_GWCMD && c->cmd == DN_CMD_MODE_AUTO && linkMode) linkWant = 2;
   if (c->type == DN_GWCMD) { pendId = c->id; pendCmd = c->cmd; return; }
   if (c->type == DN_OTA && n >= (int)offsetof(DidiNowOta, data)) { otaCmd((const DidiNowOta*)d, n); return; }
   if (c->type == DN_RAWREQ && n >= (int)sizeof(DidiNowRaw) && !rawPending) {
@@ -958,13 +972,108 @@ static void lostCheck() {
   Serial.println("[obd] lost car");
   disconnect();
 }
+// ---------------------------------------------------------------- Link ECU Generic Dash
+static inline uint16_t u16le(const uint8_t* d, int i) { return d[i] | (d[i + 1] << 8); }
+static void linkParse(const twai_message_t& m) {
+  if (m.data_length_code < 8 || m.data[1] != 0) return;
+  const uint8_t* d = m.data;
+  int idx = d[0];
+  uint16_t a = u16le(d, 2), b = u16le(d, 4), c = u16le(d, 6);
+  // หาเฟรมแรก (RPM · MAP · MGP+100): MAP ≈ MGP+100 ตอนบาโร ~100 kPa
+  if (linkBase < 0) {
+    if ((idx == 0 || idx == 1) && a < 16000 && b >= 10 && b <= 450 && abs((int)b - (int)c) <= 20) { linkBase = idx; Serial.printf("[link] frame base %d\n", idx); }
+    else return;
+  }
+  int f = idx - linkBase + 1;   // 1-13 ตามตาราง Generic Dash
+  uint32_t now = millis();
+  linkFrames++;
+  answers++;
+  lastOk = now;
+  switch (f) {
+    case 1: R.rpm = a; R.rpmT = now; R.map = b; lx[0] = (float)c - 100; break;
+    case 2: lx[1] = a * .1f; R.tps = b * .1f; lx[2] = c * .1f; break;
+    case 3: lx[3] = a * .1f; lx[4] = b * .001f; R.ect = (float)c - 50; break;
+    case 4: R.iat = (float)a - 50; R.volt = b * .01f; R.maf = c * .1f; break;
+    case 5: lx[5] = a; lx[6] = (int16_t)b; R.timing = c * .1f - 100; break;
+    case 6: lx[7] = (int16_t)a * .1f; lx[8] = (int16_t)b * .1f; lx[9] = (int16_t)c * -.1f; break;
+    case 7:
+      lx[10] = (int16_t)a * -.1f;
+      if (b > 0 && b < 3000) { lx[29] = b * .001f; R.afr = lx[29] * STOICH; R.afrMode = 1; }
+      lx[11] = c > 0 && c < 3000 ? c * .001f : -999;
+      break;
+    case 8: lx[12] = a; lx[13] = b; lx[14] = c; break;
+    case 9: R.oil = (float)a - 50; lx[15] = b; lx[16] = c * .1f; break;
+    case 10:
+      lx[17] = a * .1f; lx[18] = b * .1f; lx[19] = c * .1f;
+      { float fr = fmaxf(lx[16], lx[18]); if (fr >= 0) R.spd = fr; }   // ล้อหน้า (ไม่หมุนฟรี)
+      break;
+    case 11: lx[20] = a * 5.f; lx[21] = b * 5.f; lx[22] = c * 5.f; break;
+    case 12: lx[23] = a * 5.f; lx[24] = b * 5.f; lx[25] = c * 5.f; break;
+    case 13: lx[26] = a * 5.f; lx[27] = b * 5.f; lx[28] = c; break;
+  }
+}
+static bool linkIs(const twai_message_t& m) { return m.identifier == linkId && !m.rtr; }
+// หา Link: ลอง 1 Mbps แล้ว 500k · ต้องเห็นเฟรม ID ที่ตั้งไว้ภายใน 0.6 วิ
+static bool linkConnect() {
+  static const uint32_t BR[2] = {1000000, 500000};
+  for (int i = 0; i < 2; i++) {
+    char m[59];
+    snprintf(m, sizeof(m), "Link ECU: listening %uk id %u", (unsigned)(BR[i] / 1000), (unsigned)linkId);
+    setDiag(m);
+    // โหมดปกติ (ตอบ ACK ให้กล่อง) แต่ไม่ส่งข้อความใด ๆ ออกบัส · รับทุก ID
+    if (!canobd::start(PIN_CAN_TX, canRx, BR[i], false, false, false)) continue;
+    uint32_t t0 = millis();
+    int n = 0;
+    twai_message_t fr;
+    while (millis() - t0 < 600) if (twai_receive(&fr, pdMS_TO_TICKS(20)) == ESP_OK && linkIs(fr)) { n++; linkParse(fr); }
+    if (n >= 3) { proto = i ? DN_P_LINK500 : DN_P_LINK1M; return true; }
+    canobd::stop();
+  }
+  setDiag("Link ECU: no Generic Dash frames (check CAN wires / ECU CAN setup)");
+  return false;
+}
+static void linkLoop() {
+  if (carLink != DN_LINK_OK) {
+    for (int i = 0; i < DN_NLINKX; i++) lx[i] = -999;
+    linkBase = -1;
+    if (linkConnect()) { carLink = DN_LINK_OK; lastOk = millis(); Serial.printf("[link] connected %s\n", DN_P_NAME[proto]); }
+    else vTaskDelay(pdMS_TO_TICKS(1500));
+    return;
+  }
+  twai_message_t fr;
+  if (twai_receive(&fr, pdMS_TO_TICKS(50)) == ESP_OK && linkIs(fr)) linkParse(fr);
+  if (millis() - lastOk > 2000) { Serial.println("[link] lost"); disconnect(); }
+}
+static void sendLinkX(uint32_t now) {
+  static uint32_t last = 0, lastF = 0, f0 = 0;
+  if (!linkMode || carLink != DN_LINK_OK) return;
+  if (now - lastF >= 1000) { linkFps = linkFrames - f0; f0 = linkFrames; lastF = now; }
+  if (now - last < 100) return;
+  last = now;
+  DidiNowLinkX m = {};
+  m.magic = DIDINOW_MAGIC; m.type = DN_LINKX; m.base = linkBase < 0 ? 255 : linkBase; m.frames = linkFps;
+  for (int i = 0; i < DN_NLINKX; i++) m.v[i] = lx[i];
+  tx(&m, sizeof(m));
+}
+
 static void obdTask(void*) {
   static const uint8_t SLOW[] = {0x05, 0x0F, 0x0B, 0x10, 0x2F, 0x06, 0x42, 0x0E, 0x5C};   // ค่าช้า (ความเร็ว/โหลดย้ายไปชุดเร็วแล้ว)
   int slow = 0;
   uint32_t step = 0;
   for (;;) {
     if (otaOn) { vTaskDelay(pdMS_TO_TICKS(50)); continue; }   // อัปเดตเฟิร์มแวร์อยู่: หยุดถามรถ ให้ CPU/แฟลชว่าง
+    if (linkWant) {
+      bool on = linkWant == 1;
+      linkWant = 0;
+      linkMode = on;
+      if (on) { demo = false; prefs.putBool("demo", false); prefs.putUInt("linkid", linkId); }
+      prefs.putBool("link", on);
+      disconnect();
+      Serial.printf("[mode] %s\n", on ? "LINK ECU Generic Dash" : "OBD (auto)");
+      continue;
+    }
     if (demo) { handleRaw(); vTaskDelay(pdMS_TO_TICKS(100)); continue; }
+    if (linkMode) { linkLoop(); continue; }   // Link ECU: ฟังอย่างเดียว ไม่ถาม OBD
     if (rawPending && pendRaw.hdr == DN_HK_HDR) { handleHk(); continue; }   // Honda K-Line (สแกนตาราง)
     if (hkUntil) {                                                            // คุยแบบ Honda อยู่: หยุดถาม OBD
       if ((int32_t)(hkUntil - millis()) > 0) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
@@ -1030,6 +1139,9 @@ void setup() {
   pinMode(PIN_BOOT, INPUT_PULLUP);
   prefs.begin("didic3", false);
   demo = prefs.getBool("demo", false);
+  linkMode = prefs.getBool("link", false);
+  linkId = prefs.getUInt("linkid", 1000);
+  for (int i = 0; i < DN_NLINKX; i++) lx[i] = -999;
   custLoad();
   calLoad();
   canRx = prefs.getInt("canrx", PIN_CAN_RX);
@@ -1041,7 +1153,8 @@ void setup() {
   // ตื่นจากหลับ (ไม่มีสายวัดแบต): ยังไม่เปิด WiFi — ลองเรียกรถรอบเดียวก่อน ไม่ตอบ = หลับต่อทันที
   if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER && !vbat && !demo) {
     bool ok = false;
-    if (rtcProto == DN_P_ISO9141 || rtcProto == DN_P_KWPSLOW) ok = tryK(false, true);
+    if (linkMode) ok = linkConnect();
+    else if (rtcProto == DN_P_ISO9141 || rtcProto == DN_P_KWPSLOW) ok = tryK(false, true);
     else if (rtcProto == DN_P_KWPFAST) ok = tryK(true);
     else if (rtcProto == DN_P_CAN500 || rtcProto == DN_P_CAN500X) ok = tryCan(500000, DN_P_CAN500, DN_P_CAN500X);
     else if (rtcProto == DN_P_CAN250 || rtcProto == DN_P_CAN250X) ok = tryCan(250000, DN_P_CAN250, DN_P_CAN250X);
@@ -1127,6 +1240,7 @@ void loop() {
   if (now - lastSend >= 33) { lastSend = now; sendData(); }   // ~30 ครั้ง/วินาที
   custSave();
   sendCust(now);
+  sendLinkX(now);
   static uint32_t lastInfo = 0;
   if (!demo && carLink != DN_LINK_OK && now - lastInfo >= 700) { lastInfo = now; sendInfo(); }   // ผลตรวจสายขึ้นจอ
   delay(2);

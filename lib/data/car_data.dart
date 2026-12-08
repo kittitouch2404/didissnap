@@ -78,6 +78,11 @@ class CarData {
   DateTime wbAt = DateTime(0);
   /// เคยได้ค่า WB AFR แล้ว (โชว์ในรายการค่า)
   static bool wbSeen = false;
+  /// ค่าเพิ่มจาก Link ECU Generic Dash (ผ่าน Superlink) · ลำดับตาม DN_LINKX · null = ไม่มี
+  final List<double?> linkx = List<double?>.filled(30, null);
+  DateTime linkAt = DateTime.fromMillisecondsSinceEpoch(0);
+  static bool linkSeen = false;
+  double? lx(int i) => DateTime.now().difference(linkAt).inSeconds < 3 ? linkx[i] : null;
   /// อัตราสิ้นเปลือง: ลิตร/ชม. จาก MAF ล่าสุด + ตัวนับสำหรับค่าเฉลี่ย (นับเฉพาะช่วงที่อ่าน MAF ได้ต่อเนื่อง)
   double? fuelLph;
   double fuelUsedL = 0, fuelKm = 0;

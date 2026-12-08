@@ -38,8 +38,9 @@ inline bool start(int pinTx, int pinRx, uint32_t bitrate, bool listenOnly, bool 
                                                         listenOnly ? TWAI_MODE_LISTEN_ONLY : TWAI_MODE_NORMAL);
   g.rx_queue_len = 64;
   g.tx_queue_len = 4;
-  twai_timing_config_t t = bitrate == 250000 ? (twai_timing_config_t)TWAI_TIMING_CONFIG_250KBITS()
-                                             : (twai_timing_config_t)TWAI_TIMING_CONFIG_500KBITS();
+  twai_timing_config_t t = bitrate == 250000    ? (twai_timing_config_t)TWAI_TIMING_CONFIG_250KBITS()
+                           : bitrate == 1000000 ? (twai_timing_config_t)TWAI_TIMING_CONFIG_1MBITS()
+                                                : (twai_timing_config_t)TWAI_TIMING_CONFIG_500KBITS();
   twai_filter_config_t f = TWAI_FILTER_CONFIG_ACCEPT_ALL();
   // ถามรถ: รับเฉพาะคำตอบวินิจฉัย (ฮาร์ดแวร์กรองให้) — รถใหม่บัสแน่นมาก (1,000+ เฟรม/วิ) ถ้ารับหมด
   // คิวเต็มตอน CPU ไปทำ BLE/WiFi แล้วคำตอบหลุด = "bus ok but no OBD reply" / 0/s
