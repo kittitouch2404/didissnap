@@ -1,7 +1,9 @@
 ## 1.2.21
 - Live data (กราฟสด): กด F3 ตัดการเชื่อมต่อ / สายหลุด → เส้นหยุดนิ่งตรงนั้นทันที ไม่เลื่อนต่อ (ขึ้นปุ่ม "กลับไปดูสด") · ต่อใหม่แล้ววิ่งสดต่อเอง และเส้นไม่ลากเชื่อมข้ามช่วงที่ตัดไป
+- หน้าจูน (AFR table · Tuning): รถที่ไม่ตอบ PID มาตรฐาน (AFR / Lambda / STFT / องศาไฟ ขึ้น "–") → ใช้ WB AFR จาก Superlink หรือค่าจากกล่อง Honda ที่ติ๊กไว้ในหน้าสแกน (Air Fuel Ratio · AF Lambda · ST Fuel Trim · Spark Advance) แทนให้เอง
 ### EN
 - Live data (live graph): pressing F3 to disconnect / a dropped link → the lines freeze right there instead of scrolling on ("back to live" shows) · reconnecting resumes live by itself, and lines are not joined across the disconnected gap
+- Tune page (AFR table · Tuning): cars that do not answer the standard PIDs (AFR / Lambda / STFT / ignition showing "–") → falls back to the Superlink WB AFR or the Honda values ticked on the scan page (Air Fuel Ratio · AF Lambda · ST Fuel Trim · Spark Advance)
 
 ## 1.2.20
 - แก้: เมนูเด้ง (พรีเซ็ต · ดู log ▴ · รถ ▴ ฯลฯ) ตัวหนังสือทะลุกรอบเมื่อขยายขนาดตัวหนังสือ — เมนูกว้างขึ้นตามตัวหนังสือ (สูงสุด 520) และขึ้นบรรทัดใหม่แทนการล้น

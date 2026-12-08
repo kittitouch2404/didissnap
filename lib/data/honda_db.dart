@@ -615,6 +615,41 @@ class HondaLive {
     }
   }
 
+  /// ค่าจากกล่อง Honda แทนค่า OBD มาตรฐานที่รถไม่ตอบ (AFR / Lambda / Trim / องศาไฟ) · ต้องติ๊กค่านั้นไว้ในหน้าสแกน
+  static double? std(String metric) {
+    double? sym(String x) {
+      final ss = s;
+      if (ss == null) return null;
+      for (final k in ss.hondaSel) {
+        final h = HondaDb.byKey[k];
+        if (h != null && h.sym == x) {
+          final v = value(k);
+          if (v != null) return v;
+        }
+      }
+      return null;
+    }
+
+    switch (metric) {
+      case 'AFR':
+        final a = sym('LAMBDA_AFR');
+        if (a != null && a > 5 && a < 30) return a;
+        final l = sym('LAMBDA');
+        return l != null && l > 0.4 && l < 2 ? l * 14.7 : null;
+      case 'LAMBDA':
+        final l = sym('LAMBDA');
+        if (l != null && l > 0.4 && l < 2) return l;
+        final a = sym('LAMBDA_AFR');
+        return a != null && a > 5 && a < 30 ? a / 14.7 : null;
+      case 'F.TRIM':
+        final k = sym('KLAF');
+        return k == null ? null : (k - 1) * 100;
+      case 'TIMING':
+        return sym('IG') ?? sym('IGENAN');
+    }
+    return null;
+  }
+
   /// ค่าล่าสุดของ key (ค่าที่ได้ภายใน 3 วิ)
   static double? value(String key) {
     final cd = d;

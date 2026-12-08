@@ -5,6 +5,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
 
 import '../data/hub.dart';
+import '../data/honda_db.dart' show HondaLive;
 import '../data/services.dart';
 import '../data/units.dart' show decOf;
 import '../settings.dart';
@@ -50,7 +51,13 @@ class _TunePageState extends State<TunePage> {
     final h = widget.hub;
     if (i < 0 || h.state != LinkState.connected) return null;
     final v = kGMetrics[i].get(h.data, s);
-    return v == null || v.isNaN ? null : v;
+    if (v != null && !v.isNaN) return v;
+    // รถไม่ตอบ PID มาตรฐาน → ใช้ WB AFR (Superlink) / ค่าจากกล่อง Honda ที่ติ๊กไว้แทน
+    final d = h.data;
+    final wbOk = d.wbAfr != null && DateTime.now().difference(d.wbAt).inMilliseconds < 2000;
+    if (n == 'AFR' && wbOk) return d.wbAfr;
+    if (n == 'LAMBDA' && wbOk) return d.wbAfr! / 14.7;
+    return HondaLive.std(n);
   }
 
   double? get _map => widget.hub.state == LinkState.connected ? widget.hub.data.map : null;
