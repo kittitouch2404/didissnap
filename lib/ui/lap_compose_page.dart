@@ -472,25 +472,30 @@ class _LapComposePageState extends State<LapComposePage> {
         // เมนูไฟล์เด้งออกไปทางขวา (ไม่ทับรายการรอบ · รอบที่ติ๊กไว้ยังเห็นอยู่)
         child: LayoutBuilder(
           builder: (context, box) => PopupMenuButton<String>(
-            enabled: notLoaded.isNotEmpty,
+            enabled: _avail.isNotEmpty,
             tooltip: tr('เพิ่มไฟล์'),
             position: PopupMenuPosition.under,
             offset: Offset(box.maxWidth + 8, -34),
             constraints: const BoxConstraints(minWidth: 360, maxWidth: 520),
             itemBuilder: (_) => [
-              for (final f in notLoaded.take(60))
+              // ทุกไฟล์อยู่ในรายการเสมอ (ไฟล์ที่เปิดแล้วมี ✓ ไม่หายไปจากรายการ)
+              for (final f in _avail.take(60))
                 PopupMenuItem(
                   value: f.path,
                   height: 36,
                   enabled: _lapN[f.path] != 0, // ไม่มีรอบ = โหลดไม่ได้อยู่แล้ว
                   child: Row(children: [
+                    SizedBox(
+                      width: 22,
+                      child: _files.any((x) => x.path == f.path) ? Icon(Icons.check, size: 16, color: Ui.accent) : null,
+                    ),
                     Expanded(child: Text(f.path.split(RegExp(r'[\\/]')).last, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
                     const SizedBox(width: 6),
                     _lapTag(_lapN[f.path]),
                   ]),
                 ),
             ],
-            onSelected: _load,
+            onSelected: _load, // ไฟล์ที่เปิดอยู่แล้ว = ไม่ทำอะไร (_load ข้ามเอง)
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(children: [
