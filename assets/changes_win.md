@@ -1,7 +1,7 @@
 ## 1.2.18
-- สแกนค่า Honda: ค้นด้วยคำว่า "แคม" / "cam" เจอมุมแคม VTC แล้ว (ชื่อใน HDS คือ CMP Ctrl / VTCABSA ไม่มีคำว่า cam) · เพิ่มค่า "บูส" (MAP − BARO เป็น bar · คำนวณ) สำหรับเครื่องเทอร์โบ เช่น L15 Turbo Civic FC · ค้นคำว่า "บูส" / "boost" ได้ · ค้น "fuel pressure" / "แรงดันน้ำมัน" เจอ FP Sensor (2613 PF2PHY / PF2G) · ค้นหลายคำได้ คำย่อก็เจอ (pressure ↔ Press.)
+- สแกนค่า Honda: ชื่อค่าอ่านง่ายขึ้น (ไทย / อังกฤษ เช่น VTC Cam Angle · Fuel Pressure · Knock Retard · รหัส HDS ในวงเล็บ) · ตั้งชื่อเองได้ (ปุ่มดินสอ) ขึ้นทุกหน้า ค้นด้วยชื่อนี้ได้ · ค้น "แคม" / "บูส" / "แรงดันน้ำมัน" เจอ · ค่าใหม่ "บูส" (MAP − BARO · bar) สำหรับเครื่องเทอร์โบ · ค้นหลายคำ / คำย่อได้
 ### EN
-- Honda scan: searching "cam" now finds the VTC cam angle (HDS names it CMP Ctrl / VTCABSA) · new "Boost" value (MAP − BARO in bar · calculated) for turbo engines such as the L15 Turbo Civic FC · searchable as "boost" · "fuel pressure" finds the FP sensor (2613 PF2PHY / PF2G) · multi-word search, abbreviations match (pressure ↔ Press.)
+- Honda scan: clearer value names (Thai / English, e.g. VTC Cam Angle · Fuel Pressure · Knock Retard · HDS code in brackets) · rename any value yourself (pencil button), shown on every page and searchable · "cam" / "boost" / "fuel pressure" now found · new "Boost" value (MAP − BARO · bar) for turbo engines · multi-word / abbreviation search
 
 ## 1.2.17
 - Lap log composition: เปิดหน้าแล้วโหลดไฟล์ล่าสุดที่มีรอบให้เอง (เดิมโหลดไฟล์ล่าสุดแม้ไม่มีรอบ → ขึ้น "ไม่มี lap ที่วิ่งครบ" ทั้งที่มีไฟล์ 4 lap อยู่) · ไฟล์ที่ไม่มีรอบเป็นสีจาง กดไม่ได้ · ไฟล์ที่เปิดแล้วยังอยู่ในรายการ "+ เพิ่มไฟล์" พร้อม ✓ และป้ายจำนวน lap (เดิมหายไปจากรายการ ทำให้ดูเหมือน 4 lap กลายเป็น no laps)

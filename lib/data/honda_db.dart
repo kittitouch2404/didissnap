@@ -63,11 +63,24 @@ class HSig {
   bool get isState => conv != null && conv!.st.isNotEmpty;
 
   /// ชื่อที่โชว์: ไทย (ถ้ามี) ไม่งั้นคำอธิบาย HDS
+  String get ckey => parts.isEmpty ? 'CALC:$sym' : key;
+
+  /// ชื่อที่ผู้ใช้ตั้งเอง (ถ้ามี) → ชื่ออ่านง่าย → คำอธิบาย HDS
   String get label {
-    // อังกฤษ: ใช้คำอธิบาย HDS + รหัส · ไทย: ชื่อไทยถ้ามี
-    if (langEn.value) return desc.isEmpty ? sym : (desc.toUpperCase() == sym ? desc : '$desc ($sym)');
+    final c = HondaLive.s?.hondaName(ckey);
+    if (c != null && c.isNotEmpty) return c;
+    return baseLabel;
+  }
+
+  String get baseLabel {
+    if (langEn.value) {
+      final e = kHondaEn[sym];
+      if (e != null) return '$e ($sym)';
+      return desc.isEmpty ? sym : (desc.toUpperCase() == sym ? desc : '$desc ($sym)');
+    }
     final t = kHondaThai[sym];
-    return t ?? (desc.isEmpty ? sym : desc);
+    if (t != null) return t.contains(sym) || parts.isEmpty ? t : '$t ($sym)';
+    return desc.isEmpty ? sym : desc;
   }
 
   int get dec {
@@ -171,6 +184,64 @@ const kHondaThai = <String, String>{
   'MFCYL': 'สูบที่ Misfire',
   'DUTY': 'Injector Duty (คำนวณ)',
   'BOOST': 'บูส (MAP − BARO · คำนวณ)',
+  'ECT2A': 'น้ำ ECT ตัวที่ 2',
+  'SIAT': 'อากาศเข้า IAT ตัวที่ 2',
+  'IGSP': 'องศาไฟฝั่งไอเสีย',
+  'VBENAN': 'แบตเตอรี่ละเอียด',
+  'PBAENAN': 'MAP ละเอียด (mmHg)',
+  'PB': 'MAP แรงดันไฟเซนเซอร์ (V)',
+  'PA': 'BARO แรงดันไฟเซนเซอร์ (V)',
+  'TA': 'IAT แรงดันไฟเซนเซอร์ (V)',
+  'TW': 'น้ำ ECT แรงดันไฟเซนเซอร์ (V)',
+  'LACT': 'EGR ยกจริง',
+  'LCMD': 'EGR ยกสั่ง',
+  'ICMD_QIDL': 'IAC สั่ง (เดินเบา)',
+  'WARN': 'ไฟเช็คเอนจิ้น (MIL)',
+  'ACC': 'คลัตช์แอร์',
+  'ACS': 'สวิตช์แอร์',
+  'IMBLIZ': 'กันขโมย (Immobilizer)',
+  'KLAF-B1': 'Fuel Trim สั้น B1',
+  'KLAF-B2': 'Fuel Trim สั้น B2',
+  'KLAFAVE-B1': 'Fuel Trim ยาว B1',
+  'KLAFAVE-B2': 'Fuel Trim ยาว B2',
+  'LAMBDA-B1': 'Lambda B1',
+  'LAMBDA-B2': 'Lambda B2',
+  'FSS': 'สถานะ Fuel System',
+  'ETACONPHY': 'แอลกอฮอล์ในน้ำมัน (E%)',
+  'APPS1': 'แป้นคันเร่ง A (V)',
+  'APPS2': 'แป้นคันเร่ง B (V)',
+  'TH-1': 'ลิ้นเร่ง A (V)',
+  'TH-2': 'ลิ้นเร่ง B (V)',
+  'THO': 'ลิ้นเร่งเป้า',
+  'RELTHW': 'ลิ้นเร่งจริง (องศา)',
+  'THICMD': 'ลิ้นเร่งเป้าเดินเบา',
+  'NM': 'รอบเพลาหลัก (เกียร์)',
+  'VNC': 'ความเร็วเพลา C',
+  'SVSCMD': 'วาล์วท่อร่วมไอดี (IMRC) สั่ง',
+  'SVM': 'วาล์วท่อร่วมไอดี (IMRC) สวิตช์',
+  'IVTCSOL': 'กระแสโซลินอยด์ VTC',
+  'KIGKNENAN': 'ตัวคูณถอยไฟ Knock',
+  'VTECIND': 'ไฟ i-VTEC',
+  'VTS-B1': 'VTEC โซลินอยด์ A B1',
+  'VTS1': 'VTEC โซลินอยด์ 1',
+  'VTS2': 'VTEC โซลินอยด์ 2',
+  'KIGKREFE': 'Knock Control (EGR)',
+  'MBKSAD': 'Knock Sensor วงจร (V)',
+  'TCAT-B1': 'อุณหภูมิแคทฯ B1',
+  'TCAT-B2': 'อุณหภูมิแคทฯ B2',
+  'TW86INI': 'น้ำตอนสตาร์ท',
+  'TA86INI': 'อากาศตอนสตาร์ท',
+  'CTW1': 'น้ำ ECT ประมาณ',
+  'FLR': 'รีเลย์ปั๊มติ๊ก',
+  'FPCRLY': 'รีเลย์คุมปั๊มติ๊ก',
+  'VTCZP': 'มุมแคม VTC ตำแหน่งศูนย์',
+  'EXDVTCSOL': 'VTC ไอเสีย Solenoid Duty',
+  'EXVTCZP': 'มุมแคมไอเสีย ตำแหน่งศูนย์',
+  'PF0PHY': 'แรงดันถังน้ำมัน (FTP)',
+  'FLEVELF': 'ระดับน้ำมัน (เฉลี่ย)',
+  'FLSVLV': 'ระดับน้ำมัน (V)',
+  'ACRP': 'แรงดันน้ำยาแอร์',
+  'NTURB': 'รอบเทอร์ไบน์ทอร์คคอนเวอร์เตอร์',
   'VTCABSA': 'มุมแคม VTC จริง (VTCABSA)',
   'VTCABSAENAN': 'มุมแคม VTC จริงละเอียด',
   'VTCCMDENAN': 'มุมแคม VTC สั่งละเอียด',
@@ -180,6 +251,73 @@ const kHondaThai = <String, String>{
   'PF2G': 'แรงดันน้ำมันเชื้อเพลิง เกจ (Fuel Press.)',
   'PF2': 'แรงดันน้ำมันเชื้อเพลิง V (FP Sensor)',
   'DFPC': 'ปั๊มติ๊ก Duty',
+};
+
+/// ชื่ออังกฤษที่อ่านง่าย (โหมดอังกฤษ) · รหัส HDS อยู่ในวงเล็บ
+const kHondaEn = <String, String>{
+  'NE': 'Engine RPM',
+  'ABSTH': 'Throttle Position',
+  'RELTH': 'Throttle Plate',
+  'APP': 'Accelerator Pedal',
+  'ECT': 'Coolant Temp',
+  'ECT2A': 'Coolant Temp 2',
+  'IAT': 'Intake Air Temp',
+  'SIAT': 'Intake Air Temp 2',
+  'MAP': 'MAP',
+  'BARO': 'Baro',
+  'VSP': 'Vehicle Speed',
+  'CLV': 'Engine Load',
+  'IG': 'Ignition Timing',
+  'IGENAN': 'Ignition Timing (Hi Res)',
+  'IGSP': 'Ignition Timing Exhaust Side',
+  'VB': 'Battery Voltage',
+  'VBENAN': 'Battery Voltage (Hi Res)',
+  'TOUT': 'Injector Pulse',
+  'TOUTA': 'Injector Pulse Actual',
+  'AFM': 'MAF Voltage',
+  'GAIR': 'MAF Airflow',
+  'ACGF': 'Alternator Load',
+  'ICMD': 'Idle Air Command',
+  'LAMBDA': 'Lambda',
+  'LAMBDA_AFR': 'AFR (ECU)',
+  'CMDEQRAT': 'Target Lambda',
+  'KLAF': 'Short Term Fuel Trim',
+  'KLAFAVE': 'Long Term Fuel Trim',
+  'XILAF': 'A/F Sensor Current',
+  'SVO2': 'Rear O2 Sensor',
+  'VTS': 'VTEC Solenoid',
+  'VTM': 'VTEC Pressure Switch',
+  'VTCANGL': 'VTC Cam Angle',
+  'VTCCMD': 'VTC Cam Angle Target',
+  'VTCABSA': 'VTC Cam Angle',
+  'VTCABSAENAN': 'VTC Cam Angle (Hi Res)',
+  'VTCCMDENAN': 'VTC Cam Angle Target (Hi Res)',
+  'DVTCSOL': 'VTC Solenoid Duty',
+  'EXVTCABSAEA': 'Exhaust VTC Cam Angle',
+  'EXVTCCMDEA': 'Exhaust VTC Cam Angle Target',
+  'KNRTD': 'Knock Retard',
+  'KNADV': 'Knock Advance',
+  'KIGKREF': 'Knock Control',
+  'NLSMPL': 'Knock Sensor',
+  'TCAT': 'Catalyst Temp',
+  'NGP': 'Gear',
+  'ACTLGEAR': 'Actual Gear',
+  'EOP': 'Oil Pressure',
+  'EOPSPHY': 'Oil Pressure',
+  'PF2PHY': 'Fuel Pressure',
+  'PF2G': 'Fuel Pressure (gauge)',
+  'PF2': 'Fuel Pressure Sensor Voltage',
+  'DFPC': 'Fuel Pump Duty',
+  'FC': 'Fuel Cut',
+  'FCDEC': 'Decel Fuel Cut',
+  'FLI': 'Fuel Level',
+  'ETACONPHY': 'Ethanol Content',
+  'BOOST': 'Boost',
+  'DUTY': 'Injector Duty',
+  'THO': 'Target Throttle',
+  'RELTHW': 'Throttle Valve Angle',
+  'SVSCMD': 'Intake Runner Valve Cmd',
+  'IVTCSOL': 'VTC Solenoid Current',
 };
 
 /// คำค้นเพิ่ม (ไทย / อังกฤษ) · ชื่อใน HDS ไม่มีคำว่า cam / boost ตรง ๆ เช่น "CMP Ctrl"
@@ -208,7 +346,7 @@ const kHondaAlias = <String, String>{
 
 /// ค้นแบบหลายคำ: ทุกคำต้องเจอ (ขึ้นต้นคำ หรือคำย่อ เช่น "pressure" ↔ "Press.")
 bool hondaMatch(HSig h, String q) {
-  final text = '${h.sym} ${h.desc} ${h.label} ${kHondaAlias[h.sym] ?? ''}'.toLowerCase();
+  final text = '${h.sym} ${h.desc} ${h.label} ${kHondaThai[h.sym] ?? ''} ${kHondaEn[h.sym] ?? ''} ${kHondaAlias[h.sym] ?? ''}'.toLowerCase();
   if (text.contains(q)) return true;
   final toks = text.split(RegExp(r'[^a-z0-9ก-๙]+')).where((t) => t.isNotEmpty).toList();
   for (final w in q.split(RegExp(r'\s+')).where((w) => w.isNotEmpty)) {

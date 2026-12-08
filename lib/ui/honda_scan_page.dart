@@ -146,6 +146,41 @@ class _HondaScanPageState extends State<HondaScanPage> {
     setState(() {});
   }
 
+  /// ตั้งชื่อเอง (ขึ้นทุกหน้า: เกจ · กราฟ · log viewer) · ค้นด้วยชื่อนี้ได้
+  Future<void> _rename(HSig h, String key) async {
+    final c = TextEditingController(text: s.hondaName(key) ?? '');
+    final r = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_l('ตั้งชื่อค่า', 'Rename value')),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${h.parts.isEmpty ? _l('คำนวณ', 'calculated') : hex4(h.did)} · ${h.sym}', style: TextStyle(fontSize: 12, color: Ui.text3)),
+            Text('${_l('ชื่อเดิม', 'Original')}: ${h.baseLabel}', style: TextStyle(fontSize: 12.5, color: Ui.text2)),
+            const SizedBox(height: 10),
+            TextField(
+              controller: c,
+              autofocus: true,
+              maxLength: 32,
+              decoration: InputDecoration(border: const OutlineInputBorder(), hintText: h.baseLabel, labelText: _l('ชื่อใหม่', 'New name')),
+              onSubmitted: (v) => Navigator.pop(ctx, v),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, ''), child: Text(_l('ใช้ชื่อเดิม', 'Use original'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_l('ยกเลิก', 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(_l('บันทึก', 'Save'))),
+        ],
+      ),
+    );
+    c.dispose();
+    if (r == null || !mounted) return;
+    s.setHondaName(key, r);
+    setState(() {});
+  }
+
   /// ค่าตอนนี้: สดจากการถามวน ไม่งั้นจากคำตอบตอนสแกน
   String _now(HSig h) {
     final key = h.parts.isEmpty ? 'CALC:${h.sym}' : h.key;
@@ -392,6 +427,13 @@ class _HondaScanPageState extends State<HondaScanPage> {
                                       child: Text(h.label,
                                           maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                                     ),
+                                    IconButton(
+                                      tooltip: _l('ตั้งชื่อเอง', 'Rename'),
+                                      visualDensity: VisualDensity.compact,
+                                      icon: Icon(s.hondaName(key) != null ? Icons.edit : Icons.edit_outlined,
+                                          size: 18, color: s.hondaName(key) != null ? Ui.accent : Ui.text3),
+                                      onPressed: () => _rename(h, key),
+                                    ),
                                     SizedBox(
                                       width: 150,
                                       child: Text(_now(h),
@@ -400,7 +442,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
                                     ),
                                   ]),
                                   subtitle: Text(
-                                      '${h.parts.isEmpty ? _l('คำนวณ', 'calculated') : hex4(h.did)} · ${h.sym}${h.desc.isNotEmpty && !h.label.contains(h.desc) ? ' · ${h.desc}' : ''}${on ? ' · ${_l('ช่อง', 'slot')} HONDA ${sel.indexOf(key) + 1}' : ''}',
+                                      '${h.parts.isEmpty ? _l('คำนวณ', 'calculated') : hex4(h.did)} · ${h.sym}${s.hondaName(key) != null ? ' · ${h.baseLabel}' : ''}${h.desc.isNotEmpty && !h.label.contains(h.desc) ? ' · ${h.desc}' : ''}${on ? ' · ${_l('ช่อง', 'slot')} HONDA ${sel.indexOf(key) + 1}' : ''}',
                                       style: TextStyle(fontSize: 11.5, color: Ui.text3)),
                                 ),
                               );

@@ -1,3 +1,8 @@
+## 1.0.69
+- สแกนค่า Honda: ชื่อค่าอ่านง่ายขึ้น (ไทย / อังกฤษ เช่น VTC Cam Angle · Fuel Pressure · Knock Retard · รหัส HDS ในวงเล็บ) · ตั้งชื่อเองได้ (ปุ่มดินสอ) ขึ้นทุกหน้า ค้นด้วยชื่อนี้ได้ · ค้น "แคม" / "บูส" / "แรงดันน้ำมัน" เจอ · ค่าใหม่ "บูส" (MAP − BARO · bar) สำหรับเครื่องเทอร์โบ · ค้นหลายคำ / คำย่อได้
+### EN
+- Honda scan: clearer value names (Thai / English, e.g. VTC Cam Angle · Fuel Pressure · Knock Retard · HDS code in brackets) · rename any value yourself (pencil button), shown on every page and searchable · "cam" / "boost" / "fuel pressure" now found · new "Boost" value (MAP − BARO · bar) for turbo engines · multi-word / abbreviation search
+
 ## 1.0.68
 - ค่าใหม่ WB AFR: Wideband AFR ที่ต่อสายเข้า Superlink เอง (AEM X-Series / UEGO 0-5V) · ขึ้นในรายการค่าเมื่อเจอสัญญาณ · ใช้ได้ทุกหน้า / บันทึก log / ส่งพิท · ต้องใช้เฟิร์มแวร์ Superlink 2026.12.08a ขึ้นไป
 ### EN

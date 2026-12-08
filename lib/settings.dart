@@ -373,6 +373,17 @@ class AppSettings extends ChangeNotifier {
 
   /// แบบช่องของแต่ละค่า: A เรียบ · B มินิกราฟ · C แถบระดับ · D สีพื้นตามเกณฑ์ · E แถบโซนสี · F แถบ LED
   String tileStyle(String name) => _kv('tileStyles')[name] ?? 'A';
+  /// ชื่อที่ตั้งเองของค่า Honda (key เช่น 2612:VTCANGL / CALC:BOOST) · ว่าง = ใช้ชื่อเดิม
+  String? hondaName(String key) => _kv('hondaNames')[key];
+  void setHondaName(String key, String name) {
+    final kv = _kv('hondaNames');
+    if (name.trim().isEmpty) {
+      kv.remove(key);
+    } else {
+      kv[key] = name.trim();
+    }
+    _setKv('hondaNames', kv);
+  }
   /// สเกลแกนตั้งแบบกำหนดเองของกราฟ log (ต่อค่า) · null = อัตโนมัติ
   (double, double)? logScale(int m) {
     final v = _kv('logScale')['$m'];
