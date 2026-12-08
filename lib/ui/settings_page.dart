@@ -312,7 +312,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
                   groupValue: s.ecuKind,
                   onChanged: (v) => setState(() => s.ecuKind = v ?? 0),
                   title: Text(t),
-                  subtitle: Text(k == 0 ? sub : '$sub · Superlink ฟังอย่างเดียว ไม่ส่งอะไรออกบัส · ต้องเฟิร์มแวร์ 2026.12.09a ขึ้นไป'),
+                  subtitle: Text(k == 0 ? sub : '${tr(sub)} · ${tr('Superlink ฟังอย่างเดียว ไม่ส่งอะไรออกบัส · ต้องเฟิร์มแวร์ 2026.12.09a ขึ้นไป')}'),
                 ),
               if (s.ecuKind == 2)
                 const _Hint('ตั้งที่กล่อง (MTune → CAN Bus → CAN settings): Default CAN output protocol = MaxxECU Default 1.3 (หรือ 1.2) · CAN ID offset = 0 · '

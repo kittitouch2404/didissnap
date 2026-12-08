@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.09b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.09c"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.09b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.09c"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -1129,6 +1129,9 @@ static bool linkConnect() {
   const char* nm = ecuKind == 1 ? "Link ECU" : ecuKind == 2 ? "MaxxECU" : "FuelTech";
   // ขา RX: ขาที่จำไว้ก่อน แล้วลองอีกขา (C3: GPIO5 / GPIO3) · เจอแล้วจำขานั้น
   int pins[2] = {canRx, canRx == PIN_CAN_RX ? 3 : PIN_CAN_RX};
+  int heard = 0, bestErr = 0;      // บอกสาเหตุ: บัสเงียบ (สาย / ไฟโมดูล) หรือมีเฟรมแต่ไม่ใช่ของกล่อง (ตั้ง CAN ที่กล่อง)
+  uint32_t ids[3] = {0, 0, 0};
+  int nid = 0;
   int npin = (USE_VBAT || IS_ESP32) ? 1 : 2;
   for (int j = 0; j < nbr * npin; j++) {
     int i = j % nbr, rx = pins[j / nbr];
@@ -1140,7 +1143,15 @@ static bool linkConnect() {
     uint32_t t0 = millis();
     int n = 0;
     twai_message_t fr;
-    while (millis() - t0 < 600) if (twai_receive(&fr, pdMS_TO_TICKS(20)) == ESP_OK && ecuMatch(fr)) { n++; ecuParse(fr); }
+    while (millis() - t0 < 600) {
+      if (twai_receive(&fr, pdMS_TO_TICKS(20)) != ESP_OK) continue;
+      heard++;
+      if (ecuMatch(fr)) { n++; ecuParse(fr); continue; }
+      bool have = false;
+      for (int q = 0; q < nid; q++) have |= ids[q] == fr.identifier;
+      if (!have && nid < 3) ids[nid++] = fr.identifier;
+    }
+    { twai_status_info_t st = {}; twai_get_status_info(&st); bestErr = max(bestErr, (int)st.rx_error_counter); }
     if (n >= 3) {
       if (rx != canRx) { canRx = rx; prefs.putInt("canrx", canRx); Serial.printf("[ecu] CAN RX on GPIO%d\n", rx); }
       proto = ecuKind == 1 ? (br[i] == 1000000 ? DN_P_LINK1M : DN_P_LINK500)
@@ -1150,7 +1161,9 @@ static bool linkConnect() {
     canobd::stop();
   }
   char m[59];
-  snprintf(m, sizeof(m), "%s: no frames (check CAN wires / ECU CAN output)", nm);
+  if (!heard) snprintf(m, sizeof(m), "%s: bus silent rxErr %d (wires/H-L/5V/RX)", nm, bestErr);
+  else if (nid) snprintf(m, sizeof(m), "%s: %d frames, no id %u (saw %X %X %X)", nm, heard, (unsigned)linkId, (unsigned)ids[0], (unsigned)ids[1], (unsigned)ids[2]);
+  else snprintf(m, sizeof(m), "%s: %d frames but not stream", nm, heard);
   setDiag(m);
   return false;
 }
