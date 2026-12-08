@@ -373,6 +373,24 @@ class AppSettings extends ChangeNotifier {
 
   /// แบบช่องของแต่ละค่า: A เรียบ · B มินิกราฟ · C แถบระดับ · D สีพื้นตามเกณฑ์ · E แถบโซนสี · F แถบ LED
   String tileStyle(String name) => _kv('tileStyles')[name] ?? 'A';
+  /// สเกลแกนตั้งแบบกำหนดเองของกราฟ log (ต่อค่า) · null = อัตโนมัติ
+  (double, double)? logScale(int m) {
+    final v = _kv('logScale')['$m'];
+    if (v == null) return null;
+    final p = v.split(',');
+    final a = double.tryParse(p[0]), b = p.length > 1 ? double.tryParse(p[1]) : null;
+    return a == null || b == null || b <= a ? null : (a, b);
+  }
+
+  void setLogScale(int m, (double, double)? r) {
+    final kv = _kv('logScale');
+    if (r == null) {
+      kv.remove('$m');
+    } else {
+      kv['$m'] = '${r.$1},${r.$2}';
+    }
+    _setKv('logScale', kv);
+  }
   void setTileStyle(String name, String st) => _setKv('tileStyles', _kv('tileStyles')..[name] = st);
 
   /// เกณฑ์สี: (ต่ำกว่า = ฟ้า, เตือน ≥ = เหลือง, อันตราย ≥ = แดง) · null = ไม่ใช้ข้อนั้น

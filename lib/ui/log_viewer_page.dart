@@ -3,7 +3,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart' show PointerScrollEvent, PointerDeviceKind, kPrimaryButton;
+import 'package:flutter/gestures.dart' show PointerScrollEvent, PointerDeviceKind, kPrimaryButton, kSecondaryMouseButton;
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyRepeatEvent, KeyEvent, LogicalKeyboardKey;
 import '../i18n.dart';
@@ -55,12 +55,16 @@ class _LogViewerPageState extends State<LogViewerPage> {
   /// จำนวนค่าต่อ Graph (2–6) — ตั้งที่เดียว ใช้กับทุก Graph · ค่าที่เกินจำนวนนี้ซ่อนไว้ (เพิ่มจำนวนแล้วกลับมา)
   int get _n => widget.hub.settings.logSlots;
   List<int> _vis(List<int> p) => p.length > _n ? p.sublist(0, _n) : p;
+  List<double> _ph = []; // ความสูงของแต่ละ Graph (สัดส่วน · 1 = ปกติ)
+  double _w(int k) => k < _ph.length ? _ph[k] : 1.0;
   List<int> get _chan => [for (final p in _panels) ..._vis(p)];
   double _t0 = 0, _t1 = 1, _tMin = 0, _tMax = 1;
   // คลิกซ้ายลาก = เลือกช่วง → ปล่อย = ซูมเข้าช่วงนั้น · ดับเบิลคลิก = ซูมออกทั้งหมด
   double? _selA, _selB;
   double? _downX;
   bool _dragSel = false, _dragPan = false;
+  bool _rcDown = false; // คลิกขวา (ไม่ลาก) = Graph Properties
+  double _moved = 0;
   double? _cur; // เวลาที่เคอร์เซอร์ชี้
   bool _pinned = false;
   int _stepMs = 0; // ก้าวของ ← → : 0 = ทีละแถวข้อมูล · มากกว่า 0 = มิลลิวินาที
@@ -356,6 +360,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
             if (_mi(r, n) case final i?) [i],
       ];
     }
+    _ph = [];
     _panels = [for (final x in p) x.length > 6 ? x.sublist(0, 6) : x]; // กราฟละไม่เกิน 6 ค่า (แสดงตาม "ค่าต่อ Graph")
   }
 
@@ -733,6 +738,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                                   for (final p in _panels) {
                                     p.remove(m); // แก้ในที่เดิม (จำนวนช่องของแต่ละกราฟยังอยู่)
                                   }
+                                  _ph = [for (var i = 0; i < _panels.length; i++) if (_panels[i].isNotEmpty) _w(i)];
                                   _panels = _panels.where((p) => p.isNotEmpty).toList();
                                 }
                               }),
@@ -752,7 +758,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                     child: Text(
                         live
                             ? 'ขอบขวา = ตอนนี้ · ลากซ้ายแล้วปล่อย = ซูมเข้าช่วงนั้น · ดับเบิลคลิก = ซูมออก · คลิกขวาลาก / Ctrl + ลาก = ย้อนดู · ลูกกลิ้ง = ซูม · คลิก = ปักเคอร์เซอร์ · ย้อนดูได้ 10 นาทีล่าสุด'
-                            : 'คลิก = วางเส้นเหลือง · ลากซ้ายแล้วปล่อย = ซูมเข้าช่วงนั้น · ดับเบิลคลิก = ซูมออกทั้งไฟล์ · คลิกขวาลาก / Ctrl + ลาก = เลื่อน · ลูกกลิ้ง = ซูม · Navigator ด้านล่าง = กระโดดไปช่วงนั้น',
+                            : 'คลิก = วางเส้นเหลือง · ลากซ้ายแล้วปล่อย = ซูมเข้าช่วงนั้น · ดับเบิลคลิก = ซูมออกทั้งไฟล์ · คลิกขวา = Graph Properties · คลิกขวาลาก / Ctrl + ลาก = เลื่อน · ลูกกลิ้ง = ซูม · Navigator ด้านล่าง = กระโดดไปช่วงนั้น',
                         style: TextStyle(fontSize: 11.5, color: Ui.text3)),
                   ),
                 ]),
@@ -1057,9 +1063,19 @@ class _LogViewerPageState extends State<LogViewerPage> {
               const PopupMenuItem(value: 'del', child: Text('ลบกราฟนี้')),
             ],
             onSelected: (v) => setState(() {
-              if (v == 'up') _panels.insert(k - 1, _panels.removeAt(k));
-              if (v == 'down') _panels.insert(k + 1, _panels.removeAt(k));
-              if (v == 'del') _panels.removeAt(k);
+              _ph = [for (var i = 0; i < _panels.length; i++) _w(i)];
+              if (v == 'up') {
+                _panels.insert(k - 1, _panels.removeAt(k));
+                _ph.insert(k - 1, _ph.removeAt(k));
+              }
+              if (v == 'down') {
+                _panels.insert(k + 1, _panels.removeAt(k));
+                _ph.insert(k + 1, _ph.removeAt(k));
+              }
+              if (v == 'del') {
+                _panels.removeAt(k);
+                _ph.removeAt(k);
+              }
             }),
           ),
         ]),
@@ -1382,12 +1398,16 @@ class _LogViewerPageState extends State<LogViewerPage> {
                               onPointerDown: (e) {
                                 _downX = e.localPosition.dx;
                                 _dragSel = false;
+                                _moved = 0;
+                                _rcDown = e.kind == PointerDeviceKind.mouse && (e.buttons & kSecondaryMouseButton) != 0;
                                 _dragPan = e.kind == PointerDeviceKind.touch || (e.buttons & kPrimaryButton) == 0 || HardwareKeyboard.instance.isControlPressed;   // นิ้ว (จอสัมผัส) = เลื่อนแบบเดิม
                               },
                               onPointerMove: (e) {
                                 final x0 = _downX;
                                 if (x0 == null) return;
                                 if (_dragPan) {
+                                  _moved += e.delta.dx.abs() + e.delta.dy.abs();
+                                  if (_rcDown && _moved < 5) return;
                                   _pan(-e.delta.dx / w * (_t1 - _t0));
                                   return;
                                 }
@@ -1421,7 +1441,9 @@ class _LogViewerPageState extends State<LogViewerPage> {
                                   return;
                                 }
                                 if (!_dragPan && (e.localPosition.dx - x0).abs() < 5) tap(e.localPosition.dx);
+                                if (_rcDown && _moved < 5) _graphProps(r);
                                 _dragPan = false;
+                                _rcDown = false;
                               },
                               onPointerCancel: (_) {
                                 _downX = null;
@@ -1444,6 +1466,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                                     painter: _StripsPainter(
                                       run: r,
                                       panels: [for (final p in _panels) if (p.isNotEmpty) _vis(p)],
+                                      weights: [for (var k = 0; k < _panels.length; k++) if (_panels[k].isNotEmpty) _w(k)],
                                       smooth: smoothWin(s),
                                       lineW: lineW(s),
                                       cursorW: cursorW(s),
@@ -1464,6 +1487,226 @@ class _LogViewerPageState extends State<LogViewerPage> {
                               ),
                             );
                           });
+
+  /// คลิกขวาที่กราฟ → Graph Properties (แบบ MoTeC i2): Graph / ค่าในแต่ละ Graph / สเกล อัตโนมัติ-กำหนดเอง / ขนาด
+  Future<void> _graphProps(LogRun r) async {
+    final s = widget.hub.settings;
+    final panels = [for (final p in _panels) List<int>.from(p)];
+    final ph = [for (var k = 0; k < panels.length; k++) _w(k)];
+    final scale = <int, (double, double)?>{
+      for (final p in panels)
+        for (final m in p) m: s.logScale(m),
+    };
+    final ctl = <int, (TextEditingController, TextEditingController)>{};
+    (TextEditingController, TextEditingController) ctlOf(int m) => ctl.putIfAbsent(m, () {
+          final sc = scale[m] ?? _rng[m] ?? (0.0, 100.0);
+          final d = mDec(m);
+          return (TextEditingController(text: sc.$1.toStringAsFixed(d)), TextEditingController(text: sc.$2.toStringAsFixed(d)));
+        });
+    final avail = (r.cols.keys.where((m) => m != extraIx('AFRT')).toList()
+      ..sort((a, b) => (a < 0 ? 1000 - a : a).compareTo(b < 0 ? 1000 - b : b)));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        Widget addPick(int k) => PopupMenuButton<int>(
+              tooltip: tr('เพิ่มค่า'),
+              itemBuilder: (_) => [
+                for (final m in avail)
+                  if (!panels[k].contains(m))
+                    PopupMenuItem(
+                      value: m,
+                      height: 32,
+                      child: Row(children: [
+                        CircleAvatar(radius: 5, backgroundColor: _colOf(m)),
+                        const SizedBox(width: 8),
+                        Text(mLabel(m, s)),
+                      ]),
+                    ),
+              ],
+              onSelected: (m) => set(() {
+                panels[k].add(m);
+                scale.putIfAbsent(m, () => s.logScale(m));
+              }),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(34, 4, 8, 4),
+                child: Row(children: [
+                  Icon(Icons.add, size: 16, color: Ui.accent),
+                  const SizedBox(width: 4),
+                  Text(tr('เพิ่มค่า'), style: TextStyle(fontSize: 12.5, color: Ui.accent)),
+                ]),
+              ),
+            );
+        Widget chanRow(int k, int j) {
+          final m = panels[k][j];
+          final man = scale[m] != null;
+          final hidden = j >= _n;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(18, 1, 0, 1),
+            child: Row(children: [
+              InkWell(
+                onTap: () async {
+                  await pickMetricColor(ctx, m, s, mLabel(m, s));
+                  set(() {});
+                },
+                child: Container(width: 14, height: 14, margin: const EdgeInsets.only(right: 8), color: _colOf(m)),
+              ),
+              Expanded(
+                child: Text(mLabel(m, s) + (hidden ? '  (${tr('ซ่อนอยู่')})' : ''),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: hidden ? Ui.text3 : Ui.text)),
+              ),
+              DropdownButton<bool>(
+                value: man,
+                isDense: true,
+                underline: const SizedBox(),
+                items: const [
+                  DropdownMenuItem(value: false, child: Text('อัตโนมัติ')),
+                  DropdownMenuItem(value: true, child: Text('กำหนดเอง')),
+                ],
+                onChanged: (v) => set(() {
+                  if (v == true) {
+                    final c = ctlOf(m);
+                    final a = double.tryParse(c.$1.text) ?? 0, b = double.tryParse(c.$2.text) ?? 100;
+                    scale[m] = (a, b > a ? b : a + 1);
+                  } else {
+                    scale[m] = null;
+                  }
+                }),
+              ),
+              const SizedBox(width: 6),
+              for (final i in const [0, 1])
+                SizedBox(
+                  width: 72,
+                  child: man
+                      ? Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: TextField(
+                            controller: i == 0 ? ctlOf(m).$1 : ctlOf(m).$2,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                            style: const TextStyle(fontSize: 13),
+                            decoration: InputDecoration(isDense: true, labelText: i == 0 ? 'Min' : 'Max', border: const OutlineInputBorder()),
+                            onChanged: (_) {
+                              final c = ctlOf(m);
+                              final a = double.tryParse(c.$1.text), b = double.tryParse(c.$2.text);
+                              if (a != null && b != null && b > a) scale[m] = (a, b);
+                            },
+                          ),
+                        )
+                      : const SizedBox(),
+                ),
+              IconButton(
+                tooltip: tr('เอาค่านี้ออก'),
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.close, size: 18, color: Ui.text3),
+                onPressed: () => set(() => panels[k].removeAt(j)),
+              ),
+            ]),
+          );
+        }
+
+        return AlertDialog(
+          title: const Text('Graph Properties'),
+          content: SizedBox(
+            width: 640,
+            height: 460,
+            child: ListView(children: [
+              for (var k = 0; k < panels.length; k++) ...[
+                Container(
+                  margin: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  color: Ui.head,
+                  child: Row(children: [
+                    Text('Graph ${k + 1}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Ui.headText)),
+                    const SizedBox(width: 16),
+                    Text(tr('ขนาด'), style: TextStyle(fontSize: 12, color: Ui.headText)),
+                    SizedBox(
+                      width: 150,
+                      child: Slider(
+                        value: ph[k].clamp(0.5, 3.0),
+                        min: 0.5,
+                        max: 3,
+                        divisions: 10,
+                        label: '×${ph[k].toStringAsFixed(2)}',
+                        onChanged: (v) => set(() => ph[k] = v),
+                      ),
+                    ),
+                    Text('×${ph[k].toStringAsFixed(2)}', style: TextStyle(fontSize: 12, color: Ui.headText)),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: tr('ย้ายขึ้น'),
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.arrow_upward, size: 18, color: Ui.headText),
+                      onPressed: k == 0
+                          ? null
+                          : () => set(() {
+                                panels.insert(k - 1, panels.removeAt(k));
+                                ph.insert(k - 1, ph.removeAt(k));
+                              }),
+                    ),
+                    IconButton(
+                      tooltip: tr('ย้ายลง'),
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.arrow_downward, size: 18, color: Ui.headText),
+                      onPressed: k == panels.length - 1
+                          ? null
+                          : () => set(() {
+                                panels.insert(k + 1, panels.removeAt(k));
+                                ph.insert(k + 1, ph.removeAt(k));
+                              }),
+                    ),
+                    IconButton(
+                      tooltip: tr('ลบ Graph นี้'),
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.delete_outline, size: 18, color: Ui.headText),
+                      onPressed: () => set(() {
+                        panels.removeAt(k);
+                        ph.removeAt(k);
+                      }),
+                    ),
+                  ]),
+                ),
+                for (var j = 0; j < panels[k].length; j++) chanRow(k, j),
+                addPick(k),
+              ],
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('เพิ่ม Graph'),
+                  onPressed: () => set(() {
+                    panels.add(<int>[]);
+                    ph.add(1);
+                  }),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text('สี่เหลี่ยมสี = เปลี่ยนสีเส้น · กำหนดเอง = ล็อกแกนตั้ง Min / Max (จำไว้ทุกหน้า) · ขนาด = ความสูงของ Graph',
+                  style: TextStyle(fontSize: 11.5, color: Ui.text3)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ยกเลิก')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ตกลง')),
+          ],
+        );
+      }),
+    );
+    for (final c in ctl.values) {
+      c.$1.dispose();
+      c.$2.dispose();
+    }
+    if (ok != true || !mounted) return;
+    for (final e in scale.entries) {
+      if (e.value != s.logScale(e.key)) s.setLogScale(e.key, e.value);
+    }
+    final mx = panels.fold<int>(0, (a, p) => math.max(a, p.length));
+    if (mx > _n && mx <= 6) s.logSlots = mx;
+    setState(() {
+      _autoLayout = false;
+      _ph = [for (var k = 0; k < panels.length; k++) if (panels[k].isNotEmpty) ph[k]];
+      _panels = panels.where((p) => p.isNotEmpty).toList();
+    });
+  }
 
   Widget _nav(LogRun r, double h) => SizedBox(
                     height: h,
@@ -1556,8 +1799,10 @@ class _StripsPainter extends CustomPainter {
     this.mega = false,
     this.selA,
     this.selB,
+    this.weights = const [],
   });
   final double? selA, selB;
+  final List<double> weights;
   final bool mega; // ป้ายแบบ MegaLogViewer: Max/Min ซ้าย · ค่า + ชื่อ ขวา
   final Color Function(int) colOf;
   final int smooth;
@@ -1664,7 +1909,15 @@ class _StripsPainter extends CustomPainter {
     final ts = run.t;
     final i0 = math.max(0, _lower(ts, t0) - 1), i1 = math.min(ts.length, _lower(ts, t1) + 1);
     final n = panels.length;
-    final hh = (size.height - axisH) / n;
+    // ความสูงแต่ละ Graph ตามสัดส่วน (ตั้งได้ที่ คลิกขวา → Graph Properties)
+    final wts = [for (var k = 0; k < n; k++) (k < weights.length ? weights[k] : 1.0).clamp(0.2, 5.0)];
+    final wSum = wts.fold<double>(0, (a, b) => a + b);
+    final tops = <double>[];
+    var acc = 0.0;
+    for (final x in wts) {
+      tops.add(acc);
+      acc += (size.height - axisH) * x / wSum;
+    }
     final grid = Paint()..color = Ui.grid;
     final sep = Paint()..color = Ui.border;
     c.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), Paint()..color = mega ? Ui.bg : Ui.bg);
@@ -1682,7 +1935,8 @@ class _StripsPainter extends CustomPainter {
     final cu = cur;
     for (var k = 0; k < n; k++) {
       final chans = panels[k];
-      final top = k * hh;
+      final top = tops[k];
+      final hh = (size.height - axisH) * wts[k] / wSum;
       c.drawLine(Offset(0, top + hh), Offset(size.width, top + hh), sep);
       // เส้นกลางแถบ (50%) แบบ MegaLogViewer
       for (var x = l; x < size.width - r; x += 8) {
@@ -1722,6 +1976,11 @@ class _StripsPainter extends CustomPainter {
         final pad = (hi - lo) * 0.1;
         lo -= pad;
         hi += pad;
+        final man = s.logScale(m) as (double, double)?; // สเกลกำหนดเอง
+        if (man != null) {
+          lo = man.$1;
+          hi = man.$2;
+        }
         double py(double x) => top + 4 + (hh - 8) * (1 - ((math.min(x, hi) - lo) / (hi - lo)).clamp(0.0, 1.0));
         final col = colOf(m);
         c.save();
