@@ -1,9 +1,13 @@
 ## 1.0.72
 - สแกนค่า Honda: มีแถบ "OBD มาตรฐาน · เทอร์โบ / ไดเร็กอินเจ็กชัน" — Boost CMD / Boost จริง / แรงดันรางหัวฉีด / เวสต์เกต / แรงดันก่อนเทอร์โบ กดติ๊กได้ในหน้าเดียวกัน (บอกว่ารถรองรับไหม · ค่าสดขึ้นบนปุ่ม · ใช้ช่อง CUSTOM 1-4)
 - Custom PID: ปุ่ม "เทอร์โบ / ไดเร็กอินเจ็กชัน (OBD มาตรฐาน)" — ใส่ Boost CMD / Boost จริง (PID 70) · แรงดันรางหัวฉีด DI (PID 23 / 59) · เวสต์เกต สั่ง / จริง (PID 72) · แรงดันก่อนเทอร์โบ (PID 6F) ลงช่อง 1-4 ได้กดเดียว (สำหรับ Civic FC / FE 1.5T ที่ค่าเหล่านี้ไม่มีในสแกนค่า Honda) · หน้า PID ที่รถรองรับ แสดง 6F / 70 / 72 แล้ว
+- สแกนค่า Honda: เลือกพรีเซ็ต Civic FC / FE · City Turbo · CR-V 2017+ แล้วใส่ Boost CMD / Boost จริง / แรงดันราง / เวสต์เกต (OBD มาตรฐาน) ลงช่อง CUSTOM ที่ว่างให้เอง (ไม่ทับช่องที่ตั้งไว้) · แถบ OBD มาตรฐานเพิ่ม น้ำมันเครื่อง (5C) · เอทานอล (52) · แรงบิดสั่ง / จริง (61 / 62)
+- ค่า "บูส" ใช้เซนเซอร์บูสจริง (PID 70) ก่อน ถ้าติ๊กไว้ · ไม่มีค่อยใช้ MAP − BARO
 ### EN
 - Honda scan: new "Standard OBD · turbo / direct injection" strip — tick Boost CMD / actual boost / fuel rail pressure / wastegate / turbo inlet right on the same page (shows whether the car supports each · live value on the chip · uses CUSTOM slots 1-4)
 - Custom PID: "Turbo / direct injection (standard OBD)" button — one tap puts Boost CMD / actual boost (PID 70) · DI fuel rail pressure (PID 23 / 59) · wastegate command / position (PID 72) · turbo inlet pressure (PID 6F) into slots 1-4 (for Civic FC / FE 1.5T, where these are not in the Honda scan) · the supported-PID page now shows 6F / 70 / 72
+- Honda scan: picking the Civic FC / FE · City Turbo · CR-V 2017+ preset also puts Boost CMD / actual boost / rail pressure / wastegate (standard OBD) into free CUSTOM slots (never over slots you set) · the standard-OBD strip adds oil temp (5C) · ethanol (52) · torque demand / actual (61 / 62)
+- "Boost" uses the real boost sensor (PID 70) first when ticked · otherwise MAP − BARO
 
 ## 1.0.71
 - แก้: เมนูเด้ง (พรีเซ็ต · ดู log ▴ · รถ ▴ ฯลฯ) ตัวหนังสือทะลุกรอบเมื่อขยายขนาดตัวหนังสือ — เมนูกว้างขึ้นตามตัวหนังสือ (สูงสุด 520) และขึ้นบรรทัดใหม่แทนการล้น

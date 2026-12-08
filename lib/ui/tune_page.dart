@@ -353,9 +353,22 @@ class _TunePageState extends State<TunePage> {
       ('Injector PW', customNamed(widget.hub, 'INJ MS') == null ? 'ไม่มีค่า' : '${customNamed(widget.hub, 'INJ MS')!.toStringAsFixed(2)} ms',
           s.dAlertInjMs10 > 0 && (customNamed(widget.hub, 'INJ MS') ?? 0) >= s.dAlertInjMs10 / 10),
     ];
+    // แถวที่ผู้ใช้เปลี่ยนเอง (คลิกขวา): ค่า + เกณฑ์ ≥ / ≤
+    for (final e in s.protRows.entries) {
+      final i = int.tryParse(e.key);
+      final p = e.value.split(';');
+      if (i == null || i < 0 || i >= items.length || p.length < 3) continue;
+      final v = _g(p[0]), thr = double.tryParse(p[2]), le = p[1] == 'le';
+      final on = v != null && thr != null && (le ? v <= thr : v >= thr);
+      items[i] = ('${_rowName(p[0])} ${le ? '≤' : '≥'} ${p[2]}', v == null ? '-' : _f(v, decOf(p[0], _ix(p[0]) >= 0 ? kGMetrics[_ix(p[0])].dec : 1, s)), on);
+    }
     return ListView(padding: const EdgeInsets.symmetric(vertical: 2), children: [
-      for (final (n, v, on) in items)
-        Container(
+      for (final (k, (n, v, on)) in items.indexed)
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onSecondaryTap: () => _editProt(k),
+          onLongPress: () => _editProt(k),
+          child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           color: on ? const Color(0xFF7A1010) : Ui.stripe,
@@ -370,7 +383,68 @@ class _TunePageState extends State<TunePage> {
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: on ? const Color(0xFFFFD200) : const Color(0xFFE0B000))),
           ]),
         ),
+        ),
     ]);
+  }
+
+  /// คลิกขวาที่แถว Engine Protection = เปลี่ยนเป็นค่าอื่น + เกณฑ์เอง
+  Future<void> _editProt(int row) async {
+    final cur = s.protRows['$row']?.split(';');
+    var m = cur != null && cur.isNotEmpty ? cur[0] : 'AFR';
+    var le = cur != null && cur.length > 1 && cur[1] == 'le';
+    final thr = TextEditingController(text: cur != null && cur.length > 2 ? cur[2] : '');
+    final names = [for (final g in kGMetrics) if (metricOn(g, s)) g.name];
+    if (!names.contains(m) && names.isNotEmpty) m = names.first;
+    final r = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        return AlertDialog(
+          title: Text(tr('แถวเตือน (Engine Protection)')),
+          content: SizedBox(
+            width: 420,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              DropdownButton<String>(
+                value: m,
+                isExpanded: true,
+                items: [for (final n in names) DropdownMenuItem(value: n, child: Text(_rowName(n), overflow: TextOverflow.ellipsis))],
+                onChanged: (v) => set(() => m = v ?? m),
+              ),
+              const SizedBox(height: 8),
+              Row(children: [
+                SegmentedButton<bool>(
+                  segments: const [ButtonSegment(value: false, label: Text('≥')), ButtonSegment(value: true, label: Text('≤'))],
+                  selected: {le},
+                  onSelectionChanged: (v) => set(() => le = v.first),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: thr,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                    decoration: InputDecoration(isDense: true, border: const OutlineInputBorder(), labelText: tr('เกณฑ์ (Active เมื่อถึงค่านี้)')),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
+          actions: [
+            if (cur != null) TextButton(onPressed: () => Navigator.pop(ctx, ''), child: Text(tr('คืนค่าเดิม'))),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ยกเลิก')),
+            FilledButton(
+                onPressed: () {
+                  final t = double.tryParse(thr.text.trim());
+                  if (t == null) return;
+                  Navigator.pop(ctx, '$m;${le ? 'le' : 'ge'};${thr.text.trim()}');
+                },
+                child: const Text('ตกลง')),
+          ],
+        );
+      }),
+    );
+    thr.dispose();
+    if (r == null || !mounted) return;
+    s.setProtRow(row, r.isEmpty ? null : r);
+    setState(() {});
   }
 
   // ---------------- แถบ TPS

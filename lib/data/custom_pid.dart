@@ -166,7 +166,21 @@ const kStdTurbo = [
   ('WG CMD', 'เวสต์เกตที่สั่ง', 0x72, '0172', 'B*100/255', '%', 0.0, 100.0, 0),
   ('WG POS', 'เวสต์เกตจริง', 0x72, '0172', 'C*100/255', '%', 0.0, 100.0, 0),
   ('TURBO IN', 'แรงดันก่อนเทอร์โบ', 0x6F, '016F', 'B', 'kPa', 0.0, 255.0, 0),
+  ('OIL TEMP', 'อุณหภูมิน้ำมันเครื่อง', 0x5C, '015C', 'A-40', '°C', 40.0, 140.0, 0),
+  ('ETHANOL', 'เปอร์เซ็นต์เอทานอลในน้ำมัน', 0x52, '0152', 'A*100/255', '%', 0.0, 100.0, 0),
+  ('TQ DEMAND', 'แรงบิดที่คนขับต้องการ', 0x61, '0161', 'A-125', '%', 0.0, 100.0, 0),
+  ('TQ ACTUAL', 'แรงบิดจริง', 0x62, '0162', 'A-125', '%', 0.0, 100.0, 0),
 ];
+
+/// ช่อง Custom ที่ตั้งเป็นค่ามาตรฐานตัวที่ i ไว้ (-1 = ไม่มี)
+int stdSlotOf(List<CustomPid> cs, int i) {
+  final t = kStdTurbo[i];
+  for (var k = 0; k < cs.length; k++) {
+    final c = cs[k];
+    if (c.on && CustomPid.cleanHex(c.cmd) == t.$4 && c.formula == t.$5) return k;
+  }
+  return -1;
+}
 
 CustomPid stdTurboPid(int i) {
   final t = kStdTurbo[i];

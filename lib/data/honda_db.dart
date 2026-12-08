@@ -7,6 +7,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'custom_pid.dart' show stdSlotOf;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
@@ -659,6 +661,13 @@ class HondaLive {
       return t == null || ne == null ? null : t * ne / 1200;
     }
     if (key == 'CALC:BOOST') {
+      // รถรองรับ PID 70 (เซนเซอร์บูสจริง) และติ๊กไว้ในช่อง CUSTOM → ใช้ค่านั้นก่อน (แม่นกว่า MAP − BARO บนเทอร์โบ)
+      final ss = s;
+      if (ss != null) {
+        final k = stdSlotOf([for (var i = 0; i < 4; i++) ss.customPid(i)], 1);
+        final v = k >= 0 ? cd.custNow(k) : null;
+        if (v != null && v > -1.2 && v < 4) return v;
+      }
       final m = value('2610:MAP'), b = value('2610:BARO');
       return m == null ? null : (m - (b != null && b > 50 && b < 120 ? b : 101.3)) / 100;
     }

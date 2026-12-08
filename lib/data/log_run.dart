@@ -59,7 +59,11 @@ int metricIx(String name) {
   return e < 0 ? 0 : -1 - e;
 }
 
-String mLabel(int m, AppSettings s) => m >= 0 ? gInfo(kGMetrics[m], s).$1 : _ex(m).$2;
+String mLabel(int m, AppSettings s) {
+  if (m >= 0) return gInfo(kGMetrics[m], s).$1;
+  final e = _ex(m);
+  return HondaDb.byKey[e.$1]?.label ?? e.$2; // ชื่อที่ตั้งเองในหน้าสแกนเปลี่ยนทันที
+}
 
 /// การแปลงหน่วยตอนแสดงผลของค่า m (ตามหน้าหน่วย) · null = ตามเดิม
 UConv? mConv(int m) {

@@ -9,7 +9,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import '../i18n.dart';
 
-import '../data/custom_pid.dart' show CustomPid, kStdTurbo, stdTurboPid;
+import '../data/custom_pid.dart' show kStdTurbo, stdTurboPid, stdSlotOf;
 import '../data/honda_db.dart';
 import '../data/honda_ext.dart' show kHondaModels;
 import '../data/hub.dart';
@@ -150,13 +150,24 @@ class _HondaScanPageState extends State<HondaScanPage> {
   }
 
   // ---------- OBD มาตรฐาน (เทอร์โบ / DI): ค่าที่ไม่มีในตาราง HDS → ใช้ช่อง Custom PID 1-4 ----------
-  int _stdSlot(int i) {
-    final t = kStdTurbo[i];
-    for (var k = 0; k < AppSettings.nCustom; k++) {
-      final c = s.customPid(k);
-      if (c.on && CustomPid.cleanHex(c.cmd) == t.$4 && c.formula == t.$5) return k;
+  int _stdSlot(int i) => stdSlotOf([for (var k = 0; k < AppSettings.nCustom; k++) s.customPid(k)], i);
+
+  /// ใส่ค่ามาตรฐานลงช่อง CUSTOM ที่ว่าง (ไม่แทนช่องที่ตั้งไว้แล้ว) · คืนจำนวนที่ใส่
+  int _addStd(List<int> idx) {
+    final sup = widget.hub.data.supportedPids;
+    var n = 0;
+    for (final i in idx) {
+      if (_stdSlot(i) >= 0) continue;
+      if (sup.isNotEmpty && !sup.contains(kStdTurbo[i].$3)) continue;
+      for (var k = 0; k < AppSettings.nCustom; k++) {
+        if (!s.customPid(k).valid) {
+          s.setCustomPid(k, stdTurboPid(i));
+          n++;
+          break;
+        }
+      }
     }
-    return -1;
+    return n;
   }
 
   Widget _stdCard() {
@@ -169,8 +180,8 @@ class _HondaScanPageState extends State<HondaScanPage> {
         decoration: BoxDecoration(border: Border.all(color: Ui.border), borderRadius: BorderRadius.circular(8)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(
-              _l('OBD มาตรฐาน · เทอร์โบ / ไดเร็กอินเจ็กชัน (ไม่มีในตาราง HDS · ใช้ช่อง CUSTOM 1-${AppSettings.nCustom})',
-                  'Standard OBD · turbo / direct injection (not in the HDS table · uses CUSTOM slots 1-${AppSettings.nCustom})'),
+              _l('OBD มาตรฐาน · เทอร์โบ / ไดเร็กอินเจ็กชัน / อื่น ๆ (ไม่มีในตาราง HDS · ใช้ช่อง CUSTOM 1-${AppSettings.nCustom})',
+                  'Standard OBD · turbo / direct injection / more (not in the HDS table · uses CUSTOM slots 1-${AppSettings.nCustom})'),
               style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Ui.text2)),
           const SizedBox(height: 4),
           Wrap(spacing: 6, runSpacing: 4, children: [
@@ -284,6 +295,8 @@ class _HondaScanPageState extends State<HondaScanPage> {
           final id = v.substring(2);
           final syms = kHondaModelPreset[id] ?? const [];
           s.hondaModel = id;
+          // รุ่นเทอร์โบ: ใส่บูสสั่ง / บูสจริง / แรงดันราง / เวสต์เกต (OBD มาตรฐาน) ลงช่อง CUSTOM ที่ว่างด้วย
+          if (const ['civic_fc', 'civic_fe', 'city_gn', 'crv_17'].contains(id)) _addStd(const [0, 1, 2, 5]);
           _applyKeys(HondaDb.resolve(syms, sc, AppSettings.nHonda), kHondaModels.firstWhere((m) => m.id == id).name, syms.length);
         } else if (v.startsWith('u:')) {
           final n = v.substring(2);

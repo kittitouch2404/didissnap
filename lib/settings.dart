@@ -385,6 +385,31 @@ class AppSettings extends ChangeNotifier {
     _setKv('hondaPresets', kv);
   }
 
+  /// สเกลแกนตั้งกำหนดเองของหน้า Lap log composition: ชื่อค่า → lo,hi
+  Map<String, String> get lcScale => _kv('lcScale');
+  void setLcScale(String name, (double, double)? r) {
+    final kv = _kv('lcScale');
+    final k = name.replaceAll(RegExp(r'[|=]'), ' ');
+    if (r == null) {
+      kv.remove(k);
+    } else {
+      kv[k] = '${r.$1},${r.$2}';
+    }
+    _setKv('lcScale', kv);
+  }
+
+  /// แถว Engine Protection ที่เปลี่ยนเอง: ลำดับแถว → "ชื่อค่า;ge|le;เกณฑ์"
+  Map<String, String> get protRows => _kv('protRows');
+  void setProtRow(int row, String? v) {
+    final kv = _kv('protRows');
+    if (v == null) {
+      kv.remove('$row');
+    } else {
+      kv['$row'] = v;
+    }
+    _setKv('protRows', kv);
+  }
+
   /// แถว Tuning ในหน้าจูนที่เปลี่ยนเอง: ลำดับแถว → ชื่อค่า (GMetric)
   Map<String, String> get tuneRows => _kv('tuneRows');
   void setTuneRow(int row, String? metric) {

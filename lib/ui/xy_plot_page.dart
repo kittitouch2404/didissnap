@@ -147,6 +147,55 @@ class _XyPlotPageState extends State<XyPlotPage> {
     return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * e;
   }
 
+  Future<void> _props(Rect view) async {
+    final c = [
+      for (final v in [view.left, view.right, view.top, view.bottom]) TextEditingController(text: v.toStringAsFixed(v.abs() < 10 ? 2 : 0)),
+    ];
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Graph Properties'),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final (k, lab) in const [(0, 'X Min'), (1, 'X Max'), (2, 'Y Min'), (3, 'Y Max')])
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: TextField(
+                  controller: c[k],
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                  decoration: InputDecoration(isDense: true, labelText: lab, border: const OutlineInputBorder()),
+                ),
+              ),
+            Text(tr('ช่วงแกนที่โชว์ · ดับเบิลคลิกที่กราฟ = กลับเป็นอัตโนมัติ'), style: TextStyle(fontSize: 11.5, color: Ui.text3)),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ยกเลิก')),
+          TextButton(
+              onPressed: () {
+                setState(() {
+                  _zoom = null;
+                  _ver++;
+                });
+                Navigator.pop(ctx, false);
+              },
+              child: const Text('อัตโนมัติ')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ตกลง')),
+        ],
+      ),
+    );
+    final v = [for (final x in c) double.tryParse(x.text)];
+    for (final x in c) {
+      x.dispose();
+    }
+    if (ok != true || !mounted || v.any((x) => x == null) || v[1]! <= v[0]! || v[3]! <= v[2]!) return;
+    setState(() {
+      _zoom = Rect.fromLTRB(v[0]!, v[2]!, v[1]!, v[3]!);
+      _ver++;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.hub.settings;
@@ -315,6 +364,8 @@ class _XyPlotPageState extends State<XyPlotPage> {
                             final geo = _Geo(sz, view);
                             final hit = _hover == null ? null : _nearest(pts, geo, _hover!);
                             return GestureDetector(
+                              // คลิกขวา = Graph Properties (กำหนดช่วงแกน X / Y เอง)
+                              onSecondaryTapUp: (_) => _props(view),
                               onDoubleTap: () => setState(() {
                                 _zoom = null;
                                 _ver++;

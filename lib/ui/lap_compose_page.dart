@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/gestures.dart' show PointerScrollEvent;
+import 'package:flutter/gestures.dart' show PointerScrollEvent, PointerDeviceKind, kPrimaryButton, kSecondaryMouseButton;
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart' show KeyDownEvent, KeyRepeatEvent, LogicalKeyboardKey, HardwareKeyboard;
 
@@ -45,6 +45,114 @@ class _LapComposePageState extends State<LapComposePage> {
   LcLap? _ref;
   bool _byDist = true;
   final _params = <String>[];
+  // ลากเลือกช่วง / คลิกขวา
+  double? _pDown, _sa, _sb;
+  double _pMoved = 0;
+  bool _pSel = false, _pPan = false, _pRight = false;
+
+  /// สเกลแกน Y กำหนดเอง (ต่อชื่อค่า · จำไว้)
+  (double, double)? _lcScale(String name) {
+    final v = widget.hub.settings.lcScale[name.replaceAll(RegExp(r'[|=]'), ' ')];
+    if (v == null) return null;
+    final p = v.split(',');
+    final a = double.tryParse(p[0]), b = p.length > 1 ? double.tryParse(p[1]) : null;
+    return a == null || b == null || b <= a ? null : (a, b);
+  }
+
+  /// คลิกขวาที่กราฟ → Graph Properties: ค่าที่โชว์ · ลำดับ · สเกล อัตโนมัติ / กำหนดเอง
+  Future<void> _props() async {
+    final st = widget.hub.settings;
+    final ps = [..._params];
+    final man = {for (final p in ps) p: _lcScale(p)};
+    final ctl = <String, (TextEditingController, TextEditingController)>{};
+    (TextEditingController, TextEditingController) ctlOf(String p) => ctl.putIfAbsent(p, () {
+          final m = man[p];
+          return (TextEditingController(text: m == null ? '' : '${m.$1}'), TextEditingController(text: m == null ? '' : '${m.$2}'));
+        });
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        return AlertDialog(
+          title: const Text('Graph Properties'),
+          content: SizedBox(
+            width: 560,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (ps.isEmpty) Text(tr('ยังไม่ได้เลือกค่า'), style: TextStyle(color: Ui.text3)),
+              for (var i = 0; i < ps.length; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(children: [
+                    Expanded(child: Text(ps[i], maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    DropdownButton<bool>(
+                      value: man[ps[i]] != null,
+                      isDense: true,
+                      underline: const SizedBox(),
+                      items: const [
+                        DropdownMenuItem(value: false, child: Text('อัตโนมัติ')),
+                        DropdownMenuItem(value: true, child: Text('กำหนดเอง')),
+                      ],
+                      onChanged: (v) => set(() => man[ps[i]] = v == true ? (man[ps[i]] ?? (0.0, 100.0)) : null),
+                    ),
+                    const SizedBox(width: 6),
+                    for (final j in const [0, 1])
+                      SizedBox(
+                        width: 72,
+                        child: man[ps[i]] == null
+                            ? const SizedBox()
+                            : Padding(
+                                padding: const EdgeInsets.only(right: 4),
+                                child: TextField(
+                                  controller: j == 0 ? ctlOf(ps[i]).$1 : ctlOf(ps[i]).$2,
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                                  style: const TextStyle(fontSize: 13),
+                                  decoration: InputDecoration(isDense: true, labelText: j == 0 ? 'Min' : 'Max', border: const OutlineInputBorder()),
+                                  onChanged: (_) {
+                                    final c = ctlOf(ps[i]);
+                                    final a = double.tryParse(c.$1.text), b = double.tryParse(c.$2.text);
+                                    if (a != null && b != null && b > a) man[ps[i]] = (a, b);
+                                  },
+                                ),
+                              ),
+                      ),
+                    IconButton(
+                      tooltip: tr('ย้ายขึ้น'),
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.arrow_upward, size: 18),
+                      onPressed: i == 0 ? null : () => set(() => ps.insert(i - 1, ps.removeAt(i))),
+                    ),
+                    IconButton(
+                      tooltip: tr('เอาค่านี้ออก'),
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () => set(() => ps.removeAt(i)),
+                    ),
+                  ]),
+                ),
+              const SizedBox(height: 6),
+              Text(tr('เพิ่มค่า = ปุ่ม "เลือกค่า" บนแถบเครื่องมือ · กำหนดเอง = ล็อกแกนตั้ง Min / Max (จำไว้)'), style: TextStyle(fontSize: 11.5, color: Ui.text3)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ยกเลิก')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ตกลง')),
+          ],
+        );
+      }),
+    );
+    for (final c in ctl.values) {
+      c.$1.dispose();
+      c.$2.dispose();
+    }
+    if (ok != true || !mounted) return;
+    for (final e in man.entries) {
+      st.setLcScale(e.key, e.value);
+    }
+    setState(() {
+      _params
+        ..clear()
+        ..addAll(ps);
+    });
+  }
   double? _cur; // ตำแหน่งเคอร์เซอร์ (หน่วยแกน X)
   final _kf = FocusNode(debugLabel: 'lapcomp');
   double? _xa, _xb; // ช่วงที่ซูม (null = ทั้งรอบ)
@@ -717,7 +825,7 @@ class _LapComposePageState extends State<LapComposePage> {
         if (_xa != null && !_split)
           TextButton.icon(
               onPressed: () => setState(() => _xa = _xb = null), icon: const Icon(Icons.zoom_out_map, size: 18), label: const Text('ดูทั้งรอบ')),
-        if (!_split) Text(tr('ล้อเมาส์ = ซูม · ดับเบิลคลิก = ทั้งรอบ · ← → เลื่อนเคอร์เซอร์ (Shift ×10) · ↑ ↓ ซูม · Ctrl + ← → เลื่อนกราฟ · Home ทั้งรอบ'), style: TextStyle(fontSize: 11, color: Ui.text3)),
+        if (!_split) Text(tr('ลากซ้ายแล้วปล่อย = ซูม · ล้อเมาส์ = ซูม · ดับเบิลคลิก = ทั้งรอบ · คลิกขวา = Graph Properties · คลิกขวาลาก / Ctrl + ลาก = เลื่อน · ← → เลื่อนเคอร์เซอร์ (Shift ×10) · ↑ ↓ ซูม · Home ทั้งรอบ'), style: TextStyle(fontSize: 11, color: Ui.text3)),
       ]),
     );
   }
@@ -727,32 +835,77 @@ class _LapComposePageState extends State<LapComposePage> {
       decoration: BoxDecoration(color: const Color(0xFF111315), border: Border.all(color: Ui.border)),
       child: LayoutBuilder(builder: (ctx, c) {
         double xOf(double px) => _a + ((px - _LcChart.left) / math.max(1, c.maxWidth - _LcChart.left - _LcChart.right)).clamp(0.0, 1.0).toDouble() * (_b - _a);
+        final pw = math.max(1.0, c.maxWidth - _LcChart.left - _LcChart.right);
+        void pan(double dxPx) => setState(() {
+              if (_xa == null) return;
+              final dx = -dxPx / pw * (_b - _a);
+              final w = _b - _a;
+              final na = (_a + dx).clamp(0.0, math.max(0.0, _xMax - w)).toDouble();
+              _xa = na;
+              _xb = na + w;
+            });
+        // คลิกซ้ายลาก = เลือกช่วง → ปล่อย = ซูม · คลิกขวาลาก / Ctrl + ลาก / นิ้ว = เลื่อน · คลิกขวา = Graph Properties
         return Listener(
           onPointerSignal: (e) {
             if (e is PointerScrollEvent) _zoom(xOf(e.localPosition.dx), e.scrollDelta.dy > 0 ? 1.25 : 0.8);
           },
+          onPointerDown: (e) {
+            _pDown = e.localPosition.dx;
+            _pMoved = 0;
+            _pSel = false;
+            _pRight = e.kind == PointerDeviceKind.mouse && (e.buttons & kSecondaryMouseButton) != 0;
+            _pPan = e.kind == PointerDeviceKind.touch || (e.buttons & kPrimaryButton) == 0 || HardwareKeyboard.instance.isControlPressed;
+          },
+          onPointerMove: (e) {
+            final x0 = _pDown;
+            if (x0 == null) return;
+            _pMoved += e.delta.dx.abs() + e.delta.dy.abs();
+            if (_pPan) {
+              if (_pRight && _pMoved < 5) return;
+              pan(e.delta.dx);
+              return;
+            }
+            if (!_pSel && (e.localPosition.dx - x0).abs() < 5) return;
+            setState(() {
+              _pSel = true;
+              _sa = xOf(x0);
+              _sb = xOf(e.localPosition.dx);
+            });
+          },
+          onPointerUp: (e) {
+            final x0 = _pDown;
+            _pDown = null;
+            if (x0 == null) return;
+            if (_pSel) {
+              final a = math.min(_sa!, _sb!), b = math.max(_sa!, _sb!);
+              setState(() {
+                _sa = _sb = null;
+                if (b - a > (_byDist ? 5 : 0.05)) {
+                  _xa = math.max(0, a);
+                  _xb = math.min(_xMax, b);
+                }
+              });
+            } else if (_pRight && _pMoved < 5) {
+              _props();
+            } else if (!_pPan && _pMoved < 5) {
+              _kf.requestFocus();
+              setState(() => _cur = xOf(e.localPosition.dx));
+            }
+            _pSel = _pPan = _pRight = false;
+          },
+          onPointerCancel: (_) {
+            _pDown = null;
+            _pSel = _pPan = _pRight = false;
+            setState(() => _sa = _sb = null);
+          },
           child: MouseRegion(
             cursor: SystemMouseCursors.precise,
-            // เส้นแดงขึ้นเมื่อคลิกเท่านั้น (ชี้เมาส์เฉย ๆ ไม่ขยับ)
             child: GestureDetector(
               onDoubleTap: () => setState(() => _xa = _xb = null),
-              // คลิก = วางเคอร์เซอร์ + ให้ลูกศรใช้งานได้
-              onTapDown: (e) {
-                _kf.requestFocus();
-                setState(() => _cur = xOf(e.localPosition.dx));
-              },
-              onHorizontalDragUpdate: (e) => setState(() {
-                // ลากซ้าย/ขวา = เลื่อนช่วงที่ซูม
-                if (_xa == null) return;
-                final dx = -e.delta.dx / math.max(1, c.maxWidth - _LcChart.left - _LcChart.right) * (_b - _a);
-                final w = _b - _a;
-                final na = (_a + dx).clamp(0.0, math.max(0.0, _xMax - w)).toDouble();
-                _xa = na;
-                _xb = na + w;
-              }),
               child: CustomPaint(
                 size: Size.infinite,
-                painter: _LcChart(title, ser, _a, _b, _cur, zero: zero, dec: dec, xUnit: _byDist ? 'm' : 's'),
+                painter: _LcChart(title, ser, _a, _b, _cur,
+                    zero: zero, dec: dec, xUnit: _byDist ? 'm' : 's', man: _lcScale(title), selA: _sa, selB: _sb),
               ),
             ),
           ),
@@ -913,7 +1066,9 @@ double _nice(double raw) {
 }
 
 class _LcChart extends CustomPainter {
-  _LcChart(this.title, this.ser, this.xa, this.xb, this.cur, {this.zero = false, this.dec = 1, this.xUnit = ''});
+  _LcChart(this.title, this.ser, this.xa, this.xb, this.cur, {this.zero = false, this.dec = 1, this.xUnit = '', this.man, this.selA, this.selB});
+  final (double, double)? man; // สเกลกำหนดเอง (คลิกขวา → Graph Properties)
+  final double? selA, selB; // ช่วงที่กำลังลากเลือก
   static const left = 54.0, right = 10.0, top = 18.0, bottom = 18.0;
   final String title;
   final List<_Ser> ser;
@@ -963,7 +1118,12 @@ class _LcChart extends CustomPainter {
       lo -= 1;
     }
     final pad = (hi - lo) * 0.06;
-    final yl = lo - pad, yh = hi + pad;
+    var yl = lo - pad, yh = hi + pad;
+    final mm = man;
+    if (mm != null) {
+      yl = mm.$1;
+      yh = mm.$2;
+    }
     double px(double x) => left + (x - xa) / (xb - xa) * w;
     double py(double y) => top + h - (y - yl) / (yh - yl) * h;
     final grid = Paint()
@@ -981,6 +1141,17 @@ class _LcChart extends CustomPainter {
       c.drawLine(Offset(px(x), top), Offset(px(x), top + h), grid);
       final lab = xUnit == 'm' && xs >= 100 ? '${(x / 1000).toStringAsFixed(xs >= 1000 ? 0 : 1)} km' : '${x.toStringAsFixed(xs < 1 ? 1 : 0)} $xUnit';
       _txt(c, lab, Offset(px(x), top + h + 3), center: true);
+    }
+    if (selA != null && selB != null) {
+      final a = px(math.max(xa, math.min(selA!, selB!))), b = px(math.min(xb, math.max(selA!, selB!)));
+      if (b > a) {
+        c.drawRect(Rect.fromLTRB(a, top, b, top + h), Paint()..color = const Color(0x33FFD200));
+        final bp = Paint()
+          ..color = const Color(0xCCFFD200)
+          ..strokeWidth = 1;
+        c.drawLine(Offset(a, top), Offset(a, top + h), bp);
+        c.drawLine(Offset(b, top), Offset(b, top + h), bp);
+      }
     }
     if (zero) {
       c.drawLine(Offset(left, py(0)), Offset(left + w, py(0)), Paint()
