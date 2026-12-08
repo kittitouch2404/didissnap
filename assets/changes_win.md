@@ -1,3 +1,10 @@
+## 1.2.27
+- Live Data: พรีเซ็ต (เปลี่ยนรถตอนจูน) — ปุ่ม "พรีเซ็ต" บนหัวหน้า บันทึก / เลือก / เปลี่ยนชื่อ / ลบ · เก็บค่าที่ปัก · ตาราง · กราฟ · สี · สไตล์ช่อง · ช่วงกราฟ (+ กล่อง ECU ถ้าติ๊ก) · คัดลอก / วางไปเครื่องอื่นได้
+- Live Data: กลุ่ม "ค่า OBD II ทั่วไป" ในแถบเลือกค่าพับเก็บได้ — พับแล้วเหลือแค่ค่าที่เลือกใช้อยู่ · ค่า Honda / Custom / ECU แยกกลุ่มไว้ข้างล่าง
+### EN
+- Live Data: presets (switch car while tuning) — "Presets" button in the header to save / pick / rename / delete · keeps pinned values · table · graph · colors · tile styles · graph span (+ ECU type if ticked) · copy / paste to another PC
+- Live Data: the "Generic OBD II values" group in the value list can be folded — folded shows only values in use · Honda / Custom / ECU values are grouped below
+
 ## 1.2.26
 - Superlink + กล่องแต่ง: เพิ่ม Haltech (Elite / Nexus · CAN Broadcast V2 · 1 Mbps) และ MoTeC M400 / M600 / M800 (Set 3 · หา CAN ID / 1M / 500k เอง) · ได้ค่าหลักเข้าเกจ + ค่า ECU … (บูส · Lambda · หัวฉีด · เกียร์ · แคม · แรงดันน้ำมัน / เชื้อเพลิง · EGT · ความเร็ว 4 ล้อ ฯลฯ ตามที่กล่องส่ง)
 - "หาเองอัตโนมัติ" หา Haltech / MoTeC ให้ด้วย · ต้องเฟิร์มแวร์ 2026.12.10b

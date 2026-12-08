@@ -349,6 +349,9 @@ class AppSettings extends ChangeNotifier {
   bool get liveGraphOpen => _b('liveGraphOpen', true);
   set liveGraphOpen(bool v) => _setB('liveGraphOpen', v);
   set liveSideOpen(bool v) => _setB('liveSideOpen', v);
+  /// หน้า Live Data: กลุ่ม "ค่า OBD II ทั่วไป" ในแถบเลือกค่า เปิด / พับ (พับ = โชว์แค่ค่าที่เลือกใช้อยู่)
+  bool get liveObdOpen => _b('liveObdOpen', true);
+  set liveObdOpen(bool v) => _setB('liveObdOpen', v);
   bool get tileStyleOn => _b('tileStyleOn', false);
   set tileStyleOn(bool v) => _setB('tileStyleOn', v);
   /// ขนาดตัวเลข 0 เล็ก · 1 ปกติ · 2 ใหญ่ · ฟอนต์ 0 หนา · 1 ตัวเลขดิจิทัล (monospace) · 2 บาง

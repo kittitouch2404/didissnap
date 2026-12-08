@@ -179,6 +179,23 @@ class _LiveDataPageState extends State<LiveDataPage> {
     );
   }
 
+  Widget _grpHdr(String t, bool? open, VoidCallback? onTap) => Material(
+        color: Ui.tile,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            height: 28,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Ui.border))),
+            child: Row(children: [
+              if (open != null) Icon(open ? Icons.expand_more : Icons.chevron_right, size: 18, color: Ui.text2),
+              if (open != null) const SizedBox(width: 4),
+              Expanded(child: Text(t, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Ui.text2))),
+            ]),
+          ),
+        ),
+      );
+
   static String _ecuName(int k) =>
       const ['OBD', 'Link', 'MaxxECU', 'FuelTech', 'Auto', 'Haltech', 'MoTeC'][k.clamp(0, 6)];
 
@@ -303,6 +320,19 @@ class _LiveDataPageState extends State<LiveDataPage> {
       for (var i = 0; i < kGMetrics.length; i++)
         if (metricOn(kGMetrics[i], s)) i,
     ];
+    // ค่า OBD II ทั่วไป (พับได้ · พับแล้วเหลือแค่ค่าที่ปัก / ติ๊ก / อยู่ในกราฟ) แล้วตามด้วยค่า Honda / Custom / ECU
+    bool isObd(int i) {
+      final m = kGMetrics[i];
+      return m.custom == null && m.honda == null && m.name != 'WB AFR' && !kEcuSlot.containsKey(m.name);
+    }
+    final obd = [for (final i in all) if (isObd(i)) i];
+    final other = [for (final i in all) if (!isObd(i)) i];
+    bool used(int i) {
+      final n = kGMetrics[i].name;
+      return pins.contains(n) || rows.contains(n) || s.liveGraph.contains(n);
+    }
+    final shown = [for (final i in obd) if (s.liveObdOpen || used(i)) i, ...other];
+    final firstOther = other.isEmpty ? -1 : other.first;
     final conn = widget.hub.state == LinkState.connected;
     return Container(
       color: Ui.bg,
@@ -354,7 +384,13 @@ class _LiveDataPageState extends State<LiveDataPage> {
             ),
             Expanded(
               child: ListView(children: [
-                for (final i in all)
+                _grpHdr(
+                  '${tr('ค่า OBD II ทั่วไป')} (${obd.length})${s.liveObdOpen ? '' : ' · ${tr('โชว์เฉพาะที่เลือก')}'}',
+                  s.liveObdOpen,
+                  () => setState(() => s.liveObdOpen = !s.liveObdOpen),
+                ),
+                for (final i in shown) ...[
+                  if (i == firstOther) _grpHdr(tr('ค่า Honda / Custom / ECU'), null, null),
                   Container(
                     height: 30,
                     decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Ui.border))),
@@ -403,6 +439,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
                       ),
                     ]),
                   ),
+                ],
               ]),
             ),
           ]),
