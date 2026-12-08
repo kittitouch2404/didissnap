@@ -465,25 +465,38 @@ class _LapComposePageState extends State<LapComposePage> {
       Container(
         color: Ui.panel,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: DropdownButton<String>(
-          isExpanded: true,
-          underline: const SizedBox.shrink(),
-          hint: Text(notLoaded.isEmpty ? 'ไม่มีไฟล์อื่นในโฟลเดอร์ log' : '+ เพิ่มไฟล์ (${notLoaded.length})',
-              style: TextStyle(color: Ui.text2, fontSize: 13)),
-          items: [
-            for (final f in notLoaded.take(60))
-              DropdownMenuItem(
-                value: f.path,
-                child: Row(children: [
-                  Expanded(child: Text(f.path.split(RegExp(r'[\\/]')).last, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
-                  const SizedBox(width: 6),
-                  _lapTag(_lapN[f.path]),
-                ]),
-              ),
-          ],
-          onChanged: (p) {
-            if (p != null) _load(p);
-          },
+        // เมนูไฟล์เด้งออกไปทางขวา (ไม่ทับรายการรอบ · รอบที่ติ๊กไว้ยังเห็นอยู่)
+        child: LayoutBuilder(
+          builder: (context, box) => PopupMenuButton<String>(
+            enabled: notLoaded.isNotEmpty,
+            tooltip: tr('เพิ่มไฟล์'),
+            position: PopupMenuPosition.under,
+            offset: Offset(box.maxWidth + 8, -34),
+            constraints: const BoxConstraints(minWidth: 360, maxWidth: 520),
+            itemBuilder: (_) => [
+              for (final f in notLoaded.take(60))
+                PopupMenuItem(
+                  value: f.path,
+                  height: 36,
+                  child: Row(children: [
+                    Expanded(child: Text(f.path.split(RegExp(r'[\\/]')).last, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
+                    const SizedBox(width: 6),
+                    _lapTag(_lapN[f.path]),
+                  ]),
+                ),
+            ],
+            onSelected: _load,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(children: [
+                Expanded(
+                  child: Text(notLoaded.isEmpty ? 'ไม่มีไฟล์อื่นในโฟลเดอร์ log' : '+ เพิ่มไฟล์ (${notLoaded.length})',
+                      style: TextStyle(color: Ui.text2, fontSize: 13)),
+                ),
+                Icon(Icons.arrow_right, color: Ui.text3),
+              ]),
+            ),
+          ),
         ),
       ),
       const SizedBox(height: 6),
