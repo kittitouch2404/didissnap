@@ -395,6 +395,58 @@ class AppSettings extends ChangeNotifier {
     _setKv('hondaPresets', kv);
   }
 
+  /// พรีเซ็ตหน้า Live Data (เปลี่ยนรถตอนจูน): ชื่อ → ค่าที่ปัก / ตาราง / กราฟ / สี / สไตล์ช่อง / ช่วงกราฟ (+ กล่อง ECU ถ้าเลือก)
+  Map<String, Map<String, dynamic>> get livePresets {
+    try {
+      final m = jsonDecode(_s('livePresets', '{}'));
+      if (m is Map) return {for (final e in m.entries) if (e.value is Map) '${e.key}': Map<String, dynamic>.from(e.value as Map)};
+    } catch (_) {}
+    return {};
+  }
+
+  void setLivePreset(String name, Map<String, dynamic>? v) {
+    final m = livePresets;
+    if (v == null) {
+      m.remove(name);
+    } else {
+      m[name.trim()] = v;
+    }
+    _p.setString('livePresets', jsonEncode(m));
+    notifyListeners();
+  }
+
+  /// พรีเซ็ตที่ใช้อยู่ล่าสุด (โชว์ในเมนู · บันทึกทับ)
+  String get livePresetCur => _s('livePresetCur', '');
+  set livePresetCur(String v) {
+    _p.setString('livePresetCur', v);
+    notifyListeners();
+  }
+
+  Map<String, dynamic> liveSnapshot({bool ecu = false}) => {
+        'pins': livePins,
+        'rows': liveRows,
+        'graph': liveGraph,
+        'sec': liveGraphSec,
+        'colors': _s('liveColors', ''),
+        'tiles': _s('tileStyles', ''),
+        if (ecu) ...{'ecuKind': ecuKind, 'linkId': linkId, 'maxxId': maxxId},
+      };
+
+  void applyLive(Map<String, dynamic> p) {
+    List<String>? l(String k) => p[k] is List ? [for (final x in p[k] as List) '$x'] : null;
+    final pins = l('pins'), rows = l('rows'), graph = l('graph');
+    if (pins != null) _p.setStringList('livePins', pins);
+    if (rows != null) _p.setStringList('liveRows', rows);
+    if (graph != null) _p.setStringList('liveGraph', graph);
+    if (p['sec'] is int) _p.setInt('liveGraphSec', p['sec'] as int);
+    if (p['colors'] is String) _p.setString('liveColors', p['colors'] as String);
+    if (p['tiles'] is String) _p.setString('tileStyles', p['tiles'] as String);
+    if (p['ecuKind'] is int) _p.setInt('ecuKind', (p['ecuKind'] as int).clamp(0, 6));
+    if (p['linkId'] is int) _p.setInt('linkId', p['linkId'] as int);
+    if (p['maxxId'] is int) _p.setInt('maxxId', p['maxxId'] as int);
+    notifyListeners();
+  }
+
   /// สเกลแกนตั้งกำหนดเองของหน้า Lap log composition: ชื่อค่า → lo,hi
   Map<String, String> get lcScale => _kv('lcScale');
   void setLcScale(String name, (double, double)? r) {

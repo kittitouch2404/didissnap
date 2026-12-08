@@ -1,9 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart' hide Text;
-import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyRepeatEvent, KeyEvent, LogicalKeyboardKey;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData, HardwareKeyboard, KeyDownEvent, KeyRepeatEvent, KeyEvent, LogicalKeyboardKey;
 import '../i18n.dart';
 
 import '../data/hub.dart';
@@ -98,6 +99,196 @@ class _LiveDataPageState extends State<LiveDataPage> {
       name: _name,
       fmt: _f,
     );
+  }
+
+  // ---- พรีเซ็ต (เปลี่ยนรถตอนจูน): เก็บค่าที่ปัก / ตาราง / กราฟ / สี / สไตล์ช่อง (+ กล่อง ECU)
+  Widget _presetMenu(AppSettings s) {
+    final ps = s.livePresets, cur = s.livePresetCur;
+    final names = ps.keys.toList()..sort();
+    return PopupMenuButton<String>(
+      constraints: const BoxConstraints(minWidth: 240, maxWidth: 420),
+      tooltip: tr('พรีเซ็ต (เปลี่ยนรถ)'),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.bookmarks_outlined, size: 20, color: Ui.text2),
+          const SizedBox(width: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 180),
+            child: Text(cur.isEmpty || !ps.containsKey(cur) ? 'พรีเซ็ต' : cur,
+                overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: Ui.text2, fontWeight: FontWeight.w700)),
+          ),
+          Icon(Icons.arrow_drop_down, color: Ui.text2),
+        ]),
+      ),
+      itemBuilder: (_) => [
+        if (names.isEmpty) const PopupMenuItem(enabled: false, child: Text('ยังไม่มีพรีเซ็ต')),
+        for (final n in names)
+          CheckedPopupMenuItem(
+            value: 'a:$n',
+            checked: n == cur,
+            child: Text(ps[n]!['ecuKind'] is int ? '$n  ·  ${_ecuName(ps[n]!['ecuKind'] as int)}' : n, overflow: TextOverflow.ellipsis),
+          ),
+        const PopupMenuDivider(),
+        const PopupMenuItem(value: 'new', child: Text('บันทึกเป็นพรีเซ็ตใหม่...')),
+        if (ps.containsKey(cur)) PopupMenuItem(value: 'over', child: Text('${tr('บันทึกทับ')} "$cur"', overflow: TextOverflow.ellipsis)),
+        if (names.isNotEmpty) const PopupMenuItem(value: 'manage', child: Text('เปลี่ยนชื่อ / ลบพรีเซ็ต...')),
+        const PopupMenuDivider(),
+        if (names.isNotEmpty) const PopupMenuItem(value: 'copy', child: Text('คัดลอกพรีเซ็ตทั้งหมด (ไปเครื่องอื่น)')),
+        const PopupMenuItem(value: 'paste', child: Text('วางพรีเซ็ตจากคลิปบอร์ด')),
+      ],
+      onSelected: (v) async {
+        if (v.startsWith('a:')) {
+          final n = v.substring(2);
+          final p = ps[n];
+          if (p == null) return;
+          s.applyLive(p);
+          s.livePresetCur = n;
+          _st.clear();
+          setState(() {});
+          _snack('${tr('ใช้พรีเซ็ต')} "$n"');
+        } else if (v == 'new') {
+          await _saveNew(s);
+        } else if (v == 'over') {
+          final had = ps[cur]?['ecuKind'] is int;
+          s.setLivePreset(cur, s.liveSnapshot(ecu: had));
+          _snack('${tr('บันทึกทับแล้ว')} "$cur"');
+        } else if (v == 'manage') {
+          await _manage(s);
+        } else if (v == 'copy') {
+          await Clipboard.setData(ClipboardData(text: jsonEncode({'didi_live_presets': ps})));
+          _snack(tr('คัดลอกแล้ว — ไปวางในเมนูพรีเซ็ตของเครื่องอื่น'));
+        } else if (v == 'paste') {
+          final t = (await Clipboard.getData('text/plain'))?.text ?? '';
+          var n = 0;
+          try {
+            final m = jsonDecode(t);
+            final x = m is Map ? m['didi_live_presets'] : null;
+            if (x is Map) {
+              for (final e in x.entries) {
+                if (e.value is Map) {
+                  s.setLivePreset('${e.key}', Map<String, dynamic>.from(e.value as Map));
+                  n++;
+                }
+              }
+            }
+          } catch (_) {}
+          _snack(n > 0 ? '${tr('เพิ่มพรีเซ็ตแล้ว')} $n' : tr('คลิปบอร์ดไม่มีพรีเซ็ต'));
+        }
+      },
+    );
+  }
+
+  static String _ecuName(int k) =>
+      const ['OBD', 'Link', 'MaxxECU', 'FuelTech', 'Auto', 'Haltech', 'MoTeC'][k.clamp(0, 6)];
+
+  void _snack(String t) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t), duration: const Duration(seconds: 2)));
+  }
+
+  Future<void> _saveNew(AppSettings s) async {
+    final c = TextEditingController();
+    var ecu = true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: const Text('บันทึกพรีเซ็ต'),
+          content: SizedBox(
+            width: 380,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              TextField(
+                controller: c,
+                autofocus: true,
+                decoration: InputDecoration(labelText: tr('ชื่อ (เช่น Civic FD K20 · EG Link)'), border: const OutlineInputBorder()),
+                onSubmitted: (_) => Navigator.pop(ctx, true),
+              ),
+              const SizedBox(height: 8),
+              const Text('เก็บ: ค่าที่ปัก · ตาราง · กราฟ · สี · สไตล์ช่อง · ช่วงกราฟ', style: TextStyle(fontSize: 12)),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: ecu,
+                onChanged: (v) => set(() => ecu = v == true),
+                title: Text('${tr('รวมการตั้ง "กล่อง ECU" ด้วย')} (${_ecuName(s.ecuKind)})'),
+                subtitle: const Text('เลือกพรีเซ็ตแล้วสลับกล่อง ECU ให้เอง (Link / MaxxECU / OBD ฯลฯ)'),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ยกเลิก')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('บันทึก')),
+          ],
+        ),
+      ),
+    );
+    final n = c.text.trim();
+    if (ok != true || n.isEmpty) return;
+    s.setLivePreset(n, s.liveSnapshot(ecu: ecu));
+    s.livePresetCur = n;
+    _snack('${tr('บันทึกพรีเซ็ตแล้ว')} "$n"');
+  }
+
+  Future<void> _manage(AppSettings s) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        final names = s.livePresets.keys.toList()..sort();
+        return AlertDialog(
+          title: const Text('พรีเซ็ต'),
+          content: SizedBox(
+            width: 420,
+            child: ListView(shrinkWrap: true, children: [
+              for (final n in names)
+                ListTile(
+                  dense: true,
+                  title: Text(n),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(
+                      tooltip: tr('เปลี่ยนชื่อ'),
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      onPressed: () async {
+                        final c = TextEditingController(text: n);
+                        final ok = await showDialog<bool>(
+                          context: ctx,
+                          builder: (c2) => AlertDialog(
+                            title: const Text('เปลี่ยนชื่อ'),
+                            content: TextField(controller: c, autofocus: true, onSubmitted: (_) => Navigator.pop(c2, true)),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(c2, false), child: const Text('ยกเลิก')),
+                              FilledButton(onPressed: () => Navigator.pop(c2, true), child: const Text('ตกลง')),
+                            ],
+                          ),
+                        );
+                        final nn = c.text.trim();
+                        if (ok != true || nn.isEmpty || nn == n) return;
+                        final p = s.livePresets[n];
+                        if (p == null) return;
+                        s.setLivePreset(nn, p);
+                        s.setLivePreset(n, null);
+                        if (s.livePresetCur == n) s.livePresetCur = nn;
+                        set(() {});
+                      },
+                    ),
+                    IconButton(
+                      tooltip: tr('ลบ'),
+                      icon: const Icon(Icons.delete_outline, size: 18),
+                      onPressed: () {
+                        s.setLivePreset(n, null);
+                        if (s.livePresetCur == n) s.livePresetCur = '';
+                        set(() {});
+                      },
+                    ),
+                  ]),
+                ),
+            ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ปิด'))],
+        );
+      }),
+    );
+    if (mounted) setState(() {});
   }
 
   String _name(int i) => gInfo(kGMetrics[i], widget.hub.settings).$1;
@@ -228,6 +419,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
               Text(conn ? 'Live Data' : 'Live Data · ยังไม่ได้ต่อรถ',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Ui.text2)),
               const Spacer(),
+              _presetMenu(s),
               PopupMenuButton<int>(
                 constraints: const BoxConstraints(maxWidth: 520),
                 tooltip: tr('สีตัวเลข'),
