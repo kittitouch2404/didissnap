@@ -385,6 +385,18 @@ class AppSettings extends ChangeNotifier {
     _setKv('hondaPresets', kv);
   }
 
+  /// แถว Tuning ในหน้าจูนที่เปลี่ยนเอง: ลำดับแถว → ชื่อค่า (GMetric)
+  Map<String, String> get tuneRows => _kv('tuneRows');
+  void setTuneRow(int row, String? metric) {
+    final kv = _kv('tuneRows');
+    if (metric == null) {
+      kv.remove('$row');
+    } else {
+      kv['$row'] = metric;
+    }
+    _setKv('tuneRows', kv);
+  }
+
   /// ชื่อที่ตั้งเองของค่า Honda (key เช่น 2612:VTCANGL / CALC:BOOST) · ว่าง = ใช้ชื่อเดิม
   String? hondaName(String key) => _kv('hondaNames')[key];
   void setHondaName(String key, String name) {

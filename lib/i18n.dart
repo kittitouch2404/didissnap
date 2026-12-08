@@ -1878,6 +1878,7 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'คลิกขวา = เลือกค่าที่แสดงในแถวนี้': 'Right-click = choose the value shown in this row',
   'สี่เหลี่ยมสี = เปลี่ยนสีเส้น · กำหนดเอง = ล็อกแกนตั้ง Min / Max (จำไว้ทุกหน้า) · ขนาด = ความสูงของ Graph': 'Color square = line color · Manual = lock the axis Min / Max (remembered on every page) · Size = graph height',
   'ลบ Graph นี้': 'Delete this graph',
   'เอาค่านี้ออก': 'Remove this value',

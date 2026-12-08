@@ -247,29 +247,87 @@ class _TunePageState extends State<TunePage> {
   }
 
   // ---------------- รายการค่า
+  // แถว Tuning: ค่าเริ่มต้น · คลิกขวา (กดค้าง) ที่แถว = เลือกค่าอื่นมาแสดง (จำไว้)
+  static const _tuneDef = ['RPM', 'MAP', 'BOOST', 'AFR', 'LAMBDA', 'F.TRIM', 'TIMING', 'TPS', 'LOAD', 'AIRFLOW', 'VOLT'];
+  static const _tuneName = {
+    'RPM': 'Engine Speed (RPM)', 'MAP': 'MAP (kPa)', 'BOOST': 'Boost (bar)', 'AFR': 'AFR', 'LAMBDA': 'Lambda (λ)', 'F.TRIM': 'STFT (%)',
+    'TIMING': 'Ignition (°BTDC)', 'TPS': 'Throttle (%)', 'LOAD': 'Engine Load (%)', 'AIRFLOW': 'MAF (g/s)', 'VOLT': 'Battery (V)',
+  };
+  static const _tuneDec = {'BOOST': 2, 'AFR': 2, 'LAMBDA': 3, 'VOLT': 2, 'RPM': 0, 'MAP': 0};
+
+  List<String> get _tuneRows {
+    final l = [..._tuneDef];
+    for (final e in s.tuneRows.entries) {
+      final i = int.tryParse(e.key);
+      if (i != null && i >= 0 && i < l.length) l[i] = e.value;
+    }
+    return l;
+  }
+
+  Future<void> _pickTuneRow(int row, Offset at) async {
+    final cur = _tuneRows[row];
+    final ov = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final v = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(at & const Size(1, 1), Offset.zero & ov.size),
+      constraints: const BoxConstraints(maxWidth: 420, maxHeight: 520),
+      items: [
+        if (s.tuneRows.containsKey('$row'))
+          PopupMenuItem(value: '', height: 34, child: Text('${tr('คืนค่าเดิม')} (${_tuneName[_tuneDef[row]] ?? _tuneDef[row]})')),
+        for (final m in kGMetrics)
+          if (metricOn(m, s))
+            PopupMenuItem(
+              value: m.name,
+              height: 30,
+              child: Row(children: [
+                SizedBox(width: 20, child: m.name == cur ? Icon(Icons.check, size: 15, color: Ui.accent) : null),
+                Flexible(child: Text(_rowName(m.name), overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
+              ]),
+            ),
+      ],
+    );
+    if (v == null || !mounted) return;
+    s.setTuneRow(row, v.isEmpty || v == _tuneDef[row] ? null : v);
+    setState(() {});
+  }
+
+  String _rowName(String n) {
+    final t = _tuneName[n];
+    if (t != null) return t;
+    final i = _ix(n);
+    if (i < 0) return n;
+    final (lab, unit, _, _) = gInfo(kGMetrics[i], s);
+    return unit.isEmpty ? lab : '$lab ($unit)';
+  }
+
   Widget _tuning() {
+    final names = _tuneRows;
     final rows = <(String, double?, int)>[
-      ('Engine Speed (RPM)', _g('RPM'), 0),
-      ('MAP (kPa)', _map, 0),
-      ('Boost (bar)', _g('BOOST'), 2),
-      ('AFR', _g('AFR'), 2),
-      ('Lambda (λ)', _g('LAMBDA'), 3),
-      ('STFT (%)', _g('F.TRIM'), 1),
-      ('Ignition (°BTDC)', _g('TIMING'), 1),
-      ('Throttle (%)', _g('TPS'), 1),
-      ('Engine Load (%)', _g('LOAD'), 1),
-      ('MAF (g/s)', _g('AIRFLOW'), 1),
-      ('Battery (V)', _g('VOLT'), 2),
+      for (final n in names)
+        (
+          _rowName(n),
+          n == 'MAP' ? _map : _g(n),
+          decOf(n, _tuneDec[n] ?? (_ix(n) >= 0 ? kGMetrics[_ix(n)].dec : 1), s),
+        ),
     ];
     return ListView(padding: const EdgeInsets.symmetric(vertical: 2), children: [
       for (final (k, (n, v, d)) in rows.indexed)
-        Container(
-          color: k.isEven ? Ui.stripe : Colors.transparent,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-          child: Row(children: [
-            Expanded(child: Text(n, style: const TextStyle(fontSize: 12.5, color: Color(0xFF7FC4FF)))),
-            Text(_f(v, d), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-          ]),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onSecondaryTapUp: (e) => _pickTuneRow(k, e.globalPosition),
+          onLongPressStart: (e) => _pickTuneRow(k, e.globalPosition),
+          child: Tooltip(
+            message: tr('คลิกขวา = เลือกค่าที่แสดงในแถวนี้'),
+            waitDuration: const Duration(milliseconds: 900),
+            child: Container(
+              color: k.isEven ? Ui.stripe : Colors.transparent,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+              child: Row(children: [
+                Expanded(child: Text(n, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: Color(0xFF7FC4FF)))),
+                Text(_f(v, d), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+              ]),
+            ),
+          ),
         ),
     ]);
   }
