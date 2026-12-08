@@ -300,23 +300,28 @@ class _ConnectionTabState extends State<ConnectionTab> {
               ),
             if (s.source == SourceType.c3) ...[
               const _Header('กล่อง ECU'),
-              RadioListTile<bool>(
-                dense: true,
-                value: false,
-                groupValue: s.linkEcu,
-                onChanged: (v) => setState(() => s.linkEcu = false),
-                title: const Text('กล่องเดิมรถ (OBD / Honda)'),
-                subtitle: const Text('ถามค่าผ่าน OBD2 · สแกนค่า Honda ได้'),
-              ),
-              RadioListTile<bool>(
-                dense: true,
-                value: true,
-                groupValue: s.linkEcu,
-                onChanged: (v) => setState(() => s.linkEcu = true),
-                title: const Text('Link ECU (G4X / G4+) · Generic Dash'),
-                subtitle: const Text('Superlink ฟังสตรีมจากกล่อง Link อย่างเดียว (ไม่ส่งอะไรออกบัส) · หา 1 Mbps / 500k เอง · ต้องเฟิร์มแวร์ 2026.12.09a ขึ้นไป'),
-              ),
-              if (s.linkEcu) ...[
+              for (final (k, t, sub) in const [
+                (0, 'กล่องเดิมรถ (OBD / Honda)', 'ถามค่าผ่าน OBD2 · สแกนค่า Honda ได้'),
+                (1, 'Link ECU (G4X / G4+) · Generic Dash', 'ฟังสตรีม Generic Dash · หา 1 Mbps / 500k เอง'),
+                (2, 'MaxxECU · Default CAN 1.2 / 1.3', 'ฟังสตรีม MaxxECU Default (ID 0x520-0x542) · หา 500k / 1 Mbps เอง'),
+                (3, 'FuelTech (FT450 / 550 / 600 / 500) · FTCAN 2.0', 'ฟังสตรีม FTCAN 2.0 · 1 Mbps'),
+              ])
+                RadioListTile<int>(
+                  dense: true,
+                  value: k,
+                  groupValue: s.ecuKind,
+                  onChanged: (v) => setState(() => s.ecuKind = v ?? 0),
+                  title: Text(t),
+                  subtitle: Text(k == 0 ? sub : '$sub · Superlink ฟังอย่างเดียว ไม่ส่งอะไรออกบัส · ต้องเฟิร์มแวร์ 2026.12.09a ขึ้นไป'),
+                ),
+              if (s.ecuKind == 2)
+                const _Hint('ตั้งที่กล่อง (MTune → CAN Bus → CAN settings): Default CAN output protocol = MaxxECU Default 1.3 (หรือ 1.2) · CAN ID offset = 0 · '
+                    'ต่อ CAN H / L ของกล่อง (CAN 1) เข้า Superlink · ได้ RPM · MAP · TPS · น้ำ · อากาศ · แบต · AFR · องศาไฟ · น้ำมันเครื่อง · ความเร็ว '
+                    '+ ค่า ECU ... (บูส · เป้าบูส · Lambda 1-2 · เป้า Lambda · Ethanol · หัวฉีด · เกียร์ · มุมแคม · แรงดันน้ำมัน / เชื้อเพลิง / น้ำ · EGT · Knock ฯลฯ)'),
+              if (s.ecuKind == 3)
+                const _Hint('ตั้งที่กล่อง FuelTech: เปิด CAN / FTCAN 2.0 (FT450 ขึ้นไปเปิดอยู่แล้ว) · ต่อสาย CAN H / L ของกล่อง (ดูสีสายในคู่มือรุ่นนั้น) เข้า Superlink · '
+                    'ได้ RPM · MAP · TPS · น้ำ · อากาศ · AFR · น้ำมันเครื่อง · ความเร็ว · องศาไฟ / แบต (ถ้ากล่องส่งแบบเต็ม) + ค่า ECU ... (แรงดันน้ำมัน / เชื้อเพลิง / น้ำ · เกียร์ · ความเร็ว 4 ล้อ · หัวฉีด ฯลฯ)'),
+              if (s.ecuKind == 1) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                   child: Row(children: [
@@ -341,7 +346,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
                 const _Hint('ตั้งที่กล่อง (PCLink → ECU Controls → CAN Setup): เลือก CAN module ที่ต่อกับ Superlink → ช่องว่าง → Mode = Transmit Generic Dash · '
                     'CAN ID = 1000 · Bit rate 1 Mbps หรือ 500 Kbps · Transmit rate 20-50 Hz\n'
                     'ต่อสาย CAN H / L ของกล่อง Link เข้า Superlink (ปลั๊ก OBD ขา 6 / 14 ถ้าเดินสายไว้) · ได้ RPM · MAP · MGP · TPS · น้ำ · อากาศ · แบต · Lambda 1-2 · '
-                    'องศาไฟ · มุมแคม · แรงดันน้ำมัน / เชื้อเพลิง · ความเร็ว 4 ล้อ · Knock 1-8 (ค่า LINK ...)'),
+                    'องศาไฟ · มุมแคม · แรงดันน้ำมัน / เชื้อเพลิง · ความเร็ว 4 ล้อ · Knock 1-8 (ค่า ECU ...)'),
               ],
             ],
             if (s.source == SourceType.c3) _C3WifiSection(hub: hub),

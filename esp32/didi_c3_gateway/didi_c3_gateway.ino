@@ -181,9 +181,11 @@ struct Raw {
 } R;
 static uint8_t proto = DN_P_NONE;
 // ---- Link ECU "Generic Dash" (ฟังอย่างเดียว · ไม่ส่งคำถามออกบัส)
-static bool linkMode = false;
-static volatile uint8_t linkWant = 0;   // 1 = เข้าโหมด Link · 2 = กลับ OBD
-static uint32_t linkId = 1000;
+// ---- กล่อง ECU แต่ง (ฟังสตรีมอย่างเดียว · ไม่ส่งคำถามออกบัส): 1 Link Generic Dash · 2 MaxxECU Default · 3 FuelTech FTCAN 2.0
+static uint8_t ecuKind = 0;
+#define linkMode (ecuKind != 0)
+static volatile uint8_t linkWant = 0;   // 1-3 = เข้าโหมดกล่องนั้น · 255 = กลับ OBD
+static uint32_t linkId = 1000;          // Link: CAN ID ของสตรีม · MaxxECU: ID แรก (ปกติ 0x520)
 static float lx[DN_NLINKX];
 static int linkBase = -1;          // เลขเฟรมของเฟรม RPM/MAP/MGP (หาเองจากข้อมูล)
 static uint16_t linkFps = 0;
@@ -597,12 +599,13 @@ static void gotCmd(const uint8_t* d, int n) {
   if (c->magic != DIDINOW_MAGIC) return;
   if (c->type == DN_WIFI) { c3wifi::command(d, n); return; }
   if (c->type == DN_GWCMD && c->cmd == DN_CMD_DYNO) { dynoUntil = millis() + 2500; return; }
-  if (c->type == DN_GWCMD && c->cmd == DN_CMD_MODE_LINK) {
-    uint32_t id = c->id ? c->id : 1000;
-    if (!linkMode || id != linkId) { linkId = id; linkWant = 1; }   // ทำใน obdTask (ไม่ยุ่ง TWAI จาก callback)
+  if (c->type == DN_GWCMD && (c->cmd == DN_CMD_MODE_LINK || c->cmd == DN_CMD_MODE_MAXX || c->cmd == DN_CMD_MODE_FT)) {
+    uint8_t k = c->cmd == DN_CMD_MODE_LINK ? 1 : c->cmd == DN_CMD_MODE_MAXX ? 2 : 3;
+    uint32_t id = c->id ? c->id : (k == 2 ? 0x520 : 1000);
+    if (ecuKind != k || id != linkId) { linkId = id; linkWant = k; }   // ทำใน obdTask (ไม่ยุ่ง TWAI จาก callback)
     return;
   }
-  if (c->type == DN_GWCMD && c->cmd == DN_CMD_MODE_AUTO && linkMode) linkWant = 2;
+  if (c->type == DN_GWCMD && c->cmd == DN_CMD_MODE_AUTO && linkMode) linkWant = 255;
   if (c->type == DN_GWCMD) { pendId = c->id; pendCmd = c->cmd; return; }
   if (c->type == DN_OTA && n >= (int)offsetof(DidiNowOta, data)) { otaCmd((const DidiNowOta*)d, n); return; }
   if (c->type == DN_RAWREQ && n >= (int)sizeof(DidiNowRaw) && !rawPending) {
@@ -973,6 +976,10 @@ static void lostCheck() {
   disconnect();
 }
 // ---------------------------------------------------------------- Link ECU Generic Dash
+static inline int16_t s16le(const uint8_t* d, int i) { return (int16_t)(d[i] | (d[i + 1] << 8)); }
+static inline int16_t s16be(const uint8_t* d, int i) { return (int16_t)((d[i] << 8) | d[i + 1]); }
+static inline void afrFromLambda(float l) { if (l > .4f && l < 2.5f) { lx[29] = l; R.afr = l * STOICH; R.afrMode = 1; } }
+static void ecuHit() { uint32_t now = millis(); linkFrames++; answers++; lastOk = now; }
 static inline uint16_t u16le(const uint8_t* d, int i) { return d[i] | (d[i + 1] << 8); }
 static void linkParse(const twai_message_t& m) {
   if (m.data_length_code < 8 || m.data[1] != 0) return;
@@ -986,9 +993,7 @@ static void linkParse(const twai_message_t& m) {
   }
   int f = idx - linkBase + 1;   // 1-13 ตามตาราง Generic Dash
   uint32_t now = millis();
-  linkFrames++;
-  answers++;
-  lastOk = now;
+  ecuHit();
   switch (f) {
     case 1: R.rpm = a; R.rpmT = now; R.map = b; lx[0] = (float)c - 100; break;
     case 2: lx[1] = a * .1f; R.tps = b * .1f; lx[2] = c * .1f; break;
@@ -998,7 +1003,7 @@ static void linkParse(const twai_message_t& m) {
     case 6: lx[7] = (int16_t)a * .1f; lx[8] = (int16_t)b * .1f; lx[9] = (int16_t)c * -.1f; break;
     case 7:
       lx[10] = (int16_t)a * -.1f;
-      if (b > 0 && b < 3000) { lx[29] = b * .001f; R.afr = lx[29] * STOICH; R.afrMode = 1; }
+      if (b > 0 && b < 3000) afrFromLambda(b * .001f);
       lx[11] = c > 0 && c < 3000 ? c * .001f : -999;
       break;
     case 8: lx[12] = a; lx[13] = b; lx[14] = c; break;
@@ -1012,37 +1017,150 @@ static void linkParse(const twai_message_t& m) {
     case 13: lx[26] = a * 5.f; lx[27] = b * 5.f; lx[28] = c; break;
   }
 }
-static bool linkIs(const twai_message_t& m) { return m.identifier == linkId && !m.rtr; }
-// หา Link: ลอง 1 Mbps แล้ว 500k · ต้องเห็นเฟรม ID ที่ตั้งไว้ภายใน 0.6 วิ
+
+// MaxxECU Default 1.2 / 1.3: ID 0x520-0x542 (เลื่อนได้) · 11 บิต · int16 ไบต์ต่ำก่อน
+static void maxxParse(const twai_message_t& m) {
+  if (m.extd || m.data_length_code < 8) return;
+  int o = (int)m.identifier - (int)linkId + 0x520;
+  if (o < 0x520 || o > 0x542) return;
+  const uint8_t* d = m.data;
+  int16_t a = s16le(d, 0), b = s16le(d, 2), c = s16le(d, 4), e = s16le(d, 6);
+  uint16_t ua = d[0] | (d[1] << 8), ub = d[2] | (d[3] << 8), uc = d[4] | (d[5] << 8);
+  ecuHit();
+  switch (o) {
+    case 0x520: R.rpm = a; R.rpmT = millis(); R.tps = b * .1f; R.map = c * .1f; if (lx[1] > 50) lx[0] = R.map - lx[1]; afrFromLambda(e * .001f); break;
+    case 0x521: afrFromLambda(a * .001f); lx[11] = b > 0 ? b * .001f : -999; R.timing = c * .1f; lx[36] = e; break;
+    case 0x522: lx[4] = ua * .001f; lx[2] = b * .1f; lx[37] = c; R.spd = e * .1f; break;
+    case 0x523: lx[16] = a * .1f; lx[17] = b * .1f; lx[38] = c * .1f; break;
+    case 0x527: lx[30] = e * .001f; break;
+    case 0x528: lx[20] = ua; lx[21] = b * .1f; break;
+    case 0x530: R.volt = a * .01f; lx[1] = b * .1f; R.iat = c * .1f; R.ect = e * .1f; break;
+    case 0x531: lx[32] = a * .1f; lx[3] = ub * .1f; lx[33] = e; break;
+    case 0x533: lx[33] = e; break;
+    case 0x534: lx[13] = c; lx[12] = e; break;
+    case 0x536: lx[5] = a; lx[15] = c * .1f; R.oil = e * .1f; break;
+    case 0x537: lx[14] = ua * .1f; lx[34] = uc * .1f; lx[31] = e * .1f; break;
+    case 0x540: lx[35] = c * .1f; break;
+    case 0x541: lx[7] = a * .1f; lx[9] = b * .1f; lx[8] = c * .1f; lx[10] = e * .1f; break;
+  }
+}
+
+// FuelTech FTCAN 2.0 · 1 Mbps · ID 29 บิต
+//  แบบย่อ (100 Hz): ข้อความ 0x600-0x608 · int16 ไบต์สูงก่อน
+//  แบบเต็ม (0x0FF/0x1FF/0x2FF/0x3FF · DataField 2): คู่ MeasureID + ค่า (ไว้เอาองศาไฟ / แบต / หัวฉีด ที่แบบย่อไม่มี)
+static uint8_t ftBuf[256];
+static int ftLen = 0, ftNeed = 0;
+static uint32_t ftId = 0;
+static void ftMeasure(uint16_t mid, int16_t v) {
+  switch (mid) {
+    case 0x0002: R.tps = v * .1f; break;
+    case 0x0004: R.map = v; if (lx[1] < 50) lx[1] = 101.3f; lx[0] = R.map - lx[1]; break;   // bar ×0.001 → kPa
+    case 0x0006: R.iat = v * .1f; break;
+    case 0x0008: R.ect = v * .1f; break;
+    case 0x000A: lx[15] = v; break;
+    case 0x000C: lx[14] = v; break;
+    case 0x0012: R.volt = v * .01f; break;
+    case 0x0014: R.spd = v; break;
+    case 0x0022: lx[5] = v; break;
+    case 0x0026: afrFromLambda(v * .001f); break;
+    case 0x0084: R.rpm = v < 0 ? (uint16_t)v : v; R.rpmT = millis(); break;
+    case 0x0086: lx[4] = v * .01f; break;
+    case 0x008A: lx[2] = v * .1f; break;
+    case 0x008E: R.timing = v * .1f; break;
+    case 0x02A0: lx[39] = v * .01f; break;
+  }
+}
+static void ftParse(const twai_message_t& m) {
+  if (!m.extd || m.data_length_code < 1) return;
+  uint32_t id = m.identifier;
+  uint16_t msg = id & 0x7FF;
+  uint8_t dfid = (id >> 11) & 7;
+  const uint8_t* d = m.data;
+  if (dfid == 0 && msg >= 0x600 && msg <= 0x608 && m.data_length_code >= 8) {
+    int16_t a = s16be(d, 0), b = s16be(d, 2), c = s16be(d, 4), e = s16be(d, 6);
+    ecuHit();
+    switch (msg) {
+      case 0x600: R.tps = a * .1f; R.map = b; if (lx[1] < 50) lx[1] = 101.3f; lx[0] = R.map - lx[1]; R.iat = c * .1f; R.ect = e * .1f; break;
+      case 0x601: lx[15] = a; lx[14] = b; lx[34] = c; lx[5] = e; break;
+      case 0x602: afrFromLambda(a * .001f); R.rpm = (uint16_t)b; R.rpmT = millis(); R.oil = c * .1f; break;
+      case 0x603: lx[18] = a; lx[16] = b; lx[19] = c; lx[17] = e; R.spd = fmaxf(a, b); break;
+      case 0x607: lx[39] = b * .01f; lx[4] = c * .01f; break;
+      case 0x608: R.oil = a * .1f; lx[35] = b * .1f; break;
+    }
+    return;
+  }
+  if (dfid != 2 || (msg & 0xFF) != 0xFF) return;   // แบบเต็ม: ข้อความ real-time 0x0FF / 0x1FF / 0x2FF / 0x3FF
+  int n = m.data_length_code;
+  if (d[0] == 0xFF) {                                // ก้อนเดียว: ไบต์ 1-7
+    for (int i = 1; i + 4 <= n; i += 4) ftMeasure((d[i] << 8) | d[i + 1], s16be(d, i + 2));
+    ecuHit();
+    return;
+  }
+  if (d[0] == 0) {                                   // ก้อนแรกของชุด: ไบต์ 1-2 = ความยาว
+    ftId = id; ftNeed = ((d[1] << 8) | d[2]) & 0x7FF; ftLen = 0;
+    for (int i = 3; i < n && ftLen < (int)sizeof(ftBuf); i++) ftBuf[ftLen++] = d[i];
+  } else if (id == ftId && ftNeed) {
+    for (int i = 1; i < n && ftLen < (int)sizeof(ftBuf); i++) ftBuf[ftLen++] = d[i];
+  } else return;
+  if (ftNeed && (ftLen >= ftNeed || ftLen >= (int)sizeof(ftBuf))) {
+    for (int i = 0; i + 4 <= ftLen && i + 4 <= ftNeed; i += 4) ftMeasure((ftBuf[i] << 8) | ftBuf[i + 1], s16be(ftBuf, i + 2));
+    ftNeed = 0;
+    ecuHit();
+  }
+}
+
+static bool ecuMatch(const twai_message_t& m) {
+  if (m.rtr) return false;
+  if (ecuKind == 1) return m.identifier == linkId;
+  if (ecuKind == 2) return !m.extd && m.identifier >= linkId && m.identifier <= linkId + 0x22;
+  return m.extd && ((m.identifier >> 11) & 7) <= 2 && ((m.identifier & 0x7FF) >= 0x600 && (m.identifier & 0x7FF) <= 0x608 || (m.identifier & 0xFF) == 0xFF);
+}
+static void ecuParse(const twai_message_t& m) {
+  if (ecuKind == 1) linkParse(m);
+  else if (ecuKind == 2) maxxParse(m);
+  else ftParse(m);
+}
+// หากล่อง: ลองความเร็วบัสที่กล่องนั้นใช้ · ต้องเห็นเฟรมของกล่องภายใน 0.6 วิ
 static bool linkConnect() {
   static const uint32_t kLinkBr[2] = {1000000, 500000};
-  for (int i = 0; i < 2; i++) {
+  static const uint32_t kMaxxBr[2] = {500000, 1000000};
+  const uint32_t* br = ecuKind == 2 ? kMaxxBr : kLinkBr;
+  int nbr = ecuKind == 3 ? 1 : 2;   // FuelTech = 1 Mbps เสมอ
+  const char* nm = ecuKind == 1 ? "Link ECU" : ecuKind == 2 ? "MaxxECU" : "FuelTech";
+  for (int i = 0; i < nbr; i++) {
     char m[59];
-    snprintf(m, sizeof(m), "Link ECU: listening %uk id %u", (unsigned)(kLinkBr[i] / 1000), (unsigned)linkId);
+    snprintf(m, sizeof(m), "%s: listening %uk", nm, (unsigned)(br[i] / 1000));
     setDiag(m);
     // โหมดปกติ (ตอบ ACK ให้กล่อง) แต่ไม่ส่งข้อความใด ๆ ออกบัส · รับทุก ID
-    if (!canobd::start(PIN_CAN_TX, canRx, kLinkBr[i], false, false, false)) continue;
+    if (!canobd::start(PIN_CAN_TX, canRx, br[i], false, false, false)) continue;
     uint32_t t0 = millis();
     int n = 0;
     twai_message_t fr;
-    while (millis() - t0 < 600) if (twai_receive(&fr, pdMS_TO_TICKS(20)) == ESP_OK && linkIs(fr)) { n++; linkParse(fr); }
-    if (n >= 3) { proto = i ? DN_P_LINK500 : DN_P_LINK1M; return true; }
+    while (millis() - t0 < 600) if (twai_receive(&fr, pdMS_TO_TICKS(20)) == ESP_OK && ecuMatch(fr)) { n++; ecuParse(fr); }
+    if (n >= 3) {
+      proto = ecuKind == 1 ? (br[i] == 1000000 ? DN_P_LINK1M : DN_P_LINK500)
+            : ecuKind == 2 ? (br[i] == 1000000 ? DN_P_MAXX1M : DN_P_MAXX500) : DN_P_FTCAN;
+      return true;
+    }
     canobd::stop();
   }
-  setDiag("Link ECU: no Generic Dash frames (check CAN wires / ECU CAN setup)");
+  char m[59];
+  snprintf(m, sizeof(m), "%s: no frames (check CAN wires / ECU CAN output)", nm);
+  setDiag(m);
   return false;
 }
 static void linkLoop() {
   if (carLink != DN_LINK_OK) {
     for (int i = 0; i < DN_NLINKX; i++) lx[i] = -999;
     linkBase = -1;
-    if (linkConnect()) { carLink = DN_LINK_OK; lastOk = millis(); Serial.printf("[link] connected %s\n", DN_P_NAME[proto]); }
+    ftNeed = 0;
+    if (linkConnect()) { carLink = DN_LINK_OK; lastOk = millis(); Serial.printf("[ecu] connected %s\n", DN_P_NAME[proto]); }
     else vTaskDelay(pdMS_TO_TICKS(1500));
     return;
   }
   twai_message_t fr;
-  if (twai_receive(&fr, pdMS_TO_TICKS(50)) == ESP_OK && linkIs(fr)) linkParse(fr);
-  if (millis() - lastOk > 2000) { Serial.println("[link] lost"); disconnect(); }
+  for (int k = 0; k < 16 && twai_receive(&fr, pdMS_TO_TICKS(k ? 0 : 50)) == ESP_OK; k++) if (ecuMatch(fr)) ecuParse(fr);
+  if (millis() - lastOk > 2000) { Serial.println("[ecu] lost"); disconnect(); }
 }
 static void sendLinkX(uint32_t now) {
   static uint32_t last = 0, lastF = 0, f0 = 0;
@@ -1051,7 +1169,7 @@ static void sendLinkX(uint32_t now) {
   if (now - last < 100) return;
   last = now;
   DidiNowLinkX m = {};
-  m.magic = DIDINOW_MAGIC; m.type = DN_LINKX; m.base = linkBase < 0 ? 255 : linkBase; m.frames = linkFps;
+  m.magic = DIDINOW_MAGIC; m.type = DN_LINKX; m.base = ecuKind == 1 ? (linkBase < 0 ? 255 : linkBase) : ecuKind; m.frames = linkFps;
   for (int i = 0; i < DN_NLINKX; i++) m.v[i] = lx[i];
   tx(&m, sizeof(m));
 }
@@ -1063,13 +1181,13 @@ static void obdTask(void*) {
   for (;;) {
     if (otaOn) { vTaskDelay(pdMS_TO_TICKS(50)); continue; }   // อัปเดตเฟิร์มแวร์อยู่: หยุดถามรถ ให้ CPU/แฟลชว่าง
     if (linkWant) {
-      bool on = linkWant == 1;
+      uint8_t k = linkWant == 255 ? 0 : linkWant;
       linkWant = 0;
-      linkMode = on;
-      if (on) { demo = false; prefs.putBool("demo", false); prefs.putUInt("linkid", linkId); }
-      prefs.putBool("link", on);
+      ecuKind = k;
+      if (k) { demo = false; prefs.putBool("demo", false); prefs.putUInt("linkid", linkId); }
+      prefs.putUChar("ecuk", k);
       disconnect();
-      Serial.printf("[mode] %s\n", on ? "LINK ECU Generic Dash" : "OBD (auto)");
+      Serial.printf("[mode] %s\n", k == 1 ? "Link ECU Generic Dash" : k == 2 ? "MaxxECU" : k == 3 ? "FuelTech FTCAN" : "OBD (auto)");
       continue;
     }
     if (demo) { handleRaw(); vTaskDelay(pdMS_TO_TICKS(100)); continue; }
@@ -1139,7 +1257,8 @@ void setup() {
   pinMode(PIN_BOOT, INPUT_PULLUP);
   prefs.begin("didic3", false);
   demo = prefs.getBool("demo", false);
-  linkMode = prefs.getBool("link", false);
+  ecuKind = prefs.getUChar("ecuk", 0);
+  if (ecuKind > 3) ecuKind = 0;
   linkId = prefs.getUInt("linkid", 1000);
   for (int i = 0; i < DN_NLINKX; i++) lx[i] = -999;
   custLoad();

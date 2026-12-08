@@ -78,8 +78,8 @@ class CarData {
   DateTime wbAt = DateTime(0);
   /// เคยได้ค่า WB AFR แล้ว (โชว์ในรายการค่า)
   static bool wbSeen = false;
-  /// ค่าเพิ่มจาก Link ECU Generic Dash (ผ่าน Superlink) · ลำดับตาม DN_LINKX · null = ไม่มี
-  final List<double?> linkx = List<double?>.filled(30, null);
+  /// ค่าเพิ่มจากกล่องแต่ง Link / MaxxECU / FuelTech (ผ่าน Superlink) · ลำดับตาม DN_LINKX · null = ไม่มี
+  final List<double?> linkx = List<double?>.filled(40, null);
   DateTime linkAt = DateTime.fromMillisecondsSinceEpoch(0);
   static bool linkSeen = false;
   double? lx(int i) => DateTime.now().difference(linkAt).inSeconds < 3 ? linkx[i] : null;
