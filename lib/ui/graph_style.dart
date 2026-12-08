@@ -20,6 +20,7 @@ class GraphStyleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
+      constraints: const BoxConstraints(maxWidth: 520),
       tooltip: tr('Smooth / ความหนาเส้น'),
       icon: Icon(Icons.tune, size: compact ? 20 : 24, color: s.graphSmooth > 0 ? const Color(0xFFFFD200) : Colors.white70),
       itemBuilder: (_) => [

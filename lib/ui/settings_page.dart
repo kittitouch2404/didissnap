@@ -2779,6 +2779,7 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
                       trailing: p.problem != null
                           ? null
                           : PopupMenuButton<int>(
+                              constraints: const BoxConstraints(maxWidth: 520),
                               tooltip: tr('ใส่ช่อง'),
                               icon: const Icon(Icons.add_circle_outline),
                               itemBuilder: (_) => [

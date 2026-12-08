@@ -559,6 +559,7 @@ class _DeskBar extends StatelessWidget {
       child: PopupMenuButton<int>(
         tooltip: tr(t),
         position: PopupMenuPosition.over,
+        constraints: const BoxConstraints(minWidth: 300, maxWidth: 520),
         offset: Offset(0, -12.0 - 56 * items.length),
         onSelected: (i) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => items[i].$4())),
         itemBuilder: (_) => [
@@ -569,10 +570,12 @@ class _DeskBar extends StatelessWidget {
               child: Row(children: [
                 Icon(items[i].$1, size: 22, color: Ui.accent),
                 const SizedBox(width: 12),
-                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(items[i].$2, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: Ui.text)),
-                  Text(items[i].$3, style: TextStyle(fontSize: 11.5, color: Ui.text3)),
-                ]),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(items[i].$2, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: Ui.text)),
+                    Text(items[i].$3, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: Ui.text3)),
+                  ]),
+                ),
               ]),
             ),
         ],

@@ -229,6 +229,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Ui.text2)),
               const Spacer(),
               PopupMenuButton<int>(
+                constraints: const BoxConstraints(maxWidth: 520),
                 tooltip: tr('สีตัวเลข'),
                 icon: Icon(Icons.palette_outlined, color: Ui.text2),
                 itemBuilder: (_) => [

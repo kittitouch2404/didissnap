@@ -413,6 +413,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                                   onDeleted: () => set(() => panels[k].remove(m)),
                                 ),
                               PopupMenuButton<int>(
+                                constraints: const BoxConstraints(maxWidth: 520),
                                 tooltip: tr('เพิ่มค่าในแถบนี้'),
                                 icon: const Icon(Icons.add_circle_outline, size: 20),
                                 itemBuilder: (_) => [
@@ -1014,6 +1015,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
   Widget _quickViews(LogRun r, dynamic s) {
     final avail = _avail(r);
     Widget pick(Widget child, void Function(int) on, {List<int> skip = const []}) => PopupMenuButton<int>(
+          constraints: const BoxConstraints(maxWidth: 520),
           tooltip: tr('เลือกค่า'),
           itemBuilder: (_) => [
             for (final m in avail)
@@ -1055,6 +1057,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
           Text('${_vis(_panels[k]).length}/$_n', style: TextStyle(fontSize: 12, color: Ui.text3)),
           const Spacer(),
           PopupMenuButton<String>(
+            constraints: const BoxConstraints(maxWidth: 520),
             tooltip: tr('จัดการกราฟนี้'),
             icon: const Icon(Icons.more_horiz, size: 20),
             itemBuilder: (_) => [
@@ -1214,6 +1217,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
             ),
             const Spacer(),
             PopupMenuButton<String>(
+              constraints: const BoxConstraints(maxWidth: 520),
               tooltip: tr('สีช่องเกจ'),
               padding: EdgeInsets.zero,
               iconSize: 16,
@@ -1509,6 +1513,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         Widget addPick(int k) => PopupMenuButton<int>(
+              constraints: const BoxConstraints(maxWidth: 520),
               tooltip: tr('เพิ่มค่า'),
               itemBuilder: (_) => [
                 for (final m in avail)

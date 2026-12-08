@@ -520,6 +520,7 @@ class _Esp32PicsSectionState extends State<Esp32PicsSection> {
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 Switch(value: e.on, onChanged: _busy ? null : (v) => _run(() => _api.setRpm(e.name, on: v))),
                 PopupMenuButton<String>(
+                  constraints: const BoxConstraints(maxWidth: 520),
                   enabled: !_busy,
                   onSelected: (a) {
                     if (a == 'up') _run(() => _api.move(e.name, -1));

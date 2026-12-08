@@ -243,6 +243,7 @@ class MapStyleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<int>(
+        constraints: const BoxConstraints(maxWidth: 520),
         tooltip: tr('แผนที่'),
         initialValue: value,
         onSelected: onChanged,

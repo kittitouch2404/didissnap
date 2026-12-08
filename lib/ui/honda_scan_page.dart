@@ -162,6 +162,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
     final user = s.hondaPresets;
     return PopupMenuButton<String>(
       tooltip: _l('พรีเซ็ตรุ่นรถ / ที่บันทึกไว้', 'Car presets / saved presets'),
+      constraints: const BoxConstraints(minWidth: 320, maxWidth: 520),
       itemBuilder: (_) => [
         PopupMenuItem(enabled: false, height: 28, child: Text(_l('พรีเซ็ตตามรุ่นรถ', 'Car presets'), style: TextStyle(fontSize: 12, color: Ui.text3))),
         for (final m in kHondaModels)
@@ -171,7 +172,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
               height: 36,
               child: Row(children: [
                 SizedBox(width: 24, child: s.hondaModel == m.id ? Icon(Icons.check, size: 16, color: Ui.accent) : null),
-                Text(m.name, style: const TextStyle(fontSize: 13.5)),
+                Flexible(child: Text(m.name, style: const TextStyle(fontSize: 13.5))),
               ]),
             ),
         if (user.isNotEmpty) ...[
@@ -184,7 +185,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
               child: Row(children: [
                 Icon(Icons.bookmark_outline, size: 16, color: Ui.accent),
                 const SizedBox(width: 8),
-                Text('${e.key}  (${e.value.length})', style: const TextStyle(fontSize: 13.5)),
+                Flexible(child: Text('${e.key}  (${e.value.length})', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5))),
               ]),
             ),
         ],
