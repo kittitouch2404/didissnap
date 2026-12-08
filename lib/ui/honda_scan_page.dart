@@ -148,7 +148,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
 
   /// ค่าตอนนี้: สดจากการถามวน ไม่งั้นจากคำตอบตอนสแกน
   String _now(HSig h) {
-    final key = h.did == 0x2610 && h.sym == 'DUTY' ? 'CALC:DUTY' : h.key;
+    final key = h.parts.isEmpty ? 'CALC:${h.sym}' : h.key;
     final t = HondaLive.text(key);
     if (t != null) return t;
     var v = HondaLive.value(key);
@@ -209,12 +209,16 @@ class _HondaScanPageState extends State<HondaScanPage> {
         if ((_did == null || h.did == _did) &&
             (!_onlyOk || !scanned || (sc[h.did]?.$1 ?? -1) > 0) &&
             (!_onlySel || sel.contains(h.key)) &&
-            (q.isEmpty || h.sym.toLowerCase().contains(q) || h.desc.toLowerCase().contains(q) || h.label.toLowerCase().contains(q)))
+            (q.isEmpty || h.sym.toLowerCase().contains(q) || h.desc.toLowerCase().contains(q) || h.label.toLowerCase().contains(q) || (kHondaAlias[h.sym] ?? '').contains(q)))
           h,
     ];
-    if ((_did == null || _did == 0x2610) && (q.isEmpty || 'duty หัวฉีด injector'.contains(q))) {
-      final d = HondaDb.byKey['CALC:DUTY'];
-      if (d != null && (!_onlySel || sel.contains('CALC:DUTY'))) sigs.insert(0, d);
+    // ค่าคำนวณ (Injector Duty · Boost) อยู่บนสุด
+    for (final ck in const ['CALC:BOOST', 'CALC:DUTY']) {
+      final d = HondaDb.byKey[ck];
+      if (d == null || !(_did == null || _did == 0x2610)) continue;
+      if (q.isNotEmpty && !(kHondaAlias[d.sym] ?? '').contains(q) && !d.label.toLowerCase().contains(q)) continue;
+      if (_onlyOk && scanned && (sc[0x2610]?.$1 ?? -1) <= 0) continue;
+      if (!_onlySel || sel.contains(ck)) sigs.insert(0, d);
     }
     return Scaffold(
       appBar: AppBar(
@@ -339,7 +343,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
                       SizedBox(
                         width: 260,
                         child: TextField(
-                          decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search, size: 20), hintText: _l('ค้นชื่อ เช่น knock, VTC, ECT', 'Search, e.g. knock, VTC, ECT')),
+                          decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search, size: 20), hintText: _l('ค้นชื่อ เช่น knock, แคม, บูส, ECT', 'Search, e.g. knock, cam, boost, ECT')),
                           onChanged: (v) => setState(() => _q = v),
                         ),
                       ),
@@ -374,7 +378,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
                             itemCount: sigs.length,
                             itemBuilder: (_, i) {
                               final h = sigs[i];
-                              final key = h.sym == 'DUTY' && h.parts.isEmpty ? 'CALC:DUTY' : h.key;
+                              final key = h.parts.isEmpty ? 'CALC:${h.sym}' : h.key;
                               final on = sel.contains(key);
                               return Container(
                                 color: i.isEven ? Ui.stripe.withValues(alpha: 0.5) : null,

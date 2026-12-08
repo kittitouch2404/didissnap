@@ -170,6 +170,29 @@ const kHondaThai = <String, String>{
   'CMFIRE': 'Misfire',
   'MFCYL': 'สูบที่ Misfire',
   'DUTY': 'Injector Duty (คำนวณ)',
+  'BOOST': 'บูส (MAP − BARO · คำนวณ)',
+  'VTCABSA': 'มุมแคม VTC จริง (VTCABSA)',
+  'VTCABSAENAN': 'มุมแคม VTC จริงละเอียด',
+  'VTCCMDENAN': 'มุมแคม VTC สั่งละเอียด',
+  'EXVTCABSAEA': 'มุมแคมไอเสีย VTC จริง',
+  'EXVTCCMDEA': 'มุมแคมไอเสีย VTC สั่ง',
+};
+
+/// คำค้นเพิ่ม (ไทย / อังกฤษ) · ชื่อใน HDS ไม่มีคำว่า cam / boost ตรง ๆ เช่น "CMP Ctrl"
+const kHondaAlias = <String, String>{
+  'VTCANGL': 'cam แคม องศาแคม มุมแคม cam angle vtc',
+  'VTCCMD': 'cam แคม องศาแคม มุมแคม cam angle target vtc',
+  'VTCABSA': 'cam แคม องศาแคม มุมแคม cam angle vtc',
+  'VTCABSAENAN': 'cam แคม องศาแคม มุมแคม cam angle vtc',
+  'VTCCMDENAN': 'cam แคม องศาแคม มุมแคม cam angle target vtc',
+  'DVTCSOL': 'cam แคม vtc solenoid',
+  'EXVTCABSAEA': 'cam แคม องศาแคม มุมแคม ไอเสีย exhaust cam angle vtc',
+  'EXVTCCMDEA': 'cam แคม องศาแคม มุมแคม ไอเสีย exhaust cam angle target vtc',
+  'MAP': 'boost บูส บูสต์ turbo เทอร์โบ',
+  'PB': 'boost บูส บูสต์ turbo เทอร์โบ',
+  'PBAENAN': 'boost บูส บูสต์ turbo เทอร์โบ',
+  'BOOST': 'boost บูส บูสต์ turbo เทอร์โบ map baro',
+  'DUTY': 'duty หัวฉีด injector',
 };
 
 const kHondaRange = <String, (double, double)>{
@@ -183,6 +206,7 @@ const kHondaRange = <String, (double, double)>{
   'KLAFAVE': (0.7, 1.3),
   'VTCANGL': (0, 50),
   'VTCCMD': (0, 50),
+  'BOOST': (-1, 2),
 };
 
 /// ชุดแนะนำสำหรับจูน (ถ้ารถไม่มีค่านั้นจะข้ามเอง)
@@ -223,6 +247,8 @@ class HondaDb {
       // ค่าคำนวณ: Injector Duty = หัวฉีด ms × รอบ ÷ 1200
       final d = HSig(0x2610, 'DUTY', 'Injector Duty (TOUT × NE ÷ 1200)', '%', const [], null);
       byKey['CALC:DUTY'] = d;
+      // บูส = MAP − BARO (bar) · เครื่องเทอร์โบ (เช่น L15 Turbo) ไม่มีค่า "boost" แยกในกล่อง
+      byKey['CALC:BOOST'] = HSig(0x2610, 'BOOST', 'Boost (MAP − BARO)', 'bar', const [], null);
     } catch (e) {
       debugPrint('HondaDb load: $e');
     }
@@ -378,6 +404,10 @@ class HondaLive {
     if (key == 'CALC:DUTY') {
       final t = value('2610:TOUT'), ne = value('2610:NE');
       return t == null || ne == null ? null : t * ne / 1200;
+    }
+    if (key == 'CALC:BOOST') {
+      final m = value('2610:MAP'), b = value('2610:BARO');
+      return m == null ? null : (m - (b != null && b > 50 && b < 120 ? b : 101.3)) / 100;
     }
     final h = HondaDb.byKey[key];
     if (h == null) return null;
