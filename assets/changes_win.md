@@ -1,3 +1,8 @@
+## 1.2.17
+- Lap log composition: เปิดหน้าแล้วโหลดไฟล์ล่าสุดที่มีรอบให้เอง (เดิมโหลดไฟล์ล่าสุดแม้ไม่มีรอบ → ขึ้น "ไม่มี lap ที่วิ่งครบ" ทั้งที่มีไฟล์ 4 lap อยู่) · ไฟล์ที่ไม่มีรอบเป็นสีจาง กดไม่ได้
+### EN
+- Lap log composition: opening the page loads the newest file that has laps (it used to load the newest file even without laps → "no completed laps" although a 4-lap file exists) · files without laps are greyed out
+
 ## 1.2.16
 - Lap log composition: กด "+ เพิ่มไฟล์" แล้วรายการไฟล์เด้งออกไปทางขวา ไม่ทับรายการรอบแล้ว (รอบที่ติ๊กไว้ยังเห็นอยู่)
 - Timeplot / MultiLog / Live data: คลิกขวาที่กราฟ = Graph Properties (แบบ MoTeC i2) · จัด Graph (ย้ายขึ้น / ลง · ลบ · เพิ่ม) · เพิ่ม / เอาค่าออก · สเกลแกนตั้ง อัตโนมัติ / กำหนดเอง Min-Max (จำไว้) · ขนาดความสูงแต่ละ Graph · เปลี่ยนสีเส้น

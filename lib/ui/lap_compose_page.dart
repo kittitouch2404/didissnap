@@ -78,7 +78,11 @@ class _LapComposePageState extends State<LapComposePage> {
       if (!mounted) return;
       if (_lapN[f.path] != n) setState(() => _lapN[f.path] = n);
     }
-    if (autoLoad && out.isNotEmpty && _files.isEmpty) await _load(out.first.path);
+    // เปิดหน้า → โหลดไฟล์ล่าสุดที่ "มีรอบ" (ไม่ใช่ไฟล์ล่าสุดที่ไม่มีรอบ แล้วขึ้น no laps)
+    if (autoLoad && _files.isEmpty) {
+      final f = out.where((f) => (_lapN[f.path] ?? 0) > 0).firstOrNull;
+      if (f != null) await _load(f.path);
+    }
   }
 
   Future<void> _pick() async {
@@ -478,6 +482,7 @@ class _LapComposePageState extends State<LapComposePage> {
                 PopupMenuItem(
                   value: f.path,
                   height: 36,
+                  enabled: _lapN[f.path] != 0, // ไม่มีรอบ = โหลดไม่ได้อยู่แล้ว
                   child: Row(children: [
                     Expanded(child: Text(f.path.split(RegExp(r'[\\/]')).last, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
                     const SizedBox(width: 6),
