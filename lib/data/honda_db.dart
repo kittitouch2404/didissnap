@@ -176,6 +176,10 @@ const kHondaThai = <String, String>{
   'VTCCMDENAN': 'มุมแคม VTC สั่งละเอียด',
   'EXVTCABSAEA': 'มุมแคมไอเสีย VTC จริง',
   'EXVTCCMDEA': 'มุมแคมไอเสีย VTC สั่ง',
+  'PF2PHY': 'แรงดันน้ำมันเชื้อเพลิง (FP Sensor)',
+  'PF2G': 'แรงดันน้ำมันเชื้อเพลิง เกจ (Fuel Press.)',
+  'PF2': 'แรงดันน้ำมันเชื้อเพลิง V (FP Sensor)',
+  'DFPC': 'ปั๊มติ๊ก Duty',
 };
 
 /// คำค้นเพิ่ม (ไทย / อังกฤษ) · ชื่อใน HDS ไม่มีคำว่า cam / boost ตรง ๆ เช่น "CMP Ctrl"
@@ -193,7 +197,26 @@ const kHondaAlias = <String, String>{
   'PBAENAN': 'boost บูส บูสต์ turbo เทอร์โบ',
   'BOOST': 'boost บูส บูสต์ turbo เทอร์โบ map baro',
   'DUTY': 'duty หัวฉีด injector',
+  'PF2PHY': 'fuel pressure แรงดันน้ำมัน แรงดันเชื้อเพลิง เบนซิน fp rail',
+  'PF2G': 'fuel pressure แรงดันน้ำมัน แรงดันเชื้อเพลิง เบนซิน fp rail',
+  'PF2': 'fuel pressure แรงดันน้ำมัน แรงดันเชื้อเพลิง เบนซิน fp rail',
+  'P2SW': 'fuel pressure แรงดันน้ำมัน rail',
+  'DFPC': 'fuel pump ปั๊มติ๊ก ปั๊มน้ำมัน',
+  'EOPSPHY': 'oil pressure แรงดันน้ำมันเครื่อง',
+  'EOP': 'oil pressure แรงดันน้ำมันเครื่อง',
 };
+
+/// ค้นแบบหลายคำ: ทุกคำต้องเจอ (ขึ้นต้นคำ หรือคำย่อ เช่น "pressure" ↔ "Press.")
+bool hondaMatch(HSig h, String q) {
+  final text = '${h.sym} ${h.desc} ${h.label} ${kHondaAlias[h.sym] ?? ''}'.toLowerCase();
+  if (text.contains(q)) return true;
+  final toks = text.split(RegExp(r'[^a-z0-9ก-๙]+')).where((t) => t.isNotEmpty).toList();
+  for (final w in q.split(RegExp(r'\s+')).where((w) => w.isNotEmpty)) {
+    final ok = toks.any((t) => t.startsWith(w) || (t.length >= 4 && w.startsWith(t))) || text.contains(w);
+    if (!ok) return false;
+  }
+  return true;
+}
 
 const kHondaRange = <String, (double, double)>{
   'VB': (10, 16),

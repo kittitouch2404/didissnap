@@ -209,14 +209,14 @@ class _HondaScanPageState extends State<HondaScanPage> {
         if ((_did == null || h.did == _did) &&
             (!_onlyOk || !scanned || (sc[h.did]?.$1 ?? -1) > 0) &&
             (!_onlySel || sel.contains(h.key)) &&
-            (q.isEmpty || h.sym.toLowerCase().contains(q) || h.desc.toLowerCase().contains(q) || h.label.toLowerCase().contains(q) || (kHondaAlias[h.sym] ?? '').contains(q)))
+            (q.isEmpty || hondaMatch(h, q)))
           h,
     ];
     // ค่าคำนวณ (Injector Duty · Boost) อยู่บนสุด
     for (final ck in const ['CALC:BOOST', 'CALC:DUTY']) {
       final d = HondaDb.byKey[ck];
       if (d == null || !(_did == null || _did == 0x2610)) continue;
-      if (q.isNotEmpty && !(kHondaAlias[d.sym] ?? '').contains(q) && !d.label.toLowerCase().contains(q)) continue;
+      if (q.isNotEmpty && !hondaMatch(d, q)) continue;
       if (_onlyOk && scanned && (sc[0x2610]?.$1 ?? -1) <= 0) continue;
       if (!_onlySel || sel.contains(ck)) sigs.insert(0, d);
     }
@@ -343,7 +343,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
                       SizedBox(
                         width: 260,
                         child: TextField(
-                          decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search, size: 20), hintText: _l('ค้นชื่อ เช่น knock, แคม, บูส, ECT', 'Search, e.g. knock, cam, boost, ECT')),
+                          decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search, size: 20), hintText: _l('ค้นชื่อ เช่น knock, แคม, บูส, แรงดันน้ำมัน', 'Search, e.g. knock, cam, boost, fuel pressure')),
                           onChanged: (v) => setState(() => _q = v),
                         ),
                       ),
