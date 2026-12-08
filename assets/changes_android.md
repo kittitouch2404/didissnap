@@ -1,3 +1,8 @@
+## 1.0.70
+- สแกนค่า Honda: ปุ่ม "พรีเซ็ต ▾" — เลือกรุ่นรถ (Civic FD / FB / FC Turbo · Jazz · City · CR-V · Accord · S2000 ฯลฯ) แล้วติ๊กค่าชุดที่ใช้บ่อยของรุ่นนั้นให้เลย (หลังสแกน: ข้ามค่าที่รถไม่ตอบ) · บันทึกที่ติ๊กไว้เป็นพรีเซ็ตของตัวเอง ตั้งชื่อได้ · ลบ / ส่งออก / นำเข้า ผ่านคลิปบอร์ด
+### EN
+- Honda scan: "Presets ▾" button — pick the car (Civic FD / FB / FC Turbo · Jazz · City · CR-V · Accord · S2000 etc.) to tick that model's common values (after a scan, values the car does not answer are skipped) · save your own ticked set as a named preset · delete / export / import via clipboard
+
 ## 1.0.69
 - สแกนค่า Honda: ชื่อค่าอ่านง่ายขึ้น (ไทย / อังกฤษ เช่น VTC Cam Angle · Fuel Pressure · Knock Retard · รหัส HDS ในวงเล็บ) · ตั้งชื่อเองได้ (ปุ่มดินสอ) ขึ้นทุกหน้า ค้นด้วยชื่อนี้ได้ · ค้น "แคม" / "บูส" / "แรงดันน้ำมัน" เจอ · ค่าใหม่ "บูส" (MAP − BARO · bar) สำหรับเครื่องเทอร์โบ · ค้นหลายคำ / คำย่อได้
 ### EN

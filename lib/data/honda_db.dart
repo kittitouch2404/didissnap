@@ -377,6 +377,36 @@ const kHondaPreset = [
   '2662:KNRTD', '2662:KIGKREF', '2610:CLV',
 ];
 
+/// พรีเซ็ตตามรุ่นรถ (id ตาม kHondaModels) · รายชื่อรหัสค่า (sym) หรือ CALC:xxx · ใส่ตามลำดับ ไม่เกินช่อง HONDA
+/// ค่าที่ฐานข้อมูลไม่มี / รถไม่ตอบ (หลังสแกน) ข้ามเอง
+const _kK = ['NE', 'MAP', 'IG', 'TOUT', 'CALC:DUTY', 'KNRTD', 'VTCANGL', 'VTCCMD', 'VTCABSA', 'DVTCSOL', 'VTS', 'LAMBDA_AFR', 'LAMBDA', 'CMDEQRAT',
+  'KLAF', 'KLAFAVE', 'ECT', 'ECT2A', 'IAT', 'ABSTH', 'APP', 'VSP', 'NGP', 'VB'];
+const _kL = ['NE', 'MAP', 'IG', 'TOUT', 'CALC:DUTY', 'KNRTD', 'VTCANGL', 'VTCCMD', 'DVTCSOL', 'VTS', 'LAMBDA_AFR', 'LAMBDA', 'CMDEQRAT', 'KLAF',
+  'KLAFAVE', 'ECT', 'IAT', 'ABSTH', 'APP', 'VSP', 'NGP', 'VB', 'GAIR', 'AFM'];
+const _kTurbo = ['NE', 'MAP', 'CALC:BOOST', 'BARO', 'IG', 'TOUT', 'CALC:DUTY', 'KNRTD', 'KIGKREF', 'VTCANGL', 'VTCCMD', 'EXVTCABSAEA', 'EXVTCCMDEA',
+  'LAMBDA_AFR', 'LAMBDA', 'CMDEQRAT', 'KLAF', 'KLAFAVE', 'ECT', 'IAT', 'SIAT', 'ABSTH', 'APP', 'VSP', 'VB'];
+const kHondaModelPreset = <String, List<String>>{
+  'jazz_gk': _kL,
+  'jazz_ge': _kL,
+  'city_gm': _kL,
+  'city_gn': _kTurbo,
+  'civic_fd': _kK,
+  'civic_fb': _kK,
+  'civic_fc': _kTurbo,
+  'civic_fe': _kTurbo,
+  'crv_06': _kK,
+  'crv_12': _kK,
+  'crv_17': _kTurbo,
+  'accord_k': _kK,
+  'accord_v6': _kK,
+  'hrv': _kL,
+  'brv': _kL,
+  'brio': _kL,
+  's2000': ['NE', 'MAP', 'IG', 'TOUT', 'CALC:DUTY', 'KNRTD', 'VTS', 'LAMBDA_AFR', 'LAMBDA', 'CMDEQRAT', 'KLAF', 'KLAFAVE', 'ECT', 'IAT', 'ABSTH',
+    'APP', 'VSP', 'NGP', 'VB'],
+  'other': _kK,
+};
+
 class HondaDb {
   static final List<HSig> sigs = [];
   static final Map<String, HSig> byKey = {};
@@ -421,6 +451,33 @@ class HondaDb {
   }
 
   static List<HSig> ofDid(int did) => [for (final s in sigs) if (s.did == did) s];
+
+  /// รหัสค่า (sym) → key · หลังสแกน: เอาก้อนที่รถตอบก่อน · ไม่มี / รถไม่ตอบ = null
+  static String? keyOfSym(String sym, Map<int, (int, Uint8List?)> scan) {
+    if (sym.startsWith('CALC:')) {
+      if (!byKey.containsKey(sym)) return null;
+      return scan.isEmpty || (scan[0x2610]?.$1 ?? -1) > 0 ? sym : null;
+    }
+    if (sym.contains(':')) return byKey.containsKey(sym) && (scan.isEmpty || (scan[byKey[sym]!.did]?.$1 ?? -1) > 0) ? sym : null;
+    HSig? first;
+    for (final h in sigs) {
+      if (h.sym != sym) continue;
+      first ??= h;
+      if (scan.isEmpty || (scan[h.did]?.$1 ?? -1) > 0) return h.key;
+    }
+    return scan.isEmpty ? first?.key : null;
+  }
+
+  /// พรีเซ็ต → รายการ key ที่ใช้ได้ (ไม่ซ้ำ · ไม่เกินช่อง)
+  static List<String> resolve(List<String> syms, Map<int, (int, Uint8List?)> scan, int max) {
+    final out = <String>[];
+    for (final x in syms) {
+      if (out.length >= max) break;
+      final k = keyOfSym(x, scan);
+      if (k != null && !out.contains(k)) out.add(k);
+    }
+    return out;
+  }
 }
 
 /// ตัวกลาง: ส่งรายการก้อนให้ Superlink · รับคำตอบ · สแกน · ค่าปลอมตอน Demo

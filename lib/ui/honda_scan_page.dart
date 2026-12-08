@@ -6,9 +6,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import '../i18n.dart';
 
 import '../data/honda_db.dart';
+import '../data/honda_ext.dart' show kHondaModels;
 import '../data/hub.dart';
 import '../settings.dart';
 import 'honda_k_page.dart';
@@ -144,6 +146,184 @@ class _HondaScanPageState extends State<HondaScanPage> {
     }
     s.hondaSel = l;
     setState(() {});
+  }
+
+  // ---------- พรีเซ็ต: ตามรุ่นรถ + ที่บันทึกเอง ----------
+  void _applyKeys(List<String> keys, String name, int want) {
+    s.hondaSel = keys;
+    setState(() {});
+    final skip = want - keys.length;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_l('ใช้พรีเซ็ต "$name" · ${keys.length} ค่า${skip > 0 ? ' · ข้าม $skip ค่า (ไม่มีในรุ่นนี้ / รถไม่ตอบ)' : ''}',
+            'Preset "$name" · ${keys.length} values${skip > 0 ? ' · skipped $skip (not on this car / no answer)' : ''}'))));
+  }
+
+  Widget _presetMenu() {
+    final user = s.hondaPresets;
+    return PopupMenuButton<String>(
+      tooltip: _l('พรีเซ็ตรุ่นรถ / ที่บันทึกไว้', 'Car presets / saved presets'),
+      itemBuilder: (_) => [
+        PopupMenuItem(enabled: false, height: 28, child: Text(_l('พรีเซ็ตตามรุ่นรถ', 'Car presets'), style: TextStyle(fontSize: 12, color: Ui.text3))),
+        for (final m in kHondaModels)
+          if (m.can && kHondaModelPreset.containsKey(m.id))
+            PopupMenuItem(
+              value: 'm:${m.id}',
+              height: 36,
+              child: Row(children: [
+                SizedBox(width: 24, child: s.hondaModel == m.id ? Icon(Icons.check, size: 16, color: Ui.accent) : null),
+                Text(m.name, style: const TextStyle(fontSize: 13.5)),
+              ]),
+            ),
+        if (user.isNotEmpty) ...[
+          const PopupMenuDivider(),
+          PopupMenuItem(enabled: false, height: 28, child: Text(_l('ที่บันทึกไว้', 'Saved'), style: TextStyle(fontSize: 12, color: Ui.text3))),
+          for (final e in user.entries)
+            PopupMenuItem(
+              value: 'u:${e.key}',
+              height: 36,
+              child: Row(children: [
+                Icon(Icons.bookmark_outline, size: 16, color: Ui.accent),
+                const SizedBox(width: 8),
+                Text('${e.key}  (${e.value.length})', style: const TextStyle(fontSize: 13.5)),
+              ]),
+            ),
+        ],
+        const PopupMenuDivider(),
+        PopupMenuItem(value: 'save', height: 36, child: Text(_l('บันทึกที่เลือกเป็นพรีเซ็ต…', 'Save selection as preset…'))),
+        PopupMenuItem(value: 'manage', height: 36, child: Text(_l('จัดการพรีเซ็ต (ลบ · ส่งออก · นำเข้า)…', 'Manage presets (delete · export · import)…'))),
+        PopupMenuItem(value: 'add', height: 36, child: Text(_l('เติมชุดแนะนำ (จูน) ต่อจากที่เลือก', 'Add tuning set to selection'))),
+      ],
+      onSelected: (v) async {
+        final sc = HondaLive.scan.value;
+        if (v.startsWith('m:')) {
+          final id = v.substring(2);
+          final syms = kHondaModelPreset[id] ?? const [];
+          s.hondaModel = id;
+          _applyKeys(HondaDb.resolve(syms, sc, AppSettings.nHonda), kHondaModels.firstWhere((m) => m.id == id).name, syms.length);
+        } else if (v.startsWith('u:')) {
+          final n = v.substring(2);
+          final keys = s.hondaPresets[n] ?? const [];
+          _applyKeys(HondaDb.resolve(keys, sc, AppSettings.nHonda), n, keys.length);
+        } else if (v == 'save') {
+          await _savePreset();
+        } else if (v == 'manage') {
+          await _managePresets();
+        } else if (v == 'add') {
+          _preset();
+        }
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(border: Border.all(color: Ui.accent), borderRadius: BorderRadius.circular(20)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.auto_awesome, size: 18, color: Ui.accent),
+          const SizedBox(width: 6),
+          Text(_l('พรีเซ็ต', 'Presets'), style: TextStyle(fontWeight: FontWeight.w800, color: Ui.accent)),
+          Icon(Icons.arrow_drop_down, color: Ui.accent),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _savePreset() async {
+    if (s.hondaSel.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_l('ยังไม่ได้ติ๊กค่า', 'Nothing ticked yet'))));
+      return;
+    }
+    final c = TextEditingController();
+    final n = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_l('บันทึกเป็นพรีเซ็ต', 'Save as preset')),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          maxLength: 30,
+          decoration: InputDecoration(border: const OutlineInputBorder(), labelText: _l('ชื่อพรีเซ็ต เช่น FD2 ร้าน', 'Preset name, e.g. FD2 shop')),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_l('ยกเลิก', 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(_l('บันทึก', 'Save'))),
+        ],
+      ),
+    );
+    c.dispose();
+    if (n == null || n.trim().isEmpty || !mounted) return;
+    s.setHondaPreset(n.trim(), [...s.hondaSel]);
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_l('บันทึกพรีเซ็ต "${n.trim()}" แล้ว', 'Saved preset "${n.trim()}"'))));
+  }
+
+  Future<void> _managePresets() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        final user = s.hondaPresets;
+        return AlertDialog(
+          title: Text(_l('จัดการพรีเซ็ต', 'Manage presets')),
+          content: SizedBox(
+            width: 460,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (user.isEmpty) Text(_l('ยังไม่มีพรีเซ็ตที่บันทึกไว้', 'No saved presets yet'), style: TextStyle(color: Ui.text3)),
+              for (final e in user.entries)
+                ListTile(
+                  dense: true,
+                  leading: Icon(Icons.bookmark_outline, color: Ui.accent),
+                  title: Text(e.key),
+                  subtitle: Text(e.value.map(HondaDb.labelOf).join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  trailing: IconButton(
+                    tooltip: _l('ลบ', 'Delete'),
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => set(() => s.setHondaPreset(e.key, null)),
+                  ),
+                ),
+              const SizedBox(height: 10),
+              Text(_l('ส่งออก / นำเข้า ผ่านคลิปบอร์ด: คัดลอกแล้วส่งต่อทางไลน์ / โน้ต แล้ววางที่เครื่องอื่น', 'Export / import via clipboard: copy, send by chat / notes, paste on the other device'),
+                  style: TextStyle(fontSize: 12, color: Ui.text3)),
+            ]),
+          ),
+          actions: [
+            TextButton.icon(
+              icon: const Icon(Icons.copy, size: 18),
+              label: Text(_l('คัดลอก (ส่งออก)', 'Copy (export)')),
+              onPressed: user.isEmpty
+                  ? null
+                  : () async {
+                      await Clipboard.setData(ClipboardData(text: jsonEncode({'didi_honda_presets': user})));
+                      if (ctx.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_l('คัดลอกพรีเซ็ตแล้ว', 'Presets copied'))));
+                    },
+            ),
+            TextButton.icon(
+              icon: const Icon(Icons.paste, size: 18),
+              label: Text(_l('วาง (นำเข้า)', 'Paste (import)')),
+              onPressed: () async {
+                final t = (await Clipboard.getData('text/plain'))?.text ?? '';
+                var n = 0;
+                try {
+                  final j = jsonDecode(t.trim()) as Map<String, dynamic>;
+                  final m = j['didi_honda_presets'] as Map<String, dynamic>;
+                  m.forEach((k, v) {
+                    final l = [for (final x in v as List) x.toString()];
+                    if (l.isNotEmpty) {
+                      s.setHondaPreset(k, l);
+                      n++;
+                    }
+                  });
+                } catch (_) {}
+                set(() {});
+                if (ctx.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(n > 0 ? _l('นำเข้า $n พรีเซ็ต', 'Imported $n presets') : _l('คลิปบอร์ดไม่มีพรีเซ็ต', 'No presets on the clipboard'))));
+                }
+              },
+            ),
+            FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(_l('ปิด', 'Close'))),
+          ],
+        );
+      }),
+    );
+    if (mounted) setState(() {});
   }
 
   /// ตั้งชื่อเอง (ขึ้นทุกหน้า: เกจ · กราฟ · log viewer) · ค้นด้วยชื่อนี้ได้
@@ -392,7 +572,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
                         selected: _onlySel,
                         onSelected: (v) => setState(() => _onlySel = v),
                       ),
-                      OutlinedButton.icon(icon: const Icon(Icons.auto_awesome, size: 18), label: const Text('ใส่ชุดแนะนำ (จูน)'), onPressed: _preset),
+                      _presetMenu(),
                       TextButton(onPressed: sel.isEmpty ? null : () => setState(() => s.hondaSel = []), child: const Text('ล้างที่เลือก')),
                     ]),
                   ),

@@ -373,6 +373,18 @@ class AppSettings extends ChangeNotifier {
 
   /// แบบช่องของแต่ละค่า: A เรียบ · B มินิกราฟ · C แถบระดับ · D สีพื้นตามเกณฑ์ · E แถบโซนสี · F แถบ LED
   String tileStyle(String name) => _kv('tileStyles')[name] ?? 'A';
+  /// พรีเซ็ตค่า Honda ที่บันทึกเอง: ชื่อ → key คั่นด้วย ,
+  Map<String, List<String>> get hondaPresets => {for (final e in _kv('hondaPresets').entries) e.key: e.value.split(',').where((x) => x.isNotEmpty).toList()};
+  void setHondaPreset(String name, List<String>? keys) {
+    final kv = _kv('hondaPresets');
+    if (keys == null) {
+      kv.remove(name);
+    } else {
+      kv[name.replaceAll(RegExp(r'[|=,]'), ' ').trim()] = keys.join(',');
+    }
+    _setKv('hondaPresets', kv);
+  }
+
   /// ชื่อที่ตั้งเองของค่า Honda (key เช่น 2612:VTCANGL / CALC:BOOST) · ว่าง = ใช้ชื่อเดิม
   String? hondaName(String key) => _kv('hondaNames')[key];
   void setHondaName(String key, String name) {
@@ -380,7 +392,7 @@ class AppSettings extends ChangeNotifier {
     if (name.trim().isEmpty) {
       kv.remove(key);
     } else {
-      kv[key] = name.trim();
+      kv[key] = name.replaceAll(RegExp(r'[|=]'), ' ').trim();
     }
     _setKv('hondaNames', kv);
   }
