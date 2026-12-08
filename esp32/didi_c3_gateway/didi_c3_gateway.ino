@@ -1015,13 +1015,13 @@ static void linkParse(const twai_message_t& m) {
 static bool linkIs(const twai_message_t& m) { return m.identifier == linkId && !m.rtr; }
 // หา Link: ลอง 1 Mbps แล้ว 500k · ต้องเห็นเฟรม ID ที่ตั้งไว้ภายใน 0.6 วิ
 static bool linkConnect() {
-  static const uint32_t BR[2] = {1000000, 500000};
+  static const uint32_t kLinkBr[2] = {1000000, 500000};
   for (int i = 0; i < 2; i++) {
     char m[59];
-    snprintf(m, sizeof(m), "Link ECU: listening %uk id %u", (unsigned)(BR[i] / 1000), (unsigned)linkId);
+    snprintf(m, sizeof(m), "Link ECU: listening %uk id %u", (unsigned)(kLinkBr[i] / 1000), (unsigned)linkId);
     setDiag(m);
     // โหมดปกติ (ตอบ ACK ให้กล่อง) แต่ไม่ส่งข้อความใด ๆ ออกบัส · รับทุก ID
-    if (!canobd::start(PIN_CAN_TX, canRx, BR[i], false, false, false)) continue;
+    if (!canobd::start(PIN_CAN_TX, canRx, kLinkBr[i], false, false, false)) continue;
     uint32_t t0 = millis();
     int n = 0;
     twai_message_t fr;
