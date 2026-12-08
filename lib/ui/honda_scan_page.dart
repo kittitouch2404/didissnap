@@ -9,6 +9,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import '../i18n.dart';
 
+import '../data/custom_pid.dart' show CustomPid, kStdTurbo, stdTurboPid;
 import '../data/honda_db.dart';
 import '../data/honda_ext.dart' show kHondaModels;
 import '../data/hub.dart';
@@ -146,6 +147,89 @@ class _HondaScanPageState extends State<HondaScanPage> {
     }
     s.hondaSel = l;
     setState(() {});
+  }
+
+  // ---------- OBD มาตรฐาน (เทอร์โบ / DI): ค่าที่ไม่มีในตาราง HDS → ใช้ช่อง Custom PID 1-4 ----------
+  int _stdSlot(int i) {
+    final t = kStdTurbo[i];
+    for (var k = 0; k < AppSettings.nCustom; k++) {
+      final c = s.customPid(k);
+      if (c.on && CustomPid.cleanHex(c.cmd) == t.$4 && c.formula == t.$5) return k;
+    }
+    return -1;
+  }
+
+  Widget _stdCard() {
+    final sup = widget.hub.data.supportedPids;
+    final known = sup.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+        decoration: BoxDecoration(border: Border.all(color: Ui.border), borderRadius: BorderRadius.circular(8)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(
+              _l('OBD มาตรฐาน · เทอร์โบ / ไดเร็กอินเจ็กชัน (ไม่มีในตาราง HDS · ใช้ช่อง CUSTOM 1-${AppSettings.nCustom})',
+                  'Standard OBD · turbo / direct injection (not in the HDS table · uses CUSTOM slots 1-${AppSettings.nCustom})'),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Ui.text2)),
+          const SizedBox(height: 4),
+          Wrap(spacing: 6, runSpacing: 4, children: [
+            for (var i = 0; i < kStdTurbo.length; i++)
+              Builder(builder: (_) {
+                final t = kStdTurbo[i];
+                final slot = _stdSlot(i);
+                final ok = !known || sup.contains(t.$3);
+                final v = slot >= 0 ? widget.hub.data.custNow(slot) : null;
+                return FilterChip(
+                  selected: slot >= 0,
+                  label: Text(
+                      '${t.$1}${slot >= 0 ? '  ${v == null ? '--' : v.toStringAsFixed(t.$9)} ${t.$6}' : ''}${known && !ok ? '  (${_l('รถไม่รองรับ', 'not supported')})' : ''}',
+                      style: TextStyle(fontSize: 12.5, color: ok ? null : Ui.text3)),
+                  tooltip: '${t.$2} · PID ${t.$4.substring(2)}',
+                  onSelected: (on) async {
+                    if (!on) {
+                      final c = s.customPid(slot);
+                      c.on = false;
+                      s.setCustomPid(slot, c);
+                      setState(() {});
+                      return;
+                    }
+                    var k = -1;
+                    for (var j = 0; j < AppSettings.nCustom; j++) {
+                      if (!s.customPid(j).valid) {
+                        k = j;
+                        break;
+                      }
+                    }
+                    if (k < 0) {
+                      k = await showDialog<int>(
+                            context: context,
+                            builder: (ctx) => SimpleDialog(
+                              title: Text(_l('ช่อง CUSTOM เต็มแล้ว — แทนช่องไหน?', 'CUSTOM slots are full — replace which?')),
+                              children: [
+                                for (var j = 0; j < AppSettings.nCustom; j++)
+                                  SimpleDialogOption(onPressed: () => Navigator.pop(ctx, j), child: Text('${j + 1}: ${s.customPid(j).label}')),
+                              ],
+                            ),
+                          ) ??
+                          -1;
+                    }
+                    if (k < 0 || !mounted) return;
+                    s.setCustomPid(k, stdTurboPid(i));
+                    setState(() {});
+                  },
+                );
+              }),
+          ]),
+          if (!known)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(_l('ต่อรถก่อน จะบอกได้ว่ารถรองรับตัวไหน', 'Connect to the car to see which ones it supports'),
+                  style: TextStyle(fontSize: 11.5, color: Ui.text3)),
+            ),
+        ]),
+      ),
+    );
   }
 
   // ---------- พรีเซ็ต: ตามรุ่นรถ + ที่บันทึกเอง ----------
@@ -577,6 +661,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
                       TextButton(onPressed: sel.isEmpty ? null : () => setState(() => s.hondaSel = []), child: const Text('ล้างที่เลือก')),
                     ]),
                   ),
+                  _stdCard(),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
                     child: Text(

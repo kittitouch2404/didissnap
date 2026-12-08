@@ -1,6 +1,8 @@
 ## 1.2.22
+- สแกนค่า Honda: มีแถบ "OBD มาตรฐาน · เทอร์โบ / ไดเร็กอินเจ็กชัน" — Boost CMD / Boost จริง / แรงดันรางหัวฉีด / เวสต์เกต / แรงดันก่อนเทอร์โบ กดติ๊กได้ในหน้าเดียวกัน (บอกว่ารถรองรับไหม · ค่าสดขึ้นบนปุ่ม · ใช้ช่อง CUSTOM 1-4)
 - Custom PID: ปุ่ม "เทอร์โบ / ไดเร็กอินเจ็กชัน (OBD มาตรฐาน)" — ใส่ Boost CMD / Boost จริง (PID 70) · แรงดันรางหัวฉีด DI (PID 23 / 59) · เวสต์เกต สั่ง / จริง (PID 72) · แรงดันก่อนเทอร์โบ (PID 6F) ลงช่อง 1-4 ได้กดเดียว (สำหรับ Civic FC / FE 1.5T ที่ค่าเหล่านี้ไม่มีในสแกนค่า Honda) · หน้า PID ที่รถรองรับ แสดง 6F / 70 / 72 แล้ว
 ### EN
+- Honda scan: new "Standard OBD · turbo / direct injection" strip — tick Boost CMD / actual boost / fuel rail pressure / wastegate / turbo inlet right on the same page (shows whether the car supports each · live value on the chip · uses CUSTOM slots 1-4)
 - Custom PID: "Turbo / direct injection (standard OBD)" button — one tap puts Boost CMD / actual boost (PID 70) · DI fuel rail pressure (PID 23 / 59) · wastegate command / position (PID 72) · turbo inlet pressure (PID 6F) into slots 1-4 (for Civic FC / FE 1.5T, where these are not in the Honda scan) · the supported-PID page now shows 6F / 70 / 72
 
 ## 1.2.21
