@@ -1,9 +1,11 @@
 ## 1.2.16
+- Timeplot: แถบปุ่มเลือกค่าด้านบนพับเก็บได้ (ปุ่ม "พับแถบเลือกค่า" ข้าง Logger Layout · จำไว้ครั้งต่อไป) → กราฟสูงขึ้น · ยังเลือกค่าจาก Parameter List ขวามือได้
 - แถบล่างกระชับขึ้น: ปุ่มไอคอน 7 ปุ่มรวมเป็น 2 กลุ่ม — "ดู log ▴" (Timeplot · MultiLog · XY Scatter Plot · ตารางน้ำมัน / ไฟ · Lap log composition) และ "รถ ▴" (PIT · สแกนค่า Honda) · กดแล้วเมนูเด้งพร้อมคำอธิบาย
 - Timeplot / MultiLog / Live data: คลิกซ้ายลากแล้วปล่อย = ซูมเข้าช่วงนั้นทันที (ไม่ต้องดับเบิลคลิก) · ดับเบิลคลิก = ซูมออกทั้งไฟล์
 - MultiLog / Timeplot: มีปุ่มจานสี (ธีม) มุมขวาบนแล้ว · ปุ่มสีของช่องเกจด้านล่างมี "ธีมทั้งโปรแกรม..." · หน้าต่าง / เมนูเด้งทุกอันใช้สีของธีม (เดิมเป็นสีน้ำตาล)
 - ช่องเกจด้านล่าง (MultiLog / Timeplot): ตั้งสีช่องเป็นสีอ่อน (เช่น ขาว) แล้วตัวหนังสือเปลี่ยนเป็นสีเข้มให้เอง (เดิมขาวบนขาวมองไม่เห็น) · หน้าต่างเลือกสีไม่เป็นสีน้ำตาลแล้ว · เพิ่มสีอ่อนให้เลือก
 ### EN
+- Timeplot: the value chips at the top can be folded away ("Hide value chips" next to Logger Layout · remembered) → taller graphs · values can still be picked from the Parameter List on the right
 - Tidier bottom bar: 7 icon buttons grouped into 2 — "Logs ▴" (Timeplot · MultiLog · XY Scatter Plot · fuel / ignition table · Lap log composition) and "Car ▴" (PIT · Honda scan) · click for a menu with descriptions
 - Timeplot / MultiLog / Live data: left-drag and release = zoom into that range right away (no double-click needed) · double-click = zoom out to the whole file
 - MultiLog / Timeplot: palette (theme) button at the top right · the gauge panel's color button has "Theme for the whole program..." · all dialogs / popup menus use the theme colors (were brown)

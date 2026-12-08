@@ -1878,6 +1878,8 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'กางแถบเลือกค่า': 'Show value chips',
+  'พับแถบเลือกค่า': 'Hide value chips',
   'อ่านค่าจากกล่องเครื่องโดยตรง · เลือกได้ 24 ค่า': 'Read values straight from the ECU · up to 24 values',
   'ดูค่าสดจากรถในสนาม (Telemetry)': 'Live values from the car on track (telemetry)',
   'PIT': 'PIT',

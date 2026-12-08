@@ -1302,6 +1302,8 @@ class AppSettings extends ChangeNotifier {
   /// หน้า Timeplot: รายการไฟล์ทางซ้าย เปิด / พับ
   bool get logFilesOpen => _b('lgFilesOpen', true);
   set logFilesOpen(bool v) => _setB('lgFilesOpen', v);
+  bool get logChipsOpen => _b('lgChipsOpen', true);
+  set logChipsOpen(bool v) => _setB('lgChipsOpen', v);
 
   /// MultiLog: จำนวนค่าต่อ Graph (2–6 · ใช้กับทุก Graph)
   int get logSlots => _i('lgSlots', 2).clamp(2, 6);

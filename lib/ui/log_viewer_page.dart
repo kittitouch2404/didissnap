@@ -695,11 +695,21 @@ class _LogViewerPageState extends State<LogViewerPage> {
                             _useLayout(s.logLayout);
                           },
                         ),
+                      const SizedBox(width: 8),
+                      // พับ / กางแถบเลือกค่า (จำไว้)
+                      TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: Ui.text2, visualDensity: VisualDensity.compact),
+                        onPressed: () => s.logChipsOpen = !s.logChipsOpen,
+                        icon: Icon(s.logChipsOpen ? Icons.expand_less : Icons.expand_more, size: 20),
+                        label: Text('${tr(s.logChipsOpen ? 'พับแถบเลือกค่า' : 'กางแถบเลือกค่า')} (${_chan.length}/${r.cols.length})',
+                            style: const TextStyle(fontSize: 12.5)),
+                      ),
                       const Spacer(),
                       GraphStyleButton(s: s, compact: true),
                     ]),
                   ),
                   // เลือกค่า
+                  if (s.logChipsOpen)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
                     child: Wrap(spacing: 6, runSpacing: 4, children: [
