@@ -24,7 +24,7 @@ class C3Source implements CarSource {
   late final C3Link _tr; // BLE หรือ WiFi (ตามที่ตั้ง)
   static const int _magic = 0x31444944; // "DID1"
   static const _proto = ['search', 'DEMO', 'CAN 500k', 'CAN 250k', 'K ISO9141', 'K KWP fast', 'K KWP slow', 'CAN 500k 29bit', 'CAN 250k 29bit',
-      'Link ECU 1M', 'Link ECU 500k', 'MaxxECU 500k', 'MaxxECU 1M', 'FuelTech FTCAN'];
+      'Link ECU 1M', 'Link ECU 500k', 'MaxxECU 500k', 'MaxxECU 1M', 'FuelTech FTCAN', 'Haltech 1M', 'MoTeC 1M', 'MoTeC 500k'];
 
   DataHub? _hub;
   StreamSubscription<dynamic>? _sub;
@@ -224,7 +224,7 @@ class C3Source implements CarSource {
     _link = link;
     _proto0 = b.getUint8(6);
     // กล่องยังอยู่โหมด Link แต่ในแอปปิดไปแล้ว → สั่งกลับโหมด OBD (ไม่เกินทุก 3 วิ)
-    if (_proto0 >= 9 && _proto0 <= 13 && !hub.settings.linkEcu && DateTime.now().difference(_linkOffAt).inSeconds >= 3) {
+    if (_proto0 >= 9 && _proto0 <= 16 && !hub.settings.linkEcu && DateTime.now().difference(_linkOffAt).inSeconds >= 3) {
       _linkOffAt = DateTime.now();
       _tr.write(_cmd(3, 0));
     }
@@ -606,6 +606,8 @@ class C3Source implements CarSource {
     if (s.ecuKind == 2) out.add(_cmd(7, s.maxxId));
     if (s.ecuKind == 3) out.add(_cmd(8, 0));
     if (s.ecuKind == 4) out.add(_cmd(9, s.linkId));
+    if (s.ecuKind == 5) out.add(_cmd(10, 0)); // Haltech (fw 2026.12.10b+)
+    if (s.ecuKind == 6) out.add(_cmd(11, 0)); // MoTeC Set 3 (fw 2026.12.10b+)
     return out;
   }
 

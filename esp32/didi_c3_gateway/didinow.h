@@ -13,15 +13,18 @@ enum : uint8_t { DN_DATA = 1, DN_CMD = 2, DN_DTC = 3, DN_GW = 4, DN_GWCMD = 5, D
                  DN_BLKSET = 21, DN_BLK = 22, DN_LINKX = 23 };
 enum : uint8_t { DN_LINK_DEMO = 0, DN_LINK_WAIT = 1, DN_LINK_OK = 2 };
 enum : uint8_t { DN_CMD_DTC_READ = 1, DN_CMD_DTC_CLEAR = 2, DN_CMD_MODE_AUTO = 3, DN_CMD_MODE_DEMO = 4,
-                 DN_CMD_DYNO = 5, DN_CMD_MODE_LINK = 6, DN_CMD_MODE_MAXX = 7, DN_CMD_MODE_FT = 8, DN_CMD_MODE_ECUAUTO = 9 };
+                 DN_CMD_DYNO = 5, DN_CMD_MODE_LINK = 6, DN_CMD_MODE_MAXX = 7, DN_CMD_MODE_FT = 8, DN_CMD_MODE_ECUAUTO = 9,
+                 DN_CMD_MODE_HALTECH = 10, DN_CMD_MODE_MOTEC = 11 };   // HALTECH: Broadcast V2 (1M) · MOTEC: M400/M600/M800 Set 3 (CRC32)
 // ECUAUTO: หาเอง Link → MaxxECU → FuelTech (ฟังอย่างเดียว) ไม่เจอค่อยถาม OBD ปกติ · id = CAN ID ของ Link (0 = 1000)
 // LINK / MAXX / FT: ฟังสตรีมจากกล่องแต่ง (ไม่ส่งอะไรออกบัส) · id = CAN ID (Link 0 = 1000 · MaxxECU 0 = 0x520)   // DYNO: แอปส่งทุก 1 วิ ตอนวัดแรงม้า → C3 ถามแค่รอบ/ความเร็ว/TPS ให้ถี่ที่สุด (หมดอายุเองใน 2.5 วิ)
 // โปรโตคอลที่ C3 ใช้คุยกับรถ
 enum : uint8_t { DN_P_NONE = 0, DN_P_DEMO = 1, DN_P_CAN500 = 2, DN_P_CAN250 = 3, DN_P_ISO9141 = 4, DN_P_KWPFAST = 5, DN_P_KWPSLOW = 6,
                  DN_P_CAN500X = 7, DN_P_CAN250X = 8, DN_P_LINK1M = 9, DN_P_LINK500 = 10,
-                 DN_P_MAXX500 = 11, DN_P_MAXX1M = 12, DN_P_FTCAN = 13 };   // X = CAN ID 29 บิต · LINK = Link ECU Generic Dash
+                 DN_P_MAXX500 = 11, DN_P_MAXX1M = 12, DN_P_FTCAN = 13,
+                 DN_P_HALTECH = 14, DN_P_MOTEC1M = 15, DN_P_MOTEC500 = 16 };   // X = CAN ID 29 บิต · LINK = Link ECU Generic Dash
 static const char* const DN_P_NAME[] = {"search", "DEMO", "CAN 500k", "CAN 250k", "K ISO9141", "K KWP fast", "K KWP slow", "CAN 500k 29bit", "CAN 250k 29bit",
-                                        "Link GD 1M", "Link GD 500k", "MaxxECU 500k", "MaxxECU 1M", "FuelTech FTCAN"};
+                                        "Link GD 1M", "Link GD 500k", "MaxxECU 500k", "MaxxECU 1M", "FuelTech FTCAN",
+                                        "Haltech 1M", "MoTeC 1M", "MoTeC 500k"};
 #define DN_P_COUNT (sizeof(DN_P_NAME) / sizeof(DN_P_NAME[0]))
 inline bool dnIsCan(uint8_t p) { return p == DN_P_CAN500 || p == DN_P_CAN250 || p == DN_P_CAN500X || p == DN_P_CAN250X; }
 inline bool dnIsK(uint8_t p) { return p >= DN_P_ISO9141 && p <= DN_P_KWPSLOW; }
@@ -291,7 +294,7 @@ struct __attribute__((packed)) DidiNowBeacon {  // C3 -> broadcast
 struct __attribute__((packed)) DidiNowLinkX {
   uint32_t magic;
   uint8_t type;       // DN_LINKX
-  uint8_t base;       // Link: เลขเฟรมแรก (0 / 1) · อื่น = กล่อง (2 MaxxECU · 3 FuelTech)
+  uint8_t base;       // Link: เลขเฟรมแรก (0 / 1) · อื่น = กล่อง (2 MaxxECU · 3 FuelTech · 5 Haltech · 6 MoTeC)
   uint16_t frames;    // เฟรมที่ได้ต่อวินาที
   float v[DN_NLINKX];
 };

@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.10a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.10b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.10a"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.10b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -181,9 +181,10 @@ struct Raw {
 } R;
 static uint8_t proto = DN_P_NONE;
 // ---- Link ECU "Generic Dash" (ฟังอย่างเดียว · ไม่ส่งคำถามออกบัส)
-// ---- กล่อง ECU แต่ง (ฟังสตรีมอย่างเดียว · ไม่ส่งคำถามออกบัส): 1 Link Generic Dash · 2 MaxxECU Default · 3 FuelTech FTCAN 2.0
+// ---- กล่อง ECU แต่ง (ฟังสตรีมอย่างเดียว · ไม่ส่งคำถามออกบัส): 1 Link Generic Dash · 2 MaxxECU Default · 3 FuelTech FTCAN 2.0 · 5 Haltech · 6 MoTeC Set 3
 static uint8_t ecuKind = 0;     // ที่ตั้งจากแอป · 4 = หาเอง (Link / MaxxECU / FuelTech แล้วค่อย OBD)
-static uint8_t ecuRun = 0;      // กล่องที่ใช้อยู่จริง (1-3) · ตอนหาเอง = ที่เจอ
+static uint32_t motecId = 0;    // MoTeC: CAN ID ที่เจอหัว 82 81 80 (0 = ยังไม่รู้ · หาเอง)
+static uint8_t ecuRun = 0;      // กล่องที่ใช้อยู่จริง (1-3 · 5-6) · ตอนหาเอง = ที่เจอ
 static bool autoObd = false;    // หาเองแล้วไม่เจอกล่องแต่ง → ใช้ OBD ปกติ (จนรถหลุด)
 static int obdTries = 0;
 #define linkMode (ecuKind != 0 && !(ecuKind == 4 && autoObd))
@@ -602,9 +603,11 @@ static void gotCmd(const uint8_t* d, int n) {
   if (c->magic != DIDINOW_MAGIC) return;
   if (c->type == DN_WIFI) { c3wifi::command(d, n); return; }
   if (c->type == DN_GWCMD && c->cmd == DN_CMD_DYNO) { dynoUntil = millis() + 2500; return; }
-  if (c->type == DN_GWCMD && (c->cmd == DN_CMD_MODE_LINK || c->cmd == DN_CMD_MODE_MAXX || c->cmd == DN_CMD_MODE_FT || c->cmd == DN_CMD_MODE_ECUAUTO)) {
-    uint8_t k = c->cmd == DN_CMD_MODE_LINK ? 1 : c->cmd == DN_CMD_MODE_MAXX ? 2 : c->cmd == DN_CMD_MODE_FT ? 3 : 4;
-    uint32_t id = c->id ? c->id : (k == 2 ? 0x520 : 1000);
+  if (c->type == DN_GWCMD && (c->cmd == DN_CMD_MODE_LINK || c->cmd == DN_CMD_MODE_MAXX || c->cmd == DN_CMD_MODE_FT || c->cmd == DN_CMD_MODE_ECUAUTO ||
+                                c->cmd == DN_CMD_MODE_HALTECH || c->cmd == DN_CMD_MODE_MOTEC)) {
+    uint8_t k = c->cmd == DN_CMD_MODE_LINK ? 1 : c->cmd == DN_CMD_MODE_MAXX ? 2 : c->cmd == DN_CMD_MODE_FT ? 3
+              : c->cmd == DN_CMD_MODE_HALTECH ? 5 : c->cmd == DN_CMD_MODE_MOTEC ? 6 : 4;
+    uint32_t id = c->id ? c->id : (k == 2 ? 0x520 : k >= 5 ? linkId : 1000);
     if (ecuKind != k || id != linkId) { linkId = id; linkWant = k; }   // ทำใน obdTask (ไม่ยุ่ง TWAI จาก callback)
     return;
   }
@@ -1112,18 +1115,101 @@ static void ftParse(const twai_message_t& m) {
   }
 }
 
+// Haltech CAN Broadcast V2 · 1 Mbps · ID 11 บิต · ไบต์สูงก่อน (Elite / Nexus) · อุณหภูมิเป็น K ×0.1 · แรงดันเกจ = x/10 - 101.3
+static inline uint16_t u16be(const uint8_t* d, int i) { return (d[i] << 8) | d[i + 1]; }
+static inline float kelvin(uint16_t v) { return v ? v * .1f - 273.15f : -999; }
+static void haltechParse(const twai_message_t& m) {
+  if (m.extd || m.data_length_code < 8) return;
+  const uint8_t* d = m.data;
+  uint16_t a = u16be(d, 0), b = u16be(d, 2), c = u16be(d, 4), e = u16be(d, 6);
+  ecuHit();
+  switch (m.identifier) {
+    case 0x360: R.rpm = a; R.rpmT = millis(); R.map = b * .1f; R.tps = c * .1f; if (e) lx[34] = e * .1f - 101.3f;
+      lx[0] = R.map - (lx[1] > 50 ? lx[1] : 101.3f); break;
+    case 0x361: if (a) lx[14] = a * .1f - 101.3f; if (b) lx[15] = b * .1f - 101.3f; break;
+    case 0x362: lx[2] = a * .1f; R.timing = s16be(d, 4) * .1f; break;
+    case 0x368: afrFromLambda(a * .001f); lx[11] = b > 300 && b < 3000 ? b * .001f : -999; break;
+    case 0x369: lx[12] = a; break;
+    case 0x36A: lx[20] = a * .01f; lx[21] = b * .01f; break;
+    case 0x36C: lx[16] = a * .1f; lx[18] = b * .1f; lx[17] = c * .1f; lx[19] = e * .1f; break;
+    case 0x36D: lx[9] = s16be(d, 4) * .1f; lx[10] = s16be(d, 6) * .1f; break;
+    case 0x36E: lx[28] = a; break;
+    case 0x370: R.spd = a * .1f; lx[7] = s16be(d, 4) * .1f; lx[8] = s16be(d, 6) * .1f; break;
+    case 0x371: lx[39] = a * .001f; break;   // cc/min → L/min
+    case 0x372: if (a) R.volt = a * .1f; lx[31] = c * .1f; if (e > 500) lx[1] = e * .1f; break;
+    case 0x373: { float t = -999; for (int i = 0; i < 8; i += 2) t = fmaxf(t, kelvin(u16be(d, i))); lx[33] = t; } break;
+    case 0x3E0: { float t;
+      if ((t = kelvin(a)) > -100) R.ect = t;
+      if ((t = kelvin(b)) > -100) R.iat = t;
+      if ((t = kelvin(e)) > -100) R.oil = t; } break;
+    case 0x3E1: lx[35] = kelvin(a); lx[3] = c * .1f; break;
+    case 0x3E3: lx[32] = (s16be(d, 0) + s16be(d, 4)) * .1f; break;
+    case 0x3E9: if (c) lx[30] = c * .001f; break;
+    case 0x470: lx[5] = (int8_t)d[7]; break;
+  }
+}
+// MoTeC M400 / M600 / M800 "Set 3" (PSAU0015) · สตรีมแบบ serial บน CAN ID เดียว (ปกติ 0x5F0)
+//  หัว 82 81 80 · ไบต์ 3 = จำนวนค่า N · ค่าละ 2 ไบต์ ไบต์สูงก่อน · ท้ายสุด CRC32 4 ไบต์ · ตำแหน่งไบต์ตามเอกสาร (นับรวมหัว)
+static uint8_t mtBuf[4 + 2 * 255 + 4];
+static int mtLen = 0, mtNeed = 0, mtN = 0;
+static void motecSet3(const uint8_t* p, int n) {
+  int end = 4 + 2 * n;
+  auto has = [&](int o) { return o + 1 < end; };
+  auto s = [&](int o) { return (float)s16be(p, o); };
+  if (!has(4) || u16be(p, 4) > 20000) return;
+  ecuHit();
+  R.rpm = u16be(p, 4); R.rpmT = millis();
+  if (has(6)) R.tps = s(6) * .1f;
+  if (has(8)) { R.map = s(8) * .1f; lx[0] = R.map - 101.3f; }
+  if (has(10)) R.iat = s(10) * .1f;
+  if (has(12)) R.ect = s(12) * .1f;
+  if (has(14)) afrFromLambda(s(14) * .001f);
+  if (has(16)) lx[11] = s(16) > 300 && s(16) < 3000 ? s(16) * .001f : -999;
+  if (has(24)) lx[14] = s(24) * .1f;
+  if (has(26)) R.oil = s(26) * .1f;
+  if (has(28)) lx[15] = s(28) * .1f;
+  if (has(38)) lx[33] = fmaxf(s(36), s(38));
+  if (has(48)) R.volt = s(48) * .01f;
+  if (has(62)) { float g = s(62) * .1f, dr = s(60) * .1f; R.spd = g > 0 ? g : dr; }
+  if (has(70)) lx[32] = s(70) * .1f + (has(74) ? s(74) * .1f : 0);
+  if (has(78)) lx[30] = s(78) > 0 ? s(78) * .001f : -999;
+  if (has(86)) R.timing = s(86) * .1f;
+  if (has(110)) lx[4] = u16be(p, 110) * .0005f;   // 0.5 µs → ms
+  if (has(114)) lx[2] = s(114) * .1f;
+  if (has(116)) lx[5] = s(116) / 10.f;
+  if (has(154)) { int e = 0; for (int o = 124; o < 156; o++) e += __builtin_popcount(p[o]); lx[13] = e; }
+}
+static void motecParse(const twai_message_t& m) {
+  const uint8_t* d = m.data;
+  int n = m.data_length_code;
+  if (n >= 4 && d[0] == 0x82 && d[1] == 0x81 && d[2] == 0x80) { mtLen = 0; mtN = d[3]; mtNeed = 4 + 2 * mtN + 4; }
+  if (!mtNeed) return;
+  for (int i = 0; i < n && mtLen < (int)sizeof(mtBuf); i++) mtBuf[mtLen++] = d[i];
+  if (mtLen >= mtNeed) { motecSet3(mtBuf, mtN); mtNeed = 0; }
+}
+static inline bool motecHdr(const twai_message_t& m) { return !m.extd && m.data_length_code >= 4 && m.data[0] == 0x82 && m.data[1] == 0x81 && m.data[2] == 0x80; }
+
 static bool ecuMatch(const twai_message_t& m) {
   if (m.rtr) return false;
   if (ecuRun == 1) return m.identifier == linkId;
   if (ecuRun == 2) return !m.extd && m.identifier >= linkId && m.identifier <= linkId + 0x22;
+  if (ecuRun == 5) return !m.extd && ((m.identifier >= 0x360 && m.identifier <= 0x3EF) || (m.identifier >= 0x470 && m.identifier <= 0x472));
+  if (ecuRun == 6) {
+    if (m.extd) return false;
+    if (!motecId && motecHdr(m)) motecId = m.identifier;   // จำ ID ที่เจอหัวชุด (ตั้งที่กล่องเป็นอะไรก็ได้)
+    return motecId && m.identifier == motecId;
+  }
   return m.extd && ((m.identifier >> 11) & 7) <= 2 && ((m.identifier & 0x7FF) >= 0x600 && (m.identifier & 0x7FF) <= 0x608 || (m.identifier & 0xFF) == 0xFF);
 }
 static void ecuParse(const twai_message_t& m) {
   if (ecuRun == 1) linkParse(m);
   else if (ecuRun == 2) maxxParse(m);
+  else if (ecuRun == 5) haltechParse(m);
+  else if (ecuRun == 6) motecParse(m);
   else ftParse(m);
 }
-// หาเอง: ฟัง 500k / 1M แล้วดูลายเซ็นของแต่ละยี่ห้อ (ไม่ส่งอะไรออกบัส) · คืน 1-3 = เจอ · 0 = ไม่เจอ
+// หาเอง: ฟัง 500k / 1M แล้วดูลายเซ็นของแต่ละยี่ห้อ (ไม่ส่งอะไรออกบัส) · คืน 1-3 / 5-6 = เจอ · 0 = ไม่เจอ
+//  Haltech: ID 0x360 + 0x361 + 0x362 ครบ · MoTeC: เฟรมขึ้นต้น 82 81 80 (หัวชุด Set 3) ≥ 2 ครั้ง
 //  Link: ID 1000 · ไบต์ 1 = 0 · เลขเฟรม (ไบต์ 0) ต่างกัน ≥ 3 · MaxxECU: ID 0x520 + 0x521 + 0x530 ครบ · FuelTech: ID 29 บิต 0x600-0x608 / real-time
 static uint8_t ecuDetect() {
   static const uint32_t br[2] = {1000000, 500000};
@@ -1140,8 +1226,8 @@ static uint8_t ecuDetect() {
       if (!canobd::start(PIN_CAN_TX, rx, br[j % 2], pass == 0, false, false)) break;
       uint32_t t0 = millis();
       uint16_t linkIdx = 0;
-      uint8_t maxx = 0;
-      int ft = 0, any = 0;
+      uint8_t maxx = 0, hal = 0;
+      int ft = 0, any = 0, mot = 0;
       twai_message_t f;
       while (millis() - t0 < 700) {
         if (twai_receive(&f, pdMS_TO_TICKS(20)) != ESP_OK || f.rtr) continue;
@@ -1151,6 +1237,8 @@ static uint8_t ecuDetect() {
           if (f.identifier == 0x520) maxx |= 1;
           if (f.identifier == 0x521) maxx |= 2;
           if (f.identifier == 0x530) maxx |= 4;
+          if (f.identifier >= 0x360 && f.identifier <= 0x362) hal |= 1 << (f.identifier - 0x360);
+          if (motecHdr(f)) { mot++; motecId = f.identifier; }
         } else {
           uint16_t msg = f.identifier & 0x7FF;
           uint8_t df = (f.identifier >> 11) & 7;
@@ -1165,6 +1253,8 @@ static uint8_t ecuDetect() {
       if (__builtin_popcount(linkIdx) >= 3) return 1;
       if (maxx == 7) return 2;
       if (ft >= 5) return 3;
+      if (hal == 7) return 5;
+      if (mot >= 2) return 6;
       if (pass == 1) return 0;   // บัสปกติแต่ไม่ใช่กล่องแต่ง → OBD
     }
   }
@@ -1176,8 +1266,8 @@ static bool linkConnect() {
   static const uint32_t kLinkBr[2] = {1000000, 500000};
   static const uint32_t kMaxxBr[2] = {500000, 1000000};
   const uint32_t* br = ecuRun == 2 ? kMaxxBr : kLinkBr;
-  int nbr = ecuRun == 3 ? 1 : 2;   // FuelTech = 1 Mbps เสมอ
-  const char* nm = ecuRun == 1 ? "Link ECU" : ecuRun == 2 ? "MaxxECU" : "FuelTech";
+  int nbr = ecuRun == 3 || ecuRun == 5 ? 1 : 2;   // FuelTech / Haltech = 1 Mbps เสมอ
+  const char* nm = ecuRun == 1 ? "Link ECU" : ecuRun == 2 ? "MaxxECU" : ecuRun == 3 ? "FuelTech" : ecuRun == 5 ? "Haltech" : "MoTeC";
   // ขา RX: ขาที่จำไว้ก่อน แล้วลองอีกขา (C3: GPIO5 / GPIO3) · เจอแล้วจำขานั้น
   int pins[2] = {canRx, canRx == PIN_CAN_RX ? 3 : PIN_CAN_RX};
   int heard = 0, bestErr = 0;      // บอกสาเหตุ: บัสเงียบ (สาย / ไฟโมดูล) หรือมีเฟรมแต่ไม่ใช่ของกล่อง (ตั้ง CAN ที่กล่อง)
@@ -1206,13 +1296,16 @@ static bool linkConnect() {
     if (n >= 3) {
       if (rx != canRx) { canRx = rx; prefs.putInt("canrx", canRx); Serial.printf("[ecu] CAN RX on GPIO%d\n", rx); }
       proto = ecuRun == 1 ? (br[i] == 1000000 ? DN_P_LINK1M : DN_P_LINK500)
-            : ecuRun == 2 ? (br[i] == 1000000 ? DN_P_MAXX1M : DN_P_MAXX500) : DN_P_FTCAN;
+            : ecuRun == 2 ? (br[i] == 1000000 ? DN_P_MAXX1M : DN_P_MAXX500)
+            : ecuRun == 5 ? DN_P_HALTECH : ecuRun == 6 ? (br[i] == 1000000 ? DN_P_MOTEC1M : DN_P_MOTEC500) : DN_P_FTCAN;
       return true;
     }
     canobd::stop();
   }
   char m[59];
   if (!heard) snprintf(m, sizeof(m), "%s: bus silent rxErr %d (wires/H-L/5V/RX)", nm, bestErr);
+  else if (ecuRun == 6) snprintf(m, sizeof(m), "MoTeC: %d frames, no Set 3 (82 81 80) - set CAN Data", heard);
+  else if (ecuRun == 5) snprintf(m, sizeof(m), "Haltech: %d frames, no 0x360 (saw %X %X %X)", heard, (unsigned)ids[0], (unsigned)ids[1], (unsigned)ids[2]);
   else if (nid) snprintf(m, sizeof(m), "%s: %d frames, no id %u (saw %X %X %X)", nm, heard, (unsigned)linkId, (unsigned)ids[0], (unsigned)ids[1], (unsigned)ids[2]);
   else snprintf(m, sizeof(m), "%s: %d frames but not stream", nm, heard);
   setDiag(m);
@@ -1223,6 +1316,8 @@ static void linkLoop() {
     for (int i = 0; i < DN_NLINKX; i++) lx[i] = -999;
     linkBase = -1;
     ftNeed = 0;
+    mtNeed = 0;
+    motecId = 0;
     if (ecuKind == 4) {
       uint8_t k = ecuDetect();
       if (!k) {
@@ -1231,7 +1326,7 @@ static void linkLoop() {
         return;
       }
       ecuRun = k;
-      Serial.printf("[ecu] auto: found %s\n", k == 1 ? "Link" : k == 2 ? "MaxxECU" : "FuelTech");
+      Serial.printf("[ecu] auto: found %s\n", k == 1 ? "Link" : k == 2 ? "MaxxECU" : k == 3 ? "FuelTech" : k == 5 ? "Haltech" : "MoTeC");
     } else ecuRun = ecuKind;
     if (linkConnect()) { carLink = DN_LINK_OK; lastOk = millis(); Serial.printf("[ecu] connected %s\n", DN_P_NAME[proto]); }
     else vTaskDelay(pdMS_TO_TICKS(1500));
@@ -1263,13 +1358,13 @@ static void obdTask(void*) {
       uint8_t k = linkWant == 255 ? 0 : linkWant;
       linkWant = 0;
       ecuKind = k;
-      ecuRun = k <= 3 ? k : 0;
+      ecuRun = k != 4 ? k : 0;
       autoObd = false;
       obdTries = 0;
       if (k) { demo = false; prefs.putBool("demo", false); prefs.putUInt("linkid", linkId); }
       prefs.putUChar("ecuk", k);
       disconnect();
-      Serial.printf("[mode] %s\n", k == 1 ? "Link ECU Generic Dash" : k == 2 ? "MaxxECU" : k == 3 ? "FuelTech FTCAN" : k == 4 ? "auto ECU" : "OBD (auto)");
+      Serial.printf("[mode] %s\n", k == 1 ? "Link ECU Generic Dash" : k == 2 ? "MaxxECU" : k == 3 ? "FuelTech FTCAN" : k == 4 ? "auto ECU" : k == 5 ? "Haltech" : k == 6 ? "MoTeC Set 3" : "OBD (auto)");
       continue;
     }
     if (demo) { handleRaw(); vTaskDelay(pdMS_TO_TICKS(100)); continue; }
@@ -1342,8 +1437,8 @@ void setup() {
   prefs.begin("didic3", false);
   demo = prefs.getBool("demo", false);
   ecuKind = prefs.getUChar("ecuk", 0);
-  if (ecuKind > 4) ecuKind = 0;
-  ecuRun = ecuKind <= 3 ? ecuKind : 0;
+  if (ecuKind > 6) ecuKind = 0;
+  ecuRun = ecuKind != 4 ? ecuKind : 0;
   linkId = prefs.getUInt("linkid", 1000);
   for (int i = 0; i < DN_NLINKX; i++) lx[i] = -999;
   custLoad();

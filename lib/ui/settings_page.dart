@@ -301,11 +301,13 @@ class _ConnectionTabState extends State<ConnectionTab> {
             if (s.source == SourceType.c3) ...[
               const _Header('กล่อง ECU'),
               for (final (k, t, sub) in const [
-                (4, 'หาเองอัตโนมัติ (Link / MaxxECU / FuelTech / OBD)', 'ฟังหากล่องแต่งก่อน (Link → MaxxECU → FuelTech) ไม่เจอค่อยถาม OBD ปกติ · ต้องเฟิร์มแวร์ 2026.12.10a ขึ้นไป'),
+                (4, 'หาเองอัตโนมัติ (Link / MaxxECU / FuelTech / Haltech / MoTeC / OBD)', 'ฟังหากล่องแต่งก่อน (Link → MaxxECU → FuelTech → Haltech → MoTeC) ไม่เจอค่อยถาม OBD ปกติ · Haltech / MoTeC ต้องเฟิร์มแวร์ 2026.12.10b ขึ้นไป'),
                 (0, 'กล่องเดิมรถ (OBD / Honda)', 'ถามค่าผ่าน OBD2 · สแกนค่า Honda ได้'),
                 (1, 'Link ECU (G4X / G4+) · Generic Dash', 'ฟังสตรีม Generic Dash · หา 1 Mbps / 500k เอง'),
                 (2, 'MaxxECU · Default CAN 1.2 / 1.3', 'ฟังสตรีม MaxxECU Default (ID 0x520-0x542) · หา 500k / 1 Mbps เอง'),
                 (3, 'FuelTech (FT450 / 550 / 600 / 500) · FTCAN 2.0', 'ฟังสตรีม FTCAN 2.0 · 1 Mbps'),
+                (5, 'Haltech (Elite / Nexus) · CAN Broadcast', 'ฟังสตรีม Haltech Broadcast V2 (ID 0x360-0x3EF) · 1 Mbps'),
+                (6, 'MoTeC M400 / M600 / M800 · Set 3', 'ฟังสตรีม MoTeC Set 3 (หัว 82 81 80 · หา CAN ID เอง) · หา 1 Mbps / 500k เอง'),
               ])
                 RadioListTile<int>(
                   dense: true,
@@ -313,7 +315,9 @@ class _ConnectionTabState extends State<ConnectionTab> {
                   groupValue: s.ecuKind,
                   onChanged: (v) => setState(() => s.ecuKind = v ?? 0),
                   title: Text(t),
-                  subtitle: Text(k == 0 || k == 4 ? tr(sub) : '${tr(sub)} · ${tr('Superlink ฟังอย่างเดียว ไม่ส่งอะไรออกบัส · ต้องเฟิร์มแวร์ 2026.12.09a ขึ้นไป')}'),
+                  subtitle: Text(k == 0 || k == 4
+                      ? tr(sub)
+                      : '${tr(sub)} · ${tr(k >= 5 ? 'Superlink ฟังอย่างเดียว ไม่ส่งอะไรออกบัส · ต้องเฟิร์มแวร์ 2026.12.10b ขึ้นไป' : 'Superlink ฟังอย่างเดียว ไม่ส่งอะไรออกบัส · ต้องเฟิร์มแวร์ 2026.12.09a ขึ้นไป')}'),
                 ),
               if (s.ecuKind != 0) _EcuFound(hub: hub),
               if (s.ecuKind == 2)
@@ -323,6 +327,15 @@ class _ConnectionTabState extends State<ConnectionTab> {
               if (s.ecuKind == 3)
                 const _Hint('ตั้งที่กล่อง FuelTech: เปิด CAN / FTCAN 2.0 (FT450 ขึ้นไปเปิดอยู่แล้ว) · ต่อสาย CAN H / L ของกล่อง (ดูสีสายในคู่มือรุ่นนั้น) เข้า Superlink · '
                     'ได้ RPM · MAP · TPS · น้ำ · อากาศ · AFR · น้ำมันเครื่อง · ความเร็ว · องศาไฟ / แบต (ถ้ากล่องส่งแบบเต็ม) + ค่า ECU ... (แรงดันน้ำมัน / เชื้อเพลิง / น้ำ · เกียร์ · ความเร็ว 4 ล้อ · หัวฉีด ฯลฯ)'),
+              if (s.ecuKind == 5)
+                const _Hint('ตั้งที่กล่อง Haltech (NSP → Setup → CAN): เปิด Haltech CAN Broadcast (กล่อง Elite / Nexus ส่งอยู่แล้วตามค่าเริ่มต้น) · 1 Mbps · '
+                    'ต่อ CAN H / L ของกล่องเข้า Superlink · ได้ RPM · MAP · TPS · น้ำ · อากาศ · น้ำมันเครื่อง · แบต · Lambda · องศาไฟ · ความเร็ว '
+                    '+ ค่า ECU ... (บูส · บาโร · เป้าบูส · Lambda 2 · เป้า Lambda · Ethanol · หัวฉีด · เกียร์ · มุมแคม · แรงดันน้ำมัน / เชื้อเพลิง / น้ำ · EGT · ความเร็ว 4 ล้อ · Knock ฯลฯ)'),
+              if (s.ecuKind == 6)
+                const _Hint('ตั้งที่กล่อง MoTeC (ECU Manager → Adjust → General Setup → Communications → CAN Setup): CAN Data = แบบ Set 3 (CRC32) · '
+                    'CAN Address 1520 (0x5F0) หรือค่าอื่นก็ได้ Superlink หาเอง · ต่อ CAN H / L เข้า Superlink · ได้ RPM · MAP · TPS · น้ำ · อากาศ · น้ำมันเครื่อง · แบต · Lambda · องศาไฟ · ความเร็ว '
+                    '+ ค่า ECU ... (Lambda 2 · เป้า Lambda · แรงดันน้ำมัน / เชื้อเพลิง · EGT · หัวฉีด · เกียร์ · Fuel trim · จำนวน error)\n'
+                    'แบบ Custom Data Set / M1 ยังไม่รองรับ'),
               if (s.ecuKind == 1 || s.ecuKind == 4) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),

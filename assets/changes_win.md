@@ -1,3 +1,10 @@
+## 1.2.26
+- Superlink + กล่องแต่ง: เพิ่ม Haltech (Elite / Nexus · CAN Broadcast V2 · 1 Mbps) และ MoTeC M400 / M600 / M800 (Set 3 · หา CAN ID / 1M / 500k เอง) · ได้ค่าหลักเข้าเกจ + ค่า ECU … (บูส · Lambda · หัวฉีด · เกียร์ · แคม · แรงดันน้ำมัน / เชื้อเพลิง · EGT · ความเร็ว 4 ล้อ ฯลฯ ตามที่กล่องส่ง)
+- "หาเองอัตโนมัติ" หา Haltech / MoTeC ให้ด้วย · ต้องเฟิร์มแวร์ 2026.12.10b
+### EN
+- Superlink + aftermarket ECUs: added Haltech (Elite / Nexus · CAN Broadcast V2 · 1 Mbps) and MoTeC M400 / M600 / M800 (Set 3 · finds the CAN ID / 1M / 500k itself) · main values to the gauges + ECU … values (boost · lambda · injectors · gear · cams · oil / fuel pressure · EGT · 4 wheel speeds etc., as the ECU sends)
+- "Auto-detect" now also finds Haltech / MoTeC · needs firmware 2026.12.10b
+
 ## 1.2.25
 - Superlink: "กล่อง ECU" มีตัวเลือก "หาเองอัตโนมัติ" — ฟังหา Link / MaxxECU / FuelTech เอง (ฟังเงียบก่อน ไม่รบกวนบัส) ไม่เจอค่อยถาม OBD ปกติ · รถหลุดแล้วหาใหม่เอง · ต้องเฟิร์มแวร์ 2026.12.10a
 - กล่องแต่ง: สแกนค่าที่กล่องส่งมาจริงเอง — หน้าการเชื่อมต่อโชว์ "ค่าที่เจอจากกล่อง" พร้อมค่าสด · รายการเลือกค่า (เกจ / กราฟ / log) ขึ้นเฉพาะค่า ECU … ที่กล่องมีจริง
