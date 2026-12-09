@@ -208,6 +208,13 @@ class _LiveDataPageState extends State<LiveDataPage> {
     );
   }
 
+  /// true = ติ๊กครบทุกค่าที่เห็น · false = ไม่มีเลย · null = บางค่า
+  static bool? _allState(List<int> shown, List<String> cur) {
+    if (shown.isEmpty) return false;
+    final n = shown.where((i) => cur.contains(kGMetrics[i].name)).length;
+    return n == 0 ? false : n == shown.length ? true : null;
+  }
+
   Widget _grpHdr(String t, bool? open, VoidCallback? onTap) => Material(
         color: Ui.tile,
         child: InkWell(
@@ -411,6 +418,29 @@ class _LiveDataPageState extends State<LiveDataPage> {
                     message: tr('พับแถบเก็บ'),
                     child: Icon(Icons.chevron_left, size: 20, color: Ui.text2),
                   ),
+                ),
+              ]),
+            ),
+            // เลือกทั้งหมด / ไม่เลือกเลย ต่อคอลัมน์ (มีผลกับค่าที่เห็นในรายการตอนนี้)
+            Container(
+              color: Ui.tile,
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 2),
+              child: Row(children: [
+                for (final (key, cur) in [('livePins', pins), ('liveRows', rows), ('liveGraph', s.liveGraph)])
+                  SizedBox(
+                    width: 36,
+                    child: Tooltip(
+                      message: tr('เลือกทั้งหมด / ไม่เลือกเลย'),
+                      child: Checkbox(
+                        visualDensity: VisualDensity.compact,
+                        tristate: true,
+                        value: _allState(shown, cur),
+                        onChanged: (_) => s.setLiveAll(key, [for (final i in shown) kGMetrics[i].name], _allState(shown, cur) != true),
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: Text('ทั้งหมด (ค่าที่เห็น)', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: Ui.text3)),
                 ),
               ]),
             ),

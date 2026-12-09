@@ -292,6 +292,20 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// เลือกทั้งหมด / ไม่เลือกเลย (key = livePins / liveRows / liveGraph) · ค่าที่เพิ่มต่อท้ายตามลำดับรายการ
+  void setLiveAll(String key, List<String> names, bool on) {
+    final cur = key == 'livePins' ? livePins : key == 'liveRows' ? liveRows : liveGraph;
+    final l = List<String>.from(cur)..removeWhere(names.contains);
+    if (on) {
+      l
+        ..clear()
+        ..addAll(cur)
+        ..addAll(names.where((n) => !cur.contains(n)));
+    }
+    _p.setStringList(key, l);
+    notifyListeners();
+  }
+
   void setLiveGraph(String name, bool on) {
     final l = List<String>.from(liveGraph)..remove(name);
     if (on) l.add(name);
