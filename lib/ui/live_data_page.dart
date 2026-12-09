@@ -180,6 +180,34 @@ class _LiveDataPageState extends State<LiveDataPage> {
     );
   }
 
+  /// คอม: ลากช่องด้วยเมาส์ไปวางบนช่องอื่น = ย้ายตำแหน่ง (ลากไปข้างหน้า = วางหลังช่องนั้น · ลากถอยหลัง = วางหน้าช่องนั้น)
+  Widget _dnd(AppSettings s, String n, double w, Widget tile) {
+    if (!kDesktop) return tile;
+    return DragTarget<String>(
+      onWillAcceptWithDetails: (d) => d.data != n,
+      onAcceptWithDetails: (d) => s.moveLivePin(d.data, n),
+      builder: (context, cand, _) => Draggable<String>(
+        data: n,
+        dragAnchorStrategy: pointerDragAnchorStrategy,
+        feedback: Material(
+          color: Colors.transparent,
+          child: Transform.translate(
+            offset: Offset(-w / 2, -30),
+            child: Opacity(opacity: 0.85, child: SizedBox(width: w, child: IgnorePointer(child: tile))),
+          ),
+        ),
+        childWhenDragging: Opacity(opacity: 0.25, child: tile),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.grab,
+          child: Container(
+            foregroundDecoration: cand.isNotEmpty ? BoxDecoration(border: Border.all(color: const Color(0xFFFFD200), width: 2)) : null,
+            child: tile,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _grpHdr(String t, bool? open, VoidCallback? onTap) => Material(
         color: Ui.tile,
         child: InkWell(
@@ -497,8 +525,8 @@ class _LiveDataPageState extends State<LiveDataPage> {
                 return Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final n in pins)
                     if (kGMetrics.indexWhere((m) => m.name == n) case final i when i >= 0)
-                      if (s.tileStyleOn)
-                        GestureDetector(
+                      _dnd(s, n, w, s.tileStyleOn
+                        ? GestureDetector(
                           onSecondaryTapDown: (d) => tileMenu(context, d.globalPosition, s, kGMetrics[i].name, _name(i), () => _pick(i)),
                           onLongPressStart: (d) => tileMenu(context, d.globalPosition, s, kGMetrics[i].name, _name(i), () => _pick(i)),
                           child: StyledTile(
@@ -516,8 +544,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
                             width: w,
                           ),
                         )
-                      else
-                      GestureDetector(
+                      : GestureDetector(
                         onSecondaryTap: () => _pick(i),
                         onLongPress: () => _pick(i),
                         child: Container(
@@ -546,7 +573,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
                           ]),
                         ]),
                       ),
-                      ),
+                      )),
                 ]);
               }),
             const SizedBox(height: 8),

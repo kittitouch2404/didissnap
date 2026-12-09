@@ -1,3 +1,8 @@
+## 1.2.30
+- Live Data: กดเมาส์ค้างที่ช่องแล้วลากไปวางบนช่องอื่น = ย้ายตำแหน่งช่อง (มีกรอบเหลืองบอกจุดวาง · จำลำดับไว้ · เก็บลงพรีเซ็ตด้วย)
+### EN
+- Live Data: drag a tile with the mouse onto another tile to move it (yellow frame shows the drop spot · order is saved · included in presets)
+
 ## 1.2.28
 - สแกนค่า Honda: เพิ่มรุ่น Civic Type R FL5 (2023+) และ FK8 (2017-2021) K20C1 Turbo — เลือกแล้วได้ชุดค่าเทอร์โบ + ค่า OBD มาตรฐานของเทอร์โบ (บูส · แรงดันรางหัวฉีด · เวสต์เกต ฯลฯ ถ้ากล่องรองรับ)
 ### EN
