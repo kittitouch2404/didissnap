@@ -10,6 +10,7 @@ import '../i18n.dart';
 import '../data/hub.dart';
 import '../data/services.dart';
 import '../settings.dart';
+import '../platform_info.dart' show kDesktop;
 import 'metric_colors.dart';
 import 'graph_style.dart';
 import 'styled_tile.dart';
@@ -334,8 +335,11 @@ class _LiveDataPageState extends State<LiveDataPage> {
     final shown = [for (final i in obd) if (s.liveObdOpen || used(i)) i, ...other];
     final firstOther = other.isEmpty ? -1 : other.first;
     final conn = widget.hub.state == LinkState.connected;
+    // แอนดรอยด์ (Didislivelog): เว้นขอบบนให้ไฟสถานะ / ปุ่มเมนูที่ลอยอยู่ · จอแคบ = แถบเลือกค่า / ตารางแคบลง
+    final narrow = !kDesktop && MediaQuery.sizeOf(context).width < 1100;
     return Container(
       color: Ui.bg,
+      padding: EdgeInsets.only(top: kDesktop ? 0 : 40),
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // ---- เลือกค่า (พับเก็บได้ → เหลือแถบแคบ คลิกเพื่อเปิด)
         if (!s.liveSideOpen)
@@ -362,7 +366,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
           )
         else
         SizedBox(
-          width: 300,
+          width: narrow ? 230 : 300,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Container(
               color: Ui.tile,
@@ -488,7 +492,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
             const SizedBox(height: 6),
             if (pins.isNotEmpty)
               LayoutBuilder(builder: (context, box) {
-                final cols = math.max(1, (box.maxWidth / 260).floor());
+                final cols = math.max(1, (box.maxWidth / (narrow ? 200 : 260)).floor());
                 final w = (box.maxWidth - (cols - 1) * 8) / cols;
                 return Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final n in pins)
@@ -557,7 +561,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
             VerticalDivider(width: 1, color: Ui.border),
             if (s.liveTableOpen)
               SizedBox(
-                width: 380,
+                width: narrow ? 300 : 380,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   _bar('Parameter · Min / Avg / Max', Icons.chevron_right, 'พับตารางเก็บ', () => setState(() => s.liveTableOpen = false)),
                   Expanded(child: SingleChildScrollView(child: _table(s, rows))),
@@ -853,7 +857,9 @@ class LiveGraphState extends State<LiveGraph> {
             );
           }),
         ),
-        Text('ลากซ้าย-ขวา = เลื่อนย้อนดู · ลูกกลิ้ง = ซูม · คลิก = หยุด + ปักเส้น · ← → = เลื่อนเส้นเหลือง (Shift = 10 จุด) · ▶ = กลับไปดูสด',
+        Text(kDesktop
+                ? 'ลากซ้าย-ขวา = เลื่อนย้อนดู · ลูกกลิ้ง = ซูม · คลิก = หยุด + ปักเส้น · ← → = เลื่อนเส้นเหลือง (Shift = 10 จุด) · ▶ = กลับไปดูสด'
+                : 'ลากซ้าย-ขวา = เลื่อนย้อนดู · ปุ่มแว่นขยาย = ซูม · แตะ = หยุด + ปักเส้น · ▶ = กลับไปดูสด',
             style: TextStyle(fontSize: 11, color: Ui.text3)),
       ]),
     );

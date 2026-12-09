@@ -1,3 +1,8 @@
+## 1.0.77
+- Didislivelog: เพิ่มหน้า "Live data" แบบบนคอม — ช่องตัวเลขใหญ่ + ตาราง Min / Avg / Max + กราฟสด (ลากย้อนดู · แตะปักเส้น) · ติ๊กเลือกค่าทางซ้าย · พรีเซ็ตเปลี่ยนรถ · พับกลุ่มค่า OBD II ได้ · กดค้างที่ช่อง = เลือกค่า / สไตล์ช่อง
+### EN
+- Didislivelog: added the PC-style "Live data" page — big number tiles + Min / Avg / Max table + live graph (drag back · tap for cursor) · pick values on the left · car presets · fold the OBD II group · long-press a tile = pick value / tile style
+
 ## 1.0.76
 - Live Data: พรีเซ็ต (เปลี่ยนรถตอนจูน) — ปุ่ม "พรีเซ็ต" บนหัวหน้า บันทึก / เลือก / เปลี่ยนชื่อ / ลบ · เก็บค่าที่ปัก · ตาราง · กราฟ · สี · สไตล์ช่อง · ช่วงกราฟ (+ กล่อง ECU ถ้าติ๊ก) · คัดลอก / วางไปเครื่องอื่นได้
 - Live Data: กลุ่ม "ค่า OBD II ทั่วไป" ในแถบเลือกค่าพับเก็บได้ — พับแล้วเหลือแค่ค่าที่เลือกใช้อยู่ · ค่า Honda / Custom / ECU แยกกลุ่มไว้ข้างล่าง

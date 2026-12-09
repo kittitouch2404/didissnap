@@ -1878,6 +1878,7 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'ลากซ้าย-ขวา = เลื่อนย้อนดู · ปุ่มแว่นขยาย = ซูม · แตะ = หยุด + ปักเส้น · ▶ = กลับไปดูสด': 'Drag left-right = scroll back · magnifier buttons = zoom · tap = freeze + cursor · ▶ = back to live',
   'ค่า OBD II ทั่วไป': 'Generic OBD II values',
   'โชว์เฉพาะที่เลือก': 'showing selected only',
   'ค่า Honda / Custom / ECU': 'Honda / Custom / ECU values',

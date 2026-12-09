@@ -1028,6 +1028,8 @@ class AppSettings extends ChangeNotifier {
         out.add(p);
       }
     }
+    // Didislivelog: หน้า Live data แบบคอม (ช่องใหญ่ + ตาราง Min / Avg / Max + กราฟ) · ไม่มีแดชบอร์ดจูน
+    if (kLivelog) out.add(('live', 'Live data (ช่องใหญ่ + Min / Avg / Max)'));
     for (final k in skins) {
       out.add(('skin:${k.$1}', 'สกิน: ${k.$2}'));
     }
