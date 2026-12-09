@@ -396,6 +396,8 @@ const kHondaModelPreset = <String, List<String>>{
   'civic_fb': _kK,
   'civic_fc': _kTurbo,
   'civic_fe': _kTurbo,
+  'civic_fk8': _kTurbo,
+  'civic_fl5': _kTurbo,
   'crv_06': _kK,
   'crv_12': _kK,
   'crv_17': _kTurbo,

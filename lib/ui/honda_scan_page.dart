@@ -296,7 +296,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
           final syms = kHondaModelPreset[id] ?? const [];
           s.hondaModel = id;
           // รุ่นเทอร์โบ: ใส่บูสสั่ง / บูสจริง / แรงดันราง / เวสต์เกต (OBD มาตรฐาน) ลงช่อง CUSTOM ที่ว่างด้วย
-          if (const ['civic_fc', 'civic_fe', 'city_gn', 'crv_17'].contains(id)) _addStd(const [0, 1, 2, 5]);
+          if (const ['civic_fc', 'civic_fe', 'civic_fk8', 'civic_fl5', 'city_gn', 'crv_17'].contains(id)) _addStd(const [0, 1, 2, 5]);
           _applyKeys(HondaDb.resolve(syms, sc, AppSettings.nHonda), kHondaModels.firstWhere((m) => m.id == id).name, syms.length);
         } else if (v.startsWith('u:')) {
           final n = v.substring(2);

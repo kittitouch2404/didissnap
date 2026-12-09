@@ -1,3 +1,8 @@
+## 1.0.78
+- สแกนค่า Honda: เพิ่มรุ่น Civic Type R FL5 (2023+) และ FK8 (2017-2021) K20C1 Turbo — เลือกแล้วได้ชุดค่าเทอร์โบ + ค่า OBD มาตรฐานของเทอร์โบ (บูส · แรงดันรางหัวฉีด · เวสต์เกต ฯลฯ ถ้ากล่องรองรับ)
+### EN
+- Honda scan: added Civic Type R FL5 (2023+) and FK8 (2017-2021) K20C1 Turbo — picks the turbo value set + standard turbo OBD values (boost · rail pressure · wastegate etc. if the ECU supports them)
+
 ## 1.0.77
 - Didislivelog: เพิ่มหน้า "Live data" แบบบนคอม — ช่องตัวเลขใหญ่ + ตาราง Min / Avg / Max + กราฟสด (ลากย้อนดู · แตะปักเส้น) · ติ๊กเลือกค่าทางซ้าย · พรีเซ็ตเปลี่ยนรถ · พับกลุ่มค่า OBD II ได้ · กดค้างที่ช่อง = เลือกค่า / สไตล์ช่อง
 ### EN

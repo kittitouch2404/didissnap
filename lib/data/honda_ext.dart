@@ -27,6 +27,8 @@ const kHondaModels = [
   HondaModel('civic_fb', 'Civic FB (2012-2015) K/R-Series'),
   HondaModel('civic_fc', 'Civic FC / FK (2016-2021) L-Series / K20C'),
   HondaModel('civic_fe', 'Civic FE / FL (2022+)'),
+  HondaModel('civic_fk8', 'Civic Type R FK8 (2017-2021) K20C1 Turbo'),
+  HondaModel('civic_fl5', 'Civic Type R FL5 (2023+) K20C1 Turbo'),
   HondaModel('crv_06', 'CR-V (2006-2011)'),
   HondaModel('crv_12', 'CR-V (2012-2016)'),
   HondaModel('crv_17', 'CR-V (2017+)'),
