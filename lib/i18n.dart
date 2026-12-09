@@ -1878,6 +1878,7 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'เอาช่องนี้ออก': 'Remove this tile',
   'เลือกทั้งหมด / ไม่เลือกเลย': 'Select all / deselect all',
   'ทั้งหมด (ค่าที่เห็น)': 'All (shown values)',
   'ลากซ้าย-ขวา = เลื่อนย้อนดู · ปุ่มแว่นขยาย = ซูม · แตะ = หยุด + ปักเส้น · ▶ = กลับไปดูสด': 'Drag left-right = scroll back · magnifier buttons = zoom · tap = freeze + cursor · ▶ = back to live',

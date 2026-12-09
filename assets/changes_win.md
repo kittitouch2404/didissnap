@@ -1,8 +1,10 @@
 ## 1.2.30
 - Live Data: แถว "ทั้งหมด" ใต้หัวแถบเลือกค่า — ติ๊กเพื่อเลือกทั้งหมด / ไม่เลือกเลย แยกคอลัมน์ Pin / ✓ / กราฟ (มีผลกับค่าที่เห็นในรายการ)
+- Live Data: คลิกขวาที่ช่อง → "เอาช่องนี้ออก" · ค่าที่ปักไว้แต่ยังไม่มีค่า (เช่น HONDA 21) โชว์ในแถบเลือกค่าด้วย จะได้ติ๊กออกได้
 - Live Data: กดเมาส์ค้างที่ช่องแล้วลากไปวางบนช่องอื่น = ย้ายตำแหน่งช่อง (มีกรอบเหลืองบอกจุดวาง · จำลำดับไว้ · เก็บลงพรีเซ็ตด้วย)
 ### EN
 - Live Data: "All" row under the value list header — tick to select all / deselect all per column Pin / ✓ / Graph (applies to the values shown)
+- Live Data: right-click a tile → "Remove this tile" · pinned values with no data yet (e.g. HONDA 21) now show in the value list so they can be unticked
 - Live Data: drag a tile with the mouse onto another tile to move it (yellow frame shows the drop spot · order is saved · included in presets)
 
 ## 1.2.29

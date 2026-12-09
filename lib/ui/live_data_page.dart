@@ -354,7 +354,8 @@ class _LiveDataPageState extends State<LiveDataPage> {
     final pins = s.livePins, rows = s.liveRows;
     final all = [
       for (var i = 0; i < kGMetrics.length; i++)
-        if (metricOn(kGMetrics[i], s)) i,
+        // ค่าที่ปัก / ติ๊ก / อยู่ในกราฟ โชว์ในรายการเสมอ (แม้ยังไม่มีค่า เช่น HONDA 21 ที่ยังไม่ได้ตั้ง) จะได้ติ๊กออกได้
+        if (metricOn(kGMetrics[i], s) || pins.contains(kGMetrics[i].name) || rows.contains(kGMetrics[i].name) || s.liveGraph.contains(kGMetrics[i].name)) i,
     ];
     // ค่า OBD II ทั่วไป (พับได้ · พับแล้วเหลือแค่ค่าที่ปัก / ติ๊ก / อยู่ในกราฟ) แล้วตามด้วยค่า Honda / Custom / ECU
     bool isObd(int i) {
@@ -557,8 +558,10 @@ class _LiveDataPageState extends State<LiveDataPage> {
                     if (kGMetrics.indexWhere((m) => m.name == n) case final i when i >= 0)
                       _dnd(s, n, w, s.tileStyleOn
                         ? GestureDetector(
-                          onSecondaryTapDown: (d) => tileMenu(context, d.globalPosition, s, kGMetrics[i].name, _name(i), () => _pick(i)),
-                          onLongPressStart: (d) => tileMenu(context, d.globalPosition, s, kGMetrics[i].name, _name(i), () => _pick(i)),
+                          onSecondaryTapDown: (d) => tileMenu(context, d.globalPosition, s, kGMetrics[i].name, _name(i), () => _pick(i),
+                              onRemove: () => s.setLive(n, pin: false)),
+                          onLongPressStart: (d) => tileMenu(context, d.globalPosition, s, kGMetrics[i].name, _name(i), () => _pick(i),
+                              onRemove: () => s.setLive(n, pin: false)),
                           child: StyledTile(
                             s: s,
                             name: kGMetrics[i].name,
