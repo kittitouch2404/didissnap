@@ -21,6 +21,7 @@ class PickerActivity : Activity() {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = intent.getStringExtra("mime") ?: "*/*"
+                if (intent.getBooleanExtra("multi", false)) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             }, 1)
         } catch (e: Exception) {
             MainActivity.deliverPick(req, null, null)
@@ -30,6 +31,25 @@ class PickerActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        // เลือกหลายไฟล์: ก๊อปทุกไฟล์ ส่ง path กลับเป็นบรรทัดละไฟล์
+        val clip = data?.clipData
+        if (resultCode == RESULT_OK && intent.getBooleanExtra("multi", false) && (clip != null || data?.data != null)) {
+            val uris = if (clip != null) (0 until clip.itemCount).map { clip.getItemAt(it).uri } else listOf(data!!.data!!)
+            Thread {
+                val paths = uris.mapIndexedNotNull { i, uri ->
+                    try {
+                        val f = java.io.File(cacheDir, "picked_${System.currentTimeMillis()}_$i")
+                        contentResolver.openInputStream(uri)!!.use { inp -> f.outputStream().use { inp.copyTo(it) } }
+                        f.absolutePath
+                    } catch (e: Exception) { null }
+                }
+                runOnUiThread {
+                    MainActivity.deliverPick(req, if (paths.isEmpty()) null else paths.joinToString("\n"), null)
+                    finish()
+                }
+            }.start()
+            return
+        }
         val u = data?.data
         if (resultCode != RESULT_OK || u == null) {
             MainActivity.deliverPick(req, null, null)

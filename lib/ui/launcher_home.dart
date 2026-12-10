@@ -622,6 +622,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   }
 
   Widget _musicCard() {
+    if (s.lnCard == 1) return LnGifCard(settings: s, onChanged: () => mounted ? setState(() {}) : null);
     final pkg = s.lnMusic;
     final has = AppCatalog.has(pkg);
     Widget btn(IconData ic, String key, {bool main = false}) => SizedBox(
@@ -641,7 +642,26 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
       decoration: _box,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Text('เพลง · ปุ่มควบคุมใช้กับแอปที่กำลังเล่นอยู่', style: _t(14, c: _mute)),
+        Row(children: [
+          Expanded(child: Text('เพลง · ปุ่มควบคุมใช้กับแอปที่กำลังเล่นอยู่', maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(14, c: _mute))),
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () async {
+              s.lnCard = 1;
+              setState(() {});
+              if (s.lnGifs.isEmpty) await LnGifCard.manage(context, s);
+              if (mounted) setState(() {});
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.gif_box_outlined, color: _mute, size: 22),
+                const SizedBox(width: 4),
+                Text('ภาพ GIF', style: _t(13, c: _mute)),
+              ]),
+            ),
+          ),
+        ]),
         GestureDetector(
           onTap: () => _launchOrPick(pkg, (p) => s.lnMusic = p),
           onLongPress: () => _slotMenu(pkg, (p) => s.lnMusic = p),
@@ -1246,4 +1266,239 @@ class _GridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GridPainter o) => o.c != c;
+}
+
+
+/// การ์ด GIF (แทนการ์ดเพลง): หลายภาพ เล่นวน/สุ่ม · แตะ = ภาพถัดไป · กดค้าง = จัดการภาพ
+///  ไฟล์ก๊อปเก็บในแอป (โฟลเดอร์ lngif) ไม่ต้องเลือกใหม่
+class LnGifCard extends StatefulWidget {
+  const LnGifCard({super.key, required this.settings, required this.onChanged});
+  final AppSettings settings;
+  final VoidCallback onChanged;
+
+  static Future<Directory> _dir() async {
+    final d = Directory('${(await getApplicationDocumentsDirectory()).path}/lngif');
+    if (!d.existsSync()) d.createSync(recursive: true);
+    return d;
+  }
+
+  /// เลือกหลายไฟล์ แล้วก๊อปเก็บในแอป → จำนวนที่เพิ่ม
+  static Future<int> add(AppSettings s) async {
+    final picked = await Native.pickFiles(mime: 'image/*');
+    if (picked.isEmpty) return 0;
+    final dir = await _dir();
+    final list = s.lnGifs;
+    var n = 0;
+    for (final (i, src) in picked.indexed) {
+      final f = File(src);
+      try {
+        final head = await f.openRead(0, 12).fold<List<int>>([], (a, b) => a..addAll(b));
+        String? ext;
+        if (head.length >= 6 && head[0] == 0x47 && head[1] == 0x49 && head[2] == 0x46) {
+          ext = '.gif';
+        } else if (head.length >= 3 && head[0] == 0xFF && head[1] == 0xD8) {
+          ext = '.jpg';
+        } else if (head.length >= 4 && head[0] == 0x89 && head[1] == 0x50 && head[2] == 0x4E && head[3] == 0x47) {
+          ext = '.png';
+        } else if (head.length >= 12 && head[0] == 0x52 && head[1] == 0x49 && head[8] == 0x57 && head[9] == 0x45) {
+          ext = '.webp';
+        }
+        if (ext == null) continue;
+        final dst = '${dir.path}/g_${DateTime.now().millisecondsSinceEpoch}_$i$ext';
+        await f.copy(dst);
+        list.add(dst);
+        n++;
+      } catch (_) {
+      } finally {
+        try {
+          f.deleteSync();
+        } catch (_) {}
+      }
+    }
+    if (n > 0) s.lnGifs = list;
+    return n;
+  }
+
+  /// หน้าจัดการภาพ GIF
+  static Future<void> manage(BuildContext context, AppSettings s) => showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: _panel,
+        isScrollControlled: true,
+        builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+          final gifs = s.lnGifs.where((p) => File(p).existsSync()).toList();
+          return SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Text('ภาพ GIF', style: _t(18, w: FontWeight.w500)),
+                    const SizedBox(width: 8),
+                    Text('${gifs.length}', style: _t(16, c: _mute)),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: () async {
+                        await add(s);
+                        set(() {});
+                      },
+                      icon: const Icon(Icons.add_photo_alternate_outlined, color: _acc),
+                      label: Text('เพิ่มภาพ (เลือกได้หลายไฟล์)', style: _t(16, c: _acc)),
+                    ),
+                  ]),
+                  const SizedBox(height: 8),
+                  Flexible(
+                    child: gifs.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 30),
+                            child: Center(child: Text('ยังไม่มีภาพ · กด "เพิ่มภาพ"', style: _t(16, c: _mute))),
+                          )
+                        : GridView.builder(
+                            shrinkWrap: true,
+                            itemCount: gifs.length,
+                            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 150, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 1.3),
+                            itemBuilder: (_, i) => Stack(fit: StackFit.expand, children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.file(File(gifs[i]), fit: BoxFit.cover, cacheWidth: 300, gaplessPlayback: true),
+                              ),
+                              Positioned(
+                                right: 2,
+                                top: 2,
+                                child: Material(
+                                  color: Colors.black54,
+                                  shape: const CircleBorder(),
+                                  child: InkWell(
+                                    customBorder: const CircleBorder(),
+                                    onTap: () {
+                                      try {
+                                        File(gifs[i]).deleteSync();
+                                      } catch (_) {}
+                                      s.lnGifs = s.lnGifs.where((p) => p != gifs[i]).toList();
+                                      set(() {});
+                                    },
+                                    child: const Padding(padding: EdgeInsets.all(5), child: Icon(Icons.close, color: _ink, size: 18)),
+                                  ),
+                                ),
+                              ),
+                            ]),
+                          ),
+                  ),
+                  const SizedBox(height: 10),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    activeThumbColor: _acc,
+                    title: Text('เล่นสุ่ม', style: _t(17)),
+                    subtitle: Text('ปิด = เล่นเรียงตามลำดับ', style: _t(14, c: _mute)),
+                    value: s.lnGifRand,
+                    onChanged: (v) {
+                      s.lnGifRand = v;
+                      set(() {});
+                    },
+                  ),
+                  Text('เปลี่ยนภาพทุก', style: _t(16, c: _mute)),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final (sec, n) in const [(10, '10 วิ'), (30, '30 วิ'), (60, '1 นาที'), (300, '5 นาที'), (0, 'แตะเพื่อเปลี่ยนเอง')])
+                      ChoiceChip(
+                        label: Text(n, style: _t(15, c: s.lnGifSec == sec ? Colors.black : _ink)),
+                        selected: s.lnGifSec == sec,
+                        selectedColor: _acc,
+                        backgroundColor: _cell,
+                        onSelected: (_) {
+                          s.lnGifSec = sec;
+                          set(() {});
+                        },
+                      ),
+                  ]),
+                  const SizedBox(height: 10),
+                  TextButton.icon(
+                    onPressed: () {
+                      s.lnCard = 0;
+                      Navigator.pop(ctx);
+                    },
+                    icon: const Icon(Icons.music_note_outlined, color: _mute),
+                    label: Text('กลับไปใช้การ์ดเพลง', style: _t(16, c: _mute)),
+                  ),
+                ]),
+              ),
+            ),
+          );
+        }),
+      );
+
+  @override
+  State<LnGifCard> createState() => _LnGifCardState();
+}
+
+class _LnGifCardState extends State<LnGifCard> {
+  final _rnd = math.Random();
+  Timer? _timer;
+  int _idx = 0;
+  int _sec = -1;
+
+  AppSettings get s => widget.settings;
+
+  @override
+  void initState() {
+    super.initState();
+    final n = s.lnGifs.length;
+    if (n > 1 && s.lnGifRand) _idx = _rnd.nextInt(n);
+    _arm();
+  }
+
+  void _arm() {
+    _sec = s.lnGifSec;
+    _timer?.cancel();
+    if (_sec > 0) _timer = Timer.periodic(Duration(seconds: _sec), (_) => _next());
+  }
+
+  void _next() {
+    final n = s.lnGifs.length;
+    if (n < 2 || !mounted) return;
+    setState(() {
+      if (s.lnGifRand) {
+        var j = _rnd.nextInt(n - 1);
+        if (j >= _idx % n) j++;
+        _idx = j;
+      } else {
+        _idx = (_idx + 1) % n;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_sec != s.lnGifSec) _arm();
+    final gifs = s.lnGifs;
+    final path = gifs.isEmpty ? null : gifs[_idx % gifs.length];
+    return GestureDetector(
+      onTap: _next,
+      onLongPress: () async {
+        await LnGifCard.manage(context, s);
+        widget.onChanged();
+        if (mounted) setState(() {});
+      },
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: _panel, border: Border.all(color: _line), borderRadius: BorderRadius.circular(20)),
+        child: path == null || !File(path).existsSync()
+            ? Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.gif_box_outlined, color: _mute, size: 48),
+                  const SizedBox(height: 8),
+                  Text('กดค้างเพื่อเพิ่มภาพ GIF', style: _t(16, c: _mute)),
+                ]),
+              )
+            : Image.file(File(path), key: ValueKey(path), fit: BoxFit.cover, width: double.infinity, height: double.infinity, cacheWidth: 900, gaplessPlayback: true),
+      ),
+    );
+  }
 }

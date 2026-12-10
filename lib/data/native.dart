@@ -233,6 +233,20 @@ class Native {
     }
   }
 
+  /// เลือกหลายไฟล์ (Android) → path ไฟล์ที่ก๊อปไว้ใน cache · ว่าง = ยกเลิก
+  static Future<List<String>> pickFiles({String mime = '*/*'}) async {
+    if (_desk) {
+      final p = await pickFile(mime: mime);
+      return p == null ? const [] : [p];
+    }
+    try {
+      final r = await m.invokeMethod<String>('pickFile', {'mime': mime, 'multi': true});
+      return r == null ? const [] : r.split('\n').where((e) => e.isNotEmpty).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// เลือกรูปด้วยตัวเลือกไฟล์ของระบบ → ไบต์ต้นฉบับ + นามสกุลจริง (.gif/.jpg/.png/.webp)
   ///  (ตัวเลือกรูปจากแกลเลอรีบางเครื่องแปลง GIF เคลื่อนไหวเป็นภาพนิ่ง) · null = ยกเลิก/ไม่ใช่รูป
   static Future<({Uint8List bytes, String ext})?> pickImageRaw() async {

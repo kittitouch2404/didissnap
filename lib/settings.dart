@@ -804,6 +804,17 @@ class AppSettings extends ChangeNotifier {
   /// ความมืดทับรูป 0..80 (%)
   int get lnBgDim => _i('lnBgDim', 55).clamp(0, 80);
   set lnBgDim(int v) => _setI('lnBgDim', v);
+  /// การ์ดขวาบน: 0 เพลง · 1 GIF
+  int get lnCard => _i('lnCard', 0).clamp(0, 1);
+  set lnCard(int v) => _setI('lnCard', v);
+  /// GIF ในการ์ด (path ในแอป บรรทัดละไฟล์)
+  List<String> get lnGifs => _s('lnGifs', '').split('\n').where((e) => e.isNotEmpty).toList();
+  set lnGifs(List<String> v) => _setStrN('lnGifs', v.join('\n'));
+  bool get lnGifRand => _b('lnGifRand', true);
+  set lnGifRand(bool v) => _setB('lnGifRand', v);
+  /// เปลี่ยนภาพทุก ๆ กี่วินาที (0 = ไม่เปลี่ยนเอง แตะเพื่อเปลี่ยน)
+  int get lnGifSec => _i('lnGifSec', 30);
+  set lnGifSec(int v) => _setI('lnGifSec', v);
   int get lnGauge => _i('lnGauge', 0).clamp(0, 3);
   set lnGauge(int v) => _setI('lnGauge', v);
   /// ค่าในเกจใหญ่ / ตัวเลขใหญ่ / 4 ช่องเล็ก (ชื่อใน kGMetrics)

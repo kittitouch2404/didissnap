@@ -196,7 +196,7 @@ class MainActivity : FlutterActivity() {
                     pendingFile?.success(null)
                     pendingFile = result
                     try {
-                        openPicker(REQ_FILE, call.argument<String>("mime") ?: "*/*")
+                        openPicker(REQ_FILE, call.argument<String>("mime") ?: "*/*", call.argument<Boolean>("multi") == true)
                     } catch (e: Exception) {
                         pendingFile = null
                         result.success(null)
@@ -582,9 +582,9 @@ class MainActivity : FlutterActivity() {
     /** เลือกไฟล์เสียงเอง: ก๊อปไว้ในโฟลเดอร์แอป (ไฟล์ต้นฉบับย้าย/ลบได้) */
     @Deprecated("Deprecated in Java")
     /** เปิดตัวเลือกไฟล์ผ่าน PickerActivity (ดูเหตุผลในไฟล์นั้น) */
-    private fun openPicker(req: Int, mime: String) {
+    private fun openPicker(req: Int, mime: String, multi: Boolean = false) {
         pickHost = java.lang.ref.WeakReference(this)
-        startActivity(Intent(this, PickerActivity::class.java).putExtra("req", req).putExtra("mime", mime))
+        startActivity(Intent(this, PickerActivity::class.java).putExtra("req", req).putExtra("mime", mime).putExtra("multi", multi))
     }
 
     /** ผลจาก PickerActivity: path ไฟล์ที่ก๊อปไว้ใน cache (null = ยกเลิก) */

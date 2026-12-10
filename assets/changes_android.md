@@ -1,9 +1,11 @@
 ## 1.0.80
+- Didi Launcher: การ์ดเพลงเปลี่ยนเป็นการ์ดภาพ GIF ได้ (ปุ่ม "ภาพ GIF") ใส่ได้หลายภาพ เลือกหลายไฟล์ทีเดียว เล่นสุ่ม/เรียง เปลี่ยนภาพทุก 10 วิ–5 นาที แตะ = ภาพถัดไป กดค้าง = จัดการภาพ · ไฟล์เก็บในแอป
 - Didi Launcher: เลือกพื้นหลังได้ 5 แบบ (ดำสนิท · ไล่สีเข้ม · คาร์บอน · กริดเทคนิค · รูปของฉันแบบเบลอ ปรับความมืดได้) ที่ปุ่มรูปภาพมุมขวาบน
 - Didi Launcher: ปุ่ม "แบ่งจอ" เปิดหน้าปัดย่อ (หน้าต่างแยก ย่อลงช่องแบ่งจอได้ ใช้คู่กับ YouTube/แผนที่) · มีไอคอน "Didi หน้าปัดย่อ" ให้เลือกในจอแบ่ง
 - Didi Launcher: มีหน้าเปิดตอนเปิดเครื่องแล้ว (โลโก้สุ่ม / คลิปเปิด / โลโก้ของฉัน ตามที่ตั้งใน "หน้าเปิด") แล้วค่อยเข้าหน้าหลัก · กดปุ่ม Home ทีหลังไม่เล่นซ้ำ
 - Didi Launcher: เอาหน้าปัด เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph ออก
 ### EN
+- Didi Launcher: the music card can become a GIF card (multiple images, multi-select, shuffle or in order, auto-change interval; tap = next, long-press = manage); files are kept inside the app
 - Didi Launcher: 5 background styles (black, dark gradient, carbon, tech grid, your own blurred photo with dim control) from the top-right button
 - Didi Launcher: "Split" button opens a mini dash window that fits a split-screen pane (pair it with YouTube/Maps)
 - Didi Launcher: now shows the boot screen at power-on (random logo / boot video / my logo, as set in "Boot screen"), then the home screen · pressing Home later doesn't replay it
