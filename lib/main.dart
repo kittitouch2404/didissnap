@@ -166,8 +166,6 @@ class _DashAppState extends State<DashApp> {
 
   /// หน้าแรกหลังปลดล็อก: โลโก้ / คลิป -> หน้าปัด
   Widget _home() {
-    // Didi Launcher: หน้าหลักของจอ ขึ้นทันที (ไม่มีโลโก้ / คลิปเปิด)
-    if (kLauncher) return LauncherHome(settings: widget.settings, hub: widget.hub);
     // คอม: หน้าเปิด Didislivelog OBD2 (ไม่มีเสียง) แล้วเข้าหน้าปัด
     // Didislivelog (แอนดรอยด์): หน้าเปิดแบบเดียวกับคอม
     if (kDesktop || kLivelog) {
@@ -175,22 +173,20 @@ class _DashAppState extends State<DashApp> {
       return DeskIntro(
           next: () => CustomLogoPage.has(widget.settings) ? CustomLogoPage(settings: widget.settings, next: dash) : dash());
     }
+    // Didi Launcher: หน้าเปิด (คลิป / โลโก้ / โลโก้ของฉัน) ตอนเปิดเครื่องครั้งแรกเท่านั้น แล้วเข้าหน้าหลัก
+    //  (กดปุ่ม Home ทีหลังไม่เล่นซ้ำ — หน้านี้สร้างครั้งเดียวตอนแอปเริ่ม)
+    Widget first() => kLauncher
+        ? LauncherHome(settings: widget.settings, hub: widget.hub)
+        : DashShell(settings: widget.settings, hub: widget.hub);
+    Widget mine() => CustomLogoPage.has(widget.settings) ? CustomLogoPage(settings: widget.settings, next: first) : first();
     return switch (widget.settings.bootMode) {
-        1 => BootVideoPage(
-            settings: widget.settings,
-            next: () => DashShell(settings: widget.settings, hub: widget.hub),
-          ),
+        1 => BootVideoPage(settings: widget.settings, next: first),
         2 => BootLogoPage(
             settings: widget.settings,
             // โลโก้ของฉัน เล่นต่อจากโลโก้สุ่ม (ถ้าตั้งไว้)
-            next: () => CustomLogoPage.has(widget.settings)
-                ? CustomLogoPage(
-                    settings: widget.settings,
-                    next: () => DashShell(settings: widget.settings, hub: widget.hub),
-                  )
-                : DashShell(settings: widget.settings, hub: widget.hub),
+            next: mine,
           ),
-        _ => DashShell(settings: widget.settings, hub: widget.hub),
+        _ => first(),
       };
   }
 }
