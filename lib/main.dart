@@ -154,7 +154,7 @@ class _DashAppState extends State<DashApp> {
   Widget _gate() {
     if (Platform.isWindows) {
       if (!License.verify(widget.settings.licenseKey).valid) {
-        return LicensePage(settings: widget.settings, next: _home);
+        return ActivationPage(settings: widget.settings, next: _home);
       }
       return _home();
     }

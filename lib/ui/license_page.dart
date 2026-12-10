@@ -11,16 +11,16 @@ import '../settings.dart';
 const _acc = Color(0xFFFF7A00);
 
 /// หน้ายืนยันสิทธิ์: โชว์รหัสเครื่อง + ช่องวางคีย์ · ผ่านแล้วไป [next]
-class LicensePage extends StatefulWidget {
-  const LicensePage({super.key, required this.settings, required this.next});
+class ActivationPage extends StatefulWidget {
+  const ActivationPage({super.key, required this.settings, required this.next});
   final AppSettings settings;
   final Widget Function() next;
 
   @override
-  State<LicensePage> createState() => _LicensePageState();
+  State<ActivationPage> createState() => _LicensePageState();
 }
 
-class _LicensePageState extends State<LicensePage> {
+class _LicensePageState extends State<ActivationPage> {
   final _key = TextEditingController();
   String _msg = '';
 
