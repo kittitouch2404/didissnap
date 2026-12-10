@@ -38,13 +38,13 @@ class _MiniDash extends StatefulWidget {
 }
 
 class _MiniDashState extends State<_MiniDash> {
-  Timer? _t;
+  Timer? _timer;
   Map<String, dynamic> _d = const {};
 
   @override
   void initState() {
     super.initState();
-    _t = Timer.periodic(const Duration(milliseconds: 100), (_) => _poll());
+    _timer = Timer.periodic(const Duration(milliseconds: 100), (_) => _poll());
   }
 
   Future<void> _poll() async {
@@ -58,7 +58,7 @@ class _MiniDashState extends State<_MiniDash> {
 
   @override
   void dispose() {
-    _t?.cancel();
+    _timer?.cancel();
     super.dispose();
   }
 
