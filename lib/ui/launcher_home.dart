@@ -353,7 +353,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
               Text('แบบเกจ', style: _t(18, w: FontWeight.w500)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final (i, n) in const [(0, 'โค้ง'), (1, 'เข็ม'), (2, 'แท่ง LED'), (3, 'ตัวเลข + ไฟเปลี่ยนเกียร์')])
+                for (final (i, n) in const [(0, 'โค้ง'), (1, 'เข็ม'), (2, 'แท่ง LED'), (3, 'ตัวเลข + ไฟเปลี่ยนเกียร์'), (4, 'เข็มคลาสสิก'), (5, 'เข็มส้มกลางคืน'), (6, 'เข็มสปอร์ต'), (7, 'เข็มแถบขาว')])
                   ChoiceChip(
                     label: Text(n, style: _t(16, c: s.lnGauge == i ? Colors.black : _ink)),
                     selected: s.lnGauge == i,
@@ -809,6 +809,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
 /// เกจใหญ่ 4 แบบ (ใช้ทั้งหน้าหลักและหน้าปัดย่อ) · [f] = ตำแหน่ง 0..1 · [rf] = เรดไลน์ 0..1
 Widget lnGauge(int style, String text, String unit, double f, double rf, double lo, double hi, double red) {
     final g = (text, unit, unit, null, lo, hi);
+    if (style >= 4) return CustomPaint(painter: LnDialPainter(style, f, rf, lo, hi, text, unit), size: Size.infinite);
     switch (style) {
       case 1:
         return CustomPaint(
@@ -1580,4 +1581,191 @@ class _FrameTickState extends State<_FrameTick> with SingleTickerProviderStateMi
 
   @override
   Widget build(BuildContext context) => widget.builder();
+}
+
+
+/// เกจเข็มแบบละเอียด 4 แบบ (4 คลาสสิก · 5 ส้มกลางคืน · 6 สปอร์ต · 7 แถบขาว)
+class LnDialPainter extends CustomPainter {
+  LnDialPainter(this.style, this.f, this.rf, this.lo, this.hi, this.text, this.unit);
+  final int style;
+  final double f, rf, lo, hi;
+  final String text, unit;
+
+  static Offset _p(Offset c, double r, double deg) {
+    final t = deg * math.pi / 180;
+    return c + Offset(math.cos(t), math.sin(t)) * r;
+  }
+
+  void _txt(Canvas cv, String s, Offset at, double size, Color col, {FontWeight w = FontWeight.w500, double ls = 0, String? family}) {
+    final tp = TextPainter(
+      text: TextSpan(text: s, style: TextStyle(fontFamily: family ?? _font, fontSize: size, color: col, fontWeight: w, letterSpacing: ls, height: 1)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(cv, at - Offset(tp.width / 2, tp.height / 2));
+  }
+
+  void _ln(Canvas cv, Offset c, double r0, double r1, double deg, Color col, double w, [StrokeCap cap = StrokeCap.butt]) =>
+      cv.drawLine(_p(c, r0, deg), _p(c, r1, deg), Paint()
+        ..color = col
+        ..strokeWidth = w
+        ..strokeCap = cap);
+
+  void _arc(Canvas cv, Offset c, double r, double a0, double sw, double f0, double f1, Color col, double w) => cv.drawArc(
+      Rect.fromCircle(center: c, radius: r),
+      (a0 + sw * f0) * math.pi / 180,
+      sw * (f1 - f0) * math.pi / 180,
+      false,
+      Paint()
+        ..color = col
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w);
+
+  void _band(Canvas cv, Offset c, double r0, double r1, double a0, double sw, double f0, double f1, Color col) =>
+      _arc(cv, c, (r0 + r1) / 2, a0, sw, f0, f1, col, r1 - r0);
+
+  /// ป้ายตัวเลขบนหน้าปัด: รอบ = หลักพัน · ค่าอื่น = ตามช่วง
+  bool get _k => hi - lo >= 1000;
+  int get _majors => _k ? math.max(1, ((hi - lo) / 1000).round()) : 8;
+  String _lab(int i) {
+    final v = lo + (hi - lo) * i / _majors;
+    if (_k) return (v / 1000).round().toString();
+    final span = hi - lo;
+    return span <= 8 ? v.toStringAsFixed(1) : v.round().toString();
+  }
+
+  String get _unitLabel => _k ? 'x1000 ${unit.isEmpty ? 'rpm' : unit}' : unit;
+
+  void _needle(Canvas cv, Offset c, double deg, double len, double tail, Color col, double w) =>
+      cv.drawLine(_p(c, -tail, deg), _p(c, len, deg), Paint()
+        ..color = col
+        ..strokeWidth = w
+        ..strokeCap = StrokeCap.round);
+
+  void _ticks(Canvas cv, Offset c, double r, int minor, double lMaj, double lMin, double wMaj, double wMin, Color col, Color red,
+      double a0, double sw) {
+    final tot = _majors * minor;
+    for (var i = 0; i <= tot; i++) {
+      final t = i / tot, maj = i % minor == 0;
+      _ln(cv, c, r, r - (maj ? lMaj : lMin), a0 + sw * t, t >= rf - 1e-6 ? red : col, maj ? wMaj : wMin);
+    }
+  }
+
+  void _nums(Canvas cv, Offset c, double r, double size, Color col, Color red, double a0, double sw, {FontWeight w = FontWeight.w500}) {
+    for (var i = 0; i <= _majors; i++) {
+      final t = i / _majors;
+      _txt(cv, _lab(i), _p(c, r, a0 + sw * t), size, t >= rf - 1e-6 ? red : col, w: w);
+    }
+  }
+
+  @override
+  void paint(Canvas cv, Size z) {
+    final side = math.min(z.width, z.height);
+    final c = Offset(z.width / 2, z.height / 2);
+    cv.save();
+    cv.translate(c.dx, c.dy);
+    // ออกแบบที่ 210×210 (แบบแถบขาว 600×600) แล้วย่อ/ขยายให้พอดีช่อง
+    final base = style == 7 ? 600.0 : 210.0;
+    final k = side / base;
+    cv.scale(k);
+    const o = Offset.zero;
+    final ff = f.clamp(0.0, 1.0);
+    switch (style) {
+      case 4: // คลาสสิก: หน้าดำ ขีดขาว เข็มแดง
+        const a0 = 135.0, sw = 270.0;
+        cv.drawCircle(o, 100, Paint()..color = const Color(0xFF1A1C20));
+        cv.drawCircle(o, 92, Paint()..color = const Color(0xFF0B0C0E));
+        _ticks(cv, o, 88, 2, 14, 7, 3.6, 2, const Color(0xFFF2F2F2), const Color(0xFFFF3B30), a0, sw);
+        _nums(cv, o, 62, 18, const Color(0xFFF2F2F2), const Color(0xFFFF3B30), a0, sw);
+        _txt(cv, 'RPM', const Offset(0, 40), 15, const Color(0xFFF2F2F2), ls: 1);
+        _txt(cv, _k ? 'x1000' : unit, const Offset(0, 56), 11, _mute);
+        _needle(cv, o, a0 + sw * ff, 78, 16, const Color(0xFFFF3B30), 4.2);
+        cv.drawCircle(o, 15, Paint()..color = const Color(0xFF2A2D33));
+        cv.drawCircle(o, 9, Paint()..color = const Color(0xFF3A3E45));
+      case 5: // ส้มกลางคืน
+        const a0 = 135.0, sw = 270.0;
+        const amb = Color(0xFFFF8A1F);
+        cv.drawCircle(o, 96, Paint()
+          ..color = const Color(0xFF3A2410)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2);
+        _arc(cv, o, 90, a0, sw, 0, 1, amb, 3);
+        _arc(cv, o, 90, a0, sw, rf, 1, amb, 9);
+        _ticks(cv, o, 88, 5, 13, 6, 3, 1.5, amb, amb, a0, sw);
+        _nums(cv, o, 64, 15, const Color(0xFFFFA24D), const Color(0xFFFFA24D), a0, sw);
+        _txt(cv, _unitLabel, const Offset(0, -28), 11, const Color(0xFFFFA24D));
+        final box = Rect.fromCenter(center: const Offset(0, 56), width: 82, height: 24);
+        cv.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(3)), Paint()
+          ..color = amb
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2);
+        _txt(cv, text, box.center, 15, const Color(0xFFFFB65C), family: 'monospace');
+        _needle(cv, o, a0 + sw * ff, 76, 14, const Color(0xFFFFB65C), 3.5);
+        cv.drawCircle(o, 11, Paint()..color = const Color(0xFF140C04));
+        cv.drawCircle(o, 11, Paint()
+          ..color = amb
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2);
+      case 6: // สปอร์ต: 240° โซนแดงหนา
+        const a0 = 150.0, sw = 240.0;
+        cv.drawCircle(o, 98, Paint()..color = const Color(0xFF101215));
+        cv.drawCircle(o, 98, Paint()
+          ..color = const Color(0xFF2A2D33)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3);
+        _arc(cv, o, 86, a0, sw, rf, 1, const Color(0xFFE5484D), 6);
+        _ticks(cv, o, 90, 5, 13, 6, 3, 1.5, const Color(0xFFE8EEF5), const Color(0xFFE5484D), a0, sw);
+        _nums(cv, o, 66, 15, const Color(0xFFE8EEF5), const Color(0xFFE5484D), a0, sw);
+        _txt(cv, 'RPM', const Offset(0, 40), 16, const Color(0xFFE8EEF5), ls: 1.5);
+        _txt(cv, _k ? 'x1000' : unit, const Offset(0, 57), 11, _mute);
+        _needle(cv, o, a0 + sw * ff, 80, 16, const Color(0xFFFF4D3D), 4);
+        cv.drawCircle(o, 13, Paint()..color = const Color(0xFF4A4F57));
+        cv.drawCircle(o, 7, Paint()..color = const Color(0xFF7A8089));
+      default: // 7 แถบขาว: ขีดตัดเข้าแถบ + สามเหลี่ยมขีดหลัก
+        const a0 = 135.0, sw = 270.0;
+        const wh = Color(0xFFF4F4F2), face = Color(0xFF0D0E10), red = Color(0xFFE0322B);
+        cv.drawCircle(o, 290, Paint()..color = const Color(0xFF0C0D0F));
+        cv.drawCircle(o, 282, Paint()..color = const Color(0xFF26282C));
+        cv.drawCircle(o, 270, Paint()..color = const Color(0xFF060708));
+        cv.drawCircle(o, 262, Paint()..color = face);
+        _band(cv, o, 214, 246, a0, sw, 0, 1, wh);
+        _band(cv, o, 214, 246, a0, sw, rf, 1, red);
+        const minor = 5;
+        final tot = _majors * minor;
+        for (var i = 0; i <= tot; i++) {
+          final deg = a0 + sw * i / tot;
+          if (i % minor == 0) {
+            _ln(cv, o, 247, 224, deg, face, 6);
+          } else {
+            _ln(cv, o, 247, i % minor == 2 || i % minor == 3 ? 236 : 236, deg, face, 3);
+          }
+        }
+        for (var i = 0; i <= _majors; i++) {
+          final deg = a0 + sw * i / _majors;
+          final p0 = _p(o, 213, deg), p1 = _p(o, 195, deg + 3.4), p2 = _p(o, 195, deg - 3.4);
+          cv.drawPath(Path()
+            ..moveTo(p0.dx, p0.dy)
+            ..lineTo(p1.dx, p1.dy)
+            ..lineTo(p2.dx, p2.dy)
+            ..close(), Paint()..color = i / _majors >= rf - 1e-6 ? red : wh);
+        }
+        _nums(cv, o, 158, 50, wh, red, a0, sw, w: FontWeight.w700);
+        _txt(cv, 'RPM', const Offset(0, 92), 44, wh, w: FontWeight.w700, ls: 2);
+        _txt(cv, _k ? 'x1000' : unit, const Offset(0, 130), 26, wh, w: FontWeight.w500, ls: 2);
+        final deg = a0 + sw * ff;
+        final tip = _p(o, 206, deg), l = _p(o, 8, deg + 90), r = _p(o, 8, deg - 90), b = _p(o, -40, deg);
+        cv.drawPath(Path()
+          ..moveTo(tip.dx, tip.dy)
+          ..lineTo(l.dx, l.dy)
+          ..lineTo(b.dx, b.dy)
+          ..lineTo(r.dx, r.dy)
+          ..close(), Paint()..color = const Color(0xFFFF2D20));
+        cv.drawCircle(o, 44, Paint()..color = const Color(0xFF141517));
+        cv.drawCircle(o, 40, Paint()..color = const Color(0xFF1E1F22));
+    }
+    cv.restore();
+  }
+
+  @override
+  bool shouldRepaint(LnDialPainter o) =>
+      o.style != style || o.f != f || o.rf != rf || o.lo != lo || o.hi != hi || o.text != text || o.unit != unit;
 }

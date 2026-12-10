@@ -815,7 +815,7 @@ class AppSettings extends ChangeNotifier {
   /// เปลี่ยนภาพทุก ๆ กี่วินาที (0 = ไม่เปลี่ยนเอง แตะเพื่อเปลี่ยน)
   int get lnGifSec => _i('lnGifSec', 30);
   set lnGifSec(int v) => _setI('lnGifSec', v);
-  int get lnGauge => _i('lnGauge', 0).clamp(0, 3);
+  int get lnGauge => _i('lnGauge', 0).clamp(0, 7);
   set lnGauge(int v) => _setI('lnGauge', v);
   /// ค่าในเกจใหญ่ / ตัวเลขใหญ่ / 4 ช่องเล็ก (ชื่อใน kGMetrics)
   String get lnGaugeM => _s('lnGaugeM', 'RPM');

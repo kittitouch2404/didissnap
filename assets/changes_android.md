@@ -1,4 +1,5 @@
 ## 1.0.80
+- Didi Launcher: เกจเข็มใหม่ 4 แบบ (คลาสสิก · ส้มกลางคืน · สปอร์ต · แถบขาว) ขีดละเอียด โซนแดงตามเรดไลน์ เลือกได้ที่กดค้างเกจ
 - Didi Launcher: หน้าปัดย่อเดาค่าระหว่างรอบอ่านแบบหน้าปัด Didissnap (K-Line ไม่หน่วง เข็ม/ตัวเลขวิ่งลื่นทุกเฟรม)
 - Didi Launcher: การ์ด GIF ลื่นขึ้น (พื้นหลังไม่วาดใหม่ทุกเฟรม · ถอดรหัสภาพขนาดพอดีการ์ด) · เปลี่ยนภาพแบบค่อย ๆ จาง ไม่กะพริบ
 - Didi Launcher: การ์ดเพลงเปลี่ยนเป็นการ์ดภาพ GIF ได้ (ปุ่ม "ภาพ GIF") ใส่ได้หลายภาพ เลือกหลายไฟล์ทีเดียว เล่นสุ่ม/เรียง เปลี่ยนภาพทุก 10 วิ–5 นาที แตะ = ภาพถัดไป กดค้าง = จัดการภาพ · ไฟล์เก็บในแอป
@@ -7,6 +8,7 @@
 - Didi Launcher: มีหน้าเปิดตอนเปิดเครื่องแล้ว (โลโก้สุ่ม / คลิปเปิด / โลโก้ของฉัน ตามที่ตั้งใน "หน้าเปิด") แล้วค่อยเข้าหน้าหลัก · กดปุ่ม Home ทีหลังไม่เล่นซ้ำ
 - Didi Launcher: เอาหน้าปัด เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph ออก
 ### EN
+- Didi Launcher: 4 new detailed needle gauges (classic, amber night, sport, white band) with redline zone; long-press the gauge to pick
 - Didi Launcher: dash panel now smooths values between reads like Didissnap (K-Line no longer steppy)
 - Didi Launcher: smoother GIF card (background no longer redrawn every frame, images decoded at card size); images cross-fade without flicker
 - Didi Launcher: the music card can become a GIF card (multiple images, multi-select, shuffle or in order, auto-change interval; tap = next, long-press = manage); files are kept inside the app
