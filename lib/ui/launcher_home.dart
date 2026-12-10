@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' hide Text;
+import 'package:path_provider/path_provider.dart';
 
 import '../data/hub.dart';
 import '../data/native.dart';
@@ -212,6 +215,130 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         builder: (ctx) => _MetricPicker(hub: widget.hub, cur: cur, title: title),
       );
 
+  /// ตั้งค่า Launcher: พื้นหลัง
+  Future<void> _launcherSettings() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _panel,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('พื้นหลัง', style: _t(18, w: FontWeight.w500)),
+              const SizedBox(height: 12),
+              Row(children: [
+                for (final (i, n) in const [(0, 'ดำสนิท'), (1, 'ไล่สีเข้ม'), (2, 'คาร์บอน'), (3, 'กริดเทคนิค'), (4, 'รูปของฉัน')])
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      child: GestureDetector(
+                        onTap: () async {
+                          if (i == 4 && (s.lnBgPath.isEmpty || !File(s.lnBgPath).existsSync())) {
+                            if (!await _pickBg()) return;
+                          }
+                          s.lnBg = i;
+                          set(() {});
+                          if (mounted) setState(() {});
+                        },
+                        child: Column(children: [
+                          AspectRatio(
+                            aspectRatio: 16 / 9,
+                            child: Container(
+                              clipBehavior: Clip.antiAlias,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: s.lnBg == i ? _acc : _line, width: s.lnBg == i ? 2.5 : 1),
+                              ),
+                              child: LnBackground(style: i, path: s.lnBgPath, dim: s.lnBgDim, preview: true),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(n, style: _t(15, c: s.lnBg == i ? _acc : _ink)),
+                        ]),
+                      ),
+                    ),
+                  ),
+              ]),
+              if (s.lnBg == 4) ...[
+                const SizedBox(height: 14),
+                Row(children: [
+                  TextButton.icon(
+                    onPressed: () async {
+                      if (await _pickBg()) {
+                        set(() {});
+                        if (mounted) setState(() {});
+                      }
+                    },
+                    icon: const Icon(Icons.image_outlined, color: _acc),
+                    label: Text('เปลี่ยนรูป', style: _t(16, c: _acc)),
+                  ),
+                  const SizedBox(width: 16),
+                  Text('ความมืด', style: _t(16, c: _mute)),
+                  Expanded(
+                    child: Slider(
+                      value: s.lnBgDim.toDouble(),
+                      min: 0,
+                      max: 80,
+                      divisions: 16,
+                      activeColor: _acc,
+                      label: '${s.lnBgDim}%',
+                      onChanged: (v) {
+                        s.lnBgDim = v.round();
+                        set(() {});
+                        if (mounted) setState(() {});
+                      },
+                    ),
+                  ),
+                ]),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// เลือกรูปพื้นหลัง แล้วก๊อปเก็บไว้ในแอป
+  Future<bool> _pickBg() async {
+    final src = await Native.pickFile();
+    if (src == null) return false;
+    final f = File(src);
+    try {
+      final head = await f.openRead(0, 12).fold<List<int>>([], (a, b) => a..addAll(b));
+      String? ext;
+      if (head.length >= 3 && head[0] == 0xFF && head[1] == 0xD8) {
+        ext = '.jpg';
+      } else if (head.length >= 4 && head[0] == 0x89 && head[1] == 0x50 && head[2] == 0x4E && head[3] == 0x47) {
+        ext = '.png';
+      } else if (head.length >= 12 && String.fromCharCodes(head.sublist(0, 4)) == 'RIFF' && String.fromCharCodes(head.sublist(8, 12)) == 'WEBP') {
+        ext = '.webp';
+      }
+      if (ext == null) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ใช้ได้เฉพาะรูป JPG / PNG / WEBP')));
+        return false;
+      }
+      final docs = await getApplicationDocumentsDirectory();
+      final dst = '${docs.path}/lnbg_${DateTime.now().millisecondsSinceEpoch}$ext';
+      await f.copy(dst);
+      final old = s.lnBgPath;
+      s.lnBgPath = dst;
+      if (old.isNotEmpty && old != dst) {
+        try {
+          File(old).deleteSync();
+        } catch (_) {}
+      }
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      try {
+        f.deleteSync();
+      } catch (_) {}
+    }
+  }
+
   Future<void> _gaugeMenu() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -331,15 +458,18 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     return PopScope(
       canPop: false, // หน้าหลัก: ปุ่มย้อนกลับไม่ปิดแอป
       child: Scaffold(
-        backgroundColor: _bg,
-        body: SafeArea(
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.contain,
-              child: SizedBox(width: 1280, height: 720, child: _body()),
+        backgroundColor: Colors.black,
+        body: Stack(children: [
+          Positioned.fill(child: LnBackground(style: s.lnBg, path: s.lnBgPath, dim: s.lnBgDim)),
+          SafeArea(
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.contain,
+                child: SizedBox(width: 1280, height: 720, child: _body()),
+              ),
             ),
           ),
-        ),
+        ]),
       ),
     );
   }
@@ -362,6 +492,12 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
             const SizedBox(width: 14),
             Text('${_wd[now.weekday - 1]} ${now.day} ${_mo[now.month - 1]}', style: _t(17, c: _mute)),
             const Spacer(),
+            IconButton(
+              tooltip: tr('ตั้งค่า Launcher'),
+              onPressed: _launcherSettings,
+              icon: const Icon(Icons.wallpaper_outlined, color: _mute, size: 26),
+            ),
+            const SizedBox(width: 8),
             Material(
               color: _panel,
               shape: const StadiumBorder(side: BorderSide(color: _line)),
@@ -1014,4 +1150,100 @@ class _AppsPageState extends State<AppsPage> {
       ),
     );
   }
+}
+
+
+/// พื้นหลัง Didi Launcher 5 แบบ
+class LnBackground extends StatelessWidget {
+  const LnBackground({super.key, required this.style, required this.path, required this.dim, this.preview = false});
+  final int style;
+  final String path;
+  final int dim;
+  final bool preview;
+
+  @override
+  Widget build(BuildContext context) {
+    switch (style) {
+      case 1:
+        return const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF16233F), Color(0xFF0A0F1C), Color(0xFF05070C)],
+            ),
+          ),
+        );
+      case 2:
+        return CustomPaint(painter: _CarbonPainter(preview ? 3 : 6));
+      case 3:
+        return CustomPaint(painter: _GridPainter(preview ? 10 : 40));
+      case 4:
+        final f = File(path);
+        if (path.isEmpty || !f.existsSync()) return const ColoredBox(color: Colors.black);
+        return Stack(fit: StackFit.expand, children: [
+          ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(sigmaX: preview ? 2 : 8, sigmaY: preview ? 2 : 8, tileMode: TileMode.clamp),
+            child: Image.file(f, fit: BoxFit.cover, cacheWidth: preview ? 320 : 1280, gaplessPlayback: true),
+          ),
+          ColoredBox(color: Colors.black.withValues(alpha: dim / 100)),
+        ]);
+      default:
+        return const ColoredBox(color: Colors.black);
+    }
+  }
+}
+
+/// ลายคาร์บอน (ทอสองทิศ) + เงามืดขอบจอ
+class _CarbonPainter extends CustomPainter {
+  _CarbonPainter(this.c);
+  final double c;
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF0E1013));
+    final a = Paint()..color = const Color(0xFF181B20);
+    final b = Paint()..color = const Color(0xFF131519);
+    for (double y = 0; y < size.height; y += c) {
+      for (double x = 0; x < size.width; x += c) {
+        final odd = ((x / c).floor() + (y / c).floor()).isOdd;
+        canvas.drawRect(Rect.fromLTWH(x, y, c * 0.92, c * 0.92), odd ? a : b);
+      }
+    }
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = const RadialGradient(radius: 0.9, colors: [Color(0x00000000), Color(0xAA000000)])
+            .createShader(Offset.zero & size),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CarbonPainter o) => o.c != c;
+}
+
+/// กริดเทคนิคจาง ๆ
+class _GridPainter extends CustomPainter {
+  _GridPainter(this.c);
+  final double c;
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF080B10));
+    final p = Paint()
+      ..color = const Color(0xFF151C26)
+      ..strokeWidth = 1;
+    final pb = Paint()
+      ..color = const Color(0xFF1C2532)
+      ..strokeWidth = 1;
+    var i = 0;
+    for (double x = 0; x < size.width; x += c, i++) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), i % 5 == 0 ? pb : p);
+    }
+    i = 0;
+    for (double y = 0; y < size.height; y += c, i++) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), i % 5 == 0 ? pb : p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GridPainter o) => o.c != c;
 }

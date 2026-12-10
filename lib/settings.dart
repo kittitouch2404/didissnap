@@ -796,6 +796,14 @@ class AppSettings extends ChangeNotifier {
   /// หน้าที่เปิดค้างไว้ล่าสุด (ไม่ notify เพื่อไม่ให้ทั้งแอป rebuild)
   // ---------- Didi Launcher ----------
   /// แบบเกจใหญ่: 0 โค้ง · 1 เข็ม · 2 แท่ง LED · 3 ตัวเลข + ไฟเปลี่ยนเกียร์
+  /// พื้นหลัง: 0 ดำสนิท · 1 ไล่สีเข้ม · 2 คาร์บอน · 3 กริดเทคนิค · 4 รูปของฉัน (เบลอ + ทำมืด)
+  int get lnBg => _i('lnBg', 0).clamp(0, 4);
+  set lnBg(int v) => _setI('lnBg', v);
+  String get lnBgPath => _s('lnBgPath', '');
+  set lnBgPath(String v) => _setStrN('lnBgPath', v);
+  /// ความมืดทับรูป 0..80 (%)
+  int get lnBgDim => _i('lnBgDim', 55).clamp(0, 80);
+  set lnBgDim(int v) => _setI('lnBgDim', v);
   int get lnGauge => _i('lnGauge', 0).clamp(0, 3);
   set lnGauge(int v) => _setI('lnGauge', v);
   /// ค่าในเกจใหญ่ / ตัวเลขใหญ่ / 4 ช่องเล็ก (ชื่อใน kGMetrics)
