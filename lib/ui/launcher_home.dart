@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/scheduler.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../data/hub.dart';
@@ -14,6 +15,7 @@ import '../data/services.dart' show kGMetrics, metricOn, gInfo, gVal, gDec, GMet
 import '../i18n.dart';
 import '../settings.dart';
 import 'dash_shell.dart';
+import 'live.dart' show Smooth;
 
 // Didi Launcher: หน้าหลัก (Home) ของจอแอนดรอยด์ในรถ
 //  ออกแบบที่ 1280×720 แล้วย่อ/ขยายให้พอดีจอ · หน้าปัดย่อ (เกจเลือกได้ 4 แบบ) + เพลง + แอปใช้ประจำ + ปุ่มลัด
@@ -401,8 +403,39 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     final m = _metric(name);
     if (m == null) return ('—', '', name, null, 0, 1);
     final i = gInfo(m, s);
-    final v = widget.hub.state == LinkState.connected ? gVal(m, widget.hub.data, s) : null;
+    final raw = widget.hub.state == LinkState.connected ? gVal(m, widget.hub.data, s) : null;
+    final v = _smooth(name, raw);
     return (_fmt(v, gDec(m, s)), i.$2, i.$1, v, i.$3, i.$4);
+  }
+
+  // เดาค่าระหว่างรอบอ่าน (แบบหน้าปัด Didissnap): K-Line ได้ค่าใหม่แค่ไม่กี่ครั้ง/วินาที
+  //  → ใช้สปริงนุ่ม ๆ ไล่ไปหาค่าล่าสุดทุกเฟรม เข็ม/ตัวเลขวิ่งต่อเนื่อง ไม่กระโดดเป็นขั้น
+  final _sm = <String, Smooth>{};
+  final _smAt = <String, int>{};
+  final _clock = Stopwatch()..start();
+
+  static double _omega(String name) {
+    final n = name.toUpperCase();
+    if (n == 'RPM') return 16;
+    if (n.contains('SPEED') || n == 'KM/H') return 9;
+    if (n.contains('TEMP') || n.contains('COOLANT') || n == 'ECT' || n == 'IAT' || n.contains('OIL')) return 4;
+    if (n.contains('VOLT') || n.contains('BATT')) return 5;
+    if (n.contains('FUEL')) return 3;
+    return 10;
+  }
+
+  double? _smooth(String name, double? raw) {
+    if (raw == null || !raw.isFinite) {
+      _sm.remove(name);
+      _smAt.remove(name);
+      return raw;
+    }
+    final now = _clock.elapsedMicroseconds;
+    final sm = _sm.putIfAbsent(name, Smooth.new);
+    final dt = math.min(0.1, (now - (_smAt[name] ?? now)) / 1e6);
+    _smAt[name] = now;
+    sm.step(raw, dt, _omega(name)); // ครั้งแรก = ค่าจริงเลย · dt 0 (เรียกซ้ำในเฟรมเดียวกัน) = ค่าเดิม
+    return sm.x;
   }
 
   /// เกจใหญ่: (ตำแหน่ง 0..1, เรดไลน์ 0..1, ค่าเรดไลน์)
@@ -530,7 +563,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         SizedBox(
           height: 462,
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(width: 776, child: _dashPanel()),
+            SizedBox(width: 776, child: RepaintBoundary(child: _FrameTick(builder: _dashPanel))),
             const SizedBox(width: 16),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1523,4 +1556,28 @@ class _LnGifCardState extends State<LnGifCard> {
       ),
     );
   }
+}
+
+
+/// วาดหน้าปัดย่อใหม่ทุกเฟรมจอ (เฉพาะส่วนนี้ ไม่ลากทั้งหน้าหลัก) ให้ค่าที่เดาไว้วิ่งลื่น
+class _FrameTick extends StatefulWidget {
+  const _FrameTick({required this.builder});
+  final Widget Function() builder;
+  @override
+  State<_FrameTick> createState() => _FrameTickState();
+}
+
+class _FrameTickState extends State<_FrameTick> with SingleTickerProviderStateMixin {
+  late final Ticker _t = createTicker((_) {
+    if (mounted) setState(() {});
+  })..start();
+
+  @override
+  void dispose() {
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder();
 }
