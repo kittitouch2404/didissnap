@@ -16,4 +16,7 @@ const bool kLauncher = bool.fromEnvironment('LAUNCHER');
 const String kDlFolder = kLivelog ? 'Didislivelog' : kLauncher ? 'DidiLauncher' : 'Didissnap';
 
 /// หน้าที่ Didislivelog ไม่มี
+/// หน้าปัดที่ Didi Launcher ไม่ใช้ (เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph)
+const kLauncherNoPages = {'round', 'sweep', 'yellow', 'bars'};
+
 const kLivelogNoPages = {'race', 'round', 'sweep', 'arc', 'yellow', 'bars', 'redstripe', 'ecu', 'center', 'picture', 'graph'};
