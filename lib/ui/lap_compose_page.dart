@@ -165,7 +165,7 @@ class _LapComposePageState extends State<LapComposePage> {
   @override
   void initState() {
     super.initState();
-    _scan(autoLoad: true);
+    _scan(); // เปิดหน้าเปล่า ไม่โหลดไฟล์เอง — ผู้ใช้เลือกไฟล์จากรายการ / เปิดไฟล์… เอง
   }
 
   // ---------------- ไฟล์ ----------------

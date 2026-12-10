@@ -2,10 +2,12 @@
 - ระบบสิทธิ์ใช้งาน (Windows): ผูกโปรแกรมกับเครื่อง (รหัสเครื่อง DL-XXXX-XXXX-XXXX) + คีย์ที่เซ็นด้วยลายเซ็นดิจิทัล — ก๊อปไปลงเครื่องอื่นเปิดใช้ไม่ได้ · ไม่ต้องต่อเน็ต
 - โหมดเจ้าของ: วางไฟล์ didissnap_master.key ข้างโปรแกรม = สร้างคีย์ให้ลูกค้าได้เอง · ตั้งอายุคีย์ (ตลอดไป / กี่วัน) และติ๊กฟีเจอร์ที่เปิดได้
 - เมนูตั้งค่า > สิทธิ์ใช้งาน / คีย์: ดูสถานะ วันหมดอายุ ฟีเจอร์ที่เปิด และเปลี่ยนคีย์
+- Lap log composition: เปิดหน้าแล้วไม่โหลดไฟล์เองอีกต่อไป — เลือกไฟล์เองจากรายการไฟล์ หรือปุ่ม เปิดไฟล์…
 ### EN
 - Licensing (Windows): binds the app to the machine (machine ID DL-XXXX-XXXX-XXXX) + a digitally signed key — a copy on another PC won't run · works offline
 - Owner mode: drop didissnap_master.key next to the app to issue keys yourself · set key lifetime (forever / N days) and tick which features are enabled
 - Settings > License / key: view status, expiry, enabled features, and change the key
+- Lap log composition: no longer opens a file by itself — pick the file yourself from the file list or Open file…
 
 ## 1.2.30
 - Live Data: แถว "ทั้งหมด" ใต้หัวแถบเลือกค่า — ติ๊กเพื่อเลือกทั้งหมด / ไม่เลือกเลย แยกคอลัมน์ Pin / ✓ / กราฟ (มีผลกับค่าที่เห็นในรายการ)
