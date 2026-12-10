@@ -1,0 +1,104 @@
+# แอปแอนดรอยด์ตัวแยก "Didi Launcher" — หน้าหลัก (Home) ของจอแอนดรอยด์ในรถ · โค้ดเดียวกับ Didissnap (--dart-define=LAUNCHER=true)
+#  คนละ package (com.didissnap.launcher) ลงคู่กับ Didissnap ได้ · release ชื่อ dla-N (prerelease)
+#  สั่ง build: push โค้ดไปที่ branch launcher-build (หรือกด Run workflow)
+name: Build Didi Launcher APK
+
+on:
+  push:
+    branches: [launcher-build]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # เติมไฟล์โครงโปรเจกต์ Android ที่ไม่ได้อยู่ใน repo (ไฟล์ที่มีอยู่แล้วจะไม่ถูกทับ)
+      - name: Create missing project files
+        run: flutter create --org com.didissnap --platforms android --project-name didissnap .
+
+      - run: flutter pub get
+
+      # แยกแอป: package / ชื่อแอปใหม่ / เป็นหน้าหลัก (HOME) ได้
+      - name: Launcher package + name + HOME
+        run: |
+          sed -i 's/android:label="OBD2_Didissnap"/android:label="Didi Launcher"/' android/app/src/main/AndroidManifest.xml
+          python3 - <<'PY'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          anchor = '<category android:name="android.intent.category.LAUNCHER"/>\n            </intent-filter>'
+          assert anchor in s, 'launcher intent-filter not found'
+          s = s.replace(anchor, anchor + '\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN"/>\n                <category android:name="android.intent.category.HOME"/>\n                <category android:name="android.intent.category.DEFAULT"/>\n            </intent-filter>', 1)
+          open(p, 'w').write(s)
+          PY
+          grep -n 'category.HOME' android/app/src/main/AndroidManifest.xml
+          f=android/app/build.gradle.kts
+          if [ -f "$f" ]; then
+            printf '\nandroid {\n    defaultConfig {\n        applicationId = "com.didissnap.launcher"\n    }\n}\n' >> "$f"
+          else
+            f=android/app/build.gradle
+            printf '\nandroid {\n    defaultConfig {\n        applicationId "com.didissnap.launcher"\n    }\n}\n' >> "$f"
+          fi
+          grep -n 'android:label="Didi Launcher"' android/app/src/main/AndroidManifest.xml
+
+      # lint ของ Android (ตอน build release) พังเองกับไลบรารีบางตัว (image_picker) → ปิดเฉพาะ lint ตอน release
+      - name: Disable release lint
+        run: |
+          f=android/app/build.gradle.kts; [ -f "$f" ] || f=android/app/build.gradle
+          printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n' >> "$f"
+          tail -8 "$f"
+
+      # เซ็นทุก build ด้วยกุญแจเดียวกัน -> ติดตั้งทับเวอร์ชันเก่าได้ (ไม่ต้องลบแอป ค่าตั้งไม่หาย)
+      - name: Fixed release signing key
+        run: |
+          f=android/app/build.gradle.kts
+          if [ -f "$f" ]; then
+            printf '\nandroid {\n    signingConfigs {\n        create("didi") {\n            storeFile = file("../keystore/didissnap.jks")\n            storePassword = "didissnap"\n            keyAlias = "didissnap"\n            keyPassword = "didissnap"\n        }\n    }\n    buildTypes {\n        getByName("release") {\n            signingConfig = signingConfigs.getByName("didi")\n        }\n    }\n}\n' >> "$f"
+          else
+            f=android/app/build.gradle
+            printf '\nandroid {\n    signingConfigs {\n        didi {\n            storeFile file("../keystore/didissnap.jks")\n            storePassword "didissnap"\n            keyAlias "didissnap"\n            keyPassword "didissnap"\n        }\n    }\n    buildTypes {\n        release {\n            signingConfig signingConfigs.didi\n        }\n    }\n}\n' >> "$f"
+          fi
+          tail -18 "$f"
+
+      # เวอร์ชัน 1.0.N (N = ลำดับ build ของ workflow นี้)
+      - name: Version
+        run: echo "VER=1.0.${{ github.run_number }}" >> "$GITHUB_ENV"
+
+      # คำอธิบาย release = ส่วนบนสุดของ changes_android.md
+      - name: Release notes
+        run: awk 'NR>1 && /^## /{exit} {print}' assets/changes_android.md > notes.md; cat notes.md
+
+      - name: Build APK
+        run: |
+          flutter build apk --release --build-name=$VER --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=LAUNCHER=true
+          cp build/app/outputs/flutter-apk/app-release.apk DidiLauncher.apk
+          # ตรวจว่าเซ็นด้วยกุญแจคงที่จริง
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs DidiLauncher.apk | head -3 || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DidiLauncher
+          path: DidiLauncher.apk
+
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: dla-${{ github.run_number }}
+          name: Didi Launcher (Android) v${{ env.VER }}
+          body_path: notes.md
+          prerelease: true
+          files: DidiLauncher.apk

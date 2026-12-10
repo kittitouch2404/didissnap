@@ -1,3 +1,8 @@
+## 1.0.79
+- แอปใหม่ "Didi Launcher": หน้าหลัก (Home) ของจอแอนดรอยด์ในรถ — หน้าปัดย่อ (เกจ 4 แบบ: โค้ง · เข็ม · แท่ง LED · ตัวเลข + ไฟเปลี่ยนเกียร์) + ตัวเลขใหญ่ + 4 ช่องค่า (กดค้างเลือกค่า) · การ์ดเพลง (ปุ่ม ก่อนหน้า / เล่น / ถัดไป) · แอปใช้ประจำ 4 ช่อง · แถบปุ่มลัด · หน้าแอปทั้งหมด (ค้นหา · กดค้างปักแอป) · แตะหน้าปัดย่อ = เปิดหน้าปัดเต็ม
+### EN
+- New app "Didi Launcher": a home screen for the car's Android unit — mini dash (4 gauge styles: arc · needle · LED bar · digits + shift lights) + big number + 4 value tiles (long-press to pick) · music card (previous / play / next) · 4 pinned apps · shortcut bar · all-apps page (search · long-press to pin) · tap the mini dash = full dash
+
 ## 1.0.78
 - สแกนค่า Honda: เพิ่มรุ่น Civic Type R FL5 (2023+) และ FK8 (2017-2021) K20C1 Turbo — เลือกแล้วได้ชุดค่าเทอร์โบ + ค่า OBD มาตรฐานของเทอร์โบ (บูส · แรงดันรางหัวฉีด · เวสต์เกต ฯลฯ ถ้ากล่องรองรับ)
 ### EN

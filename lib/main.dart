@@ -22,6 +22,7 @@ import 'ui/dash_shell.dart';
 import 'ui/paint_utils.dart';
 import 'ui/ui_theme.dart';
 import 'ui/desk_intro.dart';
+import 'ui/launcher_home.dart';
 import 'platform_info.dart';
 
 Future<void> main() async {
@@ -130,7 +131,7 @@ class _DashAppState extends State<DashApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: kLivelog ? 'Didislivelog' : 'OBD2_Didissnap',
+      title: kLivelog ? 'Didislivelog' : kLauncher ? 'Didi Launcher' : 'OBD2_Didissnap',
       debugShowCheckedModeBanner: false,
       // คอม: ลากด้วยเมาส์เลื่อนหน้าปัด / รายการได้เหมือนปัดนิ้ว
       scrollBehavior: const MaterialScrollBehavior().copyWith(
@@ -154,6 +155,8 @@ class _DashAppState extends State<DashApp> {
 
   /// หน้าแรกหลังปลดล็อก: โลโก้ / คลิป -> หน้าปัด
   Widget _home() {
+    // Didi Launcher: หน้าหลักของจอ ขึ้นทันที (ไม่มีโลโก้ / คลิปเปิด)
+    if (kLauncher) return LauncherHome(settings: widget.settings, hub: widget.hub);
     // คอม: หน้าเปิด Didislivelog OBD2 (ไม่มีเสียง) แล้วเข้าหน้าปัด
     // Didislivelog (แอนดรอยด์): หน้าเปิดแบบเดียวกับคอม
     if (kDesktop || kLivelog) {

@@ -1,0 +1,947 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart' hide Text;
+
+import '../data/hub.dart';
+import '../data/native.dart';
+import '../data/services.dart' show kGMetrics, metricOn, gInfo, gVal, gDec, GMetric;
+import '../i18n.dart';
+import '../settings.dart';
+import 'dash_shell.dart';
+
+// Didi Launcher: หน้าหลัก (Home) ของจอแอนดรอยด์ในรถ
+//  ออกแบบที่ 1280×720 แล้วย่อ/ขยายให้พอดีจอ · หน้าปัดย่อ (เกจเลือกได้ 4 แบบ) + เพลง + แอปใช้ประจำ + ปุ่มลัด
+//  แตะหน้าปัดย่อ = เปิดหน้าปัดเต็มของ Didissnap · กดค้างที่ช่อง / เกจ / แอป = เปลี่ยน
+
+const _bg = Color(0xFF0D0F12);
+const _panel = Color(0xFF171A1F);
+const _line = Color(0xFF262A31);
+const _cell = Color(0xFF0F1216);
+const _ink = Color(0xFFF2F2F2);
+const _mute = Color(0xFF9AA3AD);
+const _acc = Color(0xFFFF7A1A);
+const _font = 'KanitUI';
+
+TextStyle _t(double size, {Color c = _ink, FontWeight w = FontWeight.w400, double? h}) =>
+    TextStyle(fontFamily: _font, fontSize: size, color: c, fontWeight: w, height: h);
+
+/// แอปในเครื่อง (รายชื่อ / ไอคอน / เปิด)
+class LnApp {
+  const LnApp(this.pkg, this.label);
+  final String pkg, label;
+}
+
+class AppCatalog {
+  static Future<List<LnApp>>? _f;
+  static final Map<String, String> labels = {};
+  static final Map<String, Future<Uint8List?>> _icons = {};
+
+  static Future<List<LnApp>> apps({bool refresh = false}) {
+    if (refresh) _f = null;
+    return _f ??= _load();
+  }
+
+  static Future<List<LnApp>> _load() async {
+    try {
+      final r = await Native.m.invokeMethod<List<dynamic>>('apps');
+      final l = [for (final m in r ?? const []) LnApp('${(m as Map)['pkg']}', '${m['label']}')];
+      labels
+        ..clear()
+        ..addEntries(l.map((a) => MapEntry(a.pkg, a.label)));
+      return l;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static bool has(String pkg) => pkg.isNotEmpty && labels.containsKey(pkg);
+
+  static Future<Uint8List?> icon(String pkg) => _icons[pkg] ??=
+      Native.m.invokeMethod<Uint8List>('appIcon', {'pkg': pkg, 'px': 128}).then((v) => v, onError: (_) => null);
+
+  static Future<bool> launch(String pkg) async {
+    try {
+      return await Native.m.invokeMethod<bool>('launchApp', {'pkg': pkg}) == true;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+/// ไอคอนแอป (ยังไม่มา = ตัวอักษรแรก)
+class AppIcon extends StatelessWidget {
+  const AppIcon(this.pkg, {super.key, this.size = 58, this.label = ''});
+  final String pkg, label;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final ph = Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: const Color(0xFF13202E), borderRadius: BorderRadius.circular(size * 0.27)),
+      child: Text(label.isEmpty ? '?' : label.characters.first.toUpperCase(), style: _t(size * 0.45, c: const Color(0xFF6FB2FF), w: FontWeight.w500)),
+    );
+    if (pkg.isEmpty) return ph;
+    return FutureBuilder<Uint8List?>(
+      future: AppCatalog.icon(pkg),
+      builder: (_, snap) => snap.data == null
+          ? ph
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(size * 0.22),
+              child: Image.memory(snap.data!, width: size, height: size, gaplessPlayback: true, filterQuality: FilterQuality.medium),
+            ),
+    );
+  }
+}
+
+GMetric? _metric(String name) {
+  for (final m in kGMetrics) {
+    if (m.name == name) return m;
+  }
+  return null;
+}
+
+String _fmt(double? v, int dec) {
+  if (v == null || v.isNaN) return '—';
+  if (dec == 0) {
+    final n = v.round();
+    final s = n.abs().toString();
+    final b = StringBuffer(n < 0 ? '-' : '');
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+      b.write(s[i]);
+    }
+    return b.toString();
+  }
+  return v.toStringAsFixed(dec);
+}
+
+const _wd = ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
+const _mo = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+class LauncherHome extends StatefulWidget {
+  const LauncherHome({super.key, required this.settings, required this.hub});
+  final AppSettings settings;
+  final DataHub hub;
+
+  @override
+  State<LauncherHome> createState() => _LauncherHomeState();
+}
+
+class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver {
+  Timer? _tick;
+
+  AppSettings get s => widget.settings;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    AppCatalog.apps().then((_) {
+      if (mounted) setState(() {});
+    });
+    // ค่ารถ + นาฬิกา: วาดใหม่ 10 ครั้ง/วินาที
+    _tick = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState st) {
+    // กลับมาหน้าหลัก: อาจเพิ่ง ลง / ลบ แอป
+    if (st == AppLifecycleState.resumed) {
+      AppCatalog.apps(refresh: true).then((_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  void _openDash([String? id]) => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => DashShell(settings: s, hub: widget.hub, initialId: id)));
+
+  Future<String?> _pickApp() =>
+      Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => AppsPage(settings: s, pick: true)));
+
+  Future<void> _launchOrPick(String pkg, void Function(String) set) async {
+    if (AppCatalog.has(pkg) && await AppCatalog.launch(pkg)) return;
+    final p = await _pickApp();
+    if (p != null) set(p);
+  }
+
+  Future<void> _slotMenu(String pkg, void Function(String) set) async {
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: _panel,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (pkg.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+              child: Text(AppCatalog.labels[pkg] ?? pkg, style: _t(18, w: FontWeight.w500)),
+            ),
+          ListTile(leading: const Icon(Icons.swap_horiz, color: _ink), title: Text('เปลี่ยนแอป', style: _t(17)), onTap: () => Navigator.pop(ctx, 'pick')),
+          if (pkg.isNotEmpty)
+            ListTile(leading: const Icon(Icons.remove_circle_outline, color: _ink), title: Text('เอาออก', style: _t(17)), onTap: () => Navigator.pop(ctx, 'clear')),
+        ]),
+      ),
+    );
+    if (v == 'clear') set('');
+    if (v == 'pick') {
+      final p = await _pickApp();
+      if (p != null) set(p);
+    }
+  }
+
+  Future<String?> _pickMetric(String cur, String title) => showModalBottomSheet<String>(
+        context: context,
+        backgroundColor: _panel,
+        isScrollControlled: true,
+        builder: (ctx) => _MetricPicker(hub: widget.hub, cur: cur, title: title),
+      );
+
+  Future<void> _gaugeMenu() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _panel,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('แบบเกจ', style: _t(18, w: FontWeight.w500)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final (i, n) in const [(0, 'โค้ง'), (1, 'เข็ม'), (2, 'แท่ง LED'), (3, 'ตัวเลข + ไฟเปลี่ยนเกียร์')])
+                  ChoiceChip(
+                    label: Text(n, style: _t(16, c: s.lnGauge == i ? Colors.black : _ink)),
+                    selected: s.lnGauge == i,
+                    selectedColor: _acc,
+                    backgroundColor: _cell,
+                    onSelected: (_) {
+                      s.lnGauge = i;
+                      set(() {});
+                    },
+                  ),
+              ]),
+              const SizedBox(height: 14),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('ค่าในเกจ', style: _t(17)),
+                trailing: Text(_label(s.lnGaugeM), style: _t(17, c: _acc)),
+                onTap: () async {
+                  final m = await _pickMetric(s.lnGaugeM, 'ค่าในเกจ');
+                  if (m != null) s.lnGaugeM = m;
+                  set(() {});
+                },
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('ตัวเลขใหญ่', style: _t(17)),
+                trailing: Text(_label(s.lnBigM), style: _t(17, c: _acc)),
+                onTap: () async {
+                  final m = await _pickMetric(s.lnBigM, 'ตัวเลขใหญ่');
+                  if (m != null) s.lnBigM = m;
+                  set(() {});
+                },
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _label(String name) {
+    final m = _metric(name);
+    return m == null ? name : gInfo(m, s).$1;
+  }
+
+  /// (ค่าที่โชว์, หน่วย, ชื่อ, ค่าตัวเลข, ต่ำ, สูง)
+  (String, String, String, double?, double, double) _val(String name) {
+    final m = _metric(name);
+    if (m == null) return ('—', '', name, null, 0, 1);
+    final i = gInfo(m, s);
+    final v = widget.hub.state == LinkState.connected ? gVal(m, widget.hub.data, s) : null;
+    return (_fmt(v, gDec(m, s)), i.$2, i.$1, v, i.$3, i.$4);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false, // หน้าหลัก: ปุ่มย้อนกลับไม่ปิดแอป
+      child: Scaffold(
+        backgroundColor: _bg,
+        body: SafeArea(
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.contain,
+              child: SizedBox(width: 1280, height: 720, child: _body()),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _body() {
+    final now = DateTime.now();
+    final st = widget.hub.state;
+    final (pillBg, pillFg, dot, pillTx) = switch (st) {
+      LinkState.connected => (const Color(0xFF13261A), const Color(0xFF7EE2A8), const Color(0xFF3DDC84), 'Superlink · เชื่อมต่อแล้ว'),
+      LinkState.connecting => (const Color(0xFF2A2310), const Color(0xFFFFD27A), const Color(0xFFFFB300), 'กำลังเชื่อมต่อ…'),
+      _ => (_panel, _mute, const Color(0xFF5B636D), 'ยังไม่เชื่อมต่อรถ'),
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 22, 24, 22),
+      child: Column(children: [
+        SizedBox(
+          height: 48,
+          child: Row(children: [
+            Text('${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}', style: _t(34, w: FontWeight.w500)),
+            const SizedBox(width: 14),
+            Text('${_wd[now.weekday - 1]} ${now.day} ${_mo[now.month - 1]}', style: _t(17, c: _mute)),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(color: pillBg, borderRadius: BorderRadius.circular(999)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 9, height: 9, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+                const SizedBox(width: 8),
+                Text(pillTx, style: _t(15, c: pillFg)),
+              ]),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 462,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(width: 776, child: _dashPanel()),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: _musicCard()),
+                const SizedBox(height: 16),
+                SizedBox(height: 150, child: _favCard()),
+              ]),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        SizedBox(height: 112, child: _dock()),
+      ]),
+    );
+  }
+
+  BoxDecoration get _box => BoxDecoration(color: _panel, border: Border.all(color: _line), borderRadius: BorderRadius.circular(20));
+
+  Widget _dashPanel() {
+    final g = _val(s.lnGaugeM);
+    final big = _val(s.lnBigM);
+    final tiles = s.lnTiles;
+    final isRpm = s.lnGaugeM == 'RPM';
+    final red = isRpm ? s.redline.toDouble() : g.$5 + (g.$6 - g.$5) * 0.9;
+    return GestureDetector(
+      onTap: _openDash,
+      onLongPress: _gaugeMenu,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+        decoration: _box,
+        child: Row(children: [
+          SizedBox(width: 400, height: 400, child: _gauge(g, red)),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(big.$1, style: _t(110, w: FontWeight.w500, h: 1)))),
+                const SizedBox(width: 10),
+                Text(big.$2.isEmpty ? big.$3 : big.$2, style: _t(24, c: _mute)),
+              ]),
+              const SizedBox(height: 16),
+              for (var r = 0; r < 2; r++) ...[
+                Row(children: [
+                  for (var c = 0; c < 2; c++) ...[
+                    if (c == 1) const SizedBox(width: 12),
+                    Expanded(child: _tile(r * 2 + c, tiles[r * 2 + c])),
+                  ],
+                ]),
+                const SizedBox(height: 12),
+              ],
+              Text('แตะเพื่อเปิดหน้าปัดเต็มจอ · กดค้างเพื่อเปลี่ยนค่า', style: _t(14, c: _mute)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _tile(int i, String name) {
+    final v = _val(name);
+    return GestureDetector(
+      onLongPress: () async {
+        final m = await _pickMetric(name, 'ช่องที่ ${i + 1}');
+        if (m != null) s.setLnTile(i, m);
+      },
+      child: Container(
+        height: 86,
+        padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
+        decoration: BoxDecoration(color: _cell, borderRadius: BorderRadius.circular(14)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(v.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(14, c: _mute)),
+          const Spacer(),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: RichText(
+                text: TextSpan(children: [
+              TextSpan(text: v.$1, style: _t(32, w: FontWeight.w500, h: 1.1)),
+              if (v.$2.isNotEmpty) TextSpan(text: ' ${v.$2}', style: _t(16, c: _mute)),
+            ])),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _gauge((String, String, String, double?, double, double) g, double red) {
+    final f = g.$4 == null ? 0.0 : ((g.$4! - g.$5) / (g.$6 - g.$5)).clamp(0.0, 1.0);
+    final rf = ((red - g.$5) / (g.$6 - g.$5)).clamp(0.0, 1.0);
+    final unit = g.$2.isEmpty ? g.$3 : g.$2;
+    switch (s.lnGauge) {
+      case 1:
+        return CustomPaint(
+          painter: _NeedlePainter(f, rf, g.$5, g.$6),
+          child: Align(
+            alignment: const Alignment(0, 0.55),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(g.$1, style: _t(40, w: FontWeight.w500)),
+              Text(unit, style: _t(17, c: _mute)),
+            ]),
+          ),
+        );
+      case 2:
+        const n = 20;
+        final lit = (f * n).round();
+        final redAt = (rf * n).floor();
+        return Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(g.$1, style: _t(96, w: FontWeight.w500, h: 1)))),
+            const SizedBox(width: 10),
+            Text(unit, style: _t(20, c: _mute)),
+          ]),
+          const SizedBox(height: 16),
+          Row(children: [
+            for (var i = 0; i < n; i++) ...[
+              if (i > 0) const SizedBox(width: 5),
+              Expanded(
+                child: Container(
+                  height: 72,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(5),
+                    color: i >= redAt
+                        ? (i < lit ? const Color(0xFFFF3B30) : const Color(0xFF3A1A1A))
+                        : i >= n * 0.5
+                            ? (i < lit ? const Color(0xFFFFD200) : const Color(0xFF3A3418))
+                            : (i < lit ? const Color(0xFF2ECC71) : const Color(0xFF1F3A2A)),
+                  ),
+                ),
+              ),
+            ],
+          ]),
+          const SizedBox(height: 10),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text(_fmt(g.$5, 0), style: _t(16, c: _mute)),
+            Text(_fmt(g.$6, 0), style: _t(16, c: const Color(0xFFFF6B6B))),
+          ]),
+        ]);
+      case 3:
+        // ไฟเปลี่ยนเกียร์ 10 ดวง: เริ่มติดที่ 60% ของช่วงถึงเรดไลน์
+        final start = rf * 0.6;
+        final k = f <= start ? 0 : ((f - start) / (rf - start) * 10).clamp(0, 10).round();
+        final flash = f >= rf && DateTime.now().millisecond < 500;
+        return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (var i = 0; i < 10; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: flash
+                      ? const Color(0xFF2F7BFF)
+                      : i < k
+                          ? (i < 4 ? const Color(0xFF2ECC71) : i < 7 ? const Color(0xFFFFD200) : const Color(0xFFFF3B30))
+                          : const Color(0xFF1A1D22),
+                ),
+              ),
+            ],
+          ]),
+          const SizedBox(height: 18),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(g.$1, style: _t(120, w: FontWeight.w600, h: 1))),
+          const SizedBox(height: 12),
+          Text('$unit · ${tr('ไฟเปลี่ยนเกียร์ที่')} ${_fmt(red, 0)}', style: _t(20, c: _mute)),
+        ]);
+      default:
+        return CustomPaint(
+          painter: _ArcPainter(f, rf),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const SizedBox(height: 8),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(g.$1, style: _t(86, w: FontWeight.w500, h: 1))),
+            Text(unit, style: _t(22, c: _mute)),
+          ]),
+        );
+    }
+  }
+
+  Widget _musicCard() {
+    final pkg = s.lnMusic;
+    final has = AppCatalog.has(pkg);
+    Widget btn(IconData ic, String key, {bool main = false}) => SizedBox(
+          width: main ? 68 : 56,
+          height: main ? 68 : 56,
+          child: Material(
+            color: main ? _acc : Colors.transparent,
+            shape: CircleBorder(side: main ? BorderSide.none : const BorderSide(color: Color(0xFF333944))),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => Native.m.invokeMethod<bool>('mediaKey', {'key': key}).then((_) {}, onError: (_) {}),
+              child: Icon(ic, color: main ? Colors.black : _ink, size: main ? 30 : 24),
+            ),
+          ),
+        );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+      decoration: _box,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Text('เพลง · ปุ่มควบคุมใช้กับแอปที่กำลังเล่นอยู่', style: _t(14, c: _mute)),
+        GestureDetector(
+          onTap: () => _launchOrPick(pkg, (p) => s.lnMusic = p),
+          onLongPress: () => _slotMenu(pkg, (p) => s.lnMusic = p),
+          child: Row(children: [
+            AppIcon(has ? pkg : '', size: 52, label: has ? AppCatalog.labels[pkg]! : '♪'),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(has ? AppCatalog.labels[pkg]! : 'เลือกแอปเพลง', maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(24, w: FontWeight.w500)),
+                Text(has ? 'แตะเพื่อเปิด · กดค้างเพื่อเปลี่ยน' : 'แตะเพื่อเลือกแอปที่ใช้ฟังเพลง', style: _t(15, c: _mute)),
+              ]),
+            ),
+          ]),
+        ),
+        Row(children: [
+          btn(Icons.skip_previous_rounded, 'prev'),
+          const SizedBox(width: 14),
+          btn(Icons.play_arrow_rounded, 'play', main: true),
+          const SizedBox(width: 14),
+          btn(Icons.skip_next_rounded, 'next'),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _favCard() {
+    final fav = s.lnFav;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
+      decoration: _box,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Text('แอปใช้ประจำ', style: _t(15, c: _mute)),
+          const Spacer(),
+          Text('กดค้างที่แอปเพื่อเปลี่ยน', style: _t(13, c: _mute)),
+        ]),
+        const SizedBox(height: 8),
+        Expanded(
+          child: Row(children: [
+            for (var i = 0; i < 4; i++)
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _launchOrPick(fav[i], (p) => s.setLnFav(i, p)),
+                  onLongPress: () => _slotMenu(fav[i], (p) => s.setLnFav(i, p)),
+                  child: AppCatalog.has(fav[i])
+                      ? Column(children: [
+                          AppIcon(fav[i], size: 58, label: AppCatalog.labels[fav[i]]!),
+                          const SizedBox(height: 4),
+                          Text(AppCatalog.labels[fav[i]]!, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(13)),
+                        ])
+                      : Column(children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                                border: Border.all(color: const Color(0xFF5A3510)), borderRadius: BorderRadius.circular(16)),
+                            child: const Icon(Icons.add, color: Color(0xFFFF9A4D), size: 28),
+                          ),
+                          const SizedBox(height: 4),
+                          Text('เพิ่มแอป', style: _t(13, c: const Color(0xFFFFB27A))),
+                        ]),
+                ),
+              ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _dock() {
+    final dock = s.lnDock;
+    const names = ['แผนที่', 'เพลง', 'วิทยุ', 'ตั้งค่า'];
+    const icons = [Icons.place_outlined, Icons.music_note_outlined, Icons.radio_outlined, Icons.tune];
+    Widget btn(Widget icon, String label, VoidCallback onTap, {VoidCallback? onLong, bool hi = false}) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Material(
+              color: hi ? const Color(0xFF24180E) : _panel,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18), side: BorderSide(color: hi ? const Color(0xFF5A3510) : _line)),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: onTap,
+                onLongPress: onLong,
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  icon,
+                  const SizedBox(height: 8),
+                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(15, c: hi ? const Color(0xFFFFB27A) : _ink)),
+                ]),
+              ),
+            ),
+          ),
+        );
+    return Row(children: [
+      btn(const Icon(Icons.speed, color: _acc, size: 30), 'หน้าปัด', () => _openDash()),
+      btn(const Icon(Icons.timer_outlined, color: _ink, size: 30), 'จับเวลา / Lap', () => _openDash('lapdash')),
+      for (var i = 0; i < 4; i++)
+        btn(
+          AppCatalog.has(dock[i]) && i != 3 ? AppIcon(dock[i], size: 32, label: AppCatalog.labels[dock[i]]!) : Icon(icons[i], color: _ink, size: 30),
+          AppCatalog.has(dock[i]) && i != 3 ? AppCatalog.labels[dock[i]]! : names[i],
+          () => _launchOrPick(dock[i], (p) => s.setLnDock(i, p)),
+          onLong: () => _slotMenu(dock[i], (p) => s.setLnDock(i, p)),
+        ),
+      btn(const Icon(Icons.apps, color: Color(0xFFFF9A4D), size: 30), 'แอปทั้งหมด',
+          () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AppsPage(settings: s))),
+          hi: true),
+    ]);
+  }
+}
+
+/// เกจโค้ง 270° (แบบในดีไซน์)
+class _ArcPainter extends CustomPainter {
+  _ArcPainter(this.f, this.rf);
+  final double f, rf;
+
+  @override
+  void paint(Canvas c, Size z) {
+    final r = math.min(z.width, z.height) * 0.43;
+    final ctr = Offset(z.width / 2, z.height / 2 + z.height * 0.024);
+    final rect = Rect.fromCircle(center: ctr, radius: r);
+    const start = math.pi * 0.75, sweep = math.pi * 1.5;
+    Paint p(Color col) => Paint()
+      ..color = col
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 26
+      ..strokeCap = StrokeCap.round;
+    c.drawArc(rect, start, sweep, false, p(_line));
+    c.drawArc(rect, start + sweep * rf, sweep * (1 - rf), false, p(const Color(0xFF5A1F1F)));
+    if (f > 0.002) c.drawArc(rect, start, sweep * f, false, p(f >= rf ? const Color(0xFFFF3B30) : _acc));
+  }
+
+  @override
+  bool shouldRepaint(_ArcPainter o) => o.f != f || o.rf != rf;
+}
+
+/// เกจเข็ม 270° มีขีด 8 ช่วง + เรดไลน์
+class _NeedlePainter extends CustomPainter {
+  _NeedlePainter(this.f, this.rf, this.lo, this.hi);
+  final double f, rf, lo, hi;
+
+  @override
+  void paint(Canvas c, Size z) {
+    final r = math.min(z.width, z.height) * 0.47;
+    final ctr = Offset(z.width / 2, z.height / 2 + z.height * 0.024);
+    c.drawCircle(ctr, r, Paint()..color = _cell);
+    c.drawCircle(ctr, r, Paint()
+      ..color = _line
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2);
+    const start = math.pi * 0.75, sweep = math.pi * 1.5;
+    for (var k = 0; k <= 40; k++) {
+      final a = start + sweep * k / 40;
+      final major = k % 5 == 0;
+      final red = k / 40 >= rf;
+      final col = red ? const Color(0xFFFF4D4D) : (major ? _ink : const Color(0xFF5B636D));
+      final o = Offset(math.cos(a), math.sin(a));
+      c.drawLine(ctr + o * (r - 10), ctr + o * (r - 10 - (major ? 22 : 10)),
+          Paint()
+            ..color = col
+            ..strokeWidth = major ? 4 : 2
+            ..strokeCap = StrokeCap.round);
+      if (major) {
+        final v = lo + (hi - lo) * k / 40;
+        final big = hi - lo >= 1000;
+        final tp = TextPainter(
+          text: TextSpan(text: big ? (v / 1000).round().toString() : v.round().toString(), style: _t(24, c: col, w: FontWeight.w500)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(c, ctr + o * (r - 56) - Offset(tp.width / 2, tp.height / 2));
+      }
+    }
+    final a = start + sweep * f;
+    final o = Offset(math.cos(a), math.sin(a));
+    c.drawLine(ctr - o * 24, ctr + o * (r - 30),
+        Paint()
+          ..color = _acc
+          ..strokeWidth = 7
+          ..strokeCap = StrokeCap.round);
+    c.drawCircle(ctr, 16, Paint()..color = _acc);
+    c.drawCircle(ctr, 6, Paint()..color = _bg);
+  }
+
+  @override
+  bool shouldRepaint(_NeedlePainter o) => o.f != f || o.rf != rf || o.lo != lo || o.hi != hi;
+}
+
+/// เลือกค่ารถ (ค้นหา + รายการพร้อมค่าตอนนี้)
+class _MetricPicker extends StatefulWidget {
+  const _MetricPicker({required this.hub, required this.cur, required this.title});
+  final DataHub hub;
+  final String cur, title;
+
+  @override
+  State<_MetricPicker> createState() => _MetricPickerState();
+}
+
+class _MetricPickerState extends State<_MetricPicker> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.hub.settings;
+    final conn = widget.hub.state == LinkState.connected;
+    final list = [
+      for (final m in kGMetrics)
+        if (metricOn(m, s) || m.name == widget.cur)
+          if (_q.isEmpty || gInfo(m, s).$1.toLowerCase().contains(_q.toLowerCase())) m,
+    ];
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.85,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('เลือกค่า · ${widget.title}', style: _t(22, w: FontWeight.w500)),
+            const SizedBox(height: 10),
+            TextField(
+              style: _t(17),
+              decoration: InputDecoration(
+                hintText: tr('ค้นหา เช่น บูส น้ำ AFR'),
+                prefixIcon: const Icon(Icons.search, color: _mute),
+                filled: true,
+                fillColor: _cell,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              ),
+              onChanged: (v) => setState(() => _q = v.trim()),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: GridView.builder(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 300, mainAxisExtent: 60, crossAxisSpacing: 10, mainAxisSpacing: 10),
+                itemCount: list.length,
+                itemBuilder: (_, i) {
+                  final m = list[i];
+                  final inf = gInfo(m, s);
+                  final v = conn ? gVal(m, widget.hub.data, s) : null;
+                  final sel = m.name == widget.cur;
+                  return Material(
+                    color: sel ? const Color(0xFF2A1A0C) : _cell,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14), side: BorderSide(color: sel ? _acc : _line, width: sel ? 2 : 1)),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => Navigator.pop(context, m.name),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Row(children: [
+                          Expanded(child: Text(inf.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(17))),
+                          Text('${_fmt(v, gDec(m, s))} ${inf.$2}', style: _t(16, c: _mute)),
+                        ]),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// แอปทั้งหมด · pick = เลือกแอปแล้วคืน package
+class AppsPage extends StatefulWidget {
+  const AppsPage({super.key, required this.settings, this.pick = false});
+  final AppSettings settings;
+  final bool pick;
+
+  @override
+  State<AppsPage> createState() => _AppsPageState();
+}
+
+class _AppsPageState extends State<AppsPage> {
+  String _q = '';
+  List<LnApp> _apps = const [];
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    AppCatalog.apps(refresh: true).then((l) {
+      if (mounted) {
+        setState(() {
+          _apps = l;
+          _loaded = true;
+        });
+      }
+    });
+  }
+
+  Future<void> _menu(LnApp a) async {
+    final s = widget.settings;
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: _panel,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 6), child: Text(a.label, style: _t(18, w: FontWeight.w500))),
+            for (var i = 0; i < 4; i++)
+              ListTile(title: Text('${tr('ปักไว้แอปใช้ประจำ ช่อง')} ${i + 1}', style: _t(17)), onTap: () => Navigator.pop(ctx, 'f$i')),
+            for (var i = 0; i < 4; i++)
+              ListTile(
+                  title: Text('${tr('ปักแถบล่าง แทน')} ${const ['แผนที่', 'เพลง', 'วิทยุ', 'ตั้งค่า'][i]}', style: _t(17)),
+                  onTap: () => Navigator.pop(ctx, 'd$i')),
+            ListTile(title: Text('ตั้งเป็นแอปเพลง', style: _t(17)), onTap: () => Navigator.pop(ctx, 'm')),
+          ]),
+        ),
+      ),
+    );
+    if (v == null) return;
+    if (v == 'm') s.lnMusic = a.pkg;
+    if (v.startsWith('f')) s.setLnFav(int.parse(v.substring(1)), a.pkg);
+    if (v.startsWith('d')) s.setLnDock(int.parse(v.substring(1)), a.pkg);
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${tr('ปักแล้ว')} · ${a.label}')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = _q.isEmpty ? _apps : _apps.where((a) => a.label.toLowerCase().contains(_q.toLowerCase())).toList();
+    return Scaffold(
+      backgroundColor: _bg,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+          child: Column(children: [
+            Row(children: [
+              Material(
+                color: _panel,
+                shape: const StadiumBorder(side: BorderSide(color: _line)),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: () => Navigator.pop(context),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.chevron_left, color: _ink),
+                      Text(widget.pick ? 'ยกเลิก' : 'หน้าหลัก', style: _t(17)),
+                    ]),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 18),
+              Text(widget.pick ? 'เลือกแอป' : 'แอปทั้งหมด', style: _t(26, w: FontWeight.w500)),
+              const SizedBox(width: 18),
+              Expanded(
+                child: TextField(
+                  style: _t(17),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: tr('ค้นหาแอป'),
+                    prefixIcon: const Icon(Icons.search, color: _mute),
+                    filled: true,
+                    fillColor: _panel,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide.none),
+                  ),
+                  onChanged: (v) => setState(() => _q = v.trim()),
+                ),
+              ),
+              if (!widget.pick) ...[
+                const SizedBox(width: 12),
+                TextButton.icon(
+                  onPressed: () => Native.m.invokeMethod<bool>('homeSettings').then((_) {}, onError: (_) {}),
+                  icon: const Icon(Icons.home_outlined, color: _acc),
+                  label: Text('ตั้งเป็นหน้าหลัก', style: _t(16, c: _acc)),
+                ),
+              ],
+            ]),
+            const SizedBox(height: 16),
+            Expanded(
+              child: !_loaded
+                  ? const Center(child: CircularProgressIndicator(color: _acc))
+                  : list.isEmpty
+                      ? Center(child: Text('ไม่พบแอป', style: _t(18, c: _mute)))
+                      : GridView.builder(
+                          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 200, mainAxisExtent: 150, crossAxisSpacing: 16, mainAxisSpacing: 16),
+                          itemCount: list.length,
+                          itemBuilder: (_, i) {
+                            final a = list[i];
+                            return Material(
+                              color: _panel,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: _line)),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(18),
+                                onTap: () async {
+                                  if (widget.pick) {
+                                    Navigator.pop(context, a.pkg);
+                                  } else {
+                                    await AppCatalog.launch(a.pkg);
+                                  }
+                                },
+                                onLongPress: widget.pick ? null : () => _menu(a),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                    AppIcon(a.pkg, size: 72, label: a.label),
+                                    const SizedBox(height: 10),
+                                    Text(a.label, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: _t(15)),
+                                  ]),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+            ),
+            if (!widget.pick)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('กดค้างที่แอปเพื่อปักไว้หน้าหลัก', style: _t(14, c: _mute)),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+}

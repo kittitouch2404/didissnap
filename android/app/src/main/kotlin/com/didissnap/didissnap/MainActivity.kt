@@ -38,6 +38,7 @@ class MainActivity : FlutterActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
     private val audioIo = Executors.newSingleThreadExecutor()   // เสียงเตือน: แยกเธรด ไม่ให้ไปหน่วง Bluetooth
+    private val appIo = Executors.newSingleThreadExecutor()     // Didi Launcher: รายชื่อแอป / ไอคอน (ไม่ไปหน่วง Bluetooth)
 
     @Volatile private var socket: BluetoothSocket? = null
     @Volatile private var out: OutputStream? = null
@@ -55,6 +56,44 @@ class MainActivity : FlutterActivity() {
         ch.setMethodCallHandler { call, result ->
             when (call.method) {
                 "launchReason" -> result.success(intent?.getStringExtra("autoStartReason"))
+                // ---- Didi Launcher: รายชื่อแอป / ไอคอน / เปิดแอป / ปุ่มเพลง / เลือกหน้าหลัก
+                "apps" -> appIo.execute {
+                    val r = try { launcherApps() } catch (e: Exception) { emptyList<Map<String, String>>() }
+                    mainHandler.post { result.success(r) }
+                }
+                "appIcon" -> {
+                    val pkg = call.argument<String>("pkg") ?: ""
+                    val px = call.argument<Int>("px") ?: 96
+                    appIo.execute {
+                        val b = try { appIconPng(pkg, px) } catch (e: Exception) { null }
+                        mainHandler.post { result.success(b) }
+                    }
+                }
+                "launchApp" -> {
+                    val pkg = call.argument<String>("pkg") ?: ""
+                    val li = packageManager.getLaunchIntentForPackage(pkg)
+                    if (li == null) result.success(false) else {
+                        li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                        try { startActivity(li); result.success(true) } catch (e: Exception) { result.success(false) }
+                    }
+                }
+                "mediaKey" -> {
+                    val code = when (call.argument<String>("key")) {
+                        "next" -> android.view.KeyEvent.KEYCODE_MEDIA_NEXT
+                        "prev" -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                        else -> android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                    }
+                    val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+                    am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
+                    am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
+                    result.success(true)
+                }
+                "homeSettings" -> {
+                    val i = Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    try { startActivity(i); result.success(true) } catch (e: Exception) {
+                        try { startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); result.success(true) } catch (e2: Exception) { result.success(false) }
+                    }
+                }
                 "c3Start" -> {
                     if (c3 == null) c3 = C3Ble(this, { b -> c3Sink?.success(b) }, { st -> c3Sink?.success(st) })
                     c3?.pairAddr = call.argument<String>("addr")?.takeIf { it.isNotEmpty() }
@@ -500,7 +539,7 @@ class MainActivity : FlutterActivity() {
     }
 
     /** ก๊อปไฟล์ไปไว้ในโฟลเดอร์ Download ของเครื่อง (เปิดด้วยแอปไฟล์ได้) */
-    private val dlFolder: String get() = if (packageName.endsWith(".livelog")) "Didislivelog" else "Didissnap"
+    private val dlFolder: String get() = if (packageName.endsWith(".livelog")) "Didislivelog" else if (packageName.endsWith(".launcher")) "DidiLauncher" else "Didissnap"
     private fun saveToDownloads(src: java.io.File, name: String, mime: String): Boolean = try {
         if (Build.VERSION.SDK_INT >= 29) {
             val v = android.content.ContentValues().apply {
@@ -985,5 +1024,27 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             result.success("nomaps")
         }
+    }
+
+    /** Didi Launcher: แอปทั้งหมดที่เปิดได้ (ไม่รวมตัวเอง) เรียงตามชื่อ */
+    private fun launcherApps(): List<Map<String, String>> {
+        val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val seen = HashSet<String>()
+        return packageManager.queryIntentActivities(q, 0)
+            .filter { it.activityInfo.packageName != packageName && seen.add(it.activityInfo.packageName) }
+            .map { mapOf("pkg" to it.activityInfo.packageName, "label" to it.loadLabel(packageManager).toString()) }
+            .sortedBy { it["label"]!!.lowercase() }
+    }
+
+    /** ไอคอนแอปเป็น PNG ขนาด px */
+    private fun appIconPng(pkg: String, px: Int): ByteArray? {
+        val d = packageManager.getApplicationIcon(pkg)
+        val bmp = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        d.setBounds(0, 0, px, px)
+        d.draw(c)
+        val o = java.io.ByteArrayOutputStream()
+        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o)
+        return o.toByteArray()
     }
 }

@@ -36,7 +36,7 @@ String winVer(int b) {
 
 String verName(int b) => b <= 0
     ? '?'
-    : (kDesktop ? 'Win ${winVer(b)}' : (kLivelog ? 'v1.0.$b' : (b <= kVerBase ? 'build-$b' : 'v1.0.${b - kVerBase}')));
+    : (kDesktop ? 'Win ${winVer(b)}' : (kLivelog || kLauncher ? 'v1.0.$b' : (b <= kVerBase ? 'build-$b' : 'v1.0.${b - kVerBase}')));
 
 /// เวอร์ชันของแอปนี้
 String get kVersion => verName(kBuild);
@@ -65,7 +65,9 @@ class Updater extends ChangeNotifier {
   static const _apiList = 'https://api.github.com/repos/kittitouch2404/didissnap/git/matching-refs/tags/win-';
   /// แอป Didislivelog: release ชื่อ lla-N (prerelease เหมือน Windows)
   static const _apiListLl = 'https://api.github.com/repos/kittitouch2404/didissnap/git/matching-refs/tags/lla-';
-  static String get _tagPre => kLivelog ? 'lla-' : 'win-';
+  /// แอป Didi Launcher: release ชื่อ dla-N
+  static const _apiListDl = 'https://api.github.com/repos/kittitouch2404/didissnap/git/matching-refs/tags/dla-';
+  static String get _tagPre => kLivelog ? 'lla-' : kLauncher ? 'dla-' : 'win-';
 
   int latest = 0;
   String assetApi = ''; // URL ของไฟล์ผ่าน API (ใช้ token โหลด)
@@ -163,7 +165,7 @@ class Updater extends ChangeNotifier {
     final c = _client();
     await _netOpen();
     try {
-      final rq = await c.getUrl(Uri.parse(kLivelog ? _apiListLl : (kDesktop ? _apiList : _api)));
+      final rq = await c.getUrl(Uri.parse(kLivelog ? _apiListLl : kLauncher ? _apiListDl : (kDesktop ? _apiList : _api)));
       rq.headers.set('Accept', 'application/vnd.github+json');
       _auth(rq);
       final rs = await rq.close().timeout(const Duration(seconds: 12));
@@ -182,7 +184,7 @@ class Updater extends ChangeNotifier {
         return;
       }
       if (rs.statusCode != 200) throw Exception('HTTP ${rs.statusCode}');
-      if (kDesktop || kLivelog) {
+      if (kDesktop || kLivelog || kLauncher) {
         var n = 0;
         for (final r in (jsonDecode(body) as List)) {
           final ref = '${(r as Map)['ref'] ?? ''}';
@@ -201,7 +203,7 @@ class Updater extends ChangeNotifier {
             notes = notesOf('${(jsonDecode(b2) as Map)['body'] ?? ''}');
             // ใช้ตัวติดตั้ง (Setup.exe) ก่อน — Windows ยอมให้ติดตั้งทับแบบเงียบ · ไม่มีค่อยใช้ zip
             final all = (((jsonDecode(b2) as Map)['assets'] as List?) ?? []).cast<Map>();
-            final setup = all.where((a) => '${a['name']}'.toLowerCase().endsWith(kLivelog ? '.apk' : 'setup.exe'));
+            final setup = all.where((a) => '${a['name']}'.toLowerCase().endsWith(kLivelog || kLauncher ? '.apk' : 'setup.exe'));
             final zip = all.where((a) => '${a['name']}'.endsWith('.zip'));
             _assetIsSetup = setup.isNotEmpty;
             if (setup.isNotEmpty) {
@@ -349,7 +351,7 @@ class Updater extends ChangeNotifier {
       final dir = Directory('${d.path}/updates');
       await dir.create(recursive: true);
       final winSetup = kDesktop && _assetIsSetup;
-      final f = File('${dir.path}/${kLivelog ? 'Didislivelog.apk' : !kDesktop ? 'Didissnap.apk' : (winSetup ? 'Didissnap_Setup.exe' : 'Didissnap_Windows.zip')}');
+      final f = File('${dir.path}/${kLivelog ? 'Didislivelog.apk' : kLauncher ? 'DidiLauncher.apk' : !kDesktop ? 'Didissnap.apk' : (winSetup ? 'Didissnap_Setup.exe' : 'Didissnap_Windows.zip')}');
       final sink = f.openWrite();
       var got = 0;
       await for (final ch in rs) {

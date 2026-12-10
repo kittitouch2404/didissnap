@@ -794,6 +794,53 @@ class AppSettings extends ChangeNotifier {
   set flip(bool v) => _setB('flip', v);
 
   /// หน้าที่เปิดค้างไว้ล่าสุด (ไม่ notify เพื่อไม่ให้ทั้งแอป rebuild)
+  // ---------- Didi Launcher ----------
+  /// แบบเกจใหญ่: 0 โค้ง · 1 เข็ม · 2 แท่ง LED · 3 ตัวเลข + ไฟเปลี่ยนเกียร์
+  int get lnGauge => _i('lnGauge', 0).clamp(0, 3);
+  set lnGauge(int v) => _setI('lnGauge', v);
+  /// ค่าในเกจใหญ่ / ตัวเลขใหญ่ / 4 ช่องเล็ก (ชื่อใน kGMetrics)
+  String get lnGaugeM => _s('lnGaugeM', 'RPM');
+  set lnGaugeM(String v) => _setStrN('lnGaugeM', v);
+  String get lnBigM => _s('lnBigM', 'SPEED');
+  set lnBigM(String v) => _setStrN('lnBigM', v);
+  List<String> get lnTiles {
+    final l = _p.getStringList('lnTiles') ?? const ['COOLANT', 'BOOST', 'AFR', 'VOLT'];
+    return [for (var i = 0; i < 4; i++) i < l.length ? l[i] : 'RPM'];
+  }
+  void setLnTile(int i, String v) {
+    final l = List<String>.from(lnTiles);
+    l[i] = v;
+    _p.setStringList('lnTiles', l);
+    notifyListeners();
+  }
+  /// แอปใช้ประจำ 4 ช่อง / ปุ่มลัด 4 ช่องในแถบล่าง (package · '' = ว่าง) · แอปเพลง
+  List<String> get lnFav {
+    final l = _p.getStringList('lnFav') ?? const ['com.google.android.apps.maps', '', '', ''];
+    return [for (var i = 0; i < 4; i++) i < l.length ? l[i] : ''];
+  }
+  void setLnFav(int i, String v) {
+    final l = List<String>.from(lnFav);
+    l[i] = v;
+    _p.setStringList('lnFav', l);
+    notifyListeners();
+  }
+  List<String> get lnDock {
+    final l = _p.getStringList('lnDock') ?? const ['com.google.android.apps.maps', '', '', 'com.android.settings'];
+    return [for (var i = 0; i < 4; i++) i < l.length ? l[i] : ''];
+  }
+  void setLnDock(int i, String v) {
+    final l = List<String>.from(lnDock);
+    l[i] = v;
+    _p.setStringList('lnDock', l);
+    notifyListeners();
+  }
+  String get lnMusic => _s('lnMusic', '');
+  set lnMusic(String v) => _setStrN('lnMusic', v);
+  void _setStrN(String k, String v) {
+    _p.setString(k, v);
+    notifyListeners();
+  }
+
   int get startPage => _i('startPage', 0);
   set startPage(int v) {
     _p.setInt('startPage', v);

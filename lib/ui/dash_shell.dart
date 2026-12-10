@@ -48,9 +48,12 @@ import '../data/log_run.dart' show LogRun;
 
 /// หน้าหลัก: ปัดซ้าย/ขวาสลับหน้าปัด + ปุ่ม MENU มุมขวาบน
 class DashShell extends StatefulWidget {
-  const DashShell({super.key, required this.settings, required this.hub});
+  const DashShell({super.key, required this.settings, required this.hub, this.initialId});
   final AppSettings settings;
   final DataHub hub;
+
+  /// Didi Launcher: เปิดที่หน้านี้ (id ของหน้าปัด เช่น 'lapdash') แทนหน้าเริ่มที่ตั้งไว้
+  final String? initialId;
 
   @override
   State<DashShell> createState() => _DashShellState();
@@ -65,7 +68,8 @@ class _DashShellState extends State<DashShell> {
   void initState() {
     super.initState();
     _ids = widget.settings.pages;
-    final p = widget.settings.startPage;
+    final want = widget.initialId == null ? -1 : _ids.indexOf(widget.initialId!);
+    final p = want >= 0 ? want : widget.settings.startPage;
     _page = (p < 0 || p >= _ids.length) ? 0 : p;
     _pc = PageController(initialPage: _page);
     widget.settings.addListener(_onSettings);

@@ -121,6 +121,11 @@
 
     <queries>
         <package android:name="com.google.android.apps.maps" />
+        <!-- Didi Launcher: เห็นแอปทั้งหมดที่เปิดได้ (Android 11+) -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="geo" />
