@@ -460,7 +460,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
       child: Scaffold(
         backgroundColor: Colors.black,
         body: Stack(children: [
-          Positioned.fill(child: LnBackground(style: s.lnBg, path: s.lnBgPath, dim: s.lnBgDim)),
+          Positioned.fill(child: RepaintBoundary(child: LnBackground(style: s.lnBg, path: s.lnBgPath, dim: s.lnBgDim))),
           SafeArea(
             child: Center(
               child: FittedBox(
@@ -622,7 +622,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   }
 
   Widget _musicCard() {
-    if (s.lnCard == 1) return LnGifCard(settings: s, onChanged: () => mounted ? setState(() {}) : null);
+    if (s.lnCard == 1) return RepaintBoundary(child: LnGifCard(settings: s, onChanged: () => mounted ? setState(() {}) : null));
     final pkg = s.lnMusic;
     final has = AppCatalog.has(pkg);
     Widget btn(IconData ic, String key, {bool main = false}) => SizedBox(
@@ -1361,7 +1361,7 @@ class LnGifCard extends StatefulWidget {
                             itemBuilder: (_, i) => Stack(fit: StackFit.expand, children: [
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(10),
-                                child: Image.file(File(gifs[i]), fit: BoxFit.cover, cacheWidth: 300, gaplessPlayback: true),
+                                child: Image.file(File(gifs[i]), fit: BoxFit.cover, cacheWidth: 200, gaplessPlayback: true, filterQuality: FilterQuality.low),
                               ),
                               Positioned(
                                 right: 2,
@@ -1454,18 +1454,28 @@ class _LnGifCardState extends State<LnGifCard> {
     if (_sec > 0) _timer = Timer.periodic(Duration(seconds: _sec), (_) => _next());
   }
 
-  void _next() {
-    final n = s.lnGifs.length;
-    if (n < 2 || !mounted) return;
-    setState(() {
-      if (s.lnGifRand) {
-        var j = _rnd.nextInt(n - 1);
-        if (j >= _idx % n) j++;
-        _idx = j;
-      } else {
-        _idx = (_idx + 1) % n;
-      }
-    });
+  static ImageProvider _img(String p) => ResizeImage(FileImage(File(p)), width: 640, policy: ResizeImagePolicy.fit);
+
+  bool _busy = false;
+
+  /// ภาพถัดไป: ถอดรหัสภาพใหม่ให้เสร็จก่อนแล้วค่อยสลับ (ค่อย ๆ จางเข้า ไม่กะพริบ)
+  Future<void> _next() async {
+    final gifs = s.lnGifs;
+    final n = gifs.length;
+    if (n < 2 || !mounted || _busy) return;
+    int j;
+    if (s.lnGifRand) {
+      j = _rnd.nextInt(n - 1);
+      if (j >= _idx % n) j++;
+    } else {
+      j = (_idx + 1) % n;
+    }
+    _busy = true;
+    try {
+      await precacheImage(_img(gifs[j]), context);
+    } catch (_) {}
+    _busy = false;
+    if (mounted) setState(() => _idx = j);
   }
 
   @override
@@ -1497,7 +1507,19 @@ class _LnGifCardState extends State<LnGifCard> {
                   Text('กดค้างเพื่อเพิ่มภาพ GIF', style: _t(16, c: _mute)),
                 ]),
               )
-            : Image.file(File(path), key: ValueKey(path), fit: BoxFit.cover, width: double.infinity, height: double.infinity, cacheWidth: 900, gaplessPlayback: true),
+            : AnimatedSwitcher(
+                duration: const Duration(milliseconds: 450),
+                layoutBuilder: (cur, prev) => Stack(fit: StackFit.expand, children: [...prev, if (cur != null) cur]),
+                child: Image(
+                  key: ValueKey(path),
+                  image: _img(path),
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: double.infinity,
+                  gaplessPlayback: true,
+                  filterQuality: FilterQuality.low,
+                ),
+              ),
       ),
     );
   }
