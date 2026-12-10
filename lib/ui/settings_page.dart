@@ -30,6 +30,8 @@ import '../data/updater.dart';
 import '../data/units.dart';
 import '../data/app_log.dart';
 import 'help_page.dart';
+import 'license_page.dart';
+import '../data/license.dart';
 import '../settings.dart';
 import 'esp32_pics_ui.dart';
 import 'cvt_scan_page.dart';

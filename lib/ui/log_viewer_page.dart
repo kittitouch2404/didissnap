@@ -17,6 +17,7 @@ import '../data/run_report.dart';
 import '../data/services.dart';
 import 'styled_tile.dart' show StyledTile, tileMenu;
 import 'dyno_page.dart';
+import '../data/license.dart';
 import 'fold_side.dart';
 import 'ui_theme.dart';
 import '../platform_info.dart' show kDesktop;
@@ -562,11 +563,12 @@ class _LogViewerPageState extends State<LogViewerPage> {
                     padding: const EdgeInsets.only(right: 10),
                     child: Text(tr('ยังไม่ได้ต่อรถ'), style: const TextStyle(color: Colors.orangeAccent)),
                   ),
-                TextButton.icon(
-                  icon: const Icon(Icons.speed, size: 18),
-                  label: const Text('ไดโน (แรงม้า)'),
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DynoPage(hub: widget.hub))),
-                ),
+                if (License.has(widget.hub.settings.licenseKey, 'dyno'))
+                  TextButton.icon(
+                    icon: const Icon(Icons.speed, size: 18),
+                    label: const Text('ไดโน (แรงม้า)'),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DynoPage(hub: widget.hub))),
+                  ),
                 const SizedBox(width: 8),
                 Text(tr('ช่วงที่โชว์'), style: TextStyle(color: Ui.text3, fontSize: 13)),
                 const SizedBox(width: 6),

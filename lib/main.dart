@@ -1,5 +1,6 @@
 import 'data/screen_send.dart';
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart' hide Text;
@@ -23,6 +24,8 @@ import 'ui/paint_utils.dart';
 import 'ui/ui_theme.dart';
 import 'ui/desk_intro.dart';
 import 'ui/launcher_home.dart';
+import 'ui/license_page.dart';
+import 'data/license.dart';
 import 'platform_info.dart';
 
 Future<void> main() async {
@@ -143,14 +146,22 @@ class _DashAppState extends State<DashApp> {
         return MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(Ui.scale)), child: c);
       },
       theme: Ui.theme(kAccent),
-      home: !widget.settings.unlocked
-          ? LockPage(
-              settings: widget.settings,
-              onUnlock: () => widget.hub.restart(),
-              next: _home,
-            )
-          : _home(),
+      home: _gate(),
     );
+  }
+
+  /// ด่านเข้าโปรแกรม: Windows = ยืนยันสิทธิ์ (ผูกเครื่อง) · แอนดรอยด์ = รหัสเข้าแอป (PIN)
+  Widget _gate() {
+    if (Platform.isWindows) {
+      if (!License.verify(widget.settings.licenseKey).valid) {
+        return LicensePage(settings: widget.settings, next: _home);
+      }
+      return _home();
+    }
+    if (!widget.settings.unlocked) {
+      return LockPage(settings: widget.settings, onUnlock: () => widget.hub.restart(), next: _home);
+    }
+    return _home();
   }
 
   /// หน้าแรกหลังปลดล็อก: โลโก้ / คลิป -> หน้าปัด

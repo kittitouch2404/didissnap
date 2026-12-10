@@ -10,6 +10,7 @@ import 'metric_colors.dart';
 import '../data/hub.dart';
 import '../data/services.dart';
 import 'dyno_page.dart';
+import '../data/license.dart';
 import 'log_viewer_page.dart';
 import '../settings.dart';
 
@@ -183,7 +184,7 @@ class _GraphPageState extends State<GraphPage> {
               });
             }),
             _btn('แบบหน้า Timeplot', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LogViewerPage(hub: widget.hub, live: true)))),
-            _btn('ไดโน (แรงม้า)', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DynoPage(hub: widget.hub)))),
+            if (License.has(s.licenseKey, 'dyno')) _btn('ไดโน (แรงม้า)', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DynoPage(hub: widget.hub)))),
             _btn(old == null ? 'เทียบไฟล์เก่า' : 'เปลี่ยนไฟล์', _pickOld),
             if (old != null) ...[
               _btn(_follow ? 'หยุดเลื่อน' : 'เลื่อนตาม', () => setState(() => _follow = !_follow)),

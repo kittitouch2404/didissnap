@@ -21,6 +21,7 @@ dependencies:
   universal_ble: 3.4.2   # Windows: Bluetooth BLE ต่อ Superlink (lib/data/c3_winble.dart) · แอนดรอยด์ใช้ C3Ble.kt
   mqtt_client: ^10.2.1   # Telemetry: ส่งค่าสดรถ → พิท ผ่านอินเทอร์เน็ต (lib/data/telemetry.dart)
   ffi: ^2.1.0          # Windows: พอร์ต COM (lib/data/winserial.dart)
+  ed25519_edwards: ^0.3.1   # Windows: ตรวจ/เซ็นคีย์สิทธิ์ใช้งาน (lib/data/license.dart)
 
 dev_dependencies:
   flutter_test:

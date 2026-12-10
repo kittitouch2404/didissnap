@@ -183,7 +183,7 @@ class AppSettings extends ChangeNotifier {
     final keys = _p.getKeys().toList()..sort();
     for (final k in keys) {
       final l = k.toLowerCase();
-      if (l.contains('pass') || l.contains('pin') || l.contains('token') || l.contains('salt') || l.contains('secret') || l == 'teleuser') {
+      if (l.contains('pass') || l.contains('pin') || l.contains('token') || l.contains('salt') || l.contains('secret') || l == 'teleuser' || l == 'licensekey') {
         out[k] = '***';
       } else {
         out[k] = _p.get(k);
@@ -1307,6 +1307,13 @@ class AppSettings extends ChangeNotifier {
   bool get unlocked => _b('unlocked', false);
   set unlocked(bool v) => _setB('unlocked', v);
 
+  /// คีย์สิทธิ์ใช้งาน (Windows) — ผูกกับรหัสเครื่อง · ไม่ถูกสำรอง/ไม่ติดไปกับโปรไฟล์
+  String get licenseKey => _s('licenseKey', '');
+  set licenseKey(String v) {
+    _p.setString('licenseKey', v.trim());
+    notifyListeners();
+  }
+
   /// token GitHub (อ่านอย่างเดียว) สำหรับเช็ก/โหลดอัปเดตจาก repo ส่วนตัว — ไม่ถูกสำรองลงไฟล์
   String get ghToken => _s('ghToken', '');
   set ghToken(String v) {
@@ -1623,7 +1630,7 @@ class AppSettings extends ChangeNotifier {
   set graphSec(int v) => _setI('graphSec', v);
 
   // ---------- โปรไฟล์รถ + สำรองค่าตั้ง ----------
-  static const _noCopy = {'profNames', 'profCur', 'lastProfileSwitch', 'ghToken', 'unlocked'};
+  static const _noCopy = {'profNames', 'profCur', 'lastProfileSwitch', 'ghToken', 'unlocked', 'licenseKey'};
   bool _isProfKey(String k) => k.startsWith('prof_') || _noCopy.contains(k);
 
   /// ค่าตั้งทั้งหมดเป็น JSON (ไม่รวมโปรไฟล์อื่น)

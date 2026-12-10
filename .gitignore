@@ -6,3 +6,7 @@ build/
 *.iml
 android/.gradle/
 android/local.properties
+
+# กุญแจลับสร้างคีย์สิทธิ์ใช้งาน (ห้าม commit)
+didissnap_master.key
+*.master.key
