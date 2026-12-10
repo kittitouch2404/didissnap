@@ -43,6 +43,8 @@ jobs:
           anchor = '<category android:name="android.intent.category.LAUNCHER"/>\n            </intent-filter>'
           assert anchor in s, 'launcher intent-filter not found'
           s = s.replace(anchor, anchor + '\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN"/>\n                <category android:name="android.intent.category.HOME"/>\n                <category android:name="android.intent.category.DEFAULT"/>\n            </intent-filter>', 1)
+          # หน้าปัดย่อ: มีไอคอนในรายการแอป (จอเลือกแอปตอนแบ่งจอได้)
+          s = s.replace('<!-- MINI_FILTER -->', '<intent-filter>\n                <action android:name="android.intent.action.MAIN"/>\n                <category android:name="android.intent.category.LAUNCHER"/>\n            </intent-filter>', 1)
           open(p, 'w').write(s)
           PY
           grep -n 'category.HOME' android/app/src/main/AndroidManifest.xml

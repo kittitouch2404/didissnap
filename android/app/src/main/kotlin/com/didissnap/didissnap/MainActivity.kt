@@ -130,6 +130,24 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "mapSplit" -> mapSplit(call.argument<Boolean>("exit") == true, result)
+                // Didi Launcher: หน้าปัดย่อสำหรับแบ่งจอ
+                "miniPut" -> {
+                    MiniBus.json = call.arguments as? String ?: ""
+                    result.success(null)
+                }
+                "openMini" -> {
+                    try {
+                        startActivity(Intent(this, MiniDashActivity::class.java).addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT))
+                        // ตัวช่วยแบ่งจอเปิดอยู่: สั่งแบ่งจอให้เลย (อีกฝั่งเลือกแอปจากรายการล่าสุด)
+                        if (SplitService.inst != null) {
+                            mainHandler.postDelayed({ SplitService.toggle() }, 700)
+                        }
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.success(false)
+                    }
+                }
                 "inSplit" -> result.success(inMulti())
                 "splitHelperOn" -> result.success(SplitService.inst != null)
                 "openAccessibility" -> {

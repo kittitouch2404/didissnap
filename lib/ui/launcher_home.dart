@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -147,6 +148,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     // ค่ารถ + นาฬิกา: วาดใหม่ 10 ครั้ง/วินาที
     _tick = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (mounted) setState(() {});
+      _pushMini();
     });
   }
 
@@ -276,6 +278,54 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     return (_fmt(v, gDec(m, s)), i.$2, i.$1, v, i.$3, i.$4);
   }
 
+  /// เกจใหญ่: (ตำแหน่ง 0..1, เรดไลน์ 0..1, ค่าเรดไลน์)
+  (double, double, double) _gaugePos((String, String, String, double?, double, double) g) {
+    final red = s.lnGaugeM == 'RPM' ? s.redline.toDouble() : g.$5 + (g.$6 - g.$5) * 0.9;
+    final span = (g.$6 - g.$5) == 0 ? 1.0 : g.$6 - g.$5;
+    final f = g.$4 == null ? 0.0 : ((g.$4! - g.$5) / span).clamp(0.0, 1.0);
+    return (f, ((red - g.$5) / span).clamp(0.0, 1.0), red);
+  }
+
+  /// ส่งค่าให้หน้าปัดย่อ (แบ่งจอ) — หน้าต่างนั้นไม่ต่อรถเอง อ่านจากตรงนี้
+  void _pushMini() {
+    final g = _val(s.lnGaugeM), big = _val(s.lnBigM);
+    final (f, rf, red) = _gaugePos(g);
+    final st = widget.hub.state;
+    final j = jsonEncode({
+      'c': st == LinkState.connected ? 2 : st == LinkState.connecting ? 1 : 0,
+      'st': s.lnGauge,
+      'g': {'t': g.$1, 'u': g.$2.isEmpty ? g.$3 : g.$2, 'f': f, 'rf': rf, 'lo': g.$5, 'hi': g.$6, 'red': red},
+      'b': {'t': big.$1, 'u': big.$2.isEmpty ? big.$3 : big.$2},
+      'tl': [
+        for (final n in s.lnTiles)
+          () {
+            final v = _val(n);
+            return {'l': v.$3, 't': v.$1, 'u': v.$2};
+          }(),
+      ],
+    });
+    Native.m.invokeMethod<void>('miniPut', j).then((_) {}, onError: (_) {});
+  }
+
+  Future<void> _openMini() async {
+    bool ok = false;
+    try {
+      ok = await Native.m.invokeMethod<bool>('openMini') == true;
+    } catch (_) {}
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('เปิดหน้าปัดย่อไม่ได้')));
+      return;
+    }
+    if (!await Native.splitHelperOn()) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        duration: const Duration(seconds: 6),
+        content: Text('ใช้โหมดแบ่งจอของจอ แล้วเลือก "Didi หน้าปัดย่อ" คู่กับแอปอื่น · หรือเปิด "ตัวช่วยแบ่งจอ" ในตั้งค่า ให้แบ่งเองอัตโนมัติ'),
+      ));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -312,6 +362,23 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
             const SizedBox(width: 14),
             Text('${_wd[now.weekday - 1]} ${now.day} ${_mo[now.month - 1]}', style: _t(17, c: _mute)),
             const Spacer(),
+            Material(
+              color: _panel,
+              shape: const StadiumBorder(side: BorderSide(color: _line)),
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: _openMini,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.vertical_split_outlined, color: _ink, size: 20),
+                    const SizedBox(width: 8),
+                    Text('แบ่งจอ', style: _t(15)),
+                  ]),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(color: pillBg, borderRadius: BorderRadius.circular(999)),
@@ -350,8 +417,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     final g = _val(s.lnGaugeM);
     final big = _val(s.lnBigM);
     final tiles = s.lnTiles;
-    final isRpm = s.lnGaugeM == 'RPM';
-    final red = isRpm ? s.redline.toDouble() : g.$5 + (g.$6 - g.$5) * 0.9;
+    final red = _gaugePos(g).$3;
     return GestureDetector(
       onTap: _openDash,
       onLongPress: _gaugeMenu,
@@ -415,94 +481,8 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   }
 
   Widget _gauge((String, String, String, double?, double, double) g, double red) {
-    final f = g.$4 == null ? 0.0 : ((g.$4! - g.$5) / (g.$6 - g.$5)).clamp(0.0, 1.0);
-    final rf = ((red - g.$5) / (g.$6 - g.$5)).clamp(0.0, 1.0);
-    final unit = g.$2.isEmpty ? g.$3 : g.$2;
-    switch (s.lnGauge) {
-      case 1:
-        return CustomPaint(
-          painter: _NeedlePainter(f, rf, g.$5, g.$6),
-          child: Align(
-            alignment: const Alignment(0, 0.55),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(g.$1, style: _t(40, w: FontWeight.w500)),
-              Text(unit, style: _t(17, c: _mute)),
-            ]),
-          ),
-        );
-      case 2:
-        const n = 20;
-        final lit = (f * n).round();
-        final redAt = (rf * n).floor();
-        return Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(g.$1, style: _t(96, w: FontWeight.w500, h: 1)))),
-            const SizedBox(width: 10),
-            Text(unit, style: _t(20, c: _mute)),
-          ]),
-          const SizedBox(height: 16),
-          Row(children: [
-            for (var i = 0; i < n; i++) ...[
-              if (i > 0) const SizedBox(width: 5),
-              Expanded(
-                child: Container(
-                  height: 72,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(5),
-                    color: i >= redAt
-                        ? (i < lit ? const Color(0xFFFF3B30) : const Color(0xFF3A1A1A))
-                        : i >= n * 0.5
-                            ? (i < lit ? const Color(0xFFFFD200) : const Color(0xFF3A3418))
-                            : (i < lit ? const Color(0xFF2ECC71) : const Color(0xFF1F3A2A)),
-                  ),
-                ),
-              ),
-            ],
-          ]),
-          const SizedBox(height: 10),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text(_fmt(g.$5, 0), style: _t(16, c: _mute)),
-            Text(_fmt(g.$6, 0), style: _t(16, c: const Color(0xFFFF6B6B))),
-          ]),
-        ]);
-      case 3:
-        // ไฟเปลี่ยนเกียร์ 10 ดวง: เริ่มติดที่ 60% ของช่วงถึงเรดไลน์
-        final start = rf * 0.6;
-        final k = f <= start ? 0 : ((f - start) / (rf - start) * 10).clamp(0, 10).round();
-        final flash = f >= rf && DateTime.now().millisecond < 500;
-        return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            for (var i = 0; i < 10; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
-              Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: flash
-                      ? const Color(0xFF2F7BFF)
-                      : i < k
-                          ? (i < 4 ? const Color(0xFF2ECC71) : i < 7 ? const Color(0xFFFFD200) : const Color(0xFFFF3B30))
-                          : const Color(0xFF1A1D22),
-                ),
-              ),
-            ],
-          ]),
-          const SizedBox(height: 18),
-          FittedBox(fit: BoxFit.scaleDown, child: Text(g.$1, style: _t(120, w: FontWeight.w600, h: 1))),
-          const SizedBox(height: 12),
-          Text('$unit · ${tr('ไฟเปลี่ยนเกียร์ที่')} ${_fmt(red, 0)}', style: _t(20, c: _mute)),
-        ]);
-      default:
-        return CustomPaint(
-          painter: _ArcPainter(f, rf),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            const SizedBox(height: 8),
-            FittedBox(fit: BoxFit.scaleDown, child: Text(g.$1, style: _t(86, w: FontWeight.w500, h: 1))),
-            Text(unit, style: _t(22, c: _mute)),
-          ]),
-        );
-    }
+    final (f, rf, _) = _gaugePos(g);
+    return lnGauge(s.lnGauge, g.$1, g.$2.isEmpty ? g.$3 : g.$2, f, rf, g.$5, g.$6, red);
   }
 
   Widget _musicCard() {
@@ -637,9 +617,99 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   }
 }
 
+/// เกจใหญ่ 4 แบบ (ใช้ทั้งหน้าหลักและหน้าปัดย่อ) · [f] = ตำแหน่ง 0..1 · [rf] = เรดไลน์ 0..1
+Widget lnGauge(int style, String text, String unit, double f, double rf, double lo, double hi, double red) {
+    final g = (text, unit, unit, null, lo, hi);
+    switch (style) {
+      case 1:
+        return CustomPaint(
+          painter: LnNeedlePainter(f, rf, g.$5, g.$6),
+          child: Align(
+            alignment: const Alignment(0, 0.55),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(g.$1, style: _t(40, w: FontWeight.w500)),
+              Text(unit, style: _t(17, c: _mute)),
+            ]),
+          ),
+        );
+      case 2:
+        const n = 20;
+        final lit = (f * n).round();
+        final redAt = (rf * n).floor();
+        return Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(g.$1, style: _t(96, w: FontWeight.w500, h: 1)))),
+            const SizedBox(width: 10),
+            Text(unit, style: _t(20, c: _mute)),
+          ]),
+          const SizedBox(height: 16),
+          Row(children: [
+            for (var i = 0; i < n; i++) ...[
+              if (i > 0) const SizedBox(width: 5),
+              Expanded(
+                child: Container(
+                  height: 72,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(5),
+                    color: i >= redAt
+                        ? (i < lit ? const Color(0xFFFF3B30) : const Color(0xFF3A1A1A))
+                        : i >= n * 0.5
+                            ? (i < lit ? const Color(0xFFFFD200) : const Color(0xFF3A3418))
+                            : (i < lit ? const Color(0xFF2ECC71) : const Color(0xFF1F3A2A)),
+                  ),
+                ),
+              ),
+            ],
+          ]),
+          const SizedBox(height: 10),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text(_fmt(g.$5, 0), style: _t(16, c: _mute)),
+            Text(_fmt(g.$6, 0), style: _t(16, c: const Color(0xFFFF6B6B))),
+          ]),
+        ]);
+      case 3:
+        // ไฟเปลี่ยนเกียร์ 10 ดวง: เริ่มติดที่ 60% ของช่วงถึงเรดไลน์
+        final start = rf * 0.6;
+        final k = f <= start ? 0 : ((f - start) / (rf - start) * 10).clamp(0, 10).round();
+        final flash = f >= rf && DateTime.now().millisecond < 500;
+        return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (var i = 0; i < 10; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: flash
+                      ? const Color(0xFF2F7BFF)
+                      : i < k
+                          ? (i < 4 ? const Color(0xFF2ECC71) : i < 7 ? const Color(0xFFFFD200) : const Color(0xFFFF3B30))
+                          : const Color(0xFF1A1D22),
+                ),
+              ),
+            ],
+          ]),
+          const SizedBox(height: 18),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(g.$1, style: _t(120, w: FontWeight.w600, h: 1))),
+          const SizedBox(height: 12),
+          Text('$unit · ${tr('ไฟเปลี่ยนเกียร์ที่')} ${_fmt(red, 0)}', style: _t(20, c: _mute)),
+        ]);
+      default:
+        return CustomPaint(
+          painter: LnArcPainter(f, rf),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const SizedBox(height: 8),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(g.$1, style: _t(86, w: FontWeight.w500, h: 1))),
+            Text(unit, style: _t(22, c: _mute)),
+          ]),
+        );
+    }
+  }
+
 /// เกจโค้ง 270° (แบบในดีไซน์)
-class _ArcPainter extends CustomPainter {
-  _ArcPainter(this.f, this.rf);
+class LnArcPainter extends CustomPainter {
+  LnArcPainter(this.f, this.rf);
   final double f, rf;
 
   @override
@@ -659,12 +729,12 @@ class _ArcPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ArcPainter o) => o.f != f || o.rf != rf;
+  bool shouldRepaint(LnArcPainter o) => o.f != f || o.rf != rf;
 }
 
 /// เกจเข็ม 270° มีขีด 8 ช่วง + เรดไลน์
-class _NeedlePainter extends CustomPainter {
-  _NeedlePainter(this.f, this.rf, this.lo, this.hi);
+class LnNeedlePainter extends CustomPainter {
+  LnNeedlePainter(this.f, this.rf, this.lo, this.hi);
   final double f, rf, lo, hi;
 
   @override
@@ -710,7 +780,7 @@ class _NeedlePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_NeedlePainter o) => o.f != f || o.rf != rf || o.lo != lo || o.hi != hi;
+  bool shouldRepaint(LnNeedlePainter o) => o.f != f || o.rf != rf || o.lo != lo || o.hi != hi;
 }
 
 /// เลือกค่ารถ (ค้นหา + รายการพร้อมค่าตอนนี้)

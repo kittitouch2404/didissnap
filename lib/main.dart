@@ -15,6 +15,7 @@ import 'data/key_sound.dart';
 import 'data/native.dart';
 import 'settings.dart';
 import 'data/updater.dart';
+import 'ui/mini_dash.dart';
 import 'ui/boot_logo.dart';
 import 'ui/lock_page.dart';
 import 'ui/custom_logo.dart';
@@ -27,6 +28,13 @@ import 'ui/launcher_home.dart';
 import 'ui/license_page.dart';
 import 'data/license.dart';
 import 'platform_info.dart';
+
+/// Didi Launcher: หน้าปัดย่อสำหรับแบ่งจอ (MiniDashActivity เรียก)
+@pragma('vm:entry-point')
+void miniMain() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const MiniDashApp());
+}
 
 Future<void> main() async {
   runZonedGuarded(() async {

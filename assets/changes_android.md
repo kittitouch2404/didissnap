@@ -1,7 +1,9 @@
 ## 1.0.80
+- Didi Launcher: ปุ่ม "แบ่งจอ" เปิดหน้าปัดย่อ (หน้าต่างแยก ย่อลงช่องแบ่งจอได้ ใช้คู่กับ YouTube/แผนที่) · มีไอคอน "Didi หน้าปัดย่อ" ให้เลือกในจอแบ่ง
 - Didi Launcher: มีหน้าเปิดตอนเปิดเครื่องแล้ว (โลโก้สุ่ม / คลิปเปิด / โลโก้ของฉัน ตามที่ตั้งใน "หน้าเปิด") แล้วค่อยเข้าหน้าหลัก · กดปุ่ม Home ทีหลังไม่เล่นซ้ำ
 - Didi Launcher: เอาหน้าปัด เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph ออก
 ### EN
+- Didi Launcher: "Split" button opens a mini dash window that fits a split-screen pane (pair it with YouTube/Maps)
 - Didi Launcher: now shows the boot screen at power-on (random logo / boot video / my logo, as set in "Boot screen"), then the home screen · pressing Home later doesn't replay it
 - Didi Launcher: removed the Round gauge · Sweep · Yellow box · Bar graph dash pages
 
