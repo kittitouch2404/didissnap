@@ -1878,6 +1878,7 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'แสดง FPS (วัดความลื่นของหน้าปัด)': 'Show FPS (dash smoothness meter)',
   'สไตล์แผง': 'Panel style',
   'เรียบ': 'Flat',
   'กระจกฝ้า': 'Frosted glass',

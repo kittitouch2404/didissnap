@@ -1,4 +1,5 @@
 ## 1.0.80
+- Didi Launcher: เกจเข็มวาดหน้าปัดครั้งเดียวแล้วเก็บไว้ (ทุกเฟรมวาดแค่เข็ม เบาลงมาก) · เข็มตอบสนองไวขึ้น · ตัววัด FPS ในตั้งค่า Launcher
 - Didi Launcher: สไตล์แผง 4 แบบ (เรียบ · กระจกฝ้า · นูน-จม · ขอบไฟนีออนเรืองตามรอบ กะพริบที่เรดไลน์) เลือกที่ปุ่มรูปภาพมุมขวาบน · ปุ่มแถวล่างยุบเวลากด
 - Didi Launcher: เข็มลื่นแบบหน้าเกจ Didissnap (สปริงก้าวตามเฟรมจอจริง ไม่เดาล่วงหน้า เข็มไม่สั่น) · หน้าปัดย่อ (แบ่งจอ) วาดเข็มทุกเฟรม
 - Didi Launcher: เกจเข็มใหม่ 4 แบบ (คลาสสิก · ส้มกลางคืน · สปอร์ต · แถบขาว) ขีดละเอียด โซนแดงตามเรดไลน์ เลือกได้ที่กดค้างเกจ
@@ -10,6 +11,7 @@
 - Didi Launcher: มีหน้าเปิดตอนเปิดเครื่องแล้ว (โลโก้สุ่ม / คลิปเปิด / โลโก้ของฉัน ตามที่ตั้งใน "หน้าเปิด") แล้วค่อยเข้าหน้าหลัก · กดปุ่ม Home ทีหลังไม่เล่นซ้ำ
 - Didi Launcher: เอาหน้าปัด เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph ออก
 ### EN
+- Didi Launcher: needle gauge faces are cached (only the needle is drawn per frame) · snappier needle · FPS meter in Launcher settings
 - Didi Launcher: 4 panel styles (flat, frosted glass, bevel, neon edge that glows with RPM and flashes at redline); bottom buttons press down
 - Didi Launcher: needle motion now matches Didissnap gauges (vsync-timed spring, no prediction jitter); mini dash animates every frame
 - Didi Launcher: 4 new detailed needle gauges (classic, amber night, sport, white band) with redline zone; long-press the gauge to pick

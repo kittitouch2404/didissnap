@@ -817,6 +817,8 @@ class AppSettings extends ChangeNotifier {
   set lnGifSec(int v) => _setI('lnGifSec', v);
   /// สไตล์แผง: 0 เรียบ · 1 กระจกฝ้า · 2 นูน-จม · 3 ขอบไฟนีออน
   int get lnFx => _i('lnFx', 0).clamp(0, 3);
+  bool get lnFps => _b('lnFps', false);
+  set lnFps(bool v) => _setB('lnFps', v);
   set lnFx(int v) => _setI('lnFx', v);
   int get lnGauge => _i('lnGauge', 0).clamp(0, 7);
   set lnGauge(int v) => _setI('lnGauge', v);

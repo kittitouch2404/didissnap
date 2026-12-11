@@ -56,7 +56,7 @@ class _MiniDashState extends State<_MiniDash> with SingleTickerProviderStateMixi
       final dt = ((e - _lastT).inMicroseconds / 1e6).clamp(0.0, 0.1);
       _lastT = e;
       final g = (_d['g'] as Map?) ?? const {};
-      _needle.step(_n(g['f']), dt, 14);
+      _needle.step(_n(g['f']), dt, 20);
       if (mounted) setState(() {});
     })..start();
   }
