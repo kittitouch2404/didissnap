@@ -250,6 +250,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     // กลับมาหน้าหลัก: อาจเพิ่ง ลง / ลบ แอป
     if (st == AppLifecycleState.resumed) {
       _hintFrom = DateTime.now();
+      _sweepFrom = DateTime.now();
       _pollNp();
       AppCatalog.apps(refresh: true).then((_) {
         if (mounted) setState(() {});
@@ -384,23 +385,6 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                     },
                   ),
               ]),
-              const SizedBox(height: 16),
-              Text('ฟอนต์ DESIGN BY DIDISSNAP.', style: _t(18, w: FontWeight.w500)),
-              const SizedBox(height: 10),
-              Wrap(spacing: 10, runSpacing: 8, children: [
-                for (final (fam, _) in kAlertFonts.where((e) => e.$1.isNotEmpty))
-                  ChoiceChip(
-                    label: Text('DIDISSNAP', style: TextStyle(fontFamily: fam, fontSize: 16, color: s.lnBrandFont == fam ? Colors.black : _ink, letterSpacing: 1.5)),
-                    selected: s.lnBrandFont == fam,
-                    selectedColor: _acc,
-                    backgroundColor: _cell,
-                    onSelected: (_) {
-                      s.lnBrandFont = fam;
-                      set(() {});
-                      if (mounted) setState(() {});
-                    },
-                  ),
-              ]),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 activeThumbColor: _acc,
@@ -502,7 +486,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
               Text('แบบเกจ', style: _t(18, w: FontWeight.w500)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final (i, n) in const [(0, 'โค้ง'), (1, 'เข็ม'), (2, 'แท่ง LED'), (3, 'ตัวเลข + ไฟเปลี่ยนเกียร์'), (4, 'เข็มคลาสสิก'), (5, 'เข็มส้มกลางคืน'), (6, 'เข็มสปอร์ต'), (7, 'เข็มแถบขาว')])
+                for (final (i, n) in const [(0, 'โค้ง'), (1, 'เข็ม'), (2, 'แท่ง LED'), (3, 'ตัวเลข + ไฟเปลี่ยนเกียร์'), (4, 'เข็มคลาสสิก'), (5, 'เข็มส้มกลางคืน'), (6, 'เข็มสปอร์ต'), (7, 'เข็มแถบขาว'), (8, 'A · Crimson Fill'), (9, 'B · Night Blue'), (10, 'C · Carbon Sport'), (11, 'D · Halo Ring')])
                   ChoiceChip(
                     label: Text(n, style: _t(16, c: s.lnGauge == i ? Colors.black : _ink)),
                     selected: s.lnGauge == i,
@@ -800,7 +784,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
               Align(
                 alignment: Alignment.centerRight,
                 child: Text('DESIGN BY DIDISSNAP.',
-                    style: TextStyle(fontFamily: s.lnBrandFont, fontSize: 17, color: const Color(0xFF7A8490), letterSpacing: 2, height: 1)),
+                    style: const TextStyle(fontFamily: 'Orbitron', fontSize: 17, color: const Color(0xFF7A8490), letterSpacing: 2, height: 1)),
               ),
             ]),
           ),
@@ -838,9 +822,21 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     );
   }
 
+  // กวาดเข็มตอนเปิด/กลับมาหน้าหลัก: 0 → สุด → ค่าจริง (1.8 วินาที)
+  DateTime _sweepFrom = DateTime.now();
+  double _sweep(double f) {
+    final t = DateTime.now().difference(_sweepFrom).inMilliseconds / 1000.0;
+    if (t >= 1.8) return f;
+    if (t < 0.9) return math.sin(t / 0.9 * math.pi / 2);
+    final k = math.sin((t - 0.9) / 0.9 * math.pi / 2);
+    return 1 - k + f * k;
+  }
+
   Widget _gauge((String, String, String, double?, double, double) g, double red) {
     final (f, rf, _) = _gaugePos(g);
-    return lnGauge(s.lnGauge, g.$1, g.$2.isEmpty ? g.$3 : g.$2, f, rf, g.$5, g.$6, red);
+    final b = _val(s.lnBigM);
+    return lnGauge(s.lnGauge, g.$1, g.$2.isEmpty ? g.$3 : g.$2, _sweep(f), rf, g.$5, g.$6, red,
+        center: b.$1, centerUnit: b.$2.isEmpty ? b.$3 : b.$2);
   }
 
   Future<void> _pollNp() async {
@@ -1096,9 +1092,9 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
 }
 
 /// เกจใหญ่ 4 แบบ (ใช้ทั้งหน้าหลักและหน้าปัดย่อ) · [f] = ตำแหน่ง 0..1 · [rf] = เรดไลน์ 0..1
-Widget lnGauge(int style, String text, String unit, double f, double rf, double lo, double hi, double red) {
+Widget lnGauge(int style, String text, String unit, double f, double rf, double lo, double hi, double red, {String center = '', String centerUnit = ''}) {
     final g = (text, unit, unit, null, lo, hi);
-    if (style >= 4) return CustomPaint(painter: LnDialPainter(style, f, rf, lo, hi, text, unit), size: Size.infinite);
+    if (style >= 4) return CustomPaint(painter: LnDialPainter(style, f, rf, lo, hi, text, unit, center: center, centerUnit: centerUnit), size: Size.infinite);
     switch (style) {
       case 1:
         return CustomPaint(
@@ -1896,7 +1892,9 @@ class _FrameTickState extends State<_FrameTick> with SingleTickerProviderStateMi
 
 /// เกจเข็มแบบละเอียด 4 แบบ (4 คลาสสิก · 5 ส้มกลางคืน · 6 สปอร์ต · 7 แถบขาว)
 class LnDialPainter extends CustomPainter {
-  LnDialPainter(this.style, this.f, this.rf, this.lo, this.hi, this.text, this.unit);
+  LnDialPainter(this.style, this.f, this.rf, this.lo, this.hi, this.text, this.unit, {this.center = '', this.centerUnit = ''});
+  /// ตัวเลขกลาง (แบบ A–D = ความเร็ว)
+  final String center, centerUnit;
   final int style;
   final double f, rf, lo, hi;
   final String text, unit;
@@ -1953,20 +1951,21 @@ class LnDialPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round);
 
   void _ticks(Canvas? cv, Offset c, double r, int minor, double lMaj, double lMin, double wMaj, double wMin, Color col, Color red,
-      double a0, double sw) {
+      double a0, double sw, {Color? majCol}) {
     if (cv == null) return;
     final tot = _majors * minor;
     for (var i = 0; i <= tot; i++) {
       final t = i / tot, maj = i % minor == 0;
-      _ln(cv, c, r, r - (maj ? lMaj : lMin), a0 + sw * t, t >= rf - 1e-6 ? red : col, maj ? wMaj : wMin);
+      _ln(cv, c, r, r - (maj ? lMaj : lMin), a0 + sw * t, t >= rf - 1e-6 ? red : (maj ? (majCol ?? col) : col), maj ? wMaj : wMin);
     }
   }
 
-  void _nums(Canvas? cv, Offset c, double r, double size, Color col, Color red, double a0, double sw, {FontWeight w = FontWeight.w500}) {
+  void _nums(Canvas? cv, Offset c, double r, double size, Color col, Color red, double a0, double sw,
+      {FontWeight w = FontWeight.w500, String? family}) {
     if (cv == null) return;
     for (var i = 0; i <= _majors; i++) {
       final t = i / _majors;
-      _txt(cv, _lab(i), _p(c, r, a0 + sw * t), size, t >= rf - 1e-6 ? red : col, w: w);
+      _txt(cv, _lab(i), _p(c, r, a0 + sw * t), size, t >= rf - 1e-6 ? red : col, w: w, family: family);
     }
   }
 
@@ -1979,8 +1978,10 @@ class LnDialPainter extends CustomPainter {
     cv.save();
     cv.translate(c.dx, c.dy);
     // ออกแบบที่ 210×210 (แบบแถบขาว 600×600) แล้วย่อ/ขยายให้พอดีช่อง
-    final base = style == 7 ? 600.0 : 210.0;
+    final base = style >= 8 ? 680.0 : style == 7 ? 600.0 : 210.0;
     cv.scale(side / base);
+    final ff0 = f.clamp(0.0, 1.0);
+    if (style == 8 || style == 11) _under(cv, ff0); // ชั้นล่างที่ขยับ (แถบแดง / วงแสง) อยู่ใต้หน้าปัด
     // หน้าปัด (ขีด/ตัวเลข/ป้าย) วาดครั้งเดียวแล้วเก็บไว้ · ทุกเฟรมวาดแค่เข็ม
     final key = '$style|$lo|$hi|${rf.toStringAsFixed(3)}|$unit';
     var pic = _faceCache[key];
@@ -1991,11 +1992,15 @@ class LnDialPainter extends CustomPainter {
       pic = _faceCache[key] = rec.endRecording();
     }
     cv.drawPicture(pic);
-    _draw(cv, false, f.clamp(0.0, 1.0));
+    _draw(cv, false, ff0);
     cv.restore();
   }
 
   void _draw(Canvas cv, bool face, double ff) {
+    if (style >= 8) {
+      face ? _face2(cv) : _dyn2(cv, ff);
+      return;
+    }
     const o = Offset.zero;
     final Canvas? fc = face ? cv : null; // เฟรมปกติ: ข้ามส่วนหน้าปัด (วาดจากภาพที่เก็บไว้)
     switch (style) {
@@ -2097,9 +2102,200 @@ class LnDialPainter extends CustomPainter {
     }
   }
 
+
+  // ---------------- แบบ A–D (8 Crimson Fill · 9 Night Blue · 10 Carbon Sport · 11 Halo Ring) · ออกแบบที่ 680×680
+  static const _a0 = 135.0, _sw = 270.0;
+  static const _num = 'RussoOne';
+  static Paint _glow(Color c, double sigma) => Paint()
+    ..color = c
+    ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma);
+
+  void _disk(Canvas cv, double r, Color c) => cv.drawCircle(Offset.zero, r, Paint()..color = c);
+  void _diskG(Canvas cv, double r, Gradient g) => cv.drawCircle(Offset.zero, r, Paint()..shader = g.createShader(Rect.fromCircle(center: Offset.zero, radius: r)));
+
+  /// เข็มเรียว (เริ่มที่รัศมี r0 ถึง r1) + เงาตกบนหน้าปัด + แสงเรือง
+  void _needle2(Canvas cv, double ff, double r0, double r1, double w, Color col, Color? glow) {
+    final deg = _a0 + _sw * ff;
+    cv.save();
+    cv.rotate(deg * math.pi / 180);
+    final p = Path()
+      ..moveTo(r0, -w)
+      ..lineTo(r1, -1.4)
+      ..lineTo(r1, 1.4)
+      ..lineTo(r0, w)
+      ..close();
+    cv.save();
+    cv.translate(5, 5);
+    cv.drawPath(p, _glow(const Color(0xA6000000), 5));
+    cv.restore();
+    if (glow != null) cv.drawPath(p, _glow(glow, 10));
+    cv.drawPath(p, Paint()..color = col);
+    cv.restore();
+  }
+
+  void _gloss(Canvas cv, double r) {
+    final rect = Rect.fromCenter(center: Offset(0, -r * 0.35), width: r * 1.7, height: r * 1.1);
+    cv.drawOval(
+        rect,
+        Paint()
+          ..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x1CFFFFFF), Color(0x00FFFFFF)])
+              .createShader(rect));
+  }
+
+  void _under(Canvas cv, double ff) {
+    const o = Offset.zero;
+    if (style == 8) {
+      _disk(cv, 330, const Color(0xFF05060A));
+      _disk(cv, 318, const Color(0xFF111318));
+      _disk(cv, 308, const Color(0xFF06070A));
+      if (ff <= 0.001) return;
+      final rect = Rect.fromCircle(center: o, radius: 296);
+      final g = const RadialGradient(colors: [Color(0x00FF281E), Color(0x40FF281E), Color(0xF2FF1E14)], stops: [0.4, 0.7, 1.0]).createShader(rect);
+      cv.drawArc(rect, _a0 * math.pi / 180, _sw * ff * math.pi / 180, true, _glow(const Color(0x99FF281E), 16));
+      cv.drawArc(rect, _a0 * math.pi / 180, _sw * ff * math.pi / 180, true, Paint()..shader = g);
+    } else {
+      _disk(cv, 334, const Color(0xFF040507));
+      _arc(cv, o, 306, _a0, _sw, 0, 1, const Color(0xFF121820), 18);
+      if (ff <= 0.001) return;
+      final hc = ff >= rf - 1e-6 ? const Color(0xFFFF3B4D) : const Color(0xFF2AD4FF);
+      final rect = Rect.fromCircle(center: o, radius: 306);
+      cv.drawArc(rect, _a0 * math.pi / 180, _sw * ff * math.pi / 180, false, _glow(hc, 14)..style = PaintingStyle.stroke..strokeWidth = 22);
+      cv.drawArc(rect, _a0 * math.pi / 180, _sw * ff * math.pi / 180, false, Paint()
+        ..color = hc
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 14
+        ..strokeCap = StrokeCap.round);
+    }
+  }
+
+  void _face2(Canvas cv) {
+    const o = Offset.zero;
+    const red = Color(0xFFFF3B30);
+    final cu = centerUnit.isEmpty ? 'km/h' : centerUnit;
+    switch (style) {
+      case 8:
+        _disk(cv, 170, const Color(0xFF06070A));
+        _ticks(cv, o, 296, 5, 34, 16, 7, 3, const Color(0xFFF2F2F2), red, _a0, _sw, majCol: red);
+        _nums(cv, o, 232, 52, Colors.white, red, _a0, _sw, family: _num);
+        cv.drawCircle(o, 92, _glow(const Color(0xCCFF2D20), 8)..style = PaintingStyle.stroke..strokeWidth = 8);
+        cv.drawCircle(o, 92, Paint()
+          ..color = const Color(0xFFFF2D20)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5);
+        _txt(cv, cu, const Offset(0, 128), 22, const Color(0xFFC9D1DC));
+        _txt(cv, _unitLabel, const Offset(0, 196), 18, _mute);
+      case 9:
+        _diskG(cv, 334, const RadialGradient(colors: [Color(0xFF1A1D22), Color(0xFF050608)], stops: [0.84, 1]));
+        cv.drawCircle(
+            o,
+            300,
+            Paint()
+              ..shader = const RadialGradient(center: Alignment(0, -0.2), radius: 1, colors: [Color(0xFF14203A), Color(0xFF060A14)])
+                  .createShader(Rect.fromCircle(center: o, radius: 300)));
+        _ticks(cv, o, 290, 10, 40, 16, 6, 2.5, const Color(0xFFE8EEF5), red, _a0, _sw, majCol: red);
+        _nums(cv, o, 222, 54, Colors.white, red, _a0, _sw, family: _num);
+        _disk(cv, 86, const Color(0xFF070B14));
+        cv.drawCircle(o, 86, Paint()
+          ..color = red
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4);
+        _txt(cv, cu, const Offset(0, 124), 22, const Color(0xFFC9D1DC));
+        _txt(cv, _unitLabel, const Offset(0, 196), 18, _mute);
+      case 10:
+        cv.drawCircle(
+            o,
+            334,
+            Paint()
+              ..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFD9DEE5), Color(0xFF6B727C), Color(0xFFC4CAD2)])
+                  .createShader(Rect.fromCircle(center: o, radius: 334)));
+        _disk(cv, 316, const Color(0xFF0A0B0D));
+        cv.save();
+        cv.clipPath(Path()..addOval(Rect.fromCircle(center: o, radius: 308)));
+        final pa = Paint()..color = const Color(0xFF1E2126), pb = Paint()..color = const Color(0xFF131519);
+        for (double y = -316; y < 316; y += 8) {
+          for (double x = -316; x < 316; x += 8) {
+            cv.drawRect(Rect.fromLTWH(x, y, 7.4, 7.4), (((x + 316) / 8).floor() + ((y + 316) / 8).floor()).isOdd ? pa : pb);
+          }
+        }
+        cv.drawCircle(
+            o,
+            310,
+            Paint()
+              ..shader = const RadialGradient(colors: [Color(0x00000000), Color(0xBF000000)], stops: [0.3, 1])
+                  .createShader(Rect.fromCircle(center: o, radius: 310)));
+        cv.restore();
+        _arc(cv, o, 282, _a0, _sw, 0, rf - 0.004, const Color(0xFF36B8D8), 10);
+        _arc(cv, o, 282, _a0, _sw, rf, 1, const Color(0xFFE5484D), 16);
+        _ticks(cv, o, 272, 4, 26, 12, 6, 3, Colors.white, const Color(0xFFFF4D4D), _a0, _sw);
+        _nums(cv, o, 214, 60, Colors.white, const Color(0xFFFF4D4D), _a0, _sw, family: _num);
+        final box = RRect.fromRectAndRadius(const Rect.fromLTWH(-90, 100, 180, 66), const Radius.circular(8));
+        cv.drawRRect(box, Paint()..color = Colors.black);
+        cv.drawRRect(box, Paint()
+          ..color = const Color(0xFF30343B)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2);
+        _txt(cv, cu, const Offset(0, 188), 20, const Color(0xFF9AA3AD));
+        _txt(cv, _unitLabel, const Offset(0, -120), 18, const Color(0xFF9AA3AD));
+      default: // 11
+        _disk(cv, 288, const Color(0xFF080B10));
+        _ticks(cv, o, 276, 5, 22, 10, 5, 2, const Color(0xFF9FB3C8), const Color(0xFFFF3B4D), _a0, _sw, majCol: const Color(0xFFE8EEF5));
+        _nums(cv, o, 222, 46, const Color(0xFFE8EEF5), const Color(0xFFFF3B4D), _a0, _sw, family: _num);
+        _txt(cv, cu, const Offset(0, 150), 22, const Color(0xFF7F8EA0));
+        _txt(cv, _unitLabel, const Offset(0, 196), 16, const Color(0xFF5B6878));
+    }
+  }
+
+  void _dyn2(Canvas cv, double ff) {
+    const o = Offset.zero;
+    final c = center.isEmpty ? '—' : center;
+    switch (style) {
+      case 8:
+        _needle2(cv, ff, 150, 280, 6, const Color(0xFFFF8A3D), const Color(0xE6FF7828));
+        _txt(cv, c, const Offset(0, -2), 66, Colors.white, w: FontWeight.w700, family: _num);
+        _gloss(cv, 320);
+      case 9:
+        final a = (_a0 + _sw * ff) * math.pi / 180;
+        if (ff > 0.02) {
+          final rect = Rect.fromCircle(center: o, radius: 270);
+          cv.drawArc(
+              rect,
+              a - 0.6,
+              0.6,
+              true,
+              Paint()
+                ..shader = SweepGradient(
+                  startAngle: a - 0.6,
+                  endAngle: a,
+                  colors: const [Color(0x003CAAFF), Color(0x593CAAFF)],
+                ).createShader(rect));
+        }
+        _needle2(cv, ff, 96, 252, 7, const Color(0xFF3FB2FF), const Color(0xF23FB2FF));
+        _txt(cv, c, const Offset(0, 0), 60, Colors.white, w: FontWeight.w700, family: _num);
+        _gloss(cv, 300);
+      case 10:
+        _needle2(cv, ff, -60, 262, 7, const Color(0xFFFF3B30), const Color(0x99FF3B30));
+        cv.drawCircle(
+            o,
+            46,
+            Paint()
+              ..shader = const RadialGradient(center: Alignment(-0.25, -0.25), colors: [Color(0xFF5A6069), Color(0xFF0E0F12)])
+                  .createShader(Rect.fromCircle(center: o, radius: 46)));
+        _txt(cv, c, const Offset(0, 133), 50, const Color(0xFFF2F2F2), w: FontWeight.w700, family: 'monospace');
+        _gloss(cv, 316);
+      default:
+        final hc = ff >= rf - 1e-6 ? const Color(0xFFFF3B4D) : const Color(0xFF2AD4FF);
+        final tip = _p(o, 250, _a0 + _sw * ff);
+        cv.drawCircle(tip, 16, _glow(hc, 10));
+        cv.drawCircle(tip, 9, Paint()..color = hc);
+        _needle2(cv, ff, -40, 250, 4, Colors.white, null);
+        cv.drawCircle(o, 14, Paint()..color = Colors.white);
+        _txt(cv, c, const Offset(0, 92), 74, Colors.white, w: FontWeight.w700, family: _num);
+    }
+  }
+
   @override
   bool shouldRepaint(LnDialPainter o) =>
-      o.style != style || o.f != f || o.rf != rf || o.lo != lo || o.hi != hi || o.text != text || o.unit != unit;
+      o.style != style || o.f != f || o.rf != rf || o.lo != lo || o.hi != hi || o.text != text || o.unit != unit || o.center != center;
 }
 
 

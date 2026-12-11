@@ -91,7 +91,7 @@ class _MiniDashState extends State<_MiniDash> with SingleTickerProviderStateMixi
         width: 400,
         height: 400,
         child: lnGauge((_d['st'] as num?)?.toInt() ?? 0, '${g['t'] ?? '—'}', '${g['u'] ?? ''}', _needle.x.clamp(0.0, 1.0), _n(g['rf']), _n(g['lo']),
-            _n(g['hi']), _n(g['red'])),
+            _n(g['hi']), _n(g['red']), center: '${b['t'] ?? ''}', centerUnit: '${b['u'] ?? ''}'),
       ),
     );
     Widget big() => FittedBox(

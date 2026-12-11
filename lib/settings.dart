@@ -821,12 +821,9 @@ class AppSettings extends ChangeNotifier {
   /// ช่องขวาล่าง: 0 แอปใช้ประจำ · 1 ช่องเพลงเล็ก
   int get lnFavMode => _i('lnFavMode', 0).clamp(0, 1);
   set lnFavMode(int v) => _setI('lnFavMode', v);
-  /// ฟอนต์ "DESIGN BY DIDISSNAP."
-  String get lnBrandFont => _s('lnBrandFont', 'Orbitron');
-  set lnBrandFont(String v) => _setStrN('lnBrandFont', v);
   set lnFps(bool v) => _setB('lnFps', v);
   set lnFx(int v) => _setI('lnFx', v);
-  int get lnGauge => _i('lnGauge', 0).clamp(0, 7);
+  int get lnGauge => _i('lnGauge', 0).clamp(0, 11);
   set lnGauge(int v) => _setI('lnGauge', v);
   /// ค่าในเกจใหญ่ / ตัวเลขใหญ่ / 4 ช่องเล็ก (ชื่อใน kGMetrics)
   String get lnGaugeM => _s('lnGaugeM', 'RPM');
