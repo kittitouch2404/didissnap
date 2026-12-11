@@ -504,7 +504,6 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   // เดาค่าระหว่างรอบอ่าน (แบบหน้าปัด Didissnap): K-Line ได้ค่าใหม่แค่ไม่กี่ครั้ง/วินาที
   //  → ใช้สปริงนุ่ม ๆ ไล่ไปหาค่าล่าสุดทุกเฟรม เข็ม/ตัวเลขวิ่งต่อเนื่อง ไม่กระโดดเป็นขั้น
   final _sm = <String, Smooth>{};
-  final _pred = <String, _Pred>{};
   final _smAt = <String, int>{};
   final _clock = Stopwatch()..start();
 
@@ -518,21 +517,39 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     return 10;
   }
 
+  // แบบเดียวกับหน้าเกจ Didissnap: สปริงนุ่ม ก้าว 1 ครั้งต่อเฟรมจอ ใช้เวลาเฟรมจริง (vsync)
+  int _frame = 0, _frameAt = -1000000;
+  double _frameDt = 0;
+  final _stepped = <String, int>{};
+
+  void _onFrame(double dt) {
+    _frame++;
+    _frameDt = dt;
+    _frameAt = _clock.elapsedMicroseconds;
+  }
+
   double? _smooth(String name, double? raw) {
     if (raw == null || !raw.isFinite) {
       _sm.remove(name);
       _smAt.remove(name);
-      _pred.remove(name);
+      _stepped.remove(name);
       return raw;
     }
     final now = _clock.elapsedMicroseconds;
-    // รอบ/ความเร็ว: เดาล่วงหน้าตามแนวโน้ม 2 ค่าล่าสุด (ไม่เกิน 1 ช่วงอ่าน) เข็มเลยไหลต่อ ไม่หยุดรอค่าใหม่
-    final fast = _omega(name) >= 9;
-    if (fast) raw = _pred.putIfAbsent(name, _Pred.new).at(raw, now);
     final sm = _sm.putIfAbsent(name, Smooth.new);
+    if (now - _frameAt < 100000) {
+      // หน้าปัดกำลังวาดอยู่: ก้าวสปริงเฉพาะครั้งแรกของเฟรมนี้
+      if (_stepped[name] != _frame) {
+        sm.step(raw, _frameDt, _omega(name));
+        _stepped[name] = _frame;
+        _smAt[name] = now;
+      }
+      return sm.x;
+    }
+    // หน้าหลักถูกบัง (เช่นแบ่งจอ) ไม่มีเฟรม: ก้าวตามเวลาจริงแทน
     final dt = math.min(0.1, (now - (_smAt[name] ?? now)) / 1e6);
     _smAt[name] = now;
-    sm.step(raw, dt, _omega(name)); // ครั้งแรก = ค่าจริงเลย · dt 0 (เรียกซ้ำในเฟรมเดียวกัน) = ค่าเดิม
+    sm.step(raw, dt, _omega(name));
     return sm.x;
   }
 
@@ -662,7 +679,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         SizedBox(
           height: 462,
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(width: 776, child: RepaintBoundary(child: _FrameTick(builder: _dashPanel))),
+            SizedBox(width: 776, child: RepaintBoundary(child: _FrameTick(builder: _dashPanel, onFrame: _onFrame))),
             const SizedBox(width: 16),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1667,14 +1684,19 @@ class _LnGifCardState extends State<LnGifCard> {
 
 /// วาดหน้าปัดย่อใหม่ทุกเฟรมจอ (เฉพาะส่วนนี้ ไม่ลากทั้งหน้าหลัก) ให้ค่าที่เดาไว้วิ่งลื่น
 class _FrameTick extends StatefulWidget {
-  const _FrameTick({required this.builder});
+  const _FrameTick({required this.builder, required this.onFrame});
   final Widget Function() builder;
+  final void Function(double dt) onFrame;
   @override
   State<_FrameTick> createState() => _FrameTickState();
 }
 
 class _FrameTickState extends State<_FrameTick> with SingleTickerProviderStateMixin {
-  late final Ticker _t = createTicker((_) {
+  Duration _last = Duration.zero;
+  late final Ticker _t = createTicker((e) {
+    final dt = ((e - _last).inMicroseconds / 1e6).clamp(0.0, 0.1);
+    _last = e;
+    widget.onFrame(dt);
     if (mounted) setState(() {});
   })..start();
 
@@ -1876,31 +1898,6 @@ class LnDialPainter extends CustomPainter {
 }
 
 
-/// เดาค่าระหว่างรอบอ่าน: ใช้ความชันของ 2 ค่าล่าสุด ต่อเส้นไปข้างหน้าไม่เกิน 1 ช่วงอ่าน
-class _Pred {
-  double? _last;
-  int _t = 0;
-  double _rate = 0, _gap = 0.2;
-
-  double at(double raw, int now) {
-    if (_last == null) {
-      _last = raw;
-      _t = now;
-      return raw;
-    }
-    if (raw != _last) {
-      final dt = ((now - _t) / 1e6).clamp(0.03, 1.0);
-      _rate = (raw - _last!) / dt;
-      _gap = _gap * 0.7 + dt * 0.3;
-      _last = raw;
-      _t = now;
-    }
-    final el = (now - _t) / 1e6;
-    if (el > _gap * 2) return raw; // ค่าไม่เปลี่ยนนานแล้ว = นิ่งจริง ไม่เดาต่อ
-    final p = raw + _rate * math.min(el, _gap);
-    return p < 0 ? 0 : p;
-  }
-}
 
 
 /// กดแล้วยุบลงนิดหนึ่ง (ปุ่มแถวล่าง)

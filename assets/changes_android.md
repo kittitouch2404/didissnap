@@ -1,6 +1,6 @@
 ## 1.0.80
 - Didi Launcher: สไตล์แผง 4 แบบ (เรียบ · กระจกฝ้า · นูน-จม · ขอบไฟนีออนเรืองตามรอบ กะพริบที่เรดไลน์) เลือกที่ปุ่มรูปภาพมุมขวาบน · ปุ่มแถวล่างยุบเวลากด
-- Didi Launcher: เข็มลื่นขึ้น — เดาค่าล่วงหน้าตามแนวโน้มระหว่างรอบอ่าน K-Line · หน้าปัดย่อ (แบ่งจอ) วาดเข็มทุกเฟรม
+- Didi Launcher: เข็มลื่นแบบหน้าเกจ Didissnap (สปริงก้าวตามเฟรมจอจริง ไม่เดาล่วงหน้า เข็มไม่สั่น) · หน้าปัดย่อ (แบ่งจอ) วาดเข็มทุกเฟรม
 - Didi Launcher: เกจเข็มใหม่ 4 แบบ (คลาสสิก · ส้มกลางคืน · สปอร์ต · แถบขาว) ขีดละเอียด โซนแดงตามเรดไลน์ เลือกได้ที่กดค้างเกจ
 - Didi Launcher: หน้าปัดย่อเดาค่าระหว่างรอบอ่านแบบหน้าปัด Didissnap (K-Line ไม่หน่วง เข็ม/ตัวเลขวิ่งลื่นทุกเฟรม)
 - Didi Launcher: การ์ด GIF ลื่นขึ้น (พื้นหลังไม่วาดใหม่ทุกเฟรม · ถอดรหัสภาพขนาดพอดีการ์ด) · เปลี่ยนภาพแบบค่อย ๆ จาง ไม่กะพริบ
@@ -11,7 +11,7 @@
 - Didi Launcher: เอาหน้าปัด เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph ออก
 ### EN
 - Didi Launcher: 4 panel styles (flat, frosted glass, bevel, neon edge that glows with RPM and flashes at redline); bottom buttons press down
-- Didi Launcher: smoother needle — predicts ahead between K-Line reads; mini dash animates every frame
+- Didi Launcher: needle motion now matches Didissnap gauges (vsync-timed spring, no prediction jitter); mini dash animates every frame
 - Didi Launcher: 4 new detailed needle gauges (classic, amber night, sport, white band) with redline zone; long-press the gauge to pick
 - Didi Launcher: dash panel now smooths values between reads like Didissnap (K-Line no longer steppy)
 - Didi Launcher: smoother GIF card (background no longer redrawn every frame, images decoded at card size); images cross-fade without flicker
