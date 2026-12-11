@@ -1878,6 +1878,8 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'แตะเพื่อเปิดสิทธิ์ให้โชว์ชื่อเพลง': 'Tap to allow showing the song title',
+  'ฟอนต์ DESIGN BY DIDISSNAP.': 'DESIGN BY DIDISSNAP. font',
   'Didi หน้าปัดย่อ': 'Didi mini dash',
   'Superlink · เชื่อมต่อแล้ว': 'Superlink · connected',
   'กดค้างที่แอปเพื่อปักไว้หน้าหลัก': 'Long-press an app to pin it',

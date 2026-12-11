@@ -219,6 +219,13 @@ class LauncherHome extends StatefulWidget {
 
 class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver {
   Timer? _tick;
+  int _tickN = 0;
+  // คำอธิบายวิธีใช้: โชว์ 30 วินาทีหลังเปิด/กลับมาหน้าหลัก แล้วจางหาย
+  DateTime _hintFrom = DateTime.now();
+  bool get _hintOn => DateTime.now().difference(_hintFrom).inSeconds < 30;
+  Widget _hint(Widget w) => AnimatedOpacity(opacity: _hintOn ? 1 : 0, duration: const Duration(milliseconds: 1500), child: w);
+  // เพลงที่กำลังเล่น (ต้องเปิดสิทธิ์เข้าถึงการแจ้งเตือน)
+  Map<Object?, Object?> _np = const {};
 
   AppSettings get s => widget.settings;
 
@@ -233,13 +240,17 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     _tick = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (mounted) setState(() {});
       _pushMini();
+      if (++_tickN % 10 == 0 && (s.lnFavMode == 1 || s.lnCard == 0)) _pollNp();
     });
+    _pollNp();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState st) {
     // กลับมาหน้าหลัก: อาจเพิ่ง ลง / ลบ แอป
     if (st == AppLifecycleState.resumed) {
+      _hintFrom = DateTime.now();
+      _pollNp();
       AppCatalog.apps(refresh: true).then((_) {
         if (mounted) setState(() {});
       });
@@ -368,6 +379,23 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                     backgroundColor: _cell,
                     onSelected: (_) {
                       s.lnFx = i;
+                      set(() {});
+                      if (mounted) setState(() {});
+                    },
+                  ),
+              ]),
+              const SizedBox(height: 16),
+              Text('ฟอนต์ DESIGN BY DIDISSNAP.', style: _t(18, w: FontWeight.w500)),
+              const SizedBox(height: 10),
+              Wrap(spacing: 10, runSpacing: 8, children: [
+                for (final (fam, _) in kAlertFonts.where((e) => e.$1.isNotEmpty))
+                  ChoiceChip(
+                    label: Text('DIDISSNAP', style: TextStyle(fontFamily: fam, fontSize: 16, color: s.lnBrandFont == fam ? Colors.black : _ink, letterSpacing: 1.5)),
+                    selected: s.lnBrandFont == fam,
+                    selectedColor: _acc,
+                    backgroundColor: _cell,
+                    onSelected: (_) {
+                      s.lnBrandFont = fam;
                       set(() {});
                       if (mounted) setState(() {});
                     },
@@ -767,11 +795,12 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                 ]),
                 const SizedBox(height: 12),
               ],
-              Text('แตะเพื่อเปิดหน้าปัดเต็มจอ · กดค้างเพื่อเปลี่ยนค่า', style: _t(14, c: _mute)),
-              const SizedBox(height: 14),
+              _hint(Text('แตะเพื่อเปิดหน้าปัดเต็มจอ · กดค้างเพื่อเปลี่ยนค่า', style: _t(14, c: _mute))),
+              const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerRight,
-                child: Text('Design by didis', style: _t(15, c: const Color(0xFF6B7480), w: FontWeight.w500).copyWith(letterSpacing: 1.5, fontStyle: FontStyle.italic)),
+                child: Text('DESIGN BY DIDISSNAP.',
+                    style: TextStyle(fontFamily: s.lnBrandFont, fontSize: 17, color: const Color(0xFF7A8490), letterSpacing: 2, height: 1)),
               ),
             ]),
           ),
@@ -814,6 +843,82 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     return lnGauge(s.lnGauge, g.$1, g.$2.isEmpty ? g.$3 : g.$2, f, rf, g.$5, g.$6, red);
   }
 
+  Future<void> _pollNp() async {
+    try {
+      final r = await Native.m.invokeMethod<Map<Object?, Object?>>('nowPlaying');
+      if (r != null && mounted) _np = r;
+    } catch (_) {}
+  }
+
+  bool get _npOk => _np['ok'] == true;
+  String get _npTitle => '${_np['title'] ?? ''}';
+  String get _npArtist => '${_np['artist'] ?? ''}';
+
+  void _media(String key) {
+    Native.m.invokeMethod<bool>('mediaKey', {'key': key}).then((_) {}, onError: (_) {});
+    Future<void>.delayed(const Duration(milliseconds: 400), _pollNp);
+  }
+
+  /// ช่องเพลงเล็ก (แทนแอปใช้ประจำ): ชื่อเพลง + กลับ · เล่น · ถัดไป
+  Widget _miniMusic() {
+    final playing = _np['playing'] == true;
+    Widget b(IconData ic, String key, {bool main = false}) => SizedBox(
+          width: main ? 60 : 50,
+          height: main ? 60 : 50,
+          child: Material(
+            color: main ? _acc : Colors.transparent,
+            shape: CircleBorder(side: main ? BorderSide.none : const BorderSide(color: Color(0xFF333944))),
+            child: InkWell(customBorder: const CircleBorder(), onTap: () => _media(key), child: Icon(ic, color: main ? Colors.black : _ink, size: main ? 30 : 24)),
+          ),
+        );
+    final title = _npTitle;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+      decoration: _box,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Icon(Icons.music_note_rounded, color: _mute, size: 18),
+          const SizedBox(width: 6),
+          Text('เพลง', style: _t(15, c: _mute)),
+          const Spacer(),
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => setState(() => s.lnFavMode = 0),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.apps_rounded, color: _mute, size: 20),
+                const SizedBox(width: 4),
+                Text('แอปใช้ประจำ', style: _t(13, c: _mute)),
+              ]),
+            ),
+          ),
+        ]),
+        const Spacer(),
+        Row(children: [
+          Expanded(
+            child: !_npOk
+                ? GestureDetector(
+                    onTap: () => Native.m.invokeMethod<bool>('mediaAccess').then((_) {}, onError: (_) {}),
+                    child: Text('แตะเพื่อเปิดสิทธิ์ให้โชว์ชื่อเพลง', maxLines: 2, style: _t(15, c: const Color(0xFFFFB27A))),
+                  )
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(title.isEmpty ? '—' : title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(19, w: FontWeight.w500)),
+                    if (_npArtist.isNotEmpty) Text(_npArtist, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(14, c: _mute)),
+                  ]),
+          ),
+          const SizedBox(width: 10),
+          b(Icons.skip_previous_rounded, 'prev'),
+          const SizedBox(width: 8),
+          b(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, 'play', main: true),
+          const SizedBox(width: 8),
+          b(Icons.skip_next_rounded, 'next'),
+        ]),
+        const Spacer(),
+      ]),
+    );
+  }
+
   Widget _musicCard() {
     if (s.lnCard == 1) return RepaintBoundary(child: LnGifCard(settings: s, onChanged: () => mounted ? setState(() {}) : null));
     final pkg = s.lnMusic;
@@ -826,8 +931,8 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
             shape: CircleBorder(side: main ? BorderSide.none : const BorderSide(color: Color(0xFF333944))),
             child: InkWell(
               customBorder: const CircleBorder(),
-              onTap: () => Native.m.invokeMethod<bool>('mediaKey', {'key': key}).then((_) {}, onError: (_) {}),
-              child: Icon(ic, color: main ? Colors.black : _ink, size: main ? 30 : 24),
+              onTap: () => _media(key),
+              child: Icon(main && _np['playing'] == true ? Icons.pause_rounded : ic, color: main ? Colors.black : _ink, size: main ? 30 : 24),
             ),
           ),
         );
@@ -836,7 +941,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
       decoration: _box,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         Row(children: [
-          Expanded(child: Text('เพลง · ปุ่มควบคุมใช้กับแอปที่กำลังเล่นอยู่', maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(14, c: _mute))),
+          Expanded(child: Text(_hintOn ? 'เพลง · ปุ่มควบคุมใช้กับแอปที่กำลังเล่นอยู่' : 'เพลง', maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(14, c: _mute))),
           InkWell(
             borderRadius: BorderRadius.circular(8),
             onTap: () async {
@@ -864,7 +969,12 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(has ? AppCatalog.labels[pkg]! : 'เลือกแอปเพลง', maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(24, w: FontWeight.w500)),
-                Text(has ? 'แตะเพื่อเปิด · กดค้างเพื่อเปลี่ยน' : 'แตะเพื่อเลือกแอปที่ใช้ฟังเพลง', style: _t(15, c: _mute)),
+                if (_npOk && _npTitle.isNotEmpty)
+                  Text(_npArtist.isEmpty ? _npTitle : '$_npTitle · $_npArtist', maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(15, c: _ink))
+                else if (has)
+                  _hint(Text('แตะเพื่อเปิด · กดค้างเพื่อเปลี่ยน', style: _t(15, c: _mute)))
+                else
+                  Text('แตะเพื่อเลือกแอปที่ใช้ฟังเพลง', style: _t(15, c: _mute)),
               ]),
             ),
           ]),
@@ -881,6 +991,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   }
 
   Widget _favCard() {
+    if (s.lnFavMode == 1) return _miniMusic();
     final fav = s.lnFav;
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
@@ -888,8 +999,23 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Text('แอปใช้ประจำ', style: _t(15, c: _mute)),
-          const Spacer(),
-          Text('กดค้างที่แอปเพื่อเปลี่ยน', style: _t(13, c: _mute)),
+          const SizedBox(width: 10),
+          Expanded(child: _hint(Text('กดค้างที่แอปเพื่อเปลี่ยน', maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(13, c: _mute)))),
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () {
+              setState(() => s.lnFavMode = 1);
+              _pollNp();
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.music_note_rounded, color: _mute, size: 20),
+                const SizedBox(width: 4),
+                Text('เพลง', style: _t(13, c: _mute)),
+              ]),
+            ),
+          ),
         ]),
         const SizedBox(height: 8),
         Expanded(

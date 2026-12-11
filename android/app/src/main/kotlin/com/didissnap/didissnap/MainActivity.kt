@@ -88,6 +88,34 @@ class MainActivity : FlutterActivity() {
                     am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
                     result.success(true)
                 }
+                // Didi Launcher: ชื่อเพลงที่กำลังเล่น (ต้องเปิดสิทธิ์เข้าถึงการแจ้งเตือนให้ MediaListener)
+                "nowPlaying" -> {
+                    val cn = android.content.ComponentName(this, MediaListener::class.java)
+                    val on = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(cn.flattenToString()) == true
+                    if (!on) { result.success(mapOf("ok" to false)); return@setMethodCallHandler }
+                    try {
+                        val msm = getSystemService(Context.MEDIA_SESSION_SERVICE) as android.media.session.MediaSessionManager
+                        val list = msm.getActiveSessions(cn)
+                        val c = list.firstOrNull { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING } ?: list.firstOrNull()
+                        if (c == null) { result.success(mapOf("ok" to true)); return@setMethodCallHandler }
+                        val md = c.metadata
+                        result.success(mapOf(
+                            "ok" to true,
+                            "title" to (md?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE) ?: ""),
+                            "artist" to (md?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST) ?: md?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: ""),
+                            "pkg" to c.packageName,
+                            "playing" to (c.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING)
+                        ))
+                    } catch (e: Exception) {
+                        result.success(mapOf("ok" to false))
+                    }
+                }
+                "mediaAccess" -> {
+                    try {
+                        startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        result.success(true)
+                    } catch (e: Exception) { result.success(false) }
+                }
                 "homeSettings" -> {
                     val i = Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     try { startActivity(i); result.success(true) } catch (e: Exception) {
