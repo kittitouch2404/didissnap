@@ -234,6 +234,7 @@ class _PitPageState extends State<PitPage> {
     if (c == 'stop' && !await _ask(tr('หยุดจับเวลา?'), tr('จบ session ในรถ และบันทึกไฟล์รอบ'))) return;
     if (c == 'line' && timing && !await _ask(tr('ตั้งเส้นสตาร์ตใหม่?'), tr('รอบที่กำลังวิ่งจะเริ่มนับใหม่ตอนผ่านเส้นใหม่'))) return;
     if (c == 'clrsplit' && !await _ask(tr('ล้างจุดแบ่ง sector?'), tr('ลบจุดแบ่งทั้งหมดของสนามนี้ในรถ'))) return;
+    if (c == 'relink' && !await _ask(tr('รีเซ็ต Superlink ในรถ?'), tr('Superlink จะรีสตาร์ต แล้วแอปในรถต่อใหม่เอง (ค่ารถหายไปประมาณ 5–10 วินาที)'))) return;
     final at = DateTime.now();
     t.sendCmd(c, lat: lat, lon: lon, hdg: hdg);
     if (!mounted) return;
@@ -334,6 +335,11 @@ class _PitPageState extends State<PitPage> {
             style: st(Colors.white54),
             onPressed: live && hasLine ? () => _cmd('clrsplit') : null,
             child: Text(tr('ล้างจุดแบ่ง'), style: const TextStyle(fontSize: 12))),
+        OutlinedButton.icon(
+            style: st(const Color(0xFFFFB020)),
+            onPressed: live ? () => _cmd('relink') : null,
+            icon: const Icon(Icons.restart_alt, size: 16),
+            label: Text(tr('รีเซ็ต Superlink'), style: const TextStyle(fontSize: 12))),
       ]),
       Padding(
         padding: const EdgeInsets.only(top: 3),

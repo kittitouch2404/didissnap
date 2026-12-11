@@ -1,9 +1,11 @@
 ## 1.2.31
+- หน้าพิท: ปุ่ม "รีเซ็ต Superlink" สั่ง Superlink ในรถรีสตาร์ต + ต่อใหม่จากระยะไกล (ตอนรถหลุด OBD)
 - ระบบสิทธิ์ใช้งาน (Windows): ผูกโปรแกรมกับเครื่อง (รหัสเครื่อง DL-XXXX-XXXX-XXXX) + คีย์ที่เซ็นด้วยลายเซ็นดิจิทัล — ก๊อปไปลงเครื่องอื่นเปิดใช้ไม่ได้ · ไม่ต้องต่อเน็ต
 - โหมดเจ้าของ: วางไฟล์ didissnap_master.key ข้างโปรแกรม = สร้างคีย์ให้ลูกค้าได้เอง · ตั้งอายุคีย์ (ตลอดไป / กี่วัน) และติ๊กฟีเจอร์ที่เปิดได้
 - เมนูตั้งค่า > สิทธิ์ใช้งาน / คีย์: ดูสถานะ วันหมดอายุ ฟีเจอร์ที่เปิด และเปลี่ยนคีย์
 - Lap log composition: เปิดหน้าแล้วไม่โหลดไฟล์เองอีกต่อไป — เลือกไฟล์เองจากรายการไฟล์ หรือปุ่ม เปิดไฟล์…
 ### EN
+- Pit page: "Reset Superlink" button restarts the car's Superlink and reconnects remotely
 - Licensing (Windows): binds the app to the machine (machine ID DL-XXXX-XXXX-XXXX) + a digitally signed key — a copy on another PC won't run · works offline
 - Owner mode: drop didissnap_master.key next to the app to issue keys yourself · set key lifetime (forever / N days) and tick which features are enabled
 - Settings > License / key: view status, expiry, enabled features, and change the key

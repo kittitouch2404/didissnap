@@ -404,6 +404,13 @@ class C3Source implements CarSource {
 
   DateTime _linkOffAt = DateTime.fromMillisecondsSinceEpoch(0);
 
+  /// รีเซ็ต Superlink (เฟิร์มแวร์ 2026.12.11 ขึ้นไป) → false = ยังไม่ได้ต่อ Bluetooth
+  bool reboot() {
+    if (_bleState != 'connected') return false;
+    _tr.write(_cmd(12, 0));
+    return true;
+  }
+
   Uint8List _cmd(int cmd, int id) {
     final b = ByteData(8);
     b.setUint32(0, _magic, Endian.little);

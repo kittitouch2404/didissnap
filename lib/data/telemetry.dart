@@ -338,7 +338,7 @@ class Telemetry extends ChangeNotifier {
   /// คำตอบล่าสุดจากรถ (ข้อความ, สำเร็จ, เวลา)
   (String, bool, DateTime)? ack;
 
-  /// c: start · stop · line · split · clrsplit  (line/split ใส่ lat/lon/hdg ได้ = ตั้งตรงจุดที่คลิกบนแผนที่)
+  /// c: start · stop · line · split · clrsplit · relink (รีเซ็ต Superlink)  (line/split ใส่ lat/lon/hdg ได้ = ตั้งตรงจุดที่คลิกบนแผนที่)
   int _cmdN = 0;
   void sendCmd(String c, {double? lat, double? lon, double? hdg}) => _send(
       '$_base/cmd',
@@ -401,6 +401,8 @@ class Telemetry extends ChangeNotifier {
           lt.clearSplits(lt.line!);
           ok = 'ล้างจุดแบ่งแล้ว';
         }
+      case 'relink':
+        ok = await hub.resetLink();
       default:
         return;
     }

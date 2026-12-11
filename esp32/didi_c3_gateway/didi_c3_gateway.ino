@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.10b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.11"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.10b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.11"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -464,6 +464,7 @@ static void sim(float dt) {
 
 // ---------------------------------------------------------------- ส่ง/รับ: BLE (+ ESP-NOW ถ้าเปิด)
 static volatile uint8_t pendCmd = 0;
+static volatile uint32_t rebootAt = 0;   // สั่งรีเซ็ตจากแอป: รีสตาร์ตเมื่อถึงเวลานี้
 static volatile uint16_t pendId = 0;
 static uint16_t seq = 0;
 static DidiNowRaw pendRaw = {};
@@ -603,6 +604,7 @@ static void gotCmd(const uint8_t* d, int n) {
   if (c->magic != DIDINOW_MAGIC) return;
   if (c->type == DN_WIFI) { c3wifi::command(d, n); return; }
   if (c->type == DN_GWCMD && c->cmd == DN_CMD_DYNO) { dynoUntil = millis() + 2500; return; }
+  if (c->type == DN_GWCMD && c->cmd == DN_CMD_REBOOT) { rebootAt = millis() + 400; return; }   // แอป/พิทสั่งรีเซ็ต Superlink
   if (c->type == DN_GWCMD && (c->cmd == DN_CMD_MODE_LINK || c->cmd == DN_CMD_MODE_MAXX || c->cmd == DN_CMD_MODE_FT || c->cmd == DN_CMD_MODE_ECUAUTO ||
                                 c->cmd == DN_CMD_MODE_HALTECH || c->cmd == DN_CMD_MODE_MOTEC)) {
     uint8_t k = c->cmd == DN_CMD_MODE_LINK ? 1 : c->cmd == DN_CMD_MODE_MAXX ? 2 : c->cmd == DN_CMD_MODE_FT ? 3
@@ -1529,6 +1531,7 @@ void loop() {
   // อัปเดตเฟิร์มแวร์อยู่: หยุดส่งค่ารถ (ให้ BLE ว่างรับไฟล์) · ไม่หลับ · ไม่มีไฟล์มา 45 วิ = ยกเลิก
   if (otaStNew) { otaStNew = false; tx(&otaSt, sizeof(otaSt)); }
   if (otaReboot) { delay(400); tx(&otaSt, sizeof(otaSt)); delay(300); ESP.restart(); }
+  if (rebootAt && (int32_t)(millis() - rebootAt) >= 0) { Serial.println("[cmd] reboot (from app)"); delay(50); ESP.restart(); }
   if (otaOn) {
     lastCar = now;
     if (now - otaLast > 45000) otaFail("timeout");

@@ -192,6 +192,18 @@ class DataHub extends ChangeNotifier {
     s.start(this);
   }
 
+  /// รีเซ็ต Superlink จากระยะไกล (หน้าพิทสั่ง): สั่งบอร์ดรีสตาร์ต แล้วต่อใหม่ · ไม่ใช่ Superlink = ต่อใหม่อย่างเดียว
+  Future<String> resetLink() async {
+    final src = _src;
+    if (src is C3Source && src.reboot()) {
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      await restart();
+      return 'รีเซ็ต Superlink แล้ว กำลังต่อใหม่';
+    }
+    await restart();
+    return 'ต่อ OBD ใหม่แล้ว';
+  }
+
   Future<void> restart() async {
     userOff = false;
     final g = ++_gen;
