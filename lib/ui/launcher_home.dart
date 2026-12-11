@@ -411,6 +411,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   // เดาค่าระหว่างรอบอ่าน (แบบหน้าปัด Didissnap): K-Line ได้ค่าใหม่แค่ไม่กี่ครั้ง/วินาที
   //  → ใช้สปริงนุ่ม ๆ ไล่ไปหาค่าล่าสุดทุกเฟรม เข็ม/ตัวเลขวิ่งต่อเนื่อง ไม่กระโดดเป็นขั้น
   final _sm = <String, Smooth>{};
+  final _pred = <String, _Pred>{};
   final _smAt = <String, int>{};
   final _clock = Stopwatch()..start();
 
@@ -428,9 +429,13 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     if (raw == null || !raw.isFinite) {
       _sm.remove(name);
       _smAt.remove(name);
+      _pred.remove(name);
       return raw;
     }
     final now = _clock.elapsedMicroseconds;
+    // รอบ/ความเร็ว: เดาล่วงหน้าตามแนวโน้ม 2 ค่าล่าสุด (ไม่เกิน 1 ช่วงอ่าน) เข็มเลยไหลต่อ ไม่หยุดรอค่าใหม่
+    final fast = _omega(name) >= 9;
+    if (fast) raw = _pred.putIfAbsent(name, _Pred.new).at(raw, now);
     final sm = _sm.putIfAbsent(name, Smooth.new);
     final dt = math.min(0.1, (now - (_smAt[name] ?? now)) / 1e6);
     _smAt[name] = now;
@@ -1768,4 +1773,31 @@ class LnDialPainter extends CustomPainter {
   @override
   bool shouldRepaint(LnDialPainter o) =>
       o.style != style || o.f != f || o.rf != rf || o.lo != lo || o.hi != hi || o.text != text || o.unit != unit;
+}
+
+
+/// เดาค่าระหว่างรอบอ่าน: ใช้ความชันของ 2 ค่าล่าสุด ต่อเส้นไปข้างหน้าไม่เกิน 1 ช่วงอ่าน
+class _Pred {
+  double? _last;
+  int _t = 0;
+  double _rate = 0, _gap = 0.2;
+
+  double at(double raw, int now) {
+    if (_last == null) {
+      _last = raw;
+      _t = now;
+      return raw;
+    }
+    if (raw != _last) {
+      final dt = ((now - _t) / 1e6).clamp(0.03, 1.0);
+      _rate = (raw - _last!) / dt;
+      _gap = _gap * 0.7 + dt * 0.3;
+      _last = raw;
+      _t = now;
+    }
+    final el = (now - _t) / 1e6;
+    if (el > _gap * 2) return raw; // ค่าไม่เปลี่ยนนานแล้ว = นิ่งจริง ไม่เดาต่อ
+    final p = raw + _rate * math.min(el, _gap);
+    return p < 0 ? 0 : p;
+  }
 }

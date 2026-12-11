@@ -2,7 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+
+import 'live.dart' show Smooth;
 
 import 'launcher_home.dart' show lnGauge;
 
@@ -37,14 +40,25 @@ class _MiniDash extends StatefulWidget {
   State<_MiniDash> createState() => _MiniDashState();
 }
 
-class _MiniDashState extends State<_MiniDash> {
+class _MiniDashState extends State<_MiniDash> with SingleTickerProviderStateMixin {
   Timer? _timer;
+  late final Ticker _frame;
+  final _needle = Smooth();
+  Duration _lastT = Duration.zero;
   Map<String, dynamic> _d = const {};
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(milliseconds: 100), (_) => _poll());
+    _timer = Timer.periodic(const Duration(milliseconds: 50), (_) => _poll());
+    // เข็มวิ่งลื่นทุกเฟรมจอ (ค่าเข้ามา 10 ครั้ง/วินาที)
+    _frame = createTicker((e) {
+      final dt = ((e - _lastT).inMicroseconds / 1e6).clamp(0.0, 0.1);
+      _lastT = e;
+      final g = (_d['g'] as Map?) ?? const {};
+      _needle.step(_n(g['f']), dt, 14);
+      if (mounted) setState(() {});
+    })..start();
   }
 
   Future<void> _poll() async {
@@ -52,13 +66,14 @@ class _MiniDashState extends State<_MiniDash> {
       final s = await _ch.invokeMethod<String>('get') ?? '';
       if (s.isEmpty || !mounted) return;
       final m = jsonDecode(s);
-      if (m is Map<String, dynamic>) setState(() => _d = m);
+      if (m is Map<String, dynamic>) _d = m;
     } catch (_) {}
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _frame.dispose();
     super.dispose();
   }
 
@@ -75,7 +90,7 @@ class _MiniDashState extends State<_MiniDash> {
       child: SizedBox(
         width: 400,
         height: 400,
-        child: lnGauge((_d['st'] as num?)?.toInt() ?? 0, '${g['t'] ?? '—'}', '${g['u'] ?? ''}', _n(g['f']), _n(g['rf']), _n(g['lo']),
+        child: lnGauge((_d['st'] as num?)?.toInt() ?? 0, '${g['t'] ?? '—'}', '${g['u'] ?? ''}', _needle.x.clamp(0.0, 1.0), _n(g['rf']), _n(g['lo']),
             _n(g['hi']), _n(g['red'])),
       ),
     );
