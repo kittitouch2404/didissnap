@@ -28,6 +28,82 @@ const _cell = Color(0xFF0F1216);
 const _ink = Color(0xFFF2F2F2);
 const _mute = Color(0xFF9AA3AD);
 const _acc = Color(0xFFFF7A1A);
+
+// สไตล์แผง: 0 เรียบ · 1 กระจกฝ้า · 2 นูน-จม · 3 ขอบไฟนีออน
+int _lnFx = 0;
+double _lnRpmF = 0, _lnRedF = 1; // ตำแหน่งรอบ/เรดไลน์ 0..1 (ขอบนีออนเรืองตามรอบ)
+
+const _neonA = Color(0xFF00D2FF), _neonB = Color(0xFF7A5CFF), _neonC = Color(0xFFFF3B6B);
+
+Color _neonCol() {
+  final f = _lnRpmF.clamp(0.0, 1.0);
+  if (f >= _lnRedF) return (DateTime.now().millisecondsSinceEpoch ~/ 110).isEven ? _neonC : const Color(0xFF5A1426);
+  return f < 0.5 ? Color.lerp(_neonA, _neonB, f * 2)! : Color.lerp(_neonB, _neonC, (f - 0.5) * 2)!;
+}
+
+/// กรอบแผงตามสไตล์ที่เลือก · [hi] = ปุ่มที่เน้น (ส้ม) · [live] = แผงหน้าปัด (นีออนเรืองตามรอบ)
+BoxDecoration lnDeco({double r = 20, bool hi = false, bool live = false}) {
+  final rad = BorderRadius.circular(r);
+  switch (_lnFx) {
+    case 1:
+      return BoxDecoration(
+        borderRadius: rad,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: hi
+              ? [const Color(0x55FF7A1A), const Color(0x22FF7A1A)]
+              : [const Color(0x2EFFFFFF), const Color(0x0FFFFFFF), const Color(0x08FFFFFF)],
+        ),
+        border: Border.all(color: hi ? const Color(0xCCFF9A4D) : const Color(0x40FFFFFF), width: 1.3),
+      );
+    case 2:
+      return BoxDecoration(
+        borderRadius: rad,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: hi ? [const Color(0xFF3A2A16), const Color(0xFF21170C)] : [const Color(0xFF2A303A), const Color(0xFF14171C)],
+        ),
+        border: Border.all(color: hi ? const Color(0xFFFF9A4D) : const Color(0xFF353B46), width: 1.2),
+        boxShadow: const [
+          BoxShadow(color: Color(0xB3000000), blurRadius: 16, offset: Offset(0, 8)),
+          BoxShadow(color: Color(0x14FFFFFF), blurRadius: 0, offset: Offset(0, -1)),
+        ],
+      );
+    case 3:
+      final c = live ? _neonCol() : (hi ? _acc : const Color(0xFF2A3346));
+      final g = live ? 0.35 + 0.55 * _lnRpmF.clamp(0.0, 1.0) : (hi ? 0.6 : 0.0);
+      return BoxDecoration(
+        borderRadius: rad,
+        color: const Color(0xFF0C0F16),
+        border: Border.all(color: c, width: live || hi ? 1.8 : 1.2),
+        boxShadow: g <= 0 ? null : [BoxShadow(color: c.withValues(alpha: g), blurRadius: live ? 10 + 18 * _lnRpmF.clamp(0.0, 1.0) : 12)],
+      );
+    default:
+      return BoxDecoration(
+        color: hi ? const Color(0xFF24180E) : _panel,
+        border: Border.all(color: hi ? const Color(0xFF5A3510) : _line),
+        borderRadius: rad,
+      );
+  }
+}
+
+/// ช่องค่าในแผงหน้าปัด
+BoxDecoration lnCellDeco() => switch (_lnFx) {
+      1 => BoxDecoration(
+          color: const Color(0x12FFFFFF), border: Border.all(color: const Color(0x2EFFFFFF)), borderRadius: BorderRadius.circular(14)),
+      2 => BoxDecoration(
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF090B0E), Color(0xFF1A1E25)]),
+          border: Border.all(color: const Color(0xFF000000)),
+          borderRadius: BorderRadius.circular(14),
+        ),
+      3 => BoxDecoration(
+          color: const Color(0xFF121722),
+          border: Border(left: BorderSide(color: _neonCol(), width: 3)),
+        ),
+      _ => BoxDecoration(color: _cell, borderRadius: BorderRadius.circular(14)),
+    };
 const _font = 'KanitUI';
 
 TextStyle _t(double size, {Color c = _ink, FontWeight w = FontWeight.w400, double? h}) =>
@@ -263,6 +339,23 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                     ),
                   ),
               ]),
+              const SizedBox(height: 18),
+              Text('สไตล์แผง', style: _t(18, w: FontWeight.w500)),
+              const SizedBox(height: 10),
+              Wrap(spacing: 10, runSpacing: 8, children: [
+                for (final (i, n) in const [(0, 'เรียบ'), (1, 'กระจกฝ้า'), (2, 'นูน-จม'), (3, 'ขอบไฟนีออน')])
+                  ChoiceChip(
+                    label: Text(n, style: _t(16, c: s.lnFx == i ? Colors.black : _ink)),
+                    selected: s.lnFx == i,
+                    selectedColor: _acc,
+                    backgroundColor: _cell,
+                    onSelected: (_) {
+                      s.lnFx = i;
+                      set(() {});
+                      if (mounted) setState(() {});
+                    },
+                  ),
+              ]),
               if (s.lnBg == 4) ...[
                 const SizedBox(height: 14),
                 Row(children: [
@@ -493,6 +586,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
 
   @override
   Widget build(BuildContext context) {
+    _lnFx = s.lnFx;
     return PopScope(
       canPop: false, // หน้าหลัก: ปุ่มย้อนกลับไม่ปิดแอป
       child: Scaffold(
@@ -585,19 +679,22 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     );
   }
 
-  BoxDecoration get _box => BoxDecoration(color: _panel, border: Border.all(color: _line), borderRadius: BorderRadius.circular(20));
+  BoxDecoration get _box => lnDeco();
 
   Widget _dashPanel() {
     final g = _val(s.lnGaugeM);
     final big = _val(s.lnBigM);
     final tiles = s.lnTiles;
-    final red = _gaugePos(g).$3;
+    final gp = _gaugePos(g);
+    final red = gp.$3;
+    _lnRpmF = gp.$1;
+    _lnRedF = gp.$2;
     return GestureDetector(
       onTap: _openDash,
       onLongPress: _gaugeMenu,
       child: Container(
         padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-        decoration: _box,
+        decoration: lnDeco(live: true),
         child: Row(children: [
           SizedBox(width: 400, height: 400, child: _gauge(g, red)),
           const SizedBox(width: 20),
@@ -636,7 +733,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
       child: Container(
         height: 86,
         padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
-        decoration: BoxDecoration(color: _cell, borderRadius: BorderRadius.circular(14)),
+        decoration: lnCellDeco(),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(v.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(14, c: _mute)),
           const Spacer(),
@@ -777,19 +874,22 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     Widget btn(Widget icon, String label, VoidCallback onTap, {VoidCallback? onLong, bool hi = false}) => Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Material(
-              color: hi ? const Color(0xFF24180E) : _panel,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18), side: BorderSide(color: hi ? const Color(0xFF5A3510) : _line)),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: onTap,
-                onLongPress: onLong,
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  icon,
-                  const SizedBox(height: 8),
-                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(15, c: hi ? const Color(0xFFFFB27A) : _ink)),
-                ]),
+            child: _PressScale(
+              child: Material(
+                type: MaterialType.transparency,
+                child: Ink(
+                  decoration: lnDeco(r: 18, hi: hi),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: onTap,
+                    onLongPress: onLong,
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      icon,
+                      const SizedBox(height: 8),
+                      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(15, c: hi ? const Color(0xFFFFB27A) : _ink)),
+                    ]),
+                  ),
+                ),
               ),
             ),
           ),
@@ -1537,7 +1637,7 @@ class _LnGifCardState extends State<LnGifCard> {
       },
       child: Container(
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: _panel, border: Border.all(color: _line), borderRadius: BorderRadius.circular(20)),
+        decoration: lnDeco(),
         child: path == null || !File(path).existsSync()
             ? Center(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -1800,4 +1900,24 @@ class _Pred {
     final p = raw + _rate * math.min(el, _gap);
     return p < 0 ? 0 : p;
   }
+}
+
+
+/// กดแล้วยุบลงนิดหนึ่ง (ปุ่มแถวล่าง)
+class _PressScale extends StatefulWidget {
+  const _PressScale({required this.child});
+  final Widget child;
+  @override
+  State<_PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<_PressScale> {
+  bool _down = false;
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: (_) => setState(() => _down = true),
+        onPointerUp: (_) => setState(() => _down = false),
+        onPointerCancel: (_) => setState(() => _down = false),
+        child: AnimatedScale(scale: _down ? 0.95 : 1, duration: const Duration(milliseconds: 110), child: widget.child),
+      );
 }
