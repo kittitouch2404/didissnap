@@ -204,6 +204,8 @@ String _fmt(double? v, int dec) {
 }
 
 const _wd = ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
+const _wdEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const _moEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const _mo = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
 class LauncherHome extends StatefulWidget {
@@ -340,6 +342,20 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                     ),
                   ),
               ]),
+              const SizedBox(height: 10),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeThumbColor: _acc,
+                title: Text('English', style: _t(17)),
+                subtitle: Text(langEn.value ? 'On — tap to switch to Thai' : 'ปิด — แอปเป็นภาษาไทย', style: _t(14, c: _mute)),
+                value: langEn.value,
+                onChanged: (v) {
+                  s.langEn = v;
+                  langEn.value = v;
+                  set(() {});
+                  if (mounted) setState(() {});
+                },
+              ),
               const SizedBox(height: 18),
               Text('สไตล์แผง', style: _t(18, w: FontWeight.w500)),
               const SizedBox(height: 10),
@@ -651,7 +667,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
           child: Row(children: [
             Text('${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}', style: _t(34, w: FontWeight.w500)),
             const SizedBox(width: 14),
-            Text('${_wd[now.weekday - 1]} ${now.day} ${_mo[now.month - 1]}', style: _t(17, c: _mute)),
+            Text(langEn.value ? '${_wdEn[now.weekday - 1]} ${now.day} ${_moEn[now.month - 1]}' : '${_wd[now.weekday - 1]} ${now.day} ${_mo[now.month - 1]}', style: _t(17, c: _mute)),
             const Spacer(),
             IconButton(
               tooltip: tr('ตั้งค่า Launcher'),
@@ -752,6 +768,11 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                 const SizedBox(height: 12),
               ],
               Text('แตะเพื่อเปิดหน้าปัดเต็มจอ · กดค้างเพื่อเปลี่ยนค่า', style: _t(14, c: _mute)),
+              const SizedBox(height: 14),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text('Design by didis', style: _t(15, c: const Color(0xFF6B7480), w: FontWeight.w500).copyWith(letterSpacing: 1.5, fontStyle: FontStyle.italic)),
+              ),
             ]),
           ),
         ]),
@@ -764,7 +785,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     final v = _val(name);
     return GestureDetector(
       onLongPress: () async {
-        final m = await _pickMetric(name, 'ช่องที่ ${i + 1}');
+        final m = await _pickMetric(name, '${tr('ช่องที่')} ${i + 1}');
         if (m != null) s.setLnTile(i, m);
       },
       child: Container(
@@ -1143,7 +1164,7 @@ class _MetricPickerState extends State<_MetricPicker> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('เลือกค่า · ${widget.title}', style: _t(22, w: FontWeight.w500)),
+            Text('${tr('เลือกค่า')} · ${widget.title}', style: _t(22, w: FontWeight.w500)),
             const SizedBox(height: 10),
             TextField(
               style: _t(17),

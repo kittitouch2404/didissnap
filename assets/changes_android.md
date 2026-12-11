@@ -1,4 +1,5 @@
 ## 1.0.80
+- Didi Launcher: โลโก้ใหม่ (แบบ Didislivelog เส้นกราฟสีแดง) · "Design by didis" ในแผงหน้าปัด · สวิตช์ภาษาอังกฤษในตั้งค่า Launcher (แปลครบทุกข้อความ + วันที่)
 - รับคำสั่ง "รีเซ็ต Superlink" จากหน้าพิท (Superlink รีสตาร์ต + แอปต่อใหม่เอง · เฟิร์มแวร์ 2026.12.11)
 - Didi Launcher: แก้หน้าปัดหน้าหลักไม่วาดทุกเฟรม (ตัวนับเฟรมไม่เคยเริ่ม → เดิมวาดแค่ 10 ครั้ง/วิ) ตอนนี้วาดเต็มเฟรมจอ
 - Didi Launcher: เกจเข็มวาดหน้าปัดครั้งเดียวแล้วเก็บไว้ (ทุกเฟรมวาดแค่เข็ม เบาลงมาก) · เข็มตอบสนองไวขึ้น · ตัววัด FPS ในตั้งค่า Launcher
@@ -13,6 +14,7 @@
 - Didi Launcher: มีหน้าเปิดตอนเปิดเครื่องแล้ว (โลโก้สุ่ม / คลิปเปิด / โลโก้ของฉัน ตามที่ตั้งใน "หน้าเปิด") แล้วค่อยเข้าหน้าหลัก · กดปุ่ม Home ทีหลังไม่เล่นซ้ำ
 - Didi Launcher: เอาหน้าปัด เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph ออก
 ### EN
+- Didi Launcher: new red-graph logo · "Design by didis" on the dash panel · English switch in Launcher settings (all text + date)
 - Accepts "Reset Superlink" from the pit page (Superlink restarts, app reconnects; firmware 2026.12.11)
 - Didi Launcher: fixed the home dash only redrawing 10 times/s (frame ticker never started); now redraws every display frame
 - Didi Launcher: needle gauge faces are cached (only the needle is drawn per frame) · snappier needle · FPS meter in Launcher settings

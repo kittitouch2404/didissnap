@@ -56,6 +56,8 @@ jobs:
             printf '\nandroid {\n    defaultConfig {\n        applicationId "com.didissnap.launcher"\n    }\n}\n' >> "$f"
           fi
           grep -n 'android:label="Didi Launcher"' android/app/src/main/AndroidManifest.xml
+          # โลโก้แบบ Didislivelog แต่เส้นกราฟสีแดง
+          cp -r assets/icon/launcher_android/mipmap-* android/app/src/main/res/
 
       # lint ของ Android (ตอน build release) พังเองกับไลบรารีบางตัว (image_picker) → ปิดเฉพาะ lint ตอน release
       - name: Disable release lint
