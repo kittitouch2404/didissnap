@@ -1714,7 +1714,16 @@ class _FrameTick extends StatefulWidget {
 class _FrameTickState extends State<_FrameTick> with SingleTickerProviderStateMixin {
   Duration _last = Duration.zero, _fpsAt = Duration.zero;
   int _fpsN = 0;
-  late final Ticker _t = createTicker((e) {
+  late final Ticker _t;
+
+  @override
+  void initState() {
+    super.initState();
+    // ต้องสร้าง+เริ่มที่นี่ (late final แบบประกาศพร้อมค่า = ไม่เริ่มจนกว่าจะถูกเรียกใช้ → เดิมไม่เคยเริ่มเลย)
+    _t = createTicker(_tick)..start();
+  }
+
+  void _tick(Duration e) {
     final dt = ((e - _last).inMicroseconds / 1e6).clamp(0.0, 0.1);
     _last = e;
     _fpsN++;
@@ -1725,7 +1734,7 @@ class _FrameTickState extends State<_FrameTick> with SingleTickerProviderStateMi
     }
     widget.onFrame(dt);
     if (mounted) setState(() {});
-  })..start();
+  }
 
   @override
   void dispose() {
