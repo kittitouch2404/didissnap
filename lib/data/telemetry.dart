@@ -109,7 +109,9 @@ class Telemetry extends ChangeNotifier {
     final id = 'didi-${pit ? 'pit' : 'car'}-${s.teleCar}-${DateTime.now().millisecondsSinceEpoch % 100000}';
     final c = MqttServerClient.withPort(s.teleHost, id, s.telePort)
       ..secure = s.telePort == 8883 || s.telePort == 443
-      ..keepAlivePeriod = 20
+      // เช็กสายทุก 5 วิ · ไม่ตอบใน 8 วิ = ถือว่าหลุด → ต่อใหม่ทันที (เดิม 20 วิ: เน็ต 4G หลุดเงียบ ๆ กว่าจะรู้ตัว 20–40 วิ)
+      ..keepAlivePeriod = 5
+      ..disconnectOnNoResponsePeriod = 8
       ..autoReconnect = true
       ..resubscribeOnAutoReconnect = true
       ..connectTimeoutPeriod = 8000
@@ -120,10 +122,12 @@ class Telemetry extends ChangeNotifier {
       notifyListeners();
     };
     c.onAutoReconnected = () {
+      AppLog.i('Telemetry: ต่อกลับแล้ว');
       status = 'ต่อแล้ว';
       notifyListeners();
     };
     c.onAutoReconnect = () {
+      AppLog.i('Telemetry: เน็ตหลุด → กำลังต่อใหม่');
       status = 'กำลังต่อใหม่...';
       notifyListeners();
     };

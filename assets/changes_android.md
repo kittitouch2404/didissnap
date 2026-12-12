@@ -1,4 +1,5 @@
 ## 1.0.80
+- Telemetry ในรถ: เน็ต 4G หลุดแล้วต่อใหม่ภายในประมาณ 5–8 วินาที (เดิม 20–40 วินาที) · โหลดเฟิร์มแวร์ Superlink ทนเน็ตช้า (รอนานขึ้น + ลองใหม่เอง 3 รอบ)
 - Didi Launcher: เกจเข็มใหม่ 4 แบบ A Crimson Fill · B Night Blue · C Carbon Sport · D Halo Ring (ความเร็วกลางเกจ · แสงเรือง · เงาเข็ม) · ทุกเกจกวาดเข็มตอนเปิด/กลับหน้าหลัก
 - Didi Launcher: คำอธิบายวิธีใช้โชว์ 30 วินาทีแล้วจางหาย · "DESIGN BY DIDISSNAP." (ฟอนต์ Orbitron) · ช่องแอปใช้ประจำสลับเป็นช่องเพลงเล็ก (กลับ · เล่น · ถัดไป) · โชว์ชื่อเพลงที่กำลังเล่น (เปิดสิทธิ์เข้าถึงการแจ้งเตือนครั้งแรก)
 - Didi Launcher: โลโก้ใหม่ (แบบ Didislivelog เส้นกราฟสีแดง) · "Design by didis" ในแผงหน้าปัด · สวิตช์ภาษาอังกฤษในตั้งค่า Launcher (แปลครบทุกข้อความ + วันที่)
@@ -16,6 +17,7 @@
 - Didi Launcher: มีหน้าเปิดตอนเปิดเครื่องแล้ว (โลโก้สุ่ม / คลิปเปิด / โลโก้ของฉัน ตามที่ตั้งใน "หน้าเปิด") แล้วค่อยเข้าหน้าหลัก · กดปุ่ม Home ทีหลังไม่เล่นซ้ำ
 - Didi Launcher: เอาหน้าปัด เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph ออก
 ### EN
+- In-car telemetry: reconnects within about 5–8 s after a 4G drop (was 20–40 s) · Superlink firmware download tolerates slow networks (longer wait + 3 automatic retries)
 - Didi Launcher: 4 new needle gauges A Crimson Fill · B Night Blue · C Carbon Sport · D Halo Ring (speed in the center, glow, needle shadow) · needle sweep on open/return home
 - Didi Launcher: usage hints fade out after 30 s · "DESIGN BY DIDISSNAP." (Orbitron) · favorites card can switch to a mini music card (prev · play · next) · shows the playing song title (grant notification access once)
 - Didi Launcher: new red-graph logo · "Design by didis" on the dash panel · English switch in Launcher settings (all text + date)

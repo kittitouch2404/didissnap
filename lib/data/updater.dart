@@ -259,11 +259,23 @@ class Updater extends ChangeNotifier {
     final c = _client();
     await _netOpen();
     try {
-      final rq = await c.getUrl(Uri.parse('$_apiRel$fam-latest'));
-      rq.headers.set('Accept', 'application/vnd.github+json');
-      _auth(rq);
-      final rs = await rq.close().timeout(const Duration(seconds: 12));
-      final body = await rs.transform(utf8.decoder).join();
+      // เน็ต 4G ในสนามช้า/สะดุดได้: รอนานขึ้น + ลองใหม่ 3 รอบ
+      late HttpClientResponse rs;
+      late String body;
+      for (var t = 1;; t++) {
+        try {
+          final rq = await c.getUrl(Uri.parse('$_apiRel$fam-latest')).timeout(const Duration(seconds: 20));
+          rq.headers.set('Accept', 'application/vnd.github+json');
+          _auth(rq);
+          rs = await rq.close().timeout(const Duration(seconds: 25));
+          body = await rs.transform(utf8.decoder).join().timeout(const Duration(seconds: 25));
+          break;
+        } catch (e) {
+          if (t >= 3) rethrow;
+          AppLog.i('เช็กเฟิร์มแวร์ Superlink: ลองใหม่ ($t) $e');
+          await Future<void>.delayed(Duration(seconds: 2 * t));
+        }
+      }
       if (rs.statusCode != 200) throw Exception('HTTP ${rs.statusCode}');
       final j = jsonDecode(body) as Map<String, dynamic>;
       final m = RegExp('FW:\\s*($fam [0-9.]+[a-z]?)').firstMatch('${j['body'] ?? ''}');
@@ -289,36 +301,44 @@ class Updater extends ChangeNotifier {
     if (c3Asset.isEmpty) await checkC3(force: true);
     if (c3Asset.isEmpty) return null;
     await _ensureCtx();
-    final c = _client()..autoUncompress = false;
     await _netOpen();
     try {
-      final rq = await c.getUrl(Uri.parse(c3Asset));
-      rq.followRedirects = false;
-      rq.headers.set('Accept', 'application/octet-stream');
-      _auth(rq);
-      var rs = await rq.close();
-      if (rs.isRedirect || rs.statusCode == 302 || rs.statusCode == 301) {
-        final loc = rs.headers.value(HttpHeaders.locationHeader);
-        await rs.drain<void>();
-        if (loc == null) return null;
-        final rq2 = await c.getUrl(Uri.parse(loc));
-        rq2.headers.set('User-Agent', 'didissnap-app');
-        rs = await rq2.close();
+      // เน็ต 4G ในสนามช้า/สะดุดได้: ลองใหม่ 3 รอบ · หยุดนิ่งเกิน 30 วิ = ถือว่าสะดุด
+      for (var t = 1; t <= 3; t++) {
+        final c = _client()..autoUncompress = false;
+        try {
+          final rq = await c.getUrl(Uri.parse(c3Asset)).timeout(const Duration(seconds: 20));
+          rq.followRedirects = false;
+          rq.headers.set('Accept', 'application/octet-stream');
+          _auth(rq);
+          var rs = await rq.close().timeout(const Duration(seconds: 30));
+          if (rs.isRedirect || rs.statusCode == 302 || rs.statusCode == 301) {
+            final loc = rs.headers.value(HttpHeaders.locationHeader);
+            await rs.drain<void>();
+            if (loc == null) return null;
+            final rq2 = await c.getUrl(Uri.parse(loc)).timeout(const Duration(seconds: 20));
+            rq2.headers.set('User-Agent', 'didissnap-app');
+            rs = await rq2.close().timeout(const Duration(seconds: 30));
+          }
+          if (rs.statusCode != 200) throw Exception('HTTP ${rs.statusCode}');
+          final b = <int>[];
+          await for (final ch in rs.timeout(const Duration(seconds: 30))) {
+            b.addAll(ch);
+          }
+          return Uint8List.fromList(b);
+        } catch (e) {
+          AppLog.e('โหลดเฟิร์มแวร์ Superlink ไม่ได้ (ครั้งที่ $t)', e);
+          if (t < 3) await Future<void>.delayed(Duration(seconds: 2 * t));
+        } finally {
+          c.close(force: true);
+        }
       }
-      if (rs.statusCode != 200) return null;
-      final b = <int>[];
-      await for (final ch in rs) {
-        b.addAll(ch);
-      }
-      return Uint8List.fromList(b);
-    } catch (e) {
-      AppLog.e('โหลดเฟิร์มแวร์ Superlink ไม่ได้', e);
       return null;
     } finally {
-      c.close(force: true);
       await _netClose();
     }
   }
+
 
   /// โหลด APK มาไว้ในแอป แล้วเปิดหน้าติดตั้ง
   Future<void> downloadAndInstall() async {
