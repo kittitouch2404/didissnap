@@ -48,6 +48,7 @@ class LapLine {
 
   /// วิ่งจาก prev -> cur ตัดเส้นนี้ (ทิศเดียวกัน) ไหม · คืนสัดส่วนตำแหน่งที่ตัด 0..1 (null = ไม่ตัด)
   double? cross(double la0, double lo0, double la1, double lo1) {
+    if (hdg < 0) return null; // ยังไม่รู้ทิศ (สนามสำเร็จรูป) → รอเรียนจากรอบแรก
     final pr = GeoProj(la0, lo0);
     final b = pr.xy(la1, lo1);
     final (p1, p2) = ends(pr);
@@ -278,6 +279,24 @@ class LapTimer extends ChangeNotifier {
   /// สนามสำเร็จรูป (ไม่อยู่ในรายการของผู้ใช้)
   final builtin = builtinTracks();
 
+  /// ความเร็วขั้นต่ำตอนผ่านเส้นสตาร์ตที่ให้เริ่มจับเวลาเอง / เรียนทิศเส้น (กันเดินรถช้า ๆ ในพิท/ลานจอด)
+  static const double kAutoKmh = 40;
+
+  /// สนามสำเร็จรูปที่ยังไม่รู้ทิศ: วิ่งผ่านจุดสตาร์ต (≥ 40 กม./ชม.) → ตั้งเส้นตั้งฉากกับทิศรถตอนนั้น
+  LapLine? _learn(LapLine ln, double pla, double plo, double la, double lo) {
+    if (ln.hdg >= 0) return ln;
+    final h = heading;
+    if (h == null || (gpsKmh ?? 0) < kAutoKmh) return null;
+    final nl = LapLine(ln.lat, ln.lon, h, w: ln.w, name: ln.name);
+    if (nl.cross(pla, plo, la, lo) == null) return null;
+    final i = builtin.indexWhere((b) => identical(b, ln));
+    if (i >= 0) builtin[i] = nl;
+    if (identical(line, ln)) line = nl;
+    if (cur != null && identical(cur!.line, ln)) cur!.line = nl;
+    AppLog.i('Lap line learned: ${ln.name} ${h.toStringAsFixed(0)}°');
+    return nl;
+  }
+
   void setAuto(bool on) {
     autoArm = on;
     _syncGps();
@@ -292,8 +311,10 @@ class LapTimer extends ChangeNotifier {
     }
     if (!active) {
       if (line == null) _autoLine(la, lo);
-      final ln = line, pla = _aLat, plo = _aLon;
-      if (ln != null && pla != null && plo != null && (gpsKmh ?? 0) >= 15) {
+      final ln0 = line, pla = _aLat, plo = _aLon;
+      // ผ่านเส้นสตาร์ตที่ความเร็ว ≥ 40 กม./ชม. = เริ่มจับเวลารอบทันที
+      final ln = ln0 != null && pla != null && plo != null && (gpsKmh ?? 0) >= kAutoKmh ? _learn(ln0, pla, plo, la, lo) : null;
+      if (ln != null && pla != null && plo != null) {
         final f = ln.cross(pla, plo, la, lo);
         if (f != null) {
           // วิ่งผ่านเส้นสตาร์ต → เริ่ม session แล้วป้อน 2 จุดนี้ให้ตัดเป็นจุดเริ่มรอบ 1
@@ -423,8 +444,12 @@ class LapTimer extends ChangeNotifier {
       _curTrace.add((_curDist, t - _curT0!));
       _curTop = math.max(_curTop, p.spd);
     }
-    final ln = line;
+    var ln = line;
     if (ln == null) return;
+    if (ln.hdg < 0) {
+      ln = _learn(ln, prev.lat, prev.lon, la, lo);
+      if (ln == null) return;
+    }
     // จุดแบ่งช่วง: ต้องผ่านตามลำดับ
     if (_curT0 != null && _curSplits.length < ln.splits.length) {
       final f = ln.splits[_curSplits.length].cross(prev.lat, prev.lon, la, lo);

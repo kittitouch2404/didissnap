@@ -1,4 +1,6 @@
 ## 1.0.80
+- จับเวลารอบ: เพิ่มสนามสำเร็จรูป 4 สนาม (ช้าง บุรีรัมย์ · แก่งกระจาน · Thailand Circuit · พีระ) — ไม่ต้องตั้งเส้นสตาร์ตเอง · ทิศเส้นเรียนจากรอบแรก
+- เจอสนามแล้วเริ่มเอง: วิ่งผ่านเส้นสตาร์ตที่ ≥ 40 กม./ชม. = เริ่มจับเวลารอบทันที (ช้ากว่านั้น เช่น ขับในพิท/ลานจอด ไม่เริ่ม)
 - ตั้งค่า Telemetry: ปุ่มรูปตาดูรหัส · เตือนเมื่อพิมพ์ตอนแป้นเป็นภาษาไทย
 - ตั้งค่า Telemetry: ปุ่มลัด EMQX (เติมที่อยู่ + พอร์ต 8883 ให้)
 - Telemetry: เพิ่มเซิร์ฟเวอร์ flespi (ฟรี) และ NETPIE (เซิร์ฟเวอร์ในไทย · ช่อง Client ID) · ปุ่มลัดเลือกเซิร์ฟเวอร์ + วิธีตั้งค่าเฉพาะแต่ละเจ้า
@@ -26,6 +28,8 @@
 - Didi Launcher: มีหน้าเปิดตอนเปิดเครื่องแล้ว (โลโก้สุ่ม / คลิปเปิด / โลโก้ของฉัน ตามที่ตั้งใน "หน้าเปิด") แล้วค่อยเข้าหน้าหลัก · กดปุ่ม Home ทีหลังไม่เล่นซ้ำ
 - Didi Launcher: เอาหน้าปัด เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph ออก
 ### EN
+- Lap timer: 4 built-in tracks (Chang Buriram · Kaeng Krachan · Thailand Circuit · Bira) — no need to set the start line; direction learned on the first lap
+- Auto start: crossing the start line at ≥ 40 km/h starts lap timing right away (slower, e.g. pit/paddock, doesn't)
 - Telemetry settings: eye button to reveal password · warns about Thai-keyboard input
 - Telemetry settings: EMQX quick button (fills address + port 8883)
 - Telemetry: added flespi (free) and NETPIE (servers in Thailand, Client ID field) · quick server buttons with per-server setup help

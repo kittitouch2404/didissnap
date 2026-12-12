@@ -52,7 +52,7 @@ class TrackPainter extends CustomPainter {
     c.clipRect(Offset.zero & size);
     final xy = [for (final p in pts) merc(p.lat, p.lon)];
     (Offset, Offset)? le;
-    if (line != null) {
+    if (line != null && line!.hdg >= 0) {
       final g = GeoProj(line!.lat, line!.lon);
       final (a, b) = line!.ends(g);
       Offset back(Offset m) => merc(line!.lat + m.dy / GeoProj.ky, line!.lon + m.dx / g.kx);
@@ -694,7 +694,7 @@ class _TracksDialog extends StatelessWidget {
                         leading: Icon(identical(t, lt.line) ? Icons.radio_button_checked : Icons.verified_outlined,
                             color: identical(t, lt.line) ? kAccent : kGreen),
                         title: Text('${t.name}  (สำเร็จรูป)'),
-                        subtitle: Text('${t.lat.toStringAsFixed(5)}, ${t.lon.toStringAsFixed(5)} · ทิศ ${t.hdg.round()}°'),
+                        subtitle: Text('${t.lat.toStringAsFixed(5)}, ${t.lon.toStringAsFixed(5)} · ${t.hdg < 0 ? tr('ทิศ: เรียนเองตอนผ่านจุดสตาร์ตครั้งแรก (≥ 40 กม./ชม.)') : 'ทิศ ${t.hdg.round()}°'}'),
                         onTap: () => lt.useTrack(t),
                       ),
                   ]),

@@ -1878,6 +1878,7 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'ทิศ: เรียนเองตอนผ่านจุดสตาร์ตครั้งแรก (≥ 40 กม./ชม.)': 'Direction: learned on the first pass of the start point (≥ 40 km/h)',
   'ซ่อนรหัส': 'Hide password',
   'ดูรหัส': 'Show password',
   'มีตัวอักษรไทย/พิเศษในชื่อผู้ใช้หรือรหัส — แป้นพิมพ์อาจเป็นภาษาไทยอยู่ (กด ~ หรือ Alt+Shift เปลี่ยนเป็น EN แล้วพิมพ์ใหม่)': 'Username/password has Thai or special characters — keyboard may be in Thai (press ~ or Alt+Shift for EN, then retype)',
