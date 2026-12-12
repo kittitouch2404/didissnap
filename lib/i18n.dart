@@ -1878,6 +1878,8 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'ไปจุดสูงสุดของค่านี้': 'Jump to the highest point of this value',
+  'ไปจุดต่ำสุดของค่านี้': 'Jump to the lowest point of this value',
   'ชื่อผู้ใช้ / Token': 'Username / Token',
   'รหัสผ่าน / Secret': 'Password / Secret',
   'Client ID (เฉพาะ NETPIE · คนละอันระหว่างรถกับพิท)': 'Client ID (NETPIE only · different for car and pit)',

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' show Offset;
 
 import 'laptimer.dart';
 
@@ -410,15 +411,23 @@ class LcFile {
         for (final k in lf.names) {
           lap.v[k] = [];
         }
-        GeoProj? pr;
-        double? pa, po;
-        var dist = 0.0;
+        // เก็บแถวตามลำดับเวลา (เวลาย้อน: ข้าม)
+        final rows = <int>[], ts = <double>[];
         double prevT = -1;
         for (final i in idx) {
           final tt = tOf(i);
-          if (tt < prevT) continue; // เวลาย้อน: ข้าม
+          if (tt < prevT) continue;
           prevT = tt;
-          final la = LA[i], lo = LO[i];
+          rows.add(i);
+          ts.add(tt);
+        }
+        final (gla, glo) = cleanGps(ts, [for (final i in rows) LA[i]], [for (final i in rows) LO[i]]);
+        GeoProj? pr;
+        double? pa, po;
+        var dist = 0.0;
+        for (var r = 0; r < rows.length; r++) {
+          final i = rows[r];
+          final la = gla[r], lo = glo[r];
           if (la != null && lo != null) {
             final g = pr ??= GeoProj(la, lo);
             if (pa != null && po != null) {
@@ -428,7 +437,7 @@ class LcFile {
             pa = la;
             po = lo;
           }
-          lap.t.add(tt);
+          lap.t.add(ts[r]);
           lap.d.add(dist);
           lap.lat.add(la);
           lap.lon.add(lo);
@@ -483,4 +492,97 @@ class LcFile {
       return (null, 'อ่านไฟล์ไม่ได้: $e');
     }
   }
+}
+
+/// ทำเส้น GPS ให้เรียบ + แม่นขึ้น (ใช้ตอนเปิด log เท่านั้น · ไฟล์ CSV เดิมไม่ถูกแก้)
+///  1) GPS ส่งตำแหน่งช้ากว่า log (เช่น 1–10 ครั้ง/วิ) → แถวที่ตำแหน่งซ้ำเดิม = ยังไม่มีจุดใหม่
+///     เติมระหว่างจุดจริงตามเวลา แทนการค้างแล้วกระโดด (ต้นเหตุเส้น "ยึกยือ" เป็นขั้นบันได)
+///  2) จุดที่กระโดดเกินความเร็วที่รถทำได้ (> 400 กม./ชม.) = สัญญาณหลอก → ทิ้ง
+///  3) เกลี่ยแบบถ่วงน้ำหนักตามเวลา ±0.5 วิ ลดอาการส่าย 1–3 เมตรของ GPS
+(List<double?>, List<double?>) cleanGps(List<double> t, List<double?> lat, List<double?> lon) {
+  final n = t.length;
+  final outLa = List<double?>.filled(n, null), outLo = List<double?>.filled(n, null);
+  var first = -1;
+  for (var i = 0; i < n; i++) {
+    if (lat[i] != null && lon[i] != null) {
+      first = i;
+      break;
+    }
+  }
+  if (first < 0) return (outLa, outLo);
+  final g = GeoProj(lat[first]!, lon[first]!);
+  // 1+2) จุดจริง (ตำแหน่งเปลี่ยน) ที่ผ่านเช็กความเร็ว
+  final kt = <double>[], kx = <double>[], ky = <double>[];
+  double? la0, lo0;
+  for (var i = 0; i < n; i++) {
+    final a = lat[i], o = lon[i];
+    if (a == null || o == null) continue;
+    if (a == la0 && o == lo0) continue; // ซ้ำ = GPS ยังไม่ส่งจุดใหม่
+    la0 = a;
+    lo0 = o;
+    final p = g.xy(a, o);
+    if (kt.isNotEmpty) {
+      final dt = t[i] - kt.last;
+      final dd = (p - Offset(kx.last, ky.last)).distance;
+      if (dt <= 0) continue;
+      if (dd / dt > 111 && dd > 15) continue; // > 400 กม./ชม. = กระโดด
+    }
+    kt.add(t[i]);
+    kx.add(p.dx);
+    ky.add(p.dy);
+  }
+  if (kt.length < 2) {
+    for (var i = 0; i < n; i++) {
+      outLa[i] = lat[i];
+      outLo[i] = lon[i];
+    }
+    return (outLa, outLo);
+  }
+  // เติมตามเวลา (เส้นตรงระหว่างจุดจริง · ช่องว่างเกิน 3 วิ = สัญญาณหาย ไม่เติม)
+  final xs = List<double?>.filled(n, null), ys = List<double?>.filled(n, null);
+  var j = 0;
+  for (var i = 0; i < n; i++) {
+    final tt = t[i];
+    if (tt < kt.first - 0.05 || tt > kt.last + 0.05) continue;
+    while (j + 1 < kt.length && kt[j + 1] < tt) {
+      j++;
+    }
+    if (j + 1 >= kt.length) {
+      xs[i] = kx.last;
+      ys[i] = ky.last;
+      continue;
+    }
+    final dt = kt[j + 1] - kt[j];
+    if (dt > 3) continue;
+    final f = dt <= 0 ? 0.0 : ((tt - kt[j]) / dt).clamp(0.0, 1.0);
+    xs[i] = kx[j] + (kx[j + 1] - kx[j]) * f;
+    ys[i] = ky[j] + (ky[j + 1] - ky[j]) * f;
+  }
+  // 3) เกลี่ย ±0.5 วิ (น้ำหนักสามเหลี่ยม: ใกล้ = หนัก)
+  const w = 0.5;
+  var a0 = 0, b0 = 0;
+  for (var i = 0; i < n; i++) {
+    if (xs[i] == null) continue;
+    while (a0 < i && t[i] - t[a0] > w) {
+      a0++;
+    }
+    if (b0 < i) b0 = i;
+    while (b0 + 1 < n && t[b0 + 1] - t[i] <= w) {
+      b0++;
+    }
+    var sx = 0.0, sy = 0.0, sw = 0.0;
+    for (var k = a0; k <= b0; k++) {
+      final x = xs[k], y = ys[k];
+      if (x == null || y == null) continue;
+      final q = 1 - (t[k] - t[i]).abs() / (w * 1.01);
+      if (q <= 0) continue;
+      sx += x * q;
+      sy += y * q;
+      sw += q;
+    }
+    if (sw <= 0) continue;
+    outLa[i] = g.lat0 + sy / sw / GeoProj.ky;
+    outLo[i] = g.lon0 + sx / sw / g.kx;
+  }
+  return (outLa, outLo);
 }

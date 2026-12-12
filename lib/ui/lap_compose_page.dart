@@ -159,6 +159,8 @@ class _LapComposePageState extends State<LapComposePage> {
   bool _follow = false;
   bool _split = false; // true = หน้า Split report (ตัดเวลาตามโค้ง)
   String _msg = '';
+  double? _seekAt; // จุดที่กด MAX/MIN ล่าสุด
+  String _seekMsg = '';
   bool _busy = false;
   int _tagN = 0;
 
@@ -548,10 +550,71 @@ class _LapComposePageState extends State<LapComposePage> {
       );
 
   /// กราฟที่พับได้ (เปิด = Expanded / ความสูงที่ตั้ง · พับ = แถบชื่อ)
-  List<Widget> _foldChart(String k, String title, Widget chart, {double? h}) {
+  List<Widget> _foldChart(String k, String title, Widget chart, {double? h, String? seek}) {
     if (!_isOpen(k)) return [_hStrip(k, title), const SizedBox(height: 4)];
-    final w = Stack(children: [Positioned.fill(child: chart), Positioned(left: 2, top: 1, child: _foldBtn(k))]);
+    final w = Stack(children: [
+      Positioned.fill(child: chart),
+      Positioned(left: 2, top: 1, child: _foldBtn(k)),
+      if (seek != null)
+        Positioned(
+          right: 4,
+          top: 2,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            _seekBtn(seek, true),
+            const SizedBox(width: 4),
+            _seekBtn(seek, false),
+          ]),
+        ),
+    ]);
     return [h == null ? Expanded(child: w) : SizedBox(height: h, child: w), const SizedBox(height: 4)];
+  }
+
+  /// ปุ่มหาค่าสูงสุด / ต่ำสุด ของค่านี้ (ทุกรอบที่ติ๊ก) → ย้ายเคอร์เซอร์ไปจุดนั้น + แผนที่ชี้ตำแหน่ง
+  Widget _seekBtn(String k, bool hi) => Tooltip(
+        message: tr(hi ? 'ไปจุดสูงสุดของค่านี้' : 'ไปจุดต่ำสุดของค่านี้'),
+        child: InkWell(
+          onTap: () => _seek(k, hi),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(color: Colors.black54, border: Border.all(color: Ui.border), borderRadius: BorderRadius.circular(3)),
+            child: Text(hi ? 'MAX ▲' : 'MIN ▼', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: hi ? const Color(0xFFFF6B5B) : const Color(0xFF5BB8FF))),
+          ),
+        ),
+      );
+
+  void _seek(String k, bool hi) {
+    LcLap? bl;
+    var bi = -1;
+    double? bv;
+    for (final l in _on) {
+      final a = l.v[k];
+      if (a == null) continue;
+      for (var i = 0; i < a.length && i < l.t.length; i++) {
+        final x = a[i];
+        if (x == null) continue;
+        if (bv == null || (hi ? x > bv : x < bv)) {
+          bv = x;
+          bl = l;
+          bi = i;
+        }
+      }
+    }
+    if (bl == null || bv == null) return;
+    final x = _byDist ? bl.d[bi] * _k(bl) : bl.t[bi];
+    final v = bv;
+    setState(() {
+      _cur = x;
+      // อยู่นอกช่วงที่ซูม → เลื่อนให้จุดนั้นอยู่กลาง
+      if (_xa != null && (x < _a || x > _b)) {
+        final w = _b - _a;
+        final na = (x - w / 2).clamp(0.0, math.max(0.0, _xMax - w)).toDouble();
+        _xa = na;
+        _xb = na + w;
+      }
+      _seekAt = x;
+      _seekMsg = '$k ${hi ? 'MAX' : 'MIN'} ${v.toStringAsFixed(v.abs() >= 100 ? 0 : 1)} · L${bl!.n} @ ${_byDist ? '${x.toStringAsFixed(0)} m' : '${x.toStringAsFixed(2)} s'}';
+    });
+    _kf.requestFocus();
   }
 
   /// ป้ายจำนวน lap (เขียว = มี lap · เทา = ไม่มี · ว่าง = กำลังนับ)
@@ -764,7 +827,7 @@ class _LapComposePageState extends State<LapComposePage> {
       const SizedBox(height: 6),
       if (gap) ..._foldChart('lc_gap', 'Time compared (${tr('เทียบรอบอ้างอิง')}, s)', _chart('Time compared (${tr('เทียบรอบอ้างอิง')}, s)', _gapSer(), zero: true, dec: 2),
           h: _params.any((p) => _isOpen('lc_p_$p')) ? 150 : null),
-      for (final p in _params) ..._foldChart('lc_p_$p', p, _chart(p, _serOf(p))),
+      for (final p in _params) ..._foldChart('lc_p_$p', p, _chart(p, _serOf(p)), seek: p),
       if (_params.isEmpty) Expanded(child: Center(child: Text('ยังไม่ได้เลือกค่า', style: TextStyle(color: Ui.text3)))),
       if (_params.isNotEmpty && !_params.any((p) => _isOpen('lc_p_$p')) && !(gap && _isOpen('lc_gap'))) const Spacer(),
       _cursorLine(xu),
@@ -917,6 +980,7 @@ class _LapComposePageState extends State<LapComposePage> {
   Widget _cursorLine(String xu) {
     final x = _cur, r = _ref!;
     final parts = <String>[];
+    if (x != null && x == _seekAt && _seekMsg.isNotEmpty) parts.add(_seekMsg);
     if (x != null) {
       parts.add(_byDist ? '${tr('ระยะ')} ${x.toStringAsFixed(0)} m' : '${tr('เวลา')} ${x.toStringAsFixed(2)} s');
       if (_byDist) {

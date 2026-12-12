@@ -1,3 +1,12 @@
+## 1.2.37
+- Timeplot / MultiLog: ปุ่มไปจุดสูงสุด ▲ / ต่ำสุด ▼ ของแต่ละค่า (เช่น ECT) ใน Quick Views → เส้นเหลืองกระโดดไปจุดนั้นทันที
+- Lap log composition: ปุ่ม MAX ▲ / MIN ▼ มุมขวาบนของแต่ละกราฟ → เคอร์เซอร์ + แผนที่ชี้ตำแหน่งที่ค่าสูง/ต่ำสุด (ทุกรอบที่ติ๊ก)
+- Lap log composition: เส้น GPS เรียบและแม่นขึ้น — เติมจุดระหว่างตำแหน่ง GPS ตามเวลา (ไม่ค้างแล้วกระโดดเป็นขั้นบันได) · ทิ้งจุดกระโดดหลอก · เกลี่ยการส่าย · ระยะทาง/แผนที่/G คำนวณจากเส้นใหม่ (ไฟล์ log เดิมไม่ถูกแก้)
+### EN
+- Timeplot / MultiLog: jump to max ▲ / min ▼ of each value (e.g. ECT) in Quick Views
+- Lap log composition: MAX ▲ / MIN ▼ buttons on each chart move the cursor and map marker to that point (all ticked laps)
+- Lap log composition: smoother, more accurate GPS line — interpolates between GPS fixes over time, drops false jumps, smooths jitter; distance/map/G use the cleaned line (log files unchanged)
+
 ## 1.2.36
 - หน้าพิท: เพิ่มเซิร์ฟเวอร์ flespi (ฟรี · ไม่จำกัดความถี่แบบ EMQX) และ NETPIE (เซิร์ฟเวอร์ในไทย · ช่อง Client ID) · ปุ่มลัดเลือกเซิร์ฟเวอร์ + วิธีตั้งค่าเฉพาะแต่ละเจ้า
 ### EN

@@ -1119,6 +1119,8 @@ class _LogViewerPageState extends State<LogViewerPage> {
                   skip: _panels[k],
                 ),
               ),
+              _seekBtn(_panels[k][j], true),
+              _seekBtn(_panels[k][j], false),
               InkWell(
                 onTap: () => _pickColor(_panels[k][j]),
                 child: Tooltip(
@@ -1170,6 +1172,48 @@ class _LogViewerPageState extends State<LogViewerPage> {
         ),
       ),
     ]);
+  }
+
+  /// ปุ่มหาค่าสูงสุด / ต่ำสุด ทั้งไฟล์ → ย้ายเส้นเหลืองไปจุดนั้น (เลื่อนกราฟให้เห็น)
+  Widget _seekBtn(int m, bool hi) => InkWell(
+        onTap: () => _seek(m, hi),
+        child: Tooltip(
+          message: tr(hi ? 'ไปจุดสูงสุดของค่านี้' : 'ไปจุดต่ำสุดของค่านี้'),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+            child: Icon(hi ? Icons.vertical_align_top : Icons.vertical_align_bottom, size: 16, color: hi ? const Color(0xFFFF6B5B) : const Color(0xFF5BB8FF)),
+          ),
+        ),
+      );
+
+  void _seek(int m, bool hi) {
+    final r = _run;
+    final a = r?.cols[m];
+    if (r == null || a == null) return;
+    var bi = -1;
+    var bv = 0.0;
+    for (var i = 0; i < a.length && i < r.t.length; i++) {
+      final x = a[i];
+      if (x.isNaN || r.t[i].isNaN) continue;
+      if (bi < 0 || (hi ? x > bv : x < bv)) {
+        bv = x;
+        bi = i;
+      }
+    }
+    if (bi < 0) return;
+    final c = r.t[bi];
+    setState(() {
+      _stop();
+      if (widget.live) _follow = false;
+      _cur = c;
+      _pinned = true;
+      if (c < _t0 || c > _t1) {
+        final span = _t1 - _t0;
+        final a0 = (c - span / 2).clamp(_tMin, math.max(_tMin, _tMax - span)).toDouble();
+        _t0 = a0;
+        _t1 = a0 + span;
+      }
+    });
   }
 
   /// แถบสถานะ: Record x of N · Zoom · ความเร็วเล่น · ปุ่มเล่น
