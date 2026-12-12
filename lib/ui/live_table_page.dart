@@ -62,6 +62,9 @@ class LiveTableStore extends ChangeNotifier {
     ];
   }
 
+  /// ช่องรอบ: ทุก 250 rpm · ตารางโชว์ถึง 9000 rpm เสมอ
+  static const rpmStep = 250, rpmTop = 9000;
+
   static int key(String x, int v) => (x == 'MAP' ? 0 : 1) * 1000 + v;
   static int bin(double v, int step) => ((v / step).round() * step);
 
@@ -93,7 +96,7 @@ class LiveTableStore extends ChangeNotifier {
       }
     }
     recNow = rec;
-    final r = r0 == null ? null : bin(r0, 500);
+    final r = r0 == null ? null : bin(r0, rpmStep);
     final cm = m0 == null ? null : bin(m0, 10), ct = t0 == null ? null : bin(t0, 10);
     curR = r;
     curM = cm;
@@ -201,11 +204,11 @@ class _LiveTablePageState extends State<LiveTablePage> {
 
   ({List<int> rows, List<int> cols}) _axes(Map<(int, int), _Cell> cells) {
     final s = widget.hub.settings;
-    var top = ((s.redline + 499) ~/ 500) * 500;
+    var top = LiveTableStore.rpmTop;
     for (final k in cells.keys) {
       top = math.max(top, k.$1);
     }
-    final rows = [for (var r = 500; r <= math.max(top, 3000); r += 500) r];
+    final rows = [for (var r = LiveTableStore.rpmStep * 2; r <= top; r += LiveTableStore.rpmStep) r];
     List<int> cols;
     if (_x == 'TPS') {
       cols = [for (var c = 0; c <= 100; c += 10) c];

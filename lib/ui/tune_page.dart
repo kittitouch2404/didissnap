@@ -125,14 +125,14 @@ class _TunePageState extends State<TunePage> {
   // ---------------- ตาราง AFR สด (แถว MAP · คอลัมน์ รอบ)
   Widget _table() {
     final cells = st.cells[LiveTableStore.key('MAP', LiveTableStore.iAfr)] ?? {};
-    var top = ((s.redline + 499) ~/ 500) * 500;
+    var top = LiveTableStore.rpmTop;
     var hiMap = 110;
     for (final k in cells.keys) {
       top = math.max(top, k.$1);
       hiMap = math.max(hiMap, k.$2);
     }
     if (st.curM != null) hiMap = math.max(hiMap, st.curM!);
-    final rpms = [for (var r = 500; r <= top; r += 500) r];
+    final rpms = [for (var r = LiveTableStore.rpmStep * 2; r <= top; r += LiveTableStore.rpmStep) r];
     final maps = [for (var m = hiMap; m >= 20; m -= 10) m];
     return LayoutBuilder(builder: (context, box) {
       const hw = 40.0, hh = 20.0;
@@ -142,7 +142,7 @@ class _TunePageState extends State<TunePage> {
             height: h,
             alignment: Alignment.center,
             color: on ? Ui.sel : Ui.head,
-            child: Text(t, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Ui.text2)),
+            child: FittedBox(child: Text(t, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Ui.text2))),
           );
       return SingleChildScrollView(
         child: Column(children: [
@@ -199,7 +199,7 @@ class _TunePageState extends State<TunePage> {
         rich = math.min(rich, e.value.avg);
       }
     }
-    final total = (((s.redline + 499) ~/ 500)) * 10;
+    final total = (LiveTableStore.rpmTop ~/ LiveTableStore.rpmStep - 1) * 10;
     Widget l(String a, String b, {Color? c}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(children: [

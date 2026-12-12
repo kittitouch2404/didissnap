@@ -45,7 +45,7 @@ const kUiThemes = [
       bg: 0xFF0A0A0A, panel: 0xFF151515, tile: 0xFF1B1B1B, head: 0xFF232323, headText: 0xFFFFD200,
       text: 0xFFEDEDED, text2: 0xFFB0B0B0, text3: 0xFF8C8C8C, border: 0xFF2E2E2E, grid: 0xFF222222,
       accent: 0xFFFFD200, cellEmpty: 0xFF101010, cellHas: 0xFF1C1C1C, stripe: 0xFF1A1A1A, sel: 0xFF333333, mono: true),
-  UiPal('HTS Blue', 'น้ำเงินเข้มแบบ HTS / Hondata',
+  UiPal('Racing Blue', 'น้ำเงินเข้มสายแข่ง',
       bg: 0xFF071220, panel: 0xFF0D1B2D, tile: 0xFF0F2238, head: 0xFF1E5AA8, headText: 0xFFFFFFFF,
       text: 0xFFFFFFFF, text2: 0xFFB8CCE4, text3: 0xFF8FB3DA, border: 0xFF1D3656, grid: 0xFF132840,
       accent: 0xFF3FC8FF, cellEmpty: 0xFF0A1626, cellHas: 0xFF13263D, stripe: 0xFF102A48, sel: 0xFF1E3A60),

@@ -1189,7 +1189,7 @@ const Map<String, String> _en = {
   'กลางแดด': 'Sunlight',
   'แบบที่ใช้อยู่': 'The current look',
   'ดำด้าน ตัวเลข monospace หัวข้อเหลือง': 'Matte black, monospace numbers, yellow headers',
-  'น้ำเงินเข้มแบบ HTS / Hondata': 'Dark blue like HTS / Hondata',
+  'น้ำเงินเข้มสายแข่ง': 'Racing dark blue',
   'ดำ + หัวข้อแดง': 'Black + red headers',
   'ดำสนิท ตัวใหญ่ ขอบขาวชัด อ่านง่ายตอนแดดสะท้อนจอ': 'Pure black, bigger text, white borders — readable in sunlight',
   'พื้นขาว ตัวดำ ใช้ในร้าน / ไดโนที่ไฟสว่าง': 'White background, dark text — for bright shops / dyno rooms',

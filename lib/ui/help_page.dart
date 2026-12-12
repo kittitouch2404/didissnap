@@ -272,7 +272,7 @@ class HelpPage extends StatelessWidget {
     ]),
     (Icons.palette_outlined, 'หน้าตาโปรแกรม (ปุ่มจานสีแถบล่าง · หรือ MENU → อัปเดต / log → หน้าตาโปรแกรม (ขั้นสูง))', [
       'ค่าเริ่มต้น: Didislivelog — ดำคาร์บอน หัวข้อ/ปุ่มส้ม ตัวเลขขาว ฟอนต์ Kanit · สีในตารางแบบเดิม (ไม่ต้องตั้งอะไร)',
-      'ธีมอื่นให้เลือก: Classic (เดิม) · Carbon (ตัวเลข monospace) · HTS Blue · Racing Red · กลางแดด (ตัวใหญ่ ขอบชัด อ่านง่ายตอนแดดสะท้อน) · Light (พื้นขาว)',
+      'ธีมอื่นให้เลือก: Classic (เดิม) · Carbon (ตัวเลข monospace) · Racing Blue · Racing Red · กลางแดด (ตัวใหญ่ ขอบชัด อ่านง่ายตอนแดดสะท้อน) · Light (พื้นขาว)',
       'ตัวหนังสือ: ฟอนต์ ปกติ / Kanit / Prompt / Sarabun · ตัวเลขตามธีม / ปกติ / Monospace · ขนาดทั้งโปรแกรม 80–140 %',
       'หัวข้อแผง: เต็มแถบ หรือ เส้นใต้ · เลือกสีหัวข้อ · พื้นหลัง · พื้นแผง · สีเน้น · สีตัวหนังสือ ทับธีมได้ (กด "ตามธีม" = กลับ)',
       'สีในตาราง Live data / ตารางน้ำมัน-ไฟ / XY: ฟ้า-เขียว-เหลือง-แดง · น้ำเงิน-ขาว-แดง · เขียว-เหลือง-แดง · สีเดียวไล่เข้ม (ตาราง AFR − เป้า ใช้สีตามความหมายเสมอ)',
@@ -485,7 +485,7 @@ class HelpPage extends StatelessWidget {
     ]),
     (Icons.palette_outlined, 'Appearance (palette button on the bottom bar · or MENU → Update / log → Appearance (advanced))', [
       'Default: Didislivelog — carbon black, orange headers/buttons, white numbers, Kanit font · original table colors (nothing to set)',
-      'Other themes: Classic (original) · Carbon (monospace numbers) · HTS Blue · Racing Red · Sunlight (bigger text, strong borders) · Light (white background)',
+      'Other themes: Classic (original) · Carbon (monospace numbers) · Racing Blue · Racing Red · Sunlight (bigger text, strong borders) · Light (white background)',
       'Text: font Normal / Kanit / Prompt / Sarabun · numbers by theme / normal / monospace · overall size 80–140 %',
       'Panel headers: full bar or underline · header color · background · panel · accent · text color can override the theme ("Theme default" = back)',
       'Table colors for Live data / fuel-ignition table / XY: blue-green-yellow-red · blue-white-red · green-yellow-red · single color ramp (AFR − target always keeps its meaning colors)',

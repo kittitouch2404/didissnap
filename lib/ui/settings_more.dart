@@ -18,7 +18,7 @@ class TripAlertTab extends StatelessWidget {
     final s = settings;
     return AnimatedBuilder(
       animation: s,
-      builder: (context, _) => ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+      builder: (context, _) => _FoldList(padding: const EdgeInsets.only(bottom: 24), children: [
         const _Header('ทริป (เก็บไว้ ไม่หายตอนปิดแอป)'),
         for (final ab in ['A', 'B'])
           _Live(
@@ -288,7 +288,7 @@ class _LogTabState extends State<LogTab> {
     final s = widget.settings, lg = widget.hub.logger;
     return AnimatedBuilder(
       animation: s,
-      builder: (context, _) => ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+      builder: (context, _) => _FoldList(padding: const EdgeInsets.only(bottom: 24), children: [
         const _Header('บันทึกค่าลงไฟล์ (CSV)'),
         SwitchListTile(
           title: const Text('บันทึกตอนต่อรถอยู่'),
@@ -377,7 +377,7 @@ class ProfileTab extends StatelessWidget {
       animation: s,
       builder: (context, _) {
         final names = s.profiles, cur = s.profCur;
-        return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+        return _FoldList(padding: const EdgeInsets.only(bottom: 24), children: [
           const _Header('รถ (โปรไฟล์)'),
           const _Hint('แต่ละคันจำค่าตั้งของตัวเองทั้งหมด: Bluetooth / redline / เกียร์ / AFR / Custom PID / หน้า GIF / ทริป ฯลฯ'),
           for (var i = 0; i < names.length; i++)
@@ -759,7 +759,7 @@ class _LivelogSetupPageState extends State<LivelogSetupPage> {
     final conn = s.source == SourceType.c3;
     return Scaffold(
       appBar: AppBar(title: const Text('ตั้งค่าครั้งแรก · Didislivelog')),
-      body: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+      body: _FoldList(padding: const EdgeInsets.only(bottom: 24), children: [
         const Padding(
           padding: EdgeInsets.fromLTRB(20, 12, 20, 4),
           child: Text('ค่าตั้งของ Didissnap ไม่ได้ย้ายมาเอง — ทำตามขั้นนี้ครั้งเดียว (ข้ามข้อที่ไม่ใช้ได้)', style: TextStyle(fontSize: 14)),

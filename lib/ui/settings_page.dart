@@ -9,6 +9,7 @@ import '../i18n.dart';
 import 'package:archive/archive.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/c3_cal.dart';
 import '../data/car_data.dart';
@@ -66,6 +67,89 @@ class _Hint extends StatelessWidget {
         child: Text(text,
             style: const TextStyle(fontSize: 12, color: Colors.white54)),
       );
+}
+
+/// รายการตั้งค่าแบบพับได้: ทุกหัวข้อ (_Header) กดเพื่อพับ/กาง ส่วนที่อยู่ใต้หัวข้อนั้น (จำไว้ข้ามการปิดแอป)
+class _FoldList extends StatefulWidget {
+  const _FoldList({this.padding, this.cacheExtent, required this.children});
+  final EdgeInsetsGeometry? padding;
+  final double? cacheExtent;
+  final List<Widget> children;
+  @override
+  State<_FoldList> createState() => _FoldListState();
+}
+
+class _FoldListState extends State<_FoldList> {
+  static Set<String>? _closed;
+  static const _k = 'foldClosed';
+
+  @override
+  void initState() {
+    super.initState();
+    if (_closed == null) {
+      _closed = {};
+      SharedPreferences.getInstance().then((p) {
+        _closed!.addAll(p.getStringList(_k) ?? const []);
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  void _toggle(String t) {
+    final c = _closed!;
+    setState(() => c.contains(t) ? c.remove(t) : c.add(t));
+    SharedPreferences.getInstance().then((p) => p.setStringList(_k, c.toList()));
+  }
+
+  static _Header? _hdr(Widget w) => w is _Header ? w : (w is KeyedSubtree && w.child is _Header ? w.child as _Header : null);
+
+  @override
+  Widget build(BuildContext context) {
+    final out = <Widget>[];
+    Widget? hw;
+    _Header? h;
+    var buf = <Widget>[];
+    void flush() {
+      if (h == null) return;
+      final t = h!.text, shut = _closed?.contains(t) ?? false, head = hw!;
+      out.add(InkWell(
+        onTap: () => _toggle(t),
+        child: Row(children: [
+          Expanded(child: head),
+          Padding(
+            padding: const EdgeInsets.only(right: 14, top: 8),
+            child: AnimatedRotation(
+              turns: shut ? -0.25 : 0,
+              duration: const Duration(milliseconds: 180),
+              child: Icon(Icons.expand_more, size: 22, color: Theme.of(context).colorScheme.primary),
+            ),
+          ),
+        ]),
+      ));
+      final items = buf;
+      out.add(AnimatedSize(
+        duration: const Duration(milliseconds: 180),
+        alignment: Alignment.topCenter,
+        child: shut ? const SizedBox(width: double.infinity) : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: items),
+      ));
+    }
+
+    for (final c in widget.children) {
+      final x = _hdr(c);
+      if (x != null) {
+        flush();
+        h = x;
+        hw = c;
+        buf = <Widget>[];
+      } else if (h == null) {
+        out.add(c);
+      } else {
+        buf.add(c);
+      }
+    }
+    flush();
+    return ListView(padding: widget.padding, cacheExtent: widget.cacheExtent, children: out);
+  }
 }
 
 class _Header extends StatelessWidget {
@@ -213,7 +297,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
           LinkState.error => kRed,
           LinkState.idle => kGrey,
         };
-        return ListView(
+        return _FoldList(
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             ListTile(
@@ -662,7 +746,7 @@ class _DisplayTabState extends State<DisplayTab> {
     final s = settings;
     return AnimatedBuilder(
       animation: s,
-      builder: (context, _) => ListView(
+      builder: (context, _) => _FoldList(
         cacheExtent: 4000,
         padding: const EdgeInsets.only(bottom: 24),
         children: _groups(context, [
@@ -1493,7 +1577,7 @@ class _DtcTabState extends State<DtcTab> {
   @override
   Widget build(BuildContext context) {
     final codes = _codes, pend = _pending, ff = _ff;
-    return ListView(
+    return _FoldList(
       children: [
         Padding(
           padding: const EdgeInsets.all(12),
@@ -1785,7 +1869,7 @@ class _AutoStartTabState extends State<AutoStartTab>
     final s = widget.settings;
     return AnimatedBuilder(
       animation: s,
-      builder: (context, _) => ListView(
+      builder: (context, _) => _FoldList(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           ListTile(
@@ -2015,7 +2099,7 @@ class _Esp32TabState extends State<Esp32Tab> {
     final s = widget.settings;
     final hub = widget.hub;
     if (s.source != SourceType.esp32) {
-      return ListView(padding: const EdgeInsets.all(16), children: [
+      return _FoldList(padding: const EdgeInsets.all(16), children: [
         const Text('ตั้งค่าจอ ESP32 และส่งรูปเข้าจอได้เมื่อใช้แหล่งข้อมูล "ESP32-Superlink WiFi"',
             style: TextStyle(fontSize: 15)),
         const SizedBox(height: 12),
@@ -2030,7 +2114,7 @@ class _Esp32TabState extends State<Esp32Tab> {
     final connected = hub.state == LinkState.connected;
     final cfg = _cfg;
     final page = _i('page', 0);
-    return ListView(
+    return _FoldList(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
         ListTile(
@@ -3089,7 +3173,7 @@ class CalTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: settings,
-        builder: (context, _) => ListView(
+        builder: (context, _) => _FoldList(
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             const _Header('ความเร็วให้ตรงจริง'),
