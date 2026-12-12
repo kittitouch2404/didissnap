@@ -1,4 +1,5 @@
 ## 1.0.80
+- Telemetry ในรถ: ส่งค่าสดไม่เกิน 6 ครั้ง/วินาที — EMQX Cloud Serverless จำกัดรถ 1 คันส่งได้ 10 ข้อความ/วินาที เกินแล้ว broker ชะลอ ทำให้ดีเลย์ที่พิทสะสม
 - Telemetry ในรถ: วัดความช้าของเน็ตเองทุก 1 วินาที → เน็ตช้าลดความถี่ส่งอัตโนมัติ (ดีเลย์ที่พิทไม่สะสมเป็น 10+ วินาที) · เน็ตกลับมาเร็วก็ส่งถี่ตามเดิม
 - กด START จับเวลา (ในรถ หรือพิทสั่ง) = เปิด REC บันทึก CSV ไปด้วย · STOP = ปิด REC (ถ้าเปิดเพราะ START)
 - หน้าตั้งค่า: หัวข้อสีส้มกดพับ/กางได้ (จำไว้ข้ามการปิดแอป) ไม่ต้องเลื่อนไกล
@@ -21,6 +22,7 @@
 - Didi Launcher: มีหน้าเปิดตอนเปิดเครื่องแล้ว (โลโก้สุ่ม / คลิปเปิด / โลโก้ของฉัน ตามที่ตั้งใน "หน้าเปิด") แล้วค่อยเข้าหน้าหลัก · กดปุ่ม Home ทีหลังไม่เล่นซ้ำ
 - Didi Launcher: เอาหน้าปัด เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph ออก
 ### EN
+- In-car telemetry: live data capped at 6 messages/s — EMQX Cloud Serverless allows 10 messages/s per client; exceeding it throttles the car and builds up pit delay
 - In-car telemetry: measures network lag every second and lowers the send rate on slow 4G so pit delay doesn't build up to 10+ s; returns to full rate when the network recovers
 - Pressing START for lap timing (in car or from pit) also turns on CSV REC; STOP turns it off (if START turned it on)
 - Settings: orange section headers can be tapped to fold/unfold (remembered) — less scrolling

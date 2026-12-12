@@ -176,10 +176,10 @@ class Telemetry extends ChangeNotifier {
       c.subscribe('$_base/cmd', MqttQos.atLeastOnce);
       _holdGps(true); // เปิด GPS ไว้ตลอดที่ส่งสด (พิทเห็นตำแหน่ง แม้ยังไม่เริ่มจับเวลา)
       c.subscribe('$_base/ping', MqttQos.atMostOnce);
-      _pubT = Timer.periodic(Duration(milliseconds: 1000 ~/ s.teleHz), (_) {
+      _pubT = Timer.periodic(Duration(milliseconds: 1000 ~/ _hz), (_) {
         if (++_pubN % _div == 0) _publish();
       });
-      _pingT = Timer.periodic(const Duration(seconds: 1), (_) => _ping());
+      _pingT = Timer.periodic(const Duration(seconds: 2), (_) => _ping());
     }
     status = 'ต่อแล้ว';
     notifyListeners();
@@ -216,14 +216,18 @@ class Telemetry extends ChangeNotifier {
     return 'ต่อไม่ได้';
   }
 
+  /// EMQX Cloud Serverless จำกัดรถ 1 คันส่งได้ไม่เกิน 10 ข้อความ/วินาที (เกิน = broker ชะลอรับ → ค่าค้างคิว ดีเลย์สะสม)
+  ///  ค่าสดส่งไม่เกิน 6 ครั้ง/วิ + ปิง 1 ครั้ง/2 วิ + รอบ/ตอบคำสั่ง (นาน ๆ ครั้ง) = ไม่ชนเพดาน
+  int get _hz => hub.settings.teleHz.clamp(1, 6);
+
   void _ping() {
     final o = _pingOut;
     final now = DateTime.now();
     if (o != null) {
       // ปิงก่อนยังไม่กลับ = คิวค้าง → ถือเวลาที่รอเป็น RTT ไปก่อน
       final w = now.difference(o).inMilliseconds;
-      if (w > 1500) _adapt(w.toDouble());
-      if (w < 5000) return;
+      if (w > 2500) _adapt(w.toDouble());
+      if (w < 6000) return;
     }
     _pingOut = now;
     _send('$_base/ping', {'t': now.millisecondsSinceEpoch});
@@ -237,7 +241,7 @@ class Telemetry extends ChangeNotifier {
 
   /// RTT สูง = ส่งห่างขึ้นทีละเท่า (ต่ำสุด 1 ครั้ง/วิ) · RTT ต่ำ = กลับมาถี่ตามที่ตั้ง
   void _adapt(double rtt) {
-    final hz = hub.settings.teleHz;
+    final hz = _hz;
     final old = _div;
     if (rtt > 1200) {
       _div = (_div * 2).clamp(1, hz);

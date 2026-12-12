@@ -60,12 +60,13 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
                 Row(children: [
                   const Text('ส่ง '),
                   DropdownButton<int>(
-                    value: s.teleHz,
-                    items: [for (final h in const [2, 5, 10, 15, 20]) DropdownMenuItem(value: h, child: Text('$h'))],
-                    onChanged: (v) => s.teleHz = v ?? 10,
+                    value: s.teleHz.clamp(1, 6) <= 2 ? 2 : s.teleHz.clamp(1, 6) <= 4 ? 4 : 6,
+                    items: [for (final h in const [2, 4, 6]) DropdownMenuItem(value: h, child: Text('$h'))],
+                    onChanged: (v) => s.teleHz = v ?? 6,
                   ),
                   const Text(' ครั้ง/วินาที'),
                 ]),
+                const Text('สูงสุด 6 — EMQX Serverless รับได้ 10 ข้อความ/วินาที/คัน เกินแล้วดีเลย์สะสม', style: TextStyle(fontSize: 12, color: Colors.white54)),
               ],
               const SizedBox(height: 10),
               Text('${tr('สถานะ')}: ${tr(hub.tele.status)}${!kDesktop && hub.tele.connected ? ' · ${tr('ส่งแล้ว')} ${hub.tele.sent}' : ''}',

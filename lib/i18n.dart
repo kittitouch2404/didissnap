@@ -1878,6 +1878,7 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'สูงสุด 6 — EMQX Serverless รับได้ 10 ข้อความ/วินาที/คัน เกินแล้วดีเลย์สะสม': 'Max 6 — EMQX Serverless accepts 10 messages/s per car; more builds up delay',
   'แตะเพื่อเปิดสิทธิ์ให้โชว์ชื่อเพลง': 'Tap to allow showing the song title',
   'ฟอนต์ DESIGN BY DIDISSNAP.': 'DESIGN BY DIDISSNAP. font',
   'Didi หน้าปัดย่อ': 'Didi mini dash',
