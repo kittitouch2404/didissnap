@@ -71,7 +71,10 @@ class _Hint extends StatelessWidget {
 
 /// รายการตั้งค่าแบบพับได้: ทุกหัวข้อ (_Header) กดเพื่อพับ/กาง ส่วนที่อยู่ใต้หัวข้อนั้น (จำไว้ข้ามการปิดแอป)
 class _FoldList extends StatefulWidget {
-  const _FoldList({this.padding, this.cacheExtent, required this.children});
+  const _FoldList({this.padding, this.cacheExtent, required this.children, this.scroll = true, this.crossAxisAlignment});
+  /// false = ใช้แทน Column (ส่วนย่อยในหน้า) ไม่เลื่อนเอง
+  final bool scroll;
+  final CrossAxisAlignment? crossAxisAlignment;
   final EdgeInsetsGeometry? padding;
   final double? cacheExtent;
   final List<Widget> children;
@@ -148,6 +151,7 @@ class _FoldListState extends State<_FoldList> {
       }
     }
     flush();
+    if (!widget.scroll) return Column(crossAxisAlignment: widget.crossAxisAlignment ?? CrossAxisAlignment.stretch, children: out);
     return ListView(padding: widget.padding, cacheExtent: widget.cacheExtent, children: out);
   }
 }
@@ -2585,7 +2589,7 @@ class _CvtTempSectionState extends State<_CvtTempSection> {
   Widget build(BuildContext context) {
     final s = widget.s, d = widget.hub.data;
     final fresh = d.cvtTemp != null && DateTime.now().difference(d.cvtAt).inSeconds < 5;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return _FoldList(scroll: false, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const _Header('อุณหภูมิน้ำมันเกียร์ CVT (ทดลอง)'),
       SwitchListTile(
         dense: true,
@@ -2720,6 +2724,7 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
     final s = widget.s;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (kDesktop || kLivelog) _hondaCard(s),   // คอม + Didislivelog (Didissnap มือถือยังไม่เปิด)
+      _FoldList(scroll: false, children: [
       const _Header('Custom PID (ตั้งค่าเอง แบบ Torque)'),
       for (var k = 0; k < AppSettings.nCustom; k++)
         Builder(builder: (_) {
@@ -2761,6 +2766,7 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
       const _Hint('เลือกโชว์ได้ในช่องขวาของหน้า GIF (CUSTOM 1-4) และส่งต่อให้จอ CYD ด้วย\n'
           'ตัวอย่าง: น้ำมันเครื่อง 015C สูตร A-40 · องศาไฟ 010E สูตร A/2-64 · แรงดันเซนเซอร์ A/F 0134 สูตร (C*256+D)/256-128\n'
           'ไฟล์ Torque: หาได้จากเว็บ/กลุ่มรถรุ่นนั้น (ค้น "torque pid csv" + รุ่นรถ) → เลือกค่าที่อยากได้ใส่ช่อง 1-4'),
+      ]),
     ]);
   }
 
@@ -2836,7 +2842,7 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
     final m = hondaModel(s.hondaModel);
     final addr = s.hondaAddr.isEmpty ? m.addr : s.hondaAddr;
     final sel = s.hondaParams;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return _FoldList(scroll: false, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const _Header('รถ Honda (ค่าที่ OBD ทั่วไปไม่มี)'),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -3534,7 +3540,7 @@ class _C3PairSectionState extends State<_C3PairSection> {
             ? 'จอที่จับคู่ ${p.screens.length} จอ: ${p.screens.join(', ')}'
                 '${left < 0 ? ' · รอจับคู่ตลอด (ยังไม่มีจอจับคู่)' : left > 0 ? ' · เปิดรับจอใหม่อีก $left วิ' : ''}'
             : '';
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return _FoldList(scroll: false, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const _Header('จับคู่ Superlink (หลายคันจอดรวมกันไม่ต่อผิดคัน)'),
       ListTile(
         dense: true,
@@ -3664,7 +3670,7 @@ class _C3OtaSection extends StatelessWidget {
         final ver = ota.fwVer.isEmpty
             ? (ota.linked ? 'ไม่ทราบ (เฟิร์มแวร์เก่า ยังไม่รองรับ — แฟลชผ่าน USB ครั้งแรกก่อน)' : 'ยังไม่ได้ต่อ Superlink')
             : '${ota.fwVer}  ·  ลงได้สูงสุด ${(ota.freeSpace / 1024).round()} KB';
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        return _FoldList(scroll: false, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _Header(kDesktop ? 'อัปเดตเฟิร์มแวร์ Superlink (สาย USB / Bluetooth)' : 'อัปเดตเฟิร์มแวร์ Superlink (ทาง Bluetooth)'),
           ListTile(
             dense: true,
@@ -3985,7 +3991,7 @@ class _J2534SectionState extends State<_J2534Section> {
     final s = widget.settings;
     final d = _devs;
     final cur = d == null || !d.any((x) => x.dll == s.j2534Dll) ? '' : s.j2534Dll;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return _FoldList(scroll: false, crossAxisAlignment: CrossAxisAlignment.start, children: [
       const _Header('สาย J2534'),
       ListTile(
         dense: true,
