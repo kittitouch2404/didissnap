@@ -1,14 +1,17 @@
-## 1.2.32
+## 1.2.33
 - หน้าตั้งค่า: หัวข้อสีส้มกดพับ/กางได้ (จำไว้ข้ามการปิดแอป) ไม่ต้องเลื่อนไกล
 - ธีม HTS Blue เปลี่ยนชื่อเป็น Racing Blue
 - ตาราง AFR (MAP × รอบ) / Live table: ช่องรอบละเอียดขึ้นทุก 250 rpm และโชว์ถึง 9000 rpm
-- หน้าพิท: รู้ตัวเร็วขึ้นเมื่อเน็ตหลุด แล้วต่อใหม่ภายในประมาณ 5–8 วินาที (เดิม 20–40 วินาที)
-- หน้าพิท: ปุ่ม "รีเซ็ต Superlink" สั่ง Superlink ในรถรีสตาร์ต + ต่อใหม่จากระยะไกล (ตอนรถหลุด OBD)
-- Lap log composition: เปิดหน้าแล้วไม่โหลดไฟล์เองอีกต่อไป — เลือกไฟล์เองจากรายการไฟล์ หรือปุ่ม เปิดไฟล์…
 ### EN
 - Settings: orange section headers can be tapped to fold/unfold (remembered) — less scrolling
 - Theme "HTS Blue" renamed to "Racing Blue"
 - AFR table (MAP × RPM) / Live table: finer RPM columns every 250 rpm, up to 9000 rpm
+
+## 1.2.32
+- หน้าพิท: รู้ตัวเร็วขึ้นเมื่อเน็ตหลุด แล้วต่อใหม่ภายในประมาณ 5–8 วินาที (เดิม 20–40 วินาที)
+- หน้าพิท: ปุ่ม "รีเซ็ต Superlink" สั่ง Superlink ในรถรีสตาร์ต + ต่อใหม่จากระยะไกล (ตอนรถหลุด OBD)
+- Lap log composition: เปิดหน้าแล้วไม่โหลดไฟล์เองอีกต่อไป — เลือกไฟล์เองจากรายการไฟล์ หรือปุ่ม เปิดไฟล์…
+### EN
 - Pit page: detects a dropped connection faster and reconnects within about 5–8 s (was 20–40 s)
 - Pit page: "Reset Superlink" button restarts the car's Superlink and reconnects remotely
 - Lap log composition: no longer opens a file by itself — pick the file yourself from the file list or Open file…
