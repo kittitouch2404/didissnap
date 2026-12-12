@@ -45,7 +45,7 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
               Row(children: [
                 Expanded(
                   flex: 3,
-                  child: TextField(controller: host, decoration: InputDecoration(labelText: tr('ที่อยู่ broker (MQTT)'), hintText: 'xxxx.ala.asia-southeast1.emqxsl.com')),
+                  child: TextField(controller: host, decoration: InputDecoration(labelText: tr('ที่อยู่ broker (MQTT)'), hintText: 'xxxx.s1.eu.hivemq.cloud · xxxx.emqxsl.com')),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -60,13 +60,20 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
                 Row(children: [
                   const Text('ส่ง '),
                   DropdownButton<int>(
-                    value: s.teleHz.clamp(1, 6) <= 2 ? 2 : s.teleHz.clamp(1, 6) <= 4 ? 4 : 6,
-                    items: [for (final h in const [2, 4, 6]) DropdownMenuItem(value: h, child: Text('$h'))],
+                    value: () {
+                      final opts = Telemetry.teleCapped(s.teleHost) ? const [2, 4, 6] : const [2, 5, 10];
+                      return opts.lastWhere((o) => o <= s.teleHz, orElse: () => opts.first);
+                    }(),
+                    items: [
+                      for (final h in Telemetry.teleCapped(s.teleHost) ? const [2, 4, 6] : const [2, 5, 10])
+                        DropdownMenuItem(value: h, child: Text('$h'))
+                    ],
                     onChanged: (v) => s.teleHz = v ?? 6,
                   ),
                   const Text(' ครั้ง/วินาที'),
                 ]),
-                const Text('สูงสุด 6 — EMQX Serverless รับได้ 10 ข้อความ/วินาที/คัน เกินแล้วดีเลย์สะสม', style: TextStyle(fontSize: 12, color: Colors.white54)),
+                if (Telemetry.teleCapped(s.teleHost))
+                  const Text('สูงสุด 6 — EMQX Serverless รับได้ 10 ข้อความ/วินาที/คัน เกินแล้วดีเลย์สะสม', style: TextStyle(fontSize: 12, color: Colors.white54)),
               ],
               const SizedBox(height: 10),
               Text('${tr('สถานะ')}: ${tr(hub.tele.status)}${!kDesktop && hub.tele.connected ? ' · ${tr('ส่งแล้ว')} ${hub.tele.sent}' : ''}',

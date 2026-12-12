@@ -125,6 +125,7 @@ class Telemetry extends ChangeNotifier {
       ..resubscribeOnAutoReconnect = true
       ..connectTimeoutPeriod = 8000
       ..logging(on: false);
+    c.setProtocolV311(); // MQTT 3.1.1 — ใช้ได้ทั้ง EMQX และ HiveMQ Cloud
     c.connectionMessage = MqttConnectMessage().withClientIdentifier(id).startClean();
     c.onConnected = () {
       status = 'ต่อแล้ว';
@@ -218,7 +219,10 @@ class Telemetry extends ChangeNotifier {
 
   /// EMQX Cloud Serverless จำกัดรถ 1 คันส่งได้ไม่เกิน 10 ข้อความ/วินาที (เกิน = broker ชะลอรับ → ค่าค้างคิว ดีเลย์สะสม)
   ///  ค่าสดส่งไม่เกิน 6 ครั้ง/วิ + ปิง 1 ครั้ง/2 วิ + รอบ/ตอบคำสั่ง (นาน ๆ ครั้ง) = ไม่ชนเพดาน
-  int get _hz => hub.settings.teleHz.clamp(1, 6);
+  int get _hz => hub.settings.teleHz.clamp(1, teleCapped(hub.settings.teleHost) ? 6 : 10);
+
+  /// เซิร์ฟเวอร์ที่จำกัด 10 ข้อความ/วิ/เครื่อง (EMQX Cloud Serverless) · HiveMQ / เซิร์ฟเวอร์เอง = ไม่จำกัด ส่งได้ถึง 10 ครั้ง/วิ
+  static bool teleCapped(String host) => host.contains('emqxsl') || host.contains('emqx');
 
   void _ping() {
     final o = _pingOut;
