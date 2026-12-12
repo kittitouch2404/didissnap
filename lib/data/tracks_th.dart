@@ -8,10 +8,10 @@ import 'laptimer.dart' show LapLine;
 /// (ชื่อ, lat, lon, ทิศที่วิ่งผ่าน °, ความกว้างเส้น m, จุดแบ่ง [(lat, lon, ทิศ)])
 const List<(String, double, double, double, double, List<(double, double, double)>)> kTracksTh = [
   // จุด Start/Finish จากฐานข้อมูลสนามของเครื่องจับเวลา (ผู้ใช้ส่งมา 12 ธ.ค. 2026) · ทิศเรียนจากรอบแรก
-  ('Chang International Circuit (Buriram)', 14.9586632, 103.0843341, -1, 40, []),
-  ('Kaeng Krachan Circuit', 12.9445573, 99.7061643, -1, 40, []),
-  ('Thailand Circuit (Nakhon Chai Si)', 13.9112577, 100.1670068, -1, 40, []),
-  ('Bira Circuit', 12.9207202, 101.0085485, -1, 40, []),
+  ('Chang International Circuit (Buriram)', 14.9586632, 103.0843341, -1, 20, []),
+  ('Kaeng Krachan Circuit', 12.9445573, 99.7061643, -1, 20, []),
+  ('Thailand Circuit (Nakhon Chai Si)', 13.9112577, 100.1670068, -1, 20, []),
+  ('Bira Circuit', 12.9207202, 101.0085485, -1, 20, []),
   // เพิ่มสนามที่นี่ ('ชื่อ', lat, lon, ทิศ° หรือ -1, ความกว้าง m, [])
 ];
 
