@@ -72,12 +72,13 @@ class Telemetry extends ChangeNotifier {
   final _newKeyRun = <String, int>{}; // ค่าใหม่ที่โผล่ติดกันกี่เฟรม
   DateTime? _lastFrameAt;
 
-  String get _base => 'didissnap/${hub.settings.teleCar}';
+  // NETPIE ส่งหากันได้เฉพาะ topic ที่ขึ้นต้นด้วย @msg/ (และอุปกรณ์ต้องอยู่ Group เดียวกัน)
+  String get _base => '${teleNetpie(hub.settings.teleHost) ? '@msg/' : ''}didissnap/${hub.settings.teleCar}';
 
   void _onSettings() {
     final s = hub.settings;
     final want = pit || (!kDesktop && s.teleOn);
-    final sig = '$want|${s.teleHost}|${s.telePort}|${s.teleUser}|${s.telePass}|${s.teleCar}|$pit';
+    final sig = '$want|${s.teleHost}|${s.telePort}|${s.teleUser}|${s.telePass}|${s.teleCar}|${s.teleClientId}|$pit';
     if (sig == _sig) return;
     _sig = sig;
     unawaited(_restart(want));
@@ -115,9 +116,16 @@ class Telemetry extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    final id = 'didi-${pit ? 'pit' : 'car'}-${s.teleCar}-${DateTime.now().millisecondsSinceEpoch % 100000}';
+    final netpie = teleNetpie(s.teleHost);
+    if (netpie && s.teleClientId.isEmpty) {
+      status = 'NETPIE: ยังไม่ได้ใส่ Client ID';
+      notifyListeners();
+      return;
+    }
+    // NETPIE: Client ID ต้องเป็นของอุปกรณ์ที่สร้างไว้ · Token = ชื่อผู้ใช้ · Secret = รหัสผ่าน
+    final id = netpie ? s.teleClientId : 'didi-${pit ? 'pit' : 'car'}-${s.teleCar}-${DateTime.now().millisecondsSinceEpoch % 100000}';
     final c = MqttServerClient.withPort(s.teleHost, id, s.telePort)
-      ..secure = s.telePort == 8883 || s.telePort == 443
+      ..secure = s.telePort == 8883 || s.telePort == 443 || (netpie && s.telePort == 1884)
       // เช็กสายทุก 5 วิ · ไม่ตอบใน 8 วิ = ถือว่าหลุด → ต่อใหม่ทันที (เดิม 20 วิ: เน็ต 4G หลุดเงียบ ๆ กว่าจะรู้ตัว 20–40 วิ)
       ..keepAlivePeriod = 5
       ..disconnectOnNoResponsePeriod = 8
@@ -223,6 +231,8 @@ class Telemetry extends ChangeNotifier {
 
   /// เซิร์ฟเวอร์ที่จำกัด 10 ข้อความ/วิ/เครื่อง (EMQX Cloud Serverless) · HiveMQ / เซิร์ฟเวอร์เอง = ไม่จำกัด ส่งได้ถึง 10 ครั้ง/วิ
   static bool teleCapped(String host) => host.contains('emqxsl') || host.contains('emqx');
+  static bool teleNetpie(String host) => host.contains('netpie');
+  static bool teleFlespi(String host) => host.contains('flespi');
 
   void _ping() {
     final o = _pingOut;

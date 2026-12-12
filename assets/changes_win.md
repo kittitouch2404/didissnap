@@ -1,3 +1,8 @@
+## 1.2.36
+- หน้าพิท: เพิ่มเซิร์ฟเวอร์ flespi (ฟรี · ไม่จำกัดความถี่แบบ EMQX) และ NETPIE (เซิร์ฟเวอร์ในไทย · ช่อง Client ID) · ปุ่มลัดเลือกเซิร์ฟเวอร์ + วิธีตั้งค่าเฉพาะแต่ละเจ้า
+### EN
+- Pit page: added flespi (free, no EMQX-style rate cap) and NETPIE (servers in Thailand, Client ID field) · quick server buttons with per-server setup help
+
 ## 1.2.35
 - หน้าพิท: ใช้เซิร์ฟเวอร์ HiveMQ Cloud ได้ (MQTT 3.1.1)
 ### EN

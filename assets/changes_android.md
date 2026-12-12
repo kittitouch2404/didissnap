@@ -1,4 +1,5 @@
 ## 1.0.80
+- Telemetry: เพิ่มเซิร์ฟเวอร์ flespi (ฟรี) และ NETPIE (เซิร์ฟเวอร์ในไทย · ช่อง Client ID) · ปุ่มลัดเลือกเซิร์ฟเวอร์ + วิธีตั้งค่าเฉพาะแต่ละเจ้า
 - Telemetry: ใช้เซิร์ฟเวอร์ HiveMQ Cloud ได้ (MQTT 3.1.1) · ใช้ HiveMQ/เซิร์ฟเวอร์เอง ส่งได้ถึง 10 ครั้ง/วินาที (EMQX Serverless จำกัด 6)
 - Telemetry ในรถ: ส่งค่าสดไม่เกิน 6 ครั้ง/วินาที — EMQX Cloud Serverless จำกัดรถ 1 คันส่งได้ 10 ข้อความ/วินาที เกินแล้ว broker ชะลอ ทำให้ดีเลย์ที่พิทสะสม
 - Telemetry ในรถ: วัดความช้าของเน็ตเองทุก 1 วินาที → เน็ตช้าลดความถี่ส่งอัตโนมัติ (ดีเลย์ที่พิทไม่สะสมเป็น 10+ วินาที) · เน็ตกลับมาเร็วก็ส่งถี่ตามเดิม
@@ -23,6 +24,7 @@
 - Didi Launcher: มีหน้าเปิดตอนเปิดเครื่องแล้ว (โลโก้สุ่ม / คลิปเปิด / โลโก้ของฉัน ตามที่ตั้งใน "หน้าเปิด") แล้วค่อยเข้าหน้าหลัก · กดปุ่ม Home ทีหลังไม่เล่นซ้ำ
 - Didi Launcher: เอาหน้าปัด เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph ออก
 ### EN
+- Telemetry: added flespi (free) and NETPIE (servers in Thailand, Client ID field) · quick server buttons with per-server setup help
 - Telemetry: works with HiveMQ Cloud (MQTT 3.1.1) · with HiveMQ/self-hosted brokers up to 10 sends/s (EMQX Serverless capped at 6)
 - In-car telemetry: live data capped at 6 messages/s — EMQX Cloud Serverless allows 10 messages/s per client; exceeding it throttles the car and builds up pit delay
 - In-car telemetry: measures network lag every second and lowers the send rate on slow 4G so pit delay doesn't build up to 10+ s; returns to full rate when the network recovers

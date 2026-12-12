@@ -1542,6 +1542,13 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
   /// ครั้ง/วินาที ที่ส่ง (1–10)
+  // NETPIE: Client ID ของอุปกรณ์ (แต่ละเครื่องคนละอัน · สร้างในเว็บ NETPIE)
+  String get teleClientId => _s('teleClientId', '');
+  set teleClientId(String v) {
+    _p.setString('teleClientId', v.trim());
+    notifyListeners();
+  }
+
   int get teleHz => _i('teleHz2', 10).clamp(1, 20);
   set teleHz(int v) => _setI('teleHz2', v);
   /// หน้า PIT: บันทึก CSV ค่าที่รับจากรถ

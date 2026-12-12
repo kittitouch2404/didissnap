@@ -24,6 +24,13 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
   final user = TextEditingController(text: s.teleUser);
   final pass = TextEditingController(text: s.telePass);
   final car = TextEditingController(text: s.teleCar);
+  final cid = TextEditingController(text: s.teleClientId);
+  // ปุ่มลัดเลือกเซิร์ฟเวอร์ → เติมที่อยู่ + พอร์ตให้
+  void preset(String h, int p) {
+    host.text = h;
+    port.text = '$p';
+  }
+
   return showDialog<void>(
     context: context,
     builder: (ctx) => ListenableBuilder(
@@ -42,18 +49,24 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
                   value: s.teleOn,
                   onChanged: (v) => s.teleOn = v,
                 ),
+              Wrap(spacing: 6, runSpacing: 4, children: [
+                ActionChip(label: const Text('flespi'), onPressed: () => preset('mqtt.flespi.io', 8883)),
+                ActionChip(label: const Text('NETPIE (ไทย)'), onPressed: () => preset('mqtt.netpie.io', 1884)),
+                ActionChip(label: const Text('HiveMQ'), onPressed: () => preset('xxxx.s1.eu.hivemq.cloud', 8883)),
+              ]),
               Row(children: [
                 Expanded(
                   flex: 3,
-                  child: TextField(controller: host, decoration: InputDecoration(labelText: tr('ที่อยู่ broker (MQTT)'), hintText: 'xxxx.s1.eu.hivemq.cloud · xxxx.emqxsl.com')),
+                  child: TextField(controller: host, decoration: InputDecoration(labelText: tr('ที่อยู่ broker (MQTT)'), hintText: 'mqtt.flespi.io · mqtt.netpie.io · xxxx.hivemq.cloud')),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: TextField(controller: port, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('พอร์ต'))),
                 ),
               ]),
-              TextField(controller: user, decoration: InputDecoration(labelText: tr('ชื่อผู้ใช้'))),
-              TextField(controller: pass, obscureText: true, decoration: InputDecoration(labelText: tr('รหัสผ่าน'))),
+              TextField(controller: user, obscureText: true, decoration: InputDecoration(labelText: tr('ชื่อผู้ใช้ / Token'))),
+              TextField(controller: pass, obscureText: true, decoration: InputDecoration(labelText: tr('รหัสผ่าน / Secret'))),
+              TextField(controller: cid, decoration: InputDecoration(labelText: tr('Client ID (เฉพาะ NETPIE · คนละอันระหว่างรถกับพิท)'))),
               TextField(controller: car, decoration: InputDecoration(labelText: tr('รหัสรถ (ใส่ให้ตรงกันทั้งรถและพิท)'))),
               if (!kDesktop) ...[
                 const SizedBox(height: 8),
@@ -81,11 +94,7 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
               if (hub.tele.hint.isNotEmpty)
                 Text(tr(hub.tele.hint), style: const TextStyle(fontSize: 12, color: Colors.orangeAccent)),
               const SizedBox(height: 8),
-              const Text(
-                  'วิธีเตรียม (ครั้งเดียว): สมัคร EMQX Cloud → สร้าง Deployment แบบ Serverless (ฟรี)\n'
-                  'Access Control → Authentication เพิ่มชื่อผู้ใช้/รหัสผ่าน · เอา "Address" จากหน้า Overview มาใส่ช่องที่อยู่ (xxxx.emqxsl.com) · พอร์ต 8883\n'
-                  'ใช้ข้อมูลชุดเดียวกันทั้งรถและพิท · ฟรีเดือนละ 1 GB (ส่ง 10 ครั้ง/วิ ≈ 15 MB/ชม. · 20 ครั้ง/วิ ≈ 30 MB/ชม.) · log เต็มยังบันทึกในรถครบ แม้สัญญาณหลุด',
-                  style: TextStyle(fontSize: 12, color: Colors.white60)),
+              Text(tr(_teleHelp(s.teleHost)), style: const TextStyle(fontSize: 12, color: Colors.white60)),
             ]),
           ),
         ),
@@ -97,6 +106,7 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
               s.telePort = int.tryParse(port.text.trim()) ?? 8883;
               s.teleUser = user.text;
               s.telePass = pass.text;
+              s.teleClientId = cid.text;
               s.teleCar = car.text;
               car.text = s.teleCar;
             },
@@ -106,6 +116,43 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
       ),
     ),
   );
+}
+
+String _teleHelp(String h) {
+  if (langEn.value) return _teleHelpEn(h);
+  if (Telemetry.teleNetpie(h)) {
+    return 'NETPIE (เซิร์ฟเวอร์ในไทย · ฟรี 9 ล้านข้อความ/เดือน · 10 อุปกรณ์)\n'
+        '1) netpie.io → สร้าง Project → สร้าง Device 2 ตัว (รถ 1 · พิท 1) แล้วจับไว้ใน Group เดียวกัน\n'
+        '2) แต่ละเครื่องใส่ Client ID / Token / Secret ของ Device ตัวเอง · พอร์ต 1884 (TLS)\n'
+        '3) รหัสรถใส่ให้ตรงกันทั้งรถและพิท · ส่ง 10 ครั้ง/วิ ≈ 36,000 ข้อความ/ชม. (ฝั่งพิทรับนับด้วย) · log เต็มยังบันทึกในรถครบ';
+  }
+  if (Telemetry.teleFlespi(h)) {
+    return 'flespi (ฟรี · 20,000 ข้อความ/นาที · 50 การเชื่อมต่อ)\n'
+        '1) flespi.io สมัครฟรี → Tokens → สร้าง Token (หรือใช้ Master token ที่มีให้)\n'
+        '2) ช่องชื่อผู้ใช้ใส่ Token · รหัสผ่านเว้นว่าง · พอร์ต 8883\n'
+        '3) ใช้ Token เดียวกันทั้งรถและพิท · รหัสรถให้ตรงกัน · log เต็มยังบันทึกในรถครบ แม้สัญญาณหลุด';
+  }
+  return 'วิธีเตรียม (ครั้งเดียว): เลือกปุ่มลัดด้านบน แล้วใส่ชื่อผู้ใช้/รหัสผ่านที่สร้างในเว็บของเซิร์ฟเวอร์นั้น\n'
+      'HiveMQ: app.hivemq.com → สร้าง broker แบบ Serverless → Access Management เพิ่มชื่อผู้ใช้/รหัสผ่าน · พอร์ต 8883\n'
+      'ใช้ข้อมูลชุดเดียวกันทั้งรถและพิท · log เต็มยังบันทึกในรถครบ แม้สัญญาณหลุด';
+}
+
+String _teleHelpEn(String h) {
+  if (Telemetry.teleNetpie(h)) {
+    return 'NETPIE (servers in Thailand · free 9M messages/month · 10 devices)\n'
+        '1) netpie.io → create a Project → create 2 Devices (car + pit) and put them in the same Group\n'
+        '2) Each machine uses its own Device Client ID / Token / Secret · port 1884 (TLS)\n'
+        '3) Same car ID on car and pit · 10/s ≈ 36,000 messages/hour (pit receive counts too) · full log still saved in the car';
+  }
+  if (Telemetry.teleFlespi(h)) {
+    return 'flespi (free · 20,000 messages/min · 50 connections)\n'
+        '1) Sign up at flespi.io → Tokens → create a token (or use the Master token)\n'
+        '2) Put the token in Username · leave Password empty · port 8883\n'
+        '3) Same token on car and pit · same car ID · full log still saved in the car';
+  }
+  return 'One-time setup: pick a server button above, then enter the username/password created on that server\'s website\n'
+      'HiveMQ: app.hivemq.com → create a Serverless broker → Access Management add credentials · port 8883\n'
+      'Same details on car and pit · full log still saved in the car even if signal drops';
 }
 
 // ======================================================================
