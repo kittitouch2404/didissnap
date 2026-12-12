@@ -1,8 +1,14 @@
 ## 1.2.37
+- Timeplot / MultiLog: เลื่อนเส้นเหลือง (เมาส์ / ← →) ลื่นขึ้นมาก — เก็บภาพเส้นกราฟไว้ ไม่วาดเส้นทั้งหมดใหม่ทุกครั้งที่ขยับ
+- หน้าพิท: เลือกความหนาเส้นกราฟแยกทีละค่า (ไอคอนเส้นข้างชื่อค่าทางขวา · บาง / ปกติ / หนา / หนามาก · จำไว้)
+- ตั้งค่า Telemetry: ปุ่มลัด EMQX (เติมที่อยู่ + พอร์ต 8883 ให้)
 - Timeplot / MultiLog: ปุ่มไปจุดสูงสุด ▲ / ต่ำสุด ▼ ของแต่ละค่า (เช่น ECT) ใน Quick Views → เส้นเหลืองกระโดดไปจุดนั้นทันที
 - Lap log composition: ปุ่ม MAX ▲ / MIN ▼ มุมขวาบนของแต่ละกราฟ → เคอร์เซอร์ + แผนที่ชี้ตำแหน่งที่ค่าสูง/ต่ำสุด (ทุกรอบที่ติ๊ก)
 - Lap log composition: เส้น GPS เรียบและแม่นขึ้น — เติมจุดระหว่างตำแหน่ง GPS ตามเวลา (ไม่ค้างแล้วกระโดดเป็นขั้นบันได) · ทิ้งจุดกระโดดหลอก · เกลี่ยการส่าย · ระยะทาง/แผนที่/G คำนวณจากเส้นใหม่ (ไฟล์ log เดิมไม่ถูกแก้)
 ### EN
+- Timeplot / MultiLog: moving the yellow cursor is much smoother (graph lines cached, not redrawn on every move)
+- Pit page: per-value graph line thickness (line icon next to the value name · thin / normal / thick / extra thick · remembered)
+- Telemetry settings: EMQX quick button (fills address + port 8883)
 - Timeplot / MultiLog: jump to max ▲ / min ▼ of each value (e.g. ECT) in Quick Views
 - Lap log composition: MAX ▲ / MIN ▼ buttons on each chart move the cursor and map marker to that point (all ticked laps)
 - Lap log composition: smoother, more accurate GPS line — interpolates between GPS fixes over time, drops false jumps, smooths jitter; distance/map/G use the cleaned line (log files unchanged)

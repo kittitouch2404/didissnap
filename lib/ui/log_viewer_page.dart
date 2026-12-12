@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart' show PointerScrollEvent, PointerDeviceKind, kPrimaryButton, kSecondaryMouseButton;
 import 'package:flutter/material.dart' hide Text;
@@ -77,6 +78,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
   double? _gh; // ความสูงช่องเกจด้านล่าง (ลากปรับ · จำไว้)
   final _gsc = ScrollController();
   Map<int, (double, double)> _rng = const {}; // ต่ำสุด-สูงสุดทั้งไฟล์ (ไว้ทำมาตรวัด)
+  final _stripCache = _StripCache(); // ภาพเส้นกราฟ (เลื่อนเส้นเหลืองไม่วาดใหม่)
 
   static final _defaults = ['RPM', 'SPEED', 'TPS', 'MAP', 'BOOST', 'AFR', 'TIMING', 'KNOCK', 'DUTY', 'F.TRIM', 'COOLANT', 'IAT', 'VOLT'];
 
@@ -165,6 +167,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
   void dispose() {
     _liveT?.cancel();
     _play?.cancel();
+    _stripCache.pic?.dispose();
     widget.hub.settings.removeListener(_onSet);
     HardwareKeyboard.instance.removeHandler(_key);
     if (widget.embedded) LogViewerPage.embedPinned = false;
@@ -1543,6 +1546,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                                       colOf: _colOf,
                                       selA: _selA,
                                       selB: _selB,
+                                      cache: _stripCache,
                                     ),
                                   ),
                                 ),
@@ -1844,6 +1848,22 @@ class _LogViewerPageState extends State<LogViewerPage> {
   }
 }
 
+/// ภาพชั้นล่างของกราฟ (เก็บข้ามเฟรม · สร้างใหม่เมื่อข้อมูล/ช่วง/ขนาด/สี เปลี่ยน)
+class _StripCache {
+  int? key;
+  ui.Picture? pic;
+  List<_StripMeta> metas = const [];
+}
+
+class _StripMeta {
+  _StripMeta(this.k, this.j, this.m, this.nCh, this.top, this.hh, this.lo, this.hi, this.col, this.raw, this.v, this.over, this.mn, this.mx, this.avg);
+  final int k, j, m, nCh;
+  final double top, hh, lo, hi, mn, mx, avg;
+  final Color col;
+  final List<double> raw, v;
+  final List<double>? over;
+}
+
 class _StripsPainter extends CustomPainter {
   _StripsPainter({
     required this.run,
@@ -1863,7 +1883,9 @@ class _StripsPainter extends CustomPainter {
     this.selA,
     this.selB,
     this.weights = const [],
+    this.cache,
   });
+  final _StripCache? cache;
   final double? selA, selB;
   final List<double> weights;
   final bool mega; // ป้ายแบบ MegaLogViewer: Max/Min ซ้าย · ค่า + ชื่อ ขวา
@@ -1970,9 +1992,70 @@ class _StripsPainter extends CustomPainter {
   void paint(Canvas c, Size size) {
     final w = size.width - l - r;
     final ts = run.t;
+    final n = panels.length;
+    final span = t1 - t0;
+    // ---- ชั้นล่าง (เส้นกราฟ · กริด) วาดครั้งเดียวแล้วเก็บเป็นภาพ — เลื่อนเส้นเหลืองไม่ต้องวาดเส้นกราฟใหม่ทั้งหมด (ลื่นขึ้นมาก)
+    final key = Object.hashAll([
+      identityHashCode(run), ts.length, t0, t1, size.width, size.height, smooth, lineW, mega, Ui.bg, Ui.grid, Ui.border,
+      ...weights,
+      for (final p in panels) ...[p.length, for (final m in p) ...[m, colOf(m), s.logScale(m)]],
+    ]);
+    final ch = cache;
+    if (ch == null || ch.key != key || ch.pic == null) {
+      final rec = ui.PictureRecorder();
+      final metas = _base(Canvas(rec), size);
+      final pic = rec.endRecording();
+      if (ch != null) {
+        ch.pic?.dispose();
+        ch.key = key;
+        ch.pic = pic;
+        ch.metas = metas;
+        c.drawPicture(pic);
+        _over(c, size, metas);
+      } else {
+        c.drawPicture(pic);
+        _over(c, size, metas);
+        pic.dispose();
+      }
+    } else {
+      c.drawPicture(ch.pic!);
+      _over(c, size, ch.metas);
+    }
+    // ช่วงที่กำลังลากเลือก (ปล่อย = ซูมเข้า)
+    if (selA != null && selB != null) {
+      final a = (math.min(selA!, selB!) - t0) / span, b = (math.max(selA!, selB!) - t0) / span;
+      final x0 = l + a.clamp(0.0, 1.0) * w, x1 = l + b.clamp(0.0, 1.0) * w;
+      if (x1 > x0) {
+        final rc = Rect.fromLTRB(x0, 0, x1, size.height - axisH);
+        c.drawRect(rc, Paint()..color = const Color(0x33FFD200));
+        final bp = Paint()
+          ..color = const Color(0xCCFFD200)
+          ..strokeWidth = 1;
+        c.drawLine(rc.topLeft, rc.bottomLeft, bp);
+        c.drawLine(rc.topRight, rc.bottomRight, bp);
+        _txt(c, fmt(math.max(selA!, selB!) - math.min(selA!, selB!)), Offset(x0 + 4, 2), col: const Color(0xFFFFD200), size: 11, bold: true, bg: const Color(0xAA000000));
+      }
+    }
+    // เคอร์เซอร์
+    final cu = cur;
+    if (cu != null && cu >= t0 && cu <= t1) {
+      final x = l + (cu - t0) / span * w;
+      c.drawLine(
+          Offset(x, 0),
+          Offset(x, size.height - axisH),
+          Paint()
+            ..color = pinned ? const Color(0xFFFFD200) : const Color(0xAAFFD200)
+            ..strokeWidth = pinned ? cursorW : 1.2);
+    }
+  }
+
+  /// ชั้นล่าง: พื้น · กริด · เส้นกราฟ (+ คำนวณสเกล/สถิติไว้ให้ชั้นบน)
+  List<_StripMeta> _base(Canvas c, Size size) {
+    final metas = <_StripMeta>[];
+    final w = size.width - l - r;
+    final ts = run.t;
     final i0 = math.max(0, _lower(ts, t0) - 1), i1 = math.min(ts.length, _lower(ts, t1) + 1);
     final n = panels.length;
-    // ความสูงแต่ละ Graph ตามสัดส่วน (ตั้งได้ที่ คลิกขวา → Graph Properties)
     final wts = [for (var k = 0; k < n; k++) (k < weights.length ? weights[k] : 1.0).clamp(0.2, 5.0)];
     final wSum = wts.fold<double>(0, (a, b) => a + b);
     final tops = <double>[];
@@ -1983,8 +2066,7 @@ class _StripsPainter extends CustomPainter {
     }
     final grid = Paint()..color = Ui.grid;
     final sep = Paint()..color = Ui.border;
-    c.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), Paint()..color = mega ? Ui.bg : Ui.bg);
-    // เส้นเวลา
+    c.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), Paint()..color = Ui.bg);
     final span = t1 - t0;
     final step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600].firstWhere((x) => span / x <= 12, orElse: () => 1200).toDouble();
     for (var t = (t0 / step).ceil() * step; t <= t1; t += step) {
@@ -1994,25 +2076,20 @@ class _StripsPainter extends CustomPainter {
     }
     final afrT = run.cols[extraIx('AFRT')];
     final iAfr = metricIx('AFR');
-    final ci = curIx;
-    final cu = cur;
     for (var k = 0; k < n; k++) {
       final chans = panels[k];
       final top = tops[k];
       final hh = (size.height - axisH) * wts[k] / wSum;
       c.drawLine(Offset(0, top + hh), Offset(size.width, top + hh), sep);
-      // เส้นกลางแถบ (50%) แบบ MegaLogViewer
       for (var x = l; x < size.width - r; x += 8) {
         c.drawLine(Offset(x, top + hh / 2), Offset(x + 3, top + hh / 2), grid);
       }
-      var ly = top + 3.0;
       for (var j = 0; j < chans.length; j++) {
         final m = chans[j];
         final raw = run.cols[m];
         if (raw == null) continue;
         final v = smooth > 1 ? _smooth(raw, i0, i1, smooth) : raw;
         final over = m == iAfr && afrT != null && !chans.contains(extraIx('AFRT')) ? afrT : null;
-        // สเกลแกนตั้งของแต่ละเส้น (จากช่วงที่มองเห็น)
         var lo = double.infinity, hi = -double.infinity;
         for (var i = i0; i < i1 && i < v.length; i++) {
           final x = v[i];
@@ -2044,7 +2121,8 @@ class _StripsPainter extends CustomPainter {
           lo = man.$1;
           hi = man.$2;
         }
-        double py(double x) => top + 4 + (hh - 8) * (1 - ((math.min(x, hi) - lo) / (hi - lo)).clamp(0.0, 1.0));
+        final lo0 = lo, hi0 = hi;
+        double py(double x) => top + 4 + (hh - 8) * (1 - ((math.min(x, hi0) - lo0) / (hi0 - lo0)).clamp(0.0, 1.0));
         final col = colOf(m);
         c.save();
         c.clipRect(Rect.fromLTWH(l, top, w, hh));
@@ -2063,107 +2141,93 @@ class _StripsPainter extends CustomPainter {
               ..style = PaintingStyle.stroke
               ..strokeWidth = lineW);
         c.restore();
-        // ป้ายชื่อ + ค่าที่เคอร์เซอร์ (ซ้าย) · ต่ำสุด/สูงสุด/เฉลี่ย ในช่วงที่เห็น (ขวา) — เรียงลงทีละเส้น
-        String val(List<double> a) => ci == null || ci >= a.length || a[ci].isNaN ? '' : a[ci].toStringAsFixed(mDec(m));
-        final unit = mUnit(m, s);
-        if (mega) {
-          var mn = double.infinity, mx = -double.infinity;
-          for (var i = i0; i < i1 && i < raw.length; i++) {
-            final x = raw[i];
-            if (x.isNaN || ts[i].isNaN || ts[i] < t0 || ts[i] > t1) continue;
-            mn = math.min(mn, x);
-            mx = math.max(mx, x);
-          }
-          final d = mDec(m);
-          const bg = Color(0xCC000000);
-          final rowH = 18.0;
-          final nCh = chans.length;
-          if (mn.isFinite && 3 + (j + 1) * rowH < hh / 2) {
-            _txt(c, 'Max = ${mx.toStringAsFixed(d)}', Offset(l + 4, top + 3 + j * rowH), col: col, size: 13.5, bold: true, bg: bg);
-            _txt(c, 'Min = ${mn.toStringAsFixed(d)}', Offset(l + 4, top + hh - 4 - (nCh - j) * rowH), col: col, size: 13.5, bold: true, bg: bg);
-          }
-          if (3 + (j + 1) * rowH < hh) {
-            final v0 = val(raw);
-            final tp = TextPainter(
-              text: TextSpan(
-                  text: '${v0.isEmpty ? 'NaN' : v0} ${mLabel(m, s)}${unit.isEmpty ? '' : ' ($unit)'}',
-                  style: TextStyle(color: col, fontSize: 13.5, fontWeight: FontWeight.w800)),
-              textDirection: TextDirection.ltr,
-            )..layout();
-            final at = Offset(size.width - r - tp.width - 6, top + 3 + j * rowH);
-            c.drawRect(Rect.fromLTWH(at.dx - 3, at.dy - 1, tp.width + 6, tp.height + 2), Paint()..color = bg);
-            tp.paint(c, at);
-          }
-        } else if (ly < top + hh - 14) {
-          _txt(c, '${mLabel(m, s)}${unit.isEmpty ? '' : ' ($unit)'}   ${val(raw)}', Offset(l + 6, ly),
-              col: col, size: 12, bold: true, bg: Ui.labelBg);
-          var mn = double.infinity, mx = -double.infinity, sum = 0.0, cnt = 0;
-          for (var i = i0; i < i1 && i < raw.length; i++) {
-            final x = raw[i];
-            if (x.isNaN || ts[i].isNaN || ts[i] < t0 || ts[i] > t1) continue;
-            mn = math.min(mn, x);
-            mx = math.max(mx, x);
-            sum += x;
-            cnt++;
-          }
-          if (cnt > 0) {
+        // สถิติในช่วงที่เห็น
+        var mn = double.infinity, mx = -double.infinity, sum = 0.0, cnt = 0;
+        for (var i = i0; i < i1 && i < raw.length; i++) {
+          final x = raw[i];
+          if (x.isNaN || ts[i].isNaN || ts[i] < t0 || ts[i] > t1) continue;
+          mn = math.min(mn, x);
+          mx = math.max(mx, x);
+          sum += x;
+          cnt++;
+        }
+        metas.add(_StripMeta(k, j, m, chans.length, top, hh, lo0, hi0, col, raw, v, over, mn, mx, cnt == 0 ? double.nan : sum / cnt));
+      }
+    }
+    return metas;
+  }
+
+  /// ชั้นบน (วาดทุกครั้ง): ป้ายชื่อ + ค่าที่เคอร์เซอร์ · สถิติ · จุด + บนเส้น
+  void _over(Canvas c, Size size, List<_StripMeta> metas) {
+    final w = size.width - l - r;
+    final ci = curIx;
+    final cu = cur;
+    final ly = <int, double>{};
+    for (final e in metas) {
+      final m = e.m, top = e.top, hh = e.hh, col = e.col, raw = e.raw, j = e.j;
+      double py(double x) => top + 4 + (hh - 8) * (1 - ((math.min(x, e.hi) - e.lo) / (e.hi - e.lo)).clamp(0.0, 1.0));
+      String val(List<double> a) => ci == null || ci >= a.length || a[ci].isNaN ? '' : a[ci].toStringAsFixed(mDec(m));
+      final unit = mUnit(m, s);
+      final mn = e.mn, mx = e.mx;
+      if (mega) {
+        final d = mDec(m);
+        const bg = Color(0xCC000000);
+        const rowH = 18.0;
+        if (mn.isFinite && 3 + (j + 1) * rowH < hh / 2) {
+          _txt(c, 'Max = ${mx.toStringAsFixed(d)}', Offset(l + 4, top + 3 + j * rowH), col: col, size: 13.5, bold: true, bg: bg);
+          _txt(c, 'Min = ${mn.toStringAsFixed(d)}', Offset(l + 4, top + hh - 4 - (e.nCh - j) * rowH), col: col, size: 13.5, bold: true, bg: bg);
+        }
+        if (3 + (j + 1) * rowH < hh) {
+          final v0 = val(raw);
+          final tp = TextPainter(
+            text: TextSpan(
+                text: '${v0.isEmpty ? 'NaN' : v0} ${mLabel(m, s)}${unit.isEmpty ? '' : ' ($unit)'}',
+                style: TextStyle(color: col, fontSize: 13.5, fontWeight: FontWeight.w800)),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          final at = Offset(size.width - r - tp.width - 6, top + 3 + j * rowH);
+          c.drawRect(Rect.fromLTWH(at.dx - 3, at.dy - 1, tp.width + 6, tp.height + 2), Paint()..color = bg);
+          tp.paint(c, at);
+        }
+      } else {
+        var y = ly[e.k] ?? top + 3.0;
+        if (y < top + hh - 14) {
+          _txt(c, '${mLabel(m, s)}${unit.isEmpty ? '' : ' ($unit)'}   ${val(raw)}', Offset(l + 6, y), col: col, size: 12, bold: true, bg: Ui.labelBg);
+          if (mn.isFinite) {
             final d = mDec(m);
+            final multi = e.nCh > 1;
             final stat = TextPainter(
               text: TextSpan(style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700), children: [
-                TextSpan(text: '▼ ${mn.toStringAsFixed(d)}   ', style: TextStyle(color: chans.length > 1 ? col : const Color(0xFF5AA8FF))),
-                TextSpan(text: '▲ ${mx.toStringAsFixed(d)}   ', style: TextStyle(color: chans.length > 1 ? col : const Color(0xFFFF5A5A))),
-                TextSpan(text: '⌀ ${(sum / cnt).toStringAsFixed(d)}', style: TextStyle(color: chans.length > 1 ? col : const Color(0xFFFFA53D))),
+                TextSpan(text: '▼ ${mn.toStringAsFixed(d)}   ', style: TextStyle(color: multi ? col : const Color(0xFF5AA8FF))),
+                TextSpan(text: '▲ ${mx.toStringAsFixed(d)}   ', style: TextStyle(color: multi ? col : const Color(0xFFFF5A5A))),
+                TextSpan(text: '⌀ ${e.avg.toStringAsFixed(d)}', style: TextStyle(color: multi ? col : const Color(0xFFFFA53D))),
               ]),
               textDirection: TextDirection.ltr,
             )..layout();
-            final at = Offset(size.width - r - stat.width - 6, ly);
+            final at = Offset(size.width - r - stat.width - 6, y);
             c.drawRect(Rect.fromLTWH(at.dx - 3, at.dy - 1, stat.width + 6, stat.height + 2), Paint()..color = Ui.labelBg);
             stat.paint(c, at);
           }
-          ly += 16;
-          if (over != null && ly < top + hh - 14) {
-            _txt(c, 'AFR เป้าหมาย   ${val(over)}', Offset(l + 6, ly), col: const Color(0xFF6E9BFF), size: 11.5, bg: Ui.labelBg);
-            ly += 15;
+          y += 16;
+          if (e.over != null && y < top + hh - 14) {
+            _txt(c, 'AFR เป้าหมาย   ${val(e.over!)}', Offset(l + 6, y), col: const Color(0xFF6E9BFF), size: 11.5, bg: Ui.labelBg);
+            y += 15;
           }
-        }
-        if (chans.length == 1 && !mega) {
-          _txt(c, '${lo.toStringAsFixed(mDec(m))} – ${hi.toStringAsFixed(mDec(m))}', Offset(size.width - r - 90, top + hh - 15), size: 10);
-        }
-        // จุด + บนเส้นตรงเคอร์เซอร์
-        if (ci != null && cu != null && ci < v.length && !v[ci].isNaN && cu >= t0 && cu <= t1) {
-          final x = l + (cu - t0) / (t1 - t0) * w, y = py(v[ci]);
-          final pp = Paint()
-            ..color = const Color(0xFFFFE000)
-            ..strokeWidth = 2;
-          c.drawLine(Offset(x - 6, y), Offset(x + 6, y), pp);
-          c.drawLine(Offset(x, y - 6), Offset(x, y + 6), pp);
+          ly[e.k] = y;
         }
       }
-    }
-    // ช่วงที่กำลังลากเลือก (ปล่อย = ซูมเข้า)
-    if (selA != null && selB != null) {
-      final a = (math.min(selA!, selB!) - t0) / span, b = (math.max(selA!, selB!) - t0) / span;
-      final x0 = l + a.clamp(0.0, 1.0) * w, x1 = l + b.clamp(0.0, 1.0) * w;
-      if (x1 > x0) {
-        final rc = Rect.fromLTRB(x0, 0, x1, size.height - axisH);
-        c.drawRect(rc, Paint()..color = const Color(0x33FFD200));
-        final bp = Paint()
-          ..color = const Color(0xCCFFD200)
-          ..strokeWidth = 1;
-        c.drawLine(rc.topLeft, rc.bottomLeft, bp);
-        c.drawLine(rc.topRight, rc.bottomRight, bp);
-        _txt(c, fmt(math.max(selA!, selB!) - math.min(selA!, selB!)), Offset(x0 + 4, 2), col: const Color(0xFFFFD200), size: 11, bold: true, bg: const Color(0xAA000000));
+      if (e.nCh == 1 && !mega) {
+        _txt(c, '${e.lo.toStringAsFixed(mDec(m))} – ${e.hi.toStringAsFixed(mDec(m))}', Offset(size.width - r - 90, top + hh - 15), size: 10);
       }
-    }
-    // เคอร์เซอร์
-    if (cu != null && cu >= t0 && cu <= t1) {
-      final x = l + (cu - t0) / span * w;
-      c.drawLine(
-          Offset(x, 0),
-          Offset(x, size.height - axisH),
-          Paint()
-            ..color = pinned ? const Color(0xFFFFD200) : const Color(0xAAFFD200)
-            ..strokeWidth = pinned ? cursorW : 1.2);
+      final v = e.v;
+      if (ci != null && cu != null && ci < v.length && !v[ci].isNaN && cu >= t0 && cu <= t1) {
+        final x = l + (cu - t0) / (t1 - t0) * w, y = py(v[ci]);
+        final pp = Paint()
+          ..color = const Color(0xFFFFE000)
+          ..strokeWidth = 2;
+        c.drawLine(Offset(x - 6, y), Offset(x + 6, y), pp);
+        c.drawLine(Offset(x, y - 6), Offset(x, y + 6), pp);
+      }
     }
   }
 

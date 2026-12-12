@@ -1580,6 +1580,26 @@ class AppSettings extends ChangeNotifier {
   int get logGaugeTile => _i('lgGaugeTile', 0);
   set logGaugeTile(int v) => _setI('lgGaugeTile', v);
 
+  /// หน้า PIT: ความหนาเส้นกราฟแยกตามค่า (ชื่อค่า → px · ไม่มี = 1.8)
+  double pitLineW(String k) {
+    for (final e in _s('pitLineW', '').split('|')) {
+      final i = e.lastIndexOf('=');
+      if (i > 0 && e.substring(0, i) == k) return double.tryParse(e.substring(i + 1)) ?? 1.8;
+    }
+    return 1.8;
+  }
+
+  void setPitLineW(String k, double w) {
+    final m = <String, String>{};
+    for (final e in _s('pitLineW', '').split('|')) {
+      final i = e.lastIndexOf('=');
+      if (i > 0) m[e.substring(0, i)] = e.substring(i + 1);
+    }
+    m[k.replaceAll('|', ' ')] = w.toStringAsFixed(1);
+    _p.setString('pitLineW', [for (final e in m.entries) '${e.key}=${e.value}'].join('|'));
+    notifyListeners();
+  }
+
   /// หน้า PIT: คำบนปุ่มข้อความด่วน 5 ปุ่ม (แก้ได้ · ว่าง = ซ่อน)
   List<String> get pitQuick {
     final l = _p.getStringList('pitQuick');

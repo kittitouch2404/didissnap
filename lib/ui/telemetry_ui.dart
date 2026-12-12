@@ -53,6 +53,7 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
                 ActionChip(label: const Text('flespi'), onPressed: () => preset('mqtt.flespi.io', 8883)),
                 ActionChip(label: const Text('NETPIE (ไทย)'), onPressed: () => preset('mqtt.netpie.io', 1884)),
                 ActionChip(label: const Text('HiveMQ'), onPressed: () => preset('xxxx.s1.eu.hivemq.cloud', 8883)),
+                ActionChip(label: const Text('EMQX'), onPressed: () => preset('baae2e1a.ala.asia-southeast1.emqxsl.com', 8883)),
               ]),
               Row(children: [
                 Expanded(
@@ -546,7 +547,7 @@ class _PitPageState extends State<PitPage> {
             ]),
           ),
           const SizedBox(height: 8),
-          Expanded(flex: 3, child: _panel('กราฟ (ล่าสุด 60 วินาที · คลิกชื่อค่าทางขวาเพื่อเลือก)', CustomPaint(painter: _PitGraph(t.frames, _graph.toList())))),
+          Expanded(flex: 3, child: _panel('กราฟ (ล่าสุด 60 วินาที · คลิกชื่อค่าทางขวาเพื่อเลือก)', CustomPaint(painter: _PitGraph(t.frames, _graph.toList(), [for (final k in _graph) widget.hub.settings.pitLineW(k)])))),
           const SizedBox(height: 8),
           _msgBar(),
         ]),
@@ -617,6 +618,7 @@ class _PitPageState extends State<PitPage> {
                       Icon(_graph.contains(e.key) ? Icons.show_chart : Icons.remove, size: 16, color: _graph.contains(e.key) ? _colOf(e.key) : Ui.text3),
                       const SizedBox(width: 6),
                       Expanded(child: Text(e.key, style: TextStyle(color: Ui.text2))),
+                      if (_graph.contains(e.key)) _lineWBtn(e.key),
                       Text('${e.value}', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, fontFamily: Ui.numFont, color: Ui.text)),
                     ]),
                   ),
@@ -626,6 +628,30 @@ class _PitPageState extends State<PitPage> {
   }
 
   Color _colOf(String k) => _kCols[_graph.toList().indexOf(k) % _kCols.length];
+
+  /// เลือกความหนาเส้นกราฟของค่านี้ (จำไว้)
+  Widget _lineWBtn(String k) {
+    final s = widget.hub.settings;
+    final cur = s.pitLineW(k);
+    return PopupMenuButton<double>(
+      tooltip: tr('ความหนาเส้น'),
+      padding: EdgeInsets.zero,
+      iconSize: 18,
+      icon: Icon(Icons.line_weight, size: 18, color: _colOf(k)),
+      itemBuilder: (_) => [
+        for (final (w, n) in const [(1.0, 'บาง'), (1.8, 'ปกติ'), (3.0, 'หนา'), (4.5, 'หนามาก')])
+          PopupMenuItem(
+            value: w,
+            child: Row(children: [
+              SizedBox(width: 40, child: Container(height: w, color: _colOf(k))),
+              const SizedBox(width: 10),
+              Text(n, style: TextStyle(fontWeight: (cur - w).abs() < 0.05 ? FontWeight.w900 : FontWeight.w400)),
+            ]),
+          ),
+      ],
+      onSelected: (w) => setState(() => s.setPitLineW(k, w)),
+    );
+  }
 
   /// แก้คำบนปุ่มข้อความด่วน (คลิกขวา / กดค้าง) · ว่าง = ซ่อนปุ่มนี้
   Future<void> _editQuick(int i) async {
@@ -820,9 +846,10 @@ class _TrailPainter extends CustomPainter {
 }
 
 class _PitGraph extends CustomPainter {
-  _PitGraph(this.frames, this.keys);
+  _PitGraph(this.frames, this.keys, this.widths);
   final List<TeleFrame> frames;
   final List<String> keys;
+  final List<double> widths; // ความหนาเส้นแยกตามค่า
 
   @override
   void paint(Canvas c, Size sz) {
@@ -862,7 +889,7 @@ class _PitGraph extends CustomPainter {
       c.drawPath(p, Paint()
         ..color = col
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8);
+        ..strokeWidth = j < widths.length ? widths[j] : 1.8);
       final last = (fs.lastWhere((f) => f.v[k] != null, orElse: () => fs.last).v[k]);
       final tp = TextPainter(text: TextSpan(text: '$k ${last ?? '-'}', style: TextStyle(fontSize: 12, color: col)), textDirection: TextDirection.ltr)..layout();
       tp.paint(c, Offset(6, 4 + j * 15.0));
