@@ -17,6 +17,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # เครื่อง build Windows ของ GitHub (image ใหม่) ไม่มี unzip แล้ว → flutter-action ติดตั้ง Flutter ไม่ได้
+      - name: unzip (for flutter-action)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
