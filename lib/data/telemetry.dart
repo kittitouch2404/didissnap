@@ -462,7 +462,29 @@ class Telemetry extends ChangeNotifier {
     }
   }
 
+  // รถเริ่ม/หยุดจับเวลา (กด START ที่พิทหรือในรถ) → พิทเริ่ม/หยุด REC ตามเอง (ไฟล์ใหม่ต่อเซสชัน)
+  bool _sesOn = false, _recBySes = false;
+  void _followSession(TeleFrame f) {
+    final on = f.lap != null;
+    if (on == _sesOn) return;
+    _sesOn = on;
+    if (on) {
+      if (!recOn) {
+        hub.settings.pitRec = true;
+        _recBySes = true;
+      }
+      unawaited(_closeLog()); // เริ่มเซสชัน = ไฟล์ใหม่
+      AppLog.i('Pit: รถเริ่มจับเวลา → REC');
+    } else if (_recBySes) {
+      _recBySes = false;
+      unawaited(setRec(false));
+      AppLog.i('Pit: รถหยุดจับเวลา → หยุด REC');
+    }
+    notifyListeners();
+  }
+
   void _writeLog(TeleFrame f) {
+    _followSession(f);
     final prev = _lastFrameAt;
     _lastFrameAt = f.at;
     if (!recOn || _logDir == null) return;

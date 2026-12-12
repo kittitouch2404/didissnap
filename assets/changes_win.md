@@ -1,3 +1,8 @@
+## 1.2.34
+- หน้าพิท: รถเริ่มจับเวลา (กด START ที่พิทหรือในรถ) = REC บันทึก log เองพร้อมขึ้นไฟล์ใหม่ · หยุดจับเวลา = หยุด REC (ถ้า REC เปิดเพราะ START)
+### EN
+- Pit page: when the car starts lap timing (START from pit or car) the pit log starts recording a new file; stopping timing stops it (if START turned it on)
+
 ## 1.2.33
 - หน้าตั้งค่า: หัวข้อสีส้มกดพับ/กางได้ (จำไว้ข้ามการปิดแอป) ไม่ต้องเลื่อนไกล
 - ธีม HTS Blue เปลี่ยนชื่อเป็น Racing Blue

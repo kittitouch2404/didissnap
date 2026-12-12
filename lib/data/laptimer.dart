@@ -590,14 +590,25 @@ class LapTimer extends ChangeNotifier {
     lastLapDelta = null;
     await _syncGps();
     _logStart();
+    // กด START (ในรถ หรือพิทสั่ง) = เปิด REC บันทึก CSV ไปด้วย · ถ้าเปิดเพราะ START จะปิดให้ตอน STOP
+    if (!hub.settings.logOn) {
+      hub.settings.logOn = true;
+      _recByStart = true;
+    }
     notifyListeners();
   }
+
+  bool _recByStart = false;
 
   Future<void> stopSession() async {
     final s = cur;
     if (s == null) return;
     autoStarted = false;
     await _logStop();
+    if (_recByStart) {
+      _recByStart = false;
+      hub.settings.logOn = false;
+    }
     if (s.pts.length > 5) {
       await _save();
     } else if (s.file.isNotEmpty) {

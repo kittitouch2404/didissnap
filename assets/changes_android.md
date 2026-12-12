@@ -1,4 +1,5 @@
 ## 1.0.80
+- กด START จับเวลา (ในรถ หรือพิทสั่ง) = เปิด REC บันทึก CSV ไปด้วย · STOP = ปิด REC (ถ้าเปิดเพราะ START)
 - หน้าตั้งค่า: หัวข้อสีส้มกดพับ/กางได้ (จำไว้ข้ามการปิดแอป) ไม่ต้องเลื่อนไกล
 - ธีม HTS Blue เปลี่ยนชื่อเป็น Racing Blue
 - Telemetry ในรถ: เน็ต 4G หลุดแล้วต่อใหม่ภายในประมาณ 5–8 วินาที (เดิม 20–40 วินาที) · โหลดเฟิร์มแวร์ Superlink ทนเน็ตช้า (รอนานขึ้น + ลองใหม่เอง 3 รอบ)
@@ -19,6 +20,7 @@
 - Didi Launcher: มีหน้าเปิดตอนเปิดเครื่องแล้ว (โลโก้สุ่ม / คลิปเปิด / โลโก้ของฉัน ตามที่ตั้งใน "หน้าเปิด") แล้วค่อยเข้าหน้าหลัก · กดปุ่ม Home ทีหลังไม่เล่นซ้ำ
 - Didi Launcher: เอาหน้าปัด เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph ออก
 ### EN
+- Pressing START for lap timing (in car or from pit) also turns on CSV REC; STOP turns it off (if START turned it on)
 - Settings: orange section headers can be tapped to fold/unfold (remembered) — less scrolling
 - Theme "HTS Blue" renamed to "Racing Blue"
 - In-car telemetry: reconnects within about 5–8 s after a 4G drop (was 20–40 s) · Superlink firmware download tolerates slow networks (longer wait + 3 automatic retries)
