@@ -44,6 +44,10 @@ class LicenseInfo {
   DateTime? get expiry => expDays == 0 ? null : _epoch.add(Duration(days: expDays));
 }
 
+/// เปิดระบบสิทธิ์ใช้งาน (คีย์ผูกเครื่อง) บน Windows หรือยัง · false = ปิดไว้ก่อน (โค้ดพร้อม ยังไม่บังคับใช้)
+///  เปิดเมื่อไหร่: แก้เป็น true แล้ว build Windows ใหม่ — ทุกเครื่องจะต้องใส่คีย์ก่อนเปิดโปรแกรม
+const kLicenseOn = false;
+
 class License {
   /// MachineGuid ดิบ (ไว้ debug) · '' ถ้าไม่ใช่ Windows
   static String get machineGuid => winMachineGuid();
@@ -68,7 +72,7 @@ class License {
 
   /// เครื่องนี้เปิดฟีเจอร์ [feat] ไหม (จากคีย์ [key]) · ไม่มีไลเซนส์ (เช่นแอนดรอยด์) = เปิดหมด
   static bool has(String key, String feat) {
-    if (!Platform.isWindows) return true;
+    if (!kLicenseOn || !Platform.isWindows) return true;
     final r = verify(key);
     if (!r.valid) return false;
     for (final f in kLicenseFeatures) {

@@ -161,7 +161,7 @@ class _DashAppState extends State<DashApp> {
   /// ด่านเข้าโปรแกรม: Windows = ยืนยันสิทธิ์ (ผูกเครื่อง) · แอนดรอยด์ = รหัสเข้าแอป (PIN)
   Widget _gate() {
     if (Platform.isWindows) {
-      if (!License.verify(widget.settings.licenseKey).valid) {
+      if (kLicenseOn && !License.verify(widget.settings.licenseKey).valid) {
         return ActivationPage(settings: widget.settings, next: _home);
       }
       return _home();
