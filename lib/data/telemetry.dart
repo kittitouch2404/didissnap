@@ -46,6 +46,11 @@ class Telemetry extends ChangeNotifier {
   String status = 'ปิดอยู่';
   bool get connected => _c?.connectionStatus?.state == MqttConnectionState.connected;
   Timer? _pubT;
+  // ฝั่งรถ: วัดคิวค้างของเน็ตเอง (ปิงหาตัวเองผ่าน broker ทุก 1 วิ) → เน็ตช้า = ลดความถี่ส่ง ไม่ให้ค่าค้างคิวจนพิทดีเลย์สะสม
+  Timer? _pingT;
+  DateTime? _pingOut;
+  double rttMs = 0;
+  int _div = 1, _pubN = 0;
   int sent = 0;
 
   // ---- ฝั่งพิท ----
@@ -88,6 +93,10 @@ class Telemetry extends ChangeNotifier {
   Future<void> _restart(bool want) async {
     _pubT?.cancel();
     _pubT = null;
+    _pingT?.cancel();
+    _pingT = null;
+    _pingOut = null;
+    _div = 1;
     _holdGps(false);
     final old = _c;
     _c = null;
@@ -166,7 +175,11 @@ class Telemetry extends ChangeNotifier {
       c.subscribe('$_base/msg', MqttQos.atLeastOnce);
       c.subscribe('$_base/cmd', MqttQos.atLeastOnce);
       _holdGps(true); // เปิด GPS ไว้ตลอดที่ส่งสด (พิทเห็นตำแหน่ง แม้ยังไม่เริ่มจับเวลา)
-      _pubT = Timer.periodic(Duration(milliseconds: 1000 ~/ s.teleHz), (_) => _publish());
+      c.subscribe('$_base/ping', MqttQos.atMostOnce);
+      _pubT = Timer.periodic(Duration(milliseconds: 1000 ~/ s.teleHz), (_) {
+        if (++_pubN % _div == 0) _publish();
+      });
+      _pingT = Timer.periodic(const Duration(seconds: 1), (_) => _ping());
     }
     status = 'ต่อแล้ว';
     notifyListeners();
@@ -201,6 +214,37 @@ class Telemetry extends ChangeNotifier {
     }
     hint = t.split('\n').first;
     return 'ต่อไม่ได้';
+  }
+
+  void _ping() {
+    final o = _pingOut;
+    final now = DateTime.now();
+    if (o != null) {
+      // ปิงก่อนยังไม่กลับ = คิวค้าง → ถือเวลาที่รอเป็น RTT ไปก่อน
+      final w = now.difference(o).inMilliseconds;
+      if (w > 1500) _adapt(w.toDouble());
+      if (w < 5000) return;
+    }
+    _pingOut = now;
+    _send('$_base/ping', {'t': now.millisecondsSinceEpoch});
+  }
+
+  void _pong(int ms) {
+    _pingOut = null;
+    rttMs = rttMs == 0 ? ms.toDouble() : rttMs * 0.6 + ms * 0.4;
+    _adapt(rttMs);
+  }
+
+  /// RTT สูง = ส่งห่างขึ้นทีละเท่า (ต่ำสุด 1 ครั้ง/วิ) · RTT ต่ำ = กลับมาถี่ตามที่ตั้ง
+  void _adapt(double rtt) {
+    final hz = hub.settings.teleHz;
+    final old = _div;
+    if (rtt > 1200) {
+      _div = (_div * 2).clamp(1, hz);
+    } else if (rtt < 500 && _div > 1) {
+      _div = (_div ~/ 2).clamp(1, hz);
+    }
+    if (_div != old) AppLog.i('Telemetry: RTT ${rtt.round()} ms → ส่ง ${(hz / _div).toStringAsFixed(1)} ครั้ง/วิ');
   }
 
   void _send(String topic, Object j, {MqttQos q = MqttQos.atMostOnce, bool retain = false}) {
@@ -288,6 +332,11 @@ class Telemetry extends ChangeNotifier {
       }
       if (m.topic.endsWith('/cmd')) {
         if (!pit) _onCmd(j);
+        continue;
+      }
+      if (m.topic.endsWith('/ping')) {
+        final t = j['t'];
+        if (!pit && t is num) _pong(DateTime.now().millisecondsSinceEpoch - t.toInt());
         continue;
       }
       if (m.topic.endsWith('/ack')) {

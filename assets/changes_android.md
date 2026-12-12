@@ -1,4 +1,5 @@
 ## 1.0.80
+- Telemetry ในรถ: วัดความช้าของเน็ตเองทุก 1 วินาที → เน็ตช้าลดความถี่ส่งอัตโนมัติ (ดีเลย์ที่พิทไม่สะสมเป็น 10+ วินาที) · เน็ตกลับมาเร็วก็ส่งถี่ตามเดิม
 - กด START จับเวลา (ในรถ หรือพิทสั่ง) = เปิด REC บันทึก CSV ไปด้วย · STOP = ปิด REC (ถ้าเปิดเพราะ START)
 - หน้าตั้งค่า: หัวข้อสีส้มกดพับ/กางได้ (จำไว้ข้ามการปิดแอป) ไม่ต้องเลื่อนไกล
 - ธีม HTS Blue เปลี่ยนชื่อเป็น Racing Blue
@@ -20,6 +21,7 @@
 - Didi Launcher: มีหน้าเปิดตอนเปิดเครื่องแล้ว (โลโก้สุ่ม / คลิปเปิด / โลโก้ของฉัน ตามที่ตั้งใน "หน้าเปิด") แล้วค่อยเข้าหน้าหลัก · กดปุ่ม Home ทีหลังไม่เล่นซ้ำ
 - Didi Launcher: เอาหน้าปัด เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph ออก
 ### EN
+- In-car telemetry: measures network lag every second and lowers the send rate on slow 4G so pit delay doesn't build up to 10+ s; returns to full rate when the network recovers
 - Pressing START for lap timing (in car or from pit) also turns on CSV REC; STOP turns it off (if START turned it on)
 - Settings: orange section headers can be tapped to fold/unfold (remembered) — less scrolling
 - Theme "HTS Blue" renamed to "Racing Blue"
