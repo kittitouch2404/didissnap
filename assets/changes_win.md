@@ -1,3 +1,8 @@
+## 1.2.39
+- หน้าพิท: ลูกศรรถบนแผนที่ไม่กระตุกแล้ว — เดินต่อเองตามความเร็ว + ทิศระหว่างจุด GPS (GPS จอรถอัพเดท ~1 ครั้ง/วิ) แล้วค่อย ๆ ไหลเข้าตำแหน่งจริง · ทิศหมุนนุ่ม
+### EN
+- Pit page: car arrow on the map no longer jumps — moves on with speed + heading between GPS fixes (head-unit GPS updates ~1/s) and glides into the real position · smooth heading
+
 ## 1.2.38
 - ตั้งค่า Telemetry: ช่องชื่อผู้ใช้กลับมาโชว์ตัวอักษร · ช่องรหัสมีปุ่มรูปตาดูรหัสที่พิมพ์ · เตือนเมื่อพิมพ์ตอนแป้นเป็นภาษาไทย · แยกข้อความ "รหัสผ่านไม่ถูก" กับ "เซิร์ฟเวอร์ไม่อนุญาต"
 ### EN

@@ -262,6 +262,50 @@ class _PitPageState extends State<PitPage> {
   final _msg = TextEditingController();
   final _graph = <String>{'RPM', 'SPEED', 'TPS'};
 
+  // ---- ลูกศรรถบนแผนที่: เดินต่อเองระหว่างจุด GPS + ค่อย ๆ ดึงเข้าตำแหน่งจริง (ไม่กระโดด)
+  //  GPS จอรถอัพเดท ~1 ครั้ง/วิ แต่รถส่งค่ามา 6–10 ครั้ง/วิ (ตำแหน่งซ้ำเดิม) → นับเวลาจากตอน "ตำแหน่งเปลี่ยน" ไม่ใช่ตอนรับข้อความ
+  List<double>? _fix; // [lat, lon, km/h, hdg] จุด GPS จริงล่าสุด
+  DateTime _fixAt = DateTime.now();
+  double _eLat = 0, _eLon = 0; // ส่วนต่างที่เหลือจากตำแหน่งที่แสดงอยู่ (จางหายใน ~0.4 วิ)
+  DateTime _eAt = DateTime.now();
+  double? _hdgShown;
+
+  (double, double) _predict(List<double> g, double dt) {
+    if (g.length < 4 || g[2] <= 3) return (g[0], g[1]);
+    final d = g[2] / 3.6 * dt.clamp(0.0, 1.6), h = g[3] * math.pi / 180;
+    return (g[0] + d * math.cos(h) / 111320, g[1] + d * math.sin(h) / (111320 * math.cos(g[0] * math.pi / 180)));
+  }
+
+  /// ตำแหน่ง + ทิศของลูกศรที่จะวาดตอนนี้
+  List<double>? _carNow(List<double>? g) {
+    if (g == null || g.length < 2) return null;
+    final now = DateTime.now();
+    double sec(DateTime a) => now.difference(a).inMicroseconds / 1e6;
+    final old = _fix;
+    if (old == null || old[0] != g[0] || old[1] != g[1]) {
+      // จุดใหม่: เก็บว่าเดิมลูกศรอยู่ตรงไหน → ไหลเข้าจุดใหม่แทนการกระโดด
+      if (old != null) {
+        final (pl, po) = _predict(old, sec(_fixAt));
+        final k = math.exp(-sec(_eAt) / 0.4);
+        final el = pl + _eLat * k - g[0], eo = po + _eLon * k - g[1];
+        final far = (el * 111320).abs() > 80 || (eo * 111320).abs() > 80; // ห่างเกิน 80 ม. = เพิ่งต่อใหม่ → ไปเลย
+        _eLat = far ? 0 : el;
+        _eLon = far ? 0 : eo;
+      }
+      _eAt = now;
+      _fix = g;
+      _fixAt = now;
+    }
+    final (la, lo) = _predict(g, sec(_fixAt));
+    final k = math.exp(-sec(_eAt) / 0.4);
+    // ทิศ: หมุนนุ่ม ๆ ทางที่สั้นกว่า
+    final ht = g.length >= 4 ? g[3] : 0.0;
+    final hs = _hdgShown ?? ht;
+    final dh = ((ht - hs + 540) % 360) - 180;
+    _hdgShown = (hs + dh * 0.25 + 360) % 360;
+    return [la + _eLat * k, lo + _eLon * k, g.length >= 3 ? g[2] : 0, _hdgShown!];
+  }
+
   @override
   void initState() {
     super.initState();
@@ -560,7 +604,7 @@ class _PitPageState extends State<PitPage> {
                                 child: ClipRect(
                                     child: CustomPaint(
                                         painter: _TrailPainter(t.trail, lap?['ln'] ?? f?.j['ln'], MapStyle.of(widget.hub.settings.pitMap), f?.gps,
-                                            live ? age : null, f?.j['sp'], _xf))))),
+                                            live ? age : null, f?.j['sp'], _xf, carLL: live ? _carNow(f?.gps) : null))))),
                         Positioned(
                           top: 6,
                           right: 6,
@@ -754,7 +798,8 @@ class _MapXf {
 }
 
 class _TrailPainter extends CustomPainter {
-  _TrailPainter(this.pts, this.line, this.style, this.now, this.age, this.splits, this.xf) : super(repaint: style.isNone ? null : TileCache.i);
+  _TrailPainter(this.pts, this.line, this.style, this.now, this.age, this.splits, this.xf, {this.carLL}) : super(repaint: style.isNone ? null : TileCache.i);
+  final List<double>? carLL; // [lat, lon, km/h, ทิศ] ตำแหน่งลูกศรที่เกลี่ยแล้ว (หน้าพิทคำนวณให้)
   final Object? splits; // [[lat, lon], …] จุดแบ่ง sector
   final _MapXf xf; // เก็บการแปลงพิกัด ไว้ให้คลิกบนแผนที่
   final List<List<double>> pts;
@@ -830,15 +875,17 @@ class _TrailPainter extends CustomPainter {
     // รถ: ลูกศรตามทิศ
     var car = m(xy.last);
     // ประมาณตำแหน่งต่อจากจุด GPS ล่าสุด ตามความเร็ว + ทิศ (สูงสุด 1.5 วิ) → ลูกศรไม่กระโดด
-    final g = now, a = age;
-    if (g != null && g.length >= 4 && a != null && g[2] > 3) {
+    final g = now, a = age, cc = carLL;
+    if (cc != null) {
+      car = m(merc(cc[0], cc[1]));
+    } else if (g != null && g.length >= 4 && a != null && g[2] > 3) {
       final dt = a.clamp(0.0, 1.5).toDouble();
       final dist = g[2] / 3.6 * dt, h = g[3] * math.pi / 180;
       final la = g[0] + dist * math.cos(h) / 111320;
       final lo = g[1] + dist * math.sin(h) / (111320 * math.cos(g[0] * math.pi / 180));
       car = m(merc(la, lo));
     }
-    final double hd = ((now != null && now!.length >= 4) ? now![3] : 0.0) * math.pi / 180;
+    final double hd = (cc != null ? cc[3] : (now != null && now!.length >= 4) ? now![3] : 0.0) * math.pi / 180;
     c.save();
     c.translate(car.dx, car.dy);
     c.rotate(hd);
