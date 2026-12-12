@@ -205,8 +205,11 @@ class Telemetry extends ChangeNotifier {
     switch (rc) {
       case MqttConnectReturnCode.badUsernameOrPassword:
       case MqttConnectReturnCode.notAuthorized:
-        hint = 'ตรวจชื่อผู้ใช้/รหัสผ่าน ให้ตรงกับที่ตั้งใน EMQX → Access Control → Authentication';
-        return 'ต่อไม่ได้: รหัสผ่านไม่ถูก';
+        final s = hub.settings;
+        hint = RegExp(r'[^\x20-\x7E]').hasMatch(s.teleUser + s.telePass)
+            ? 'ชื่อผู้ใช้/รหัสมีตัวอักษรไทย — แป้นพิมพ์เป็นภาษาไทยตอนพิมพ์ เปลี่ยนเป็น EN แล้วพิมพ์ใหม่'
+            : 'ตรวจชื่อผู้ใช้/รหัสผ่าน ให้ตรงกับที่ตั้งในเว็บของเซิร์ฟเวอร์ (EMQX → Access Control → Authentication) · กดรูปตาดูรหัสที่พิมพ์ได้';
+        return rc == MqttConnectReturnCode.notAuthorized ? 'ต่อไม่ได้: เซิร์ฟเวอร์ไม่อนุญาต (รหัส/สิทธิ์)' : 'ต่อไม่ได้: รหัสผ่านไม่ถูก';
       case MqttConnectReturnCode.brokerUnavailable:
         hint = 'deployment อาจหยุดอยู่ — เปิดในเว็บ EMQX';
         return 'ต่อไม่ได้: broker ไม่พร้อม';

@@ -25,6 +25,7 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
   final pass = TextEditingController(text: s.telePass);
   final car = TextEditingController(text: s.teleCar);
   final cid = TextEditingController(text: s.teleClientId);
+  final showPw = ValueNotifier(false);
   // ปุ่มลัดเลือกเซิร์ฟเวอร์ → เติมที่อยู่ + พอร์ตให้
   void preset(String h, int p) {
     host.text = h;
@@ -65,8 +66,33 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
                   child: TextField(controller: port, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('พอร์ต'))),
                 ),
               ]),
-              TextField(controller: user, obscureText: true, decoration: InputDecoration(labelText: tr('ชื่อผู้ใช้ / Token'))),
-              TextField(controller: pass, obscureText: true, decoration: InputDecoration(labelText: tr('รหัสผ่าน / Secret'))),
+              TextField(controller: user, decoration: InputDecoration(labelText: tr('ชื่อผู้ใช้ / Token'))),
+              ValueListenableBuilder<bool>(
+                valueListenable: showPw,
+                builder: (_, show, __) => TextField(
+                  controller: pass,
+                  obscureText: !show,
+                  decoration: InputDecoration(
+                    labelText: tr('รหัสผ่าน / Secret'),
+                    suffixIcon: IconButton(
+                      tooltip: tr(show ? 'ซ่อนรหัส' : 'ดูรหัส'),
+                      icon: Icon(show ? Icons.visibility_off : Icons.visibility, size: 20),
+                      onPressed: () => showPw.value = !show,
+                    ),
+                  ),
+                ),
+              ),
+              // พิมพ์ตอนแป้นเป็นภาษาไทย = ได้ตัวอักษรไทยแทน (ช่องรหัสซ่อนไว้ มองไม่เห็น) → เตือน
+              ListenableBuilder(
+                listenable: Listenable.merge([user, pass]),
+                builder: (_, __) => RegExp(r'[^\x20-\x7E]').hasMatch(user.text + pass.text)
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(tr('มีตัวอักษรไทย/พิเศษในชื่อผู้ใช้หรือรหัส — แป้นพิมพ์อาจเป็นภาษาไทยอยู่ (กด ~ หรือ Alt+Shift เปลี่ยนเป็น EN แล้วพิมพ์ใหม่)'),
+                            style: const TextStyle(fontSize: 12, color: Colors.orangeAccent, fontWeight: FontWeight.w700)),
+                      )
+                    : const SizedBox.shrink(),
+              ),
               TextField(controller: cid, decoration: InputDecoration(labelText: tr('Client ID (เฉพาะ NETPIE · คนละอันระหว่างรถกับพิท)'))),
               TextField(controller: car, decoration: InputDecoration(labelText: tr('รหัสรถ (ใส่ให้ตรงกันทั้งรถและพิท)'))),
               if (!kDesktop) ...[
