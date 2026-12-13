@@ -1878,6 +1878,8 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'กรอบหน้าปัด / เกจ': 'Dash / gauge panel',
+  'กรอบค่ารถ (Showcase)': 'Values panel (Showcase)',
   'เปลี่ยนชื่อที่แสดง…': 'Rename…',
   'เปลี่ยนชื่อที่แสดง': 'Rename',
   'ปล่อยว่าง = ใช้ชื่อเดิม': 'Leave empty = original name',

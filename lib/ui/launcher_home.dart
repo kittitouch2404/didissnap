@@ -323,7 +323,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
               Text('ธีมหน้าปัด', style: _t(18, w: FontWeight.w500)),
               const SizedBox(height: 10),
               Wrap(spacing: 10, runSpacing: 8, children: [
-                for (final (i, n) in const [(0, 'เดิม'), (1, 'Cockpit'), (2, 'Arc band'), (3, 'Night minimal')])
+                for (final (i, n) in const [(0, 'เดิม'), (1, 'Cockpit'), (2, 'Arc band'), (3, 'Night minimal'), (4, 'Showcase')])
                   ChoiceChip(
                     label: Text(n, style: _t(16, c: s.lnTheme == i ? Colors.black : _ink)),
                     selected: s.lnTheme == i,
@@ -364,7 +364,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
               const SizedBox(height: 14),
               Text('พื้นหลังในกรอบ', style: _t(18, w: FontWeight.w500)),
               const SizedBox(height: 6),
-              for (final (k, n) in const [('dash', 'กรอบหน้าปัด'), ('music', 'กรอบเพลง'), ('fav', 'กรอบแอปโปรด')]) ...[
+              for (final (k, n) in const [('dash', 'กรอบหน้าปัด / เกจ'), ('vals', 'กรอบค่ารถ (Showcase)'), ('music', 'กรอบเพลง'), ('fav', 'กรอบแอปโปรด')]) ...[
                 const SizedBox(height: 8),
                 Text(n, style: _t(15, c: _mute)),
                 const SizedBox(height: 6),
@@ -877,6 +877,9 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
           ]),
         ),
         const SizedBox(height: 16),
+        if (s.lnTheme == 4)
+          Expanded(child: _showcase())
+        else ...[
         SizedBox(
           height: 462,
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -893,6 +896,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         ),
         const SizedBox(height: 16),
         SizedBox(height: 112, child: _dock()),
+        ],
       ]),
     );
   }
@@ -1448,6 +1452,112 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         ),
       ]),
     );
+  }
+
+  // ---- ธีม 4 Showcase: แถบแอปซ้าย · รูป/GIF ใหญ่ · เกจเข็ม · เพลง/แอปใช้ประจำ · ค่าจาก Superlink พร้อมสัญลักษณ์
+  Widget _showcase() => Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(width: 76, child: _rail()),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(height: 360, child: RepaintBoundary(child: LnGifCard(settings: s, onChanged: () => mounted ? setState(() {}) : null))),
+            const SizedBox(height: 16),
+            Expanded(child: _favCard()),
+          ]),
+        ),
+        const SizedBox(width: 16),
+        SizedBox(width: 460, child: RepaintBoundary(child: _FrameTick(builder: _showRight, onFrame: _onFrame))),
+      ]);
+
+  Widget _showRight() {
+    final g = _val(s.lnGaugeM);
+    final gp = _gaugePos(g);
+    _lnRpmF = gp.$1;
+    _lnRedF = gp.$2;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(
+        height: 360,
+        child: GestureDetector(
+          onTap: _openDash,
+          onLongPress: _gaugeMenu,
+          child: _framed(
+            'dash',
+            lnDeco(live: true),
+            const EdgeInsets.all(12),
+            Stack(children: [
+              Center(child: AspectRatio(aspectRatio: 1, child: _gauge(g, gp.$3))),
+              if (s.lnFps)
+                Positioned(right: 0, top: 0, child: Text('$_lnFpsNow fps', style: _t(13, c: _lnFpsNow >= 50 ? const Color(0xFF3DDC84) : const Color(0xFFFFC53D)))),
+            ]),
+          ),
+        ),
+      ),
+      const SizedBox(height: 16),
+      Expanded(
+        child: _framed(
+          'vals',
+          lnDeco(),
+          const EdgeInsets.all(12),
+          Column(children: [
+            for (var r = 0; r < 2; r++) ...[
+              if (r == 1) const SizedBox(height: 10),
+              Expanded(
+                child: Row(children: [
+                  for (var c = 0; c < 3; c++) ...[
+                    if (c > 0) const SizedBox(width: 10),
+                    Expanded(child: _vtile(r * 3 + c, h: double.infinity, vs: 26)),
+                  ],
+                ]),
+              ),
+            ],
+          ]),
+        ),
+      ),
+    ]);
+  }
+
+  /// แถบแอปแนวตั้ง (ธีม Showcase): หน้าปัด · จับเวลา · 4 ช่องลัด · แอปทั้งหมด
+  Widget _rail() {
+    final dock = s.lnDock;
+    const names = ['แผนที่', 'เพลง', 'วิทยุ', 'ตั้งค่า'];
+    const icons = [Icons.place_outlined, Icons.music_note_outlined, Icons.radio_outlined, Icons.tune];
+    Widget btn(Widget icon, String label, VoidCallback onTap, {VoidCallback? onLong, bool hi = false}) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: _PressScale(
+              child: Material(
+                type: MaterialType.transparency,
+                child: Ink(
+                  decoration: lnDeco(r: 16, hi: hi),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: onTap,
+                    onLongPress: onLong,
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      icon,
+                      const SizedBox(height: 4),
+                      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(11.5, c: hi ? const Color(0xFFFFB27A) : _mute)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+    return Column(children: [
+      btn(const Icon(Icons.speed, color: _acc, size: 26), 'หน้าปัด', () => _openDash()),
+      btn(const Icon(Icons.timer_outlined, color: _ink, size: 26), 'Lap', () => _openDash('lapdash')),
+      for (var i = 0; i < 4; i++)
+        btn(
+          AppCatalog.has(dock[i]) && i != 3 ? AppIcon(dock[i], size: 28, label: AppCatalog.labels[dock[i]]!) : Icon(icons[i], color: _ink, size: 26),
+          AppCatalog.has(dock[i]) && i != 3 ? AppCatalog.labels[dock[i]]! : names[i],
+          () => _launchOrPick(dock[i], (p) => s.setLnDock(i, p)),
+          onLong: () => _slotMenu(dock[i], (p) => s.setLnDock(i, p)),
+        ),
+      btn(const Icon(Icons.apps, color: Color(0xFFFF9A4D), size: 26), 'แอป',
+          () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AppsPage(settings: s))),
+          hi: true),
+    ]);
   }
 
   Widget _dock() {

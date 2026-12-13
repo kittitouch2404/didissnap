@@ -870,8 +870,8 @@ class AppSettings extends ChangeNotifier {
     const def = ['COOLANT', 'BOOST', 'AFR', 'VOLT', 'TPS', 'IAT'];
     return [for (var i = 0; i < 6; i++) i < l.length ? l[i] : def[i]];
   }
-  /// ธีมหน้าปัด: 0 เดิม · 1 Cockpit · 2 Arc band · 3 Night minimal
-  int get lnTheme => _i('lnTheme', 0).clamp(0, 3);
+  /// ธีมหน้าปัด: 0 เดิม · 1 Cockpit · 2 Arc band · 3 Night minimal · 4 Showcase (ทั้งหน้า: รูป/GIF + เกจ + เพลง/แอป + ค่า)
+  int get lnTheme => _i('lnTheme', 0).clamp(0, 4);
   set lnTheme(int v) => _setI('lnTheme', v);
   /// ธีม Arc band / Night: ใช้เกจเข็มแทนแถบ
   bool get lnThemeNeedle => _b('lnThemeNeedle', false);
