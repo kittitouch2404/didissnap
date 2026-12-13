@@ -1661,6 +1661,11 @@ class AppSettings extends ChangeNotifier {
   /// หน้า PIT: แบบแผนที่ (0 ไม่มี · 1 มืด · 2 ถนน · 3 ดาวเทียม)
   int get pitMap => _i('pitMap', 3);
   set pitMap(int v) => _setI('pitMap', v);
+  // หน้าพิท: ลิงก์ไลฟ์สด (YouTube ฯลฯ) + เปิด/พับช่องดู
+  String get pitLive => _s('pitLive', '');
+  set pitLive(String v) => _setStrN('pitLive', v.trim());
+  bool get pitLiveOpen => _b('pitLiveOpen', true);
+  set pitLiveOpen(bool v) => _setB('pitLiveOpen', v);
 
   // ---------- บันทึกค่า (CSV) ----------
   bool get logOn => _b('logOn', false);

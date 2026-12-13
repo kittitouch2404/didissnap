@@ -1,0 +1,187 @@
+// ======================================================================
+//  หน้าพิท (Windows): ช่องดูไลฟ์สดจากสนาม — วางลิงก์ YouTube (หรือเว็บอื่น) แล้วดูในแอป
+//  ใช้ WebView2 ของ Edge (มีมากับ Windows 10/11) · พับเก็บได้
+//
+//  หมายเหตุ YouTube: เปิดหน้า watch ตรง ๆ (ไม่ใช้ /embed) เพราะ embed ในแอปที่ไม่มีเว็บต้นทาง
+//  มักขึ้น Error 153 → ฉีด CSS ให้เหลือแต่ตัววิดีโอเต็มช่อง
+// ======================================================================
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart' hide Text;
+import 'package:webview_windows/webview_windows.dart';
+
+import '../i18n.dart';
+import '../settings.dart';
+import 'ui_theme.dart';
+
+/// แปลงลิงก์ที่วางมา → ลิงก์ที่จะเปิด (YouTube: หน้า watch ของคลิปนั้น)
+String liveUrlOf(String raw) {
+  var s = raw.trim();
+  if (s.isEmpty) return '';
+  if (!s.contains('://')) s = 'https://$s';
+  final u = Uri.tryParse(s);
+  if (u == null) return s;
+  final h = u.host.toLowerCase();
+  String? id;
+  if (h.endsWith('youtu.be')) {
+    id = u.pathSegments.isNotEmpty ? u.pathSegments.first : null;
+  } else if (h.contains('youtube.com')) {
+    id = u.queryParameters['v'];
+    final seg = u.pathSegments;
+    if (id == null && seg.length >= 2 && const ['live', 'embed', 'shorts'].contains(seg[0])) id = seg[1];
+  }
+  if (id == null || id.isEmpty) return s;
+  return 'https://www.youtube.com/watch?v=$id';
+}
+
+// เหลือแต่ตัวเล่นวิดีโอเต็มหน้า (ซ่อนเมนู คอมเมนต์ คลิปแนะนำ)
+const _ytCss = '''
+(function(){
+  if (!location.host.includes('youtube.com')) return;
+  var id='didi-live-css'; if (document.getElementById(id)) return;
+  var s=document.createElement('style'); s.id=id;
+  s.textContent='html,body{overflow:hidden!important;background:#000!important}'
+   +'#masthead-container,#secondary,#below,#comments,#related,ytd-masthead,tp-yt-app-drawer{display:none!important}'
+   +'#movie_player,.html5-video-player{position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;z-index:99999!important;background:#000!important}'
+   +'#movie_player video{width:100%!important;height:100%!important;left:0!important;top:0!important;object-fit:contain!important}';
+  document.documentElement.appendChild(s);
+  window.dispatchEvent(new Event('resize'));
+})();
+''';
+
+class LiveVideoPanel extends StatefulWidget {
+  const LiveVideoPanel({super.key, required this.settings});
+  final AppSettings settings;
+
+  @override
+  State<LiveVideoPanel> createState() => _LiveVideoPanelState();
+}
+
+class _LiveVideoPanelState extends State<LiveVideoPanel> {
+  final _wv = WebviewController();
+  final _link = TextEditingController();
+  StreamSubscription? _sub;
+  bool _ready = false;
+  String _err = '';
+
+  AppSettings get s => widget.settings;
+
+  @override
+  void initState() {
+    super.initState();
+    _link.text = s.pitLive;
+    if (s.pitLiveOpen && s.pitLive.isNotEmpty) _init();
+  }
+
+  Future<void> _init() async {
+    if (_ready || !Platform.isWindows) return;
+    try {
+      if (await WebviewController.getWebViewVersion() == null) {
+        setState(() => _err = tr('เครื่องนี้ไม่มี WebView2 Runtime — ติดตั้งจาก Microsoft (ฟรี) แล้วเปิดแอปใหม่'));
+        return;
+      }
+      await _wv.initialize();
+      await _wv.setBackgroundColor(Colors.black);
+      await _wv.setPopupWindowPolicy(WebviewPopupWindowPolicy.deny);
+      _sub = _wv.loadingState.listen((st) {
+        if (st == LoadingState.navigationCompleted) {
+          _wv.executeScript(_ytCss);
+          // YouTube โหลดตัวเล่นทีหลัง → ฉีดซ้ำอีกรอบ
+          Future.delayed(const Duration(seconds: 2), () => _ready ? _wv.executeScript(_ytCss) : null);
+        }
+      });
+      if (!mounted) return;
+      setState(() => _ready = true);
+      final u = liveUrlOf(s.pitLive);
+      if (u.isNotEmpty) await _wv.loadUrl(u);
+    } catch (e) {
+      if (mounted) setState(() => _err = '${tr('เปิดช่องดูไลฟ์ไม่ได้')}: $e');
+    }
+  }
+
+  Future<void> _go() async {
+    s.pitLive = _link.text;
+    final u = liveUrlOf(s.pitLive);
+    if (u.isEmpty) return;
+    if (!_ready) {
+      await _init();
+    } else {
+      await _wv.loadUrl(u);
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    if (_ready) _wv.dispose();
+    _link.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final open = s.pitLiveOpen;
+    if (!open) {
+      // พับ: แถบแคบ ๆ กดเพื่อเปิด
+      return InkWell(
+        onTap: () {
+          s.pitLiveOpen = true;
+          setState(() {});
+          if (s.pitLive.isNotEmpty) _init();
+        },
+        child: Container(
+          width: 30,
+          decoration: BoxDecoration(color: Ui.panel, border: Border.all(color: Ui.border)),
+          child: Column(children: [
+            const SizedBox(height: 6),
+            Icon(Icons.live_tv, size: 18, color: Ui.accent),
+            const SizedBox(height: 6),
+            Expanded(
+              child: RotatedBox(
+                quarterTurns: 1,
+                child: Center(child: Text(tr('ไลฟ์สนาม'), style: TextStyle(fontSize: 12, color: Ui.text2, fontWeight: FontWeight.w700))),
+              ),
+            ),
+          ]),
+        ),
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(color: Ui.panel, border: Border.all(color: Ui.border)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const SizedBox(width: 6),
+          Icon(Icons.live_tv, size: 16, color: Ui.accent),
+          const SizedBox(width: 6),
+          Expanded(
+            child: TextField(
+              controller: _link,
+              style: const TextStyle(fontSize: 12.5),
+              decoration: InputDecoration(isDense: true, border: InputBorder.none, hintText: tr('วางลิงก์ไลฟ์ YouTube แล้วกด Enter')),
+              onSubmitted: (_) => _go(),
+            ),
+          ),
+          IconButton(tooltip: tr('เปิด / โหลดใหม่'), visualDensity: VisualDensity.compact, icon: const Icon(Icons.refresh, size: 18), onPressed: _go),
+          IconButton(
+            tooltip: tr('พับเก็บ'),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.chevron_right, size: 20),
+            onPressed: () => setState(() => s.pitLiveOpen = false),
+          ),
+        ]),
+        Expanded(
+          child: Container(
+            color: Colors.black,
+            child: _err.isNotEmpty
+                ? Center(child: Padding(padding: const EdgeInsets.all(12), child: Text(_err, textAlign: TextAlign.center, style: TextStyle(color: Ui.text2))))
+                : !_ready
+                    ? Center(child: Text(tr('วางลิงก์ไลฟ์จากสนามด้านบน'), style: TextStyle(color: Ui.text3)))
+                    : Webview(_wv),
+          ),
+        ),
+      ]),
+    );
+  }
+}

@@ -11,6 +11,7 @@ import '../platform_info.dart';
 import '../settings.dart' show kPitQuickDef;
 import 'lap_page.dart' show MapStyleButton;
 import 'lap_compose_page.dart';
+import 'live_video.dart';
 import 'map_tiles.dart';
 import 'ui_theme.dart';
 
@@ -617,7 +618,23 @@ class _PitPageState extends State<PitPage> {
             ]),
           ),
           const SizedBox(height: 8),
-          Expanded(flex: 3, child: _panel('กราฟ (ล่าสุด 60 วินาที · คลิกชื่อค่าทางขวาเพื่อเลือก)', CustomPaint(painter: _PitGraph(t.frames, _graph.toList(), [for (final k in _graph) widget.hub.settings.pitLineW(k)])))),
+          Expanded(
+              flex: 3,
+              child: LayoutBuilder(
+                builder: (_, bc) => Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(
+                      child: _panel('กราฟ (ล่าสุด 60 วินาที · คลิกชื่อค่าทางขวาเพื่อเลือก)',
+                          CustomPaint(painter: _PitGraph(t.frames, _graph.toList(), [for (final k in _graph) widget.hub.settings.pitLineW(k)])))),
+                  // ช่องดูไลฟ์สดสนาม (Windows · พับเก็บได้) · กว้างตามสัดส่วน 16:9 ของความสูง
+                  if (kDesktop) ...[
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: widget.hub.settings.pitLiveOpen ? math.min(bc.maxWidth * 0.45, (bc.maxHeight - 32) * 16 / 9) : 30,
+                      child: LiveVideoPanel(settings: widget.hub.settings),
+                    ),
+                  ],
+                ]),
+              )),
           const SizedBox(height: 8),
           _msgBar(),
         ]),
