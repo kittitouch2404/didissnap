@@ -241,6 +241,20 @@ class AppSettings extends ChangeNotifier {
 
   /// หน้า Live data (คอม): ค่าที่ปักเป็นช่องใหญ่ / ค่าที่แสดงในตาราง (ชื่อตาม kGMetrics)
   List<String> get livePins => _p.getStringList('livePins') ?? const ['RPM', 'SPEED', 'TPS', 'AFR', 'BOOST', 'TIMING', 'COOLANT', 'IAT'];
+  /// เปลี่ยนค่าของช่อง Live data (คลิกขวา) · ค่าใหม่ปักอยู่แล้ว = สลับตำแหน่งกัน
+  void replaceLivePin(String old, String nw) {
+    if (old == nw) return;
+    final l = List<String>.from(livePins);
+    final a = l.indexOf(old), b = l.indexOf(nw);
+    if (a < 0) return;
+    if (b >= 0) {
+      l[b] = old;
+    }
+    l[a] = nw;
+    _p.setStringList('livePins', l);
+    notifyListeners();
+  }
+
   /// ลากช่อง Live data ไปวางบนช่อง target (ลากไปข้างหน้า = หลัง target · ถอยหลัง = หน้า target)
   void moveLivePin(String name, String target) {
     final l = List<String>.from(livePins);

@@ -187,12 +187,16 @@ class _Spark extends CustomPainter {
 }
 
 /// เมนูคลิกขวาที่ช่อง (เมื่อเปิดสไตล์ใหม่): เลือกแบบ · ตั้งเกณฑ์สี · เลือกสี
-Future<void> tileMenu(BuildContext context, Offset at, AppSettings s, String name, String label, VoidCallback pickColor, {VoidCallback? onRemove}) async {
+Future<void> tileMenu(BuildContext context, Offset at, AppSettings s, String name, String label, VoidCallback pickColor, {VoidCallback? onRemove, VoidCallback? onChange}) async {
   final cur = s.tileStyle(name);
   final v = await showMenu<String>(
     context: context,
     position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx + 1, at.dy + 1),
     items: [
+      if (onChange != null) ...[
+        const PopupMenuItem(value: 'change', child: Text('เปลี่ยนค่า (Parameter)…')),
+        const PopupMenuDivider(),
+      ],
       for (final (k, t) in kTileStyles) CheckedPopupMenuItem(value: k, checked: cur == k, child: Text(t)),
       const PopupMenuDivider(),
       const PopupMenuItem(value: 'zone', child: Text('ตั้งเกณฑ์สี (ฟ้า / เหลือง / แดง)…')),
@@ -204,7 +208,9 @@ Future<void> tileMenu(BuildContext context, Offset at, AppSettings s, String nam
     ],
   );
   if (v == null || !context.mounted) return;
-  if (v == 'remove') {
+  if (v == 'change') {
+    onChange?.call();
+  } else if (v == 'remove') {
     onRemove?.call();
   } else if (v == 'color') {
     pickColor();

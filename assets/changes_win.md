@@ -1,3 +1,8 @@
+## 1.2.46
+- Live Data: คลิกขวาที่ช่อง → "เปลี่ยนค่า (Parameter)" เลือกค่าใหม่จากรายการที่โชว์ค่าสดทุกตัว ช่องเปลี่ยนทันที (ค่าที่ปักอยู่แล้ว = สลับตำแหน่งกัน) · ใช้ได้ทั้งช่องสไตล์ใหม่และแบบเดิม
+### EN
+- Live Data: right-click a tile → "Change value (parameter)" and pick from a list showing every live value; the tile switches instantly (already-pinned values swap places)
+
 ## 1.2.45
 - Timeplot / MultiLog: รายการไฟล์ด้านซ้ายเป็นแบบ tree ตัวเล็ก (ไอคอนเล็ก · แถวเตี้ย · ชื่อยาวชี้ค้างดูเต็ม) · เข้าหน้านี้ทุกกลุ่มหุบก่อน กดชื่อรถเพื่อกาง
 ### EN

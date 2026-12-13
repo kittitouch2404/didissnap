@@ -1878,6 +1878,7 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'เปลี่ยนค่า (Parameter)…': 'Change value (parameter)…',
   'ธีมหน้าปัด': 'Dash theme',
   'ใช้เกจเข็มแทนแถบ': 'Use needle gauge instead of band',
   'ใช้แบบเข็มที่เลือกไว้ (กดค้างที่หน้าปัด → แบบเกจ)': 'Uses your chosen needle style (long-press the dash → gauge style)',

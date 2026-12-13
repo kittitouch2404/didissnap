@@ -86,6 +86,55 @@ class _LiveDataPageState extends State<LiveDataPage> {
     s.setLiveColor(kGMetrics[i].name, v == -1 ? null : v);
   }
 
+  /// คลิกขวาที่ช่อง (สไตล์เดิม): เปลี่ยนค่า · เลือกสี · เอาออก
+  Future<void> _plainMenu(String n, int i, Offset at) async {
+    final s = widget.hub.settings;
+    final v = await showMenu<int>(
+      context: context,
+      position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx + 1, at.dy + 1),
+      items: const [
+        PopupMenuItem(value: 0, child: Text('เปลี่ยนค่า (Parameter)…')),
+        PopupMenuItem(value: 1, child: Text('เลือกสีตัวเลข…')),
+        PopupMenuDivider(),
+        PopupMenuItem(value: 2, child: Text('เอาช่องนี้ออก')),
+      ],
+    );
+    if (v == 0) _change(n, at);
+    if (v == 1) _pick(i);
+    if (v == 2) s.setLive(n, pin: false);
+  }
+
+  /// เลือกค่าใหม่ให้ช่องนี้ (รายการโชว์ค่าสดทุกตัว) · เลือกแล้วช่องเปลี่ยนทันที
+  Future<void> _change(String n, Offset at) async {
+    final s = widget.hub.settings;
+    final pins = s.livePins;
+    final ix = [
+      for (var i = 0; i < kGMetrics.length; i++)
+        if (metricOn(kGMetrics[i], s) || kGMetrics[i].name == n) i,
+    ];
+    final size = MediaQuery.of(context).size;
+    final sel = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(at.dx, at.dy, size.width - at.dx, size.height - at.dy),
+      constraints: const BoxConstraints(minWidth: 300, maxWidth: 360, maxHeight: 520),
+      items: [
+        for (final i in ix)
+          PopupMenuItem<String>(
+            value: kGMetrics[i].name,
+            height: 36,
+            child: Row(children: [
+              Icon(kGMetrics[i].name == n ? Icons.radio_button_checked : (pins.contains(kGMetrics[i].name) ? Icons.push_pin_outlined : Icons.radio_button_unchecked),
+                  size: 16, color: kGMetrics[i].name == n ? Ui.accent : Ui.text3),
+              const SizedBox(width: 8),
+              Expanded(child: Text(_name(i), overflow: TextOverflow.ellipsis)),
+              _LiveVal(() => '${_f(_v(i), i)} ${_unit(i)}'),
+            ]),
+          ),
+      ],
+    );
+    if (sel != null) s.replaceLivePin(n, sel);
+  }
+
   /// กราฟ: ค่าที่ติ๊ก "กราฟ" · ใช้งานแบบหน้า Timeplot (หยุด · เลื่อน · ซูม · เคอร์เซอร์)
   Widget _graph(AppSettings s) {
     final ix = [
@@ -559,9 +608,9 @@ class _LiveDataPageState extends State<LiveDataPage> {
                       _dnd(s, n, w, s.tileStyleOn
                         ? GestureDetector(
                           onSecondaryTapDown: (d) => tileMenu(context, d.globalPosition, s, kGMetrics[i].name, _name(i), () => _pick(i),
-                              onRemove: () => s.setLive(n, pin: false)),
+                              onRemove: () => s.setLive(n, pin: false), onChange: () => _change(n, d.globalPosition)),
                           onLongPressStart: (d) => tileMenu(context, d.globalPosition, s, kGMetrics[i].name, _name(i), () => _pick(i),
-                              onRemove: () => s.setLive(n, pin: false)),
+                              onRemove: () => s.setLive(n, pin: false), onChange: () => _change(n, d.globalPosition)),
                           child: StyledTile(
                             s: s,
                             name: kGMetrics[i].name,
@@ -578,8 +627,8 @@ class _LiveDataPageState extends State<LiveDataPage> {
                           ),
                         )
                       : GestureDetector(
-                        onSecondaryTap: () => _pick(i),
-                        onLongPress: () => _pick(i),
+                        onSecondaryTapDown: (d) => _plainMenu(n, i, d.globalPosition),
+                        onLongPressStart: (d) => _plainMenu(n, i, d.globalPosition),
                         child: Container(
                         width: w,
                         height: 140,
@@ -1012,4 +1061,31 @@ class _GraphPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GraphPainter o) => true;
+}
+
+/// ตัวเลขสดในเมนูเลือกค่า (อัปเดตเองทุก 0.2 วิ)
+class _LiveVal extends StatefulWidget {
+  const _LiveVal(this.text);
+  final String Function() text;
+  @override
+  State<_LiveVal> createState() => _LiveValState();
+}
+
+class _LiveValState extends State<_LiveVal> {
+  Timer? _t;
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(milliseconds: 200), (_) => mounted ? setState(() {}) : null);
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(widget.text(), style: TextStyle(fontSize: 13, fontFamily: Ui.numFont ?? 'monospace', color: Ui.text2));
 }
