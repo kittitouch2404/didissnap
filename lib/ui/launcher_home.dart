@@ -1460,13 +1460,13 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         const SizedBox(width: 16),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(height: 360, child: RepaintBoundary(child: LnGifCard(settings: s, onChanged: () => mounted ? setState(() {}) : null))),
+            SizedBox(height: 396, child: RepaintBoundary(child: LnGifCard(settings: s, onChanged: () => mounted ? setState(() {}) : null))),
             const SizedBox(height: 16),
             Expanded(child: _favCard()),
           ]),
         ),
         const SizedBox(width: 16),
-        SizedBox(width: 460, child: RepaintBoundary(child: _FrameTick(builder: _showRight, onFrame: _onFrame))),
+        SizedBox(width: 400, child: RepaintBoundary(child: _FrameTick(builder: _showRight, onFrame: _onFrame))),
       ]);
 
   Widget _showRight() {
@@ -1476,14 +1476,14 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     _lnRedF = gp.$2;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SizedBox(
-        height: 360,
+        height: 396,
         child: GestureDetector(
           onTap: _openDash,
           onLongPress: _gaugeMenu,
           child: _framed(
             'dash',
             lnDeco(live: true),
-            const EdgeInsets.all(12),
+            const EdgeInsets.all(26),
             Stack(children: [
               Center(child: AspectRatio(aspectRatio: 1, child: _gauge(g, gp.$3))),
               if (s.lnFps)
@@ -1497,15 +1497,15 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         child: _framed(
           'vals',
           lnDeco(),
-          const EdgeInsets.all(12),
+          const EdgeInsets.all(10),
           Column(children: [
             for (var r = 0; r < 2; r++) ...[
-              if (r == 1) const SizedBox(height: 10),
+              if (r == 1) const SizedBox(height: 8),
               Expanded(
                 child: Row(children: [
                   for (var c = 0; c < 3; c++) ...[
                     if (c > 0) const SizedBox(width: 10),
-                    Expanded(child: _vtile(r * 3 + c, h: double.infinity, vs: 26)),
+                    Expanded(child: _vtile(r * 3 + c, h: double.infinity, vs: 22)),
                   ],
                 ]),
               ),
