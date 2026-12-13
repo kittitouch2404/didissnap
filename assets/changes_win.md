@@ -1,4 +1,4 @@
-## 1.2.40
+## 1.2.41
 - หน้าพิท: ช่องดูไลฟ์สดจากสนาม ข้างกราฟ — วางลิงก์ YouTube แล้วกด Enter · พับเก็บ/เปิดได้ · จำลิงก์ไว้ (ใช้ WebView2 ที่มากับ Windows 10/11)
 ### EN
 - Pit page: track live-stream view next to the graph — paste a YouTube link and press Enter · collapsible · link remembered (uses WebView2 built into Windows 10/11)
