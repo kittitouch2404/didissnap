@@ -1491,7 +1491,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
             'dash',
             lnDeco(live: true),
             const EdgeInsets.all(26),
-            Stack(children: [
+            Stack(clipBehavior: Clip.none, children: [
               Center(child: AspectRatio(aspectRatio: 1, child: _gauge(g, gp.$3))),
               Positioned(left: 0, right: 0, bottom: -18, child: IgnorePointer(child: Center(child: _hint(_hintChip('แตะ = หน้าปัดเต็มจอ · กดค้าง = เปลี่ยนเกจ'))))),
               if (s.lnFps)
