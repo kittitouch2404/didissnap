@@ -593,7 +593,7 @@ class _PitPageState extends State<PitPage> {
           Expanded(
             flex: 6,
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SizedBox(width: 300, child: _lapPanel(lap, live ? f!.at : null, live, (lap?['ln'] ?? f?.j['ln']) != null)),
+              SizedBox(width: 300, child: _lapPanel(lap, live ? f!.at : null, live, (lap?['ln'] ?? f?.j['ln']) != null, f)),
               const SizedBox(width: 8),
               Expanded(
                   child: _panel(
@@ -650,7 +650,18 @@ class _PitPageState extends State<PitPage> {
         ]),
       );
 
-  Widget _lapPanel(Map<String, dynamic>? lap, DateTime? at, bool live, bool hasLine) {
+  Widget _lapPanel(Map<String, dynamic>? lap, DateTime? at, bool live, bool hasLine, TeleFrame? f) {
+    // ชื่อสนาม: เจอแล้ว = ชื่อ · ยังไม่เจอ = Track Search
+    final tn = (f?.j['tn'] as String?) ?? (hasLine ? (lap?['trk'] as String?) ?? tr('เจอเส้นสตาร์ตแล้ว') : null);
+    // Total time = เวลาตั้งแต่เริ่ม session (คิดจากนาฬิการถ ไม่ขึ้นกับนาฬิกาคอม)
+    final st = (lap?['st'] as num?)?.toInt(), ft = (f?.j['t'] as num?)?.toInt();
+    int? total;
+    if (st != null && ft != null && f != null) total = ft - st + (live ? DateTime.now().difference(f.at).inMilliseconds.clamp(0, 5000).toInt() : 0);
+    String hms(int ms) {
+      final s = ms ~/ 1000;
+      return '${(s ~/ 3600).toString().padLeft(2, '0')}:${(s ~/ 60 % 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';
+    }
+    final blink = (DateTime.now().millisecondsSinceEpoch ~/ 600).isEven;
     // เวลารอบเดินต่อเองระหว่างรอค่าถัดไป (ค่าจริงจากรถจะมาแก้ทุกครั้งที่รับ)
     var cur = (lap?['cur'] as num?)?.toInt();
     if (cur != null && at != null) cur += DateTime.now().difference(at).inMilliseconds.clamp(0, 2000).toInt();
@@ -666,6 +677,25 @@ class _PitPageState extends State<PitPage> {
     return _panel(
       lap == null ? 'เวลารอบ (รถยังไม่กด START)' : 'เวลารอบ · ${lap['trk'] ?? ''}',
       ListView(padding: const EdgeInsets.all(10), children: [
+        Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: (tn != null ? const Color(0xFF3DDC84) : const Color(0xFFFFB020)).withValues(alpha: 0.12),
+            border: Border.all(color: tn != null ? const Color(0xFF3DDC84) : const Color(0xFFFFB020)),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(children: [
+            Icon(tn != null ? Icons.flag : Icons.travel_explore, size: 18, color: tn != null ? const Color(0xFF3DDC84) : (blink ? const Color(0xFFFFB020) : const Color(0x66FFB020))),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(tn ?? 'Track Search…',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: tn != null ? const Color(0xFF3DDC84) : const Color(0xFFFFB020))),
+            ),
+          ]),
+        ),
         _ctrl(live, lap != null, hasLine),
         Text(lap == null ? '--:--.--' : (cur == null ? 'OUT LAP' : fmtLap(cur)),
             style: TextStyle(fontSize: 46, fontWeight: FontWeight.w900, fontFamily: Ui.numFont, color: Ui.text)),
@@ -678,6 +708,7 @@ class _PitPageState extends State<PitPage> {
             c: ld == null ? null : (ld <= 0 ? const Color(0xFF4CD964) : const Color(0xFFFF5A5A))),
         kv('ดีสุด', fmtLap(lap?['best'] as int?), c: const Color(0xFF8FD3FF)),
         kv('ช่วง (sector)', lap == null ? '-' : 'S${(lap['sec'] as int? ?? 0) + 1}'),
+        kv('Total time', total == null ? '--:--:--' : hms(total)),
         const Divider(),
         for (final l in t.laps.reversed)
           Row(children: [

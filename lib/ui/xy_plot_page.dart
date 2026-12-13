@@ -276,14 +276,12 @@ class _XyPlotPageState extends State<XyPlotPage> {
                 selected: (f) => _runs.any((r) => r.file.path == f.path),
                 item: (f, short) {
                   final k = _runs.indexWhere((r) => r.file.path == f.path);
-                  return CheckboxListTile(
-                    dense: true,
-                    value: k >= 0,
-                    activeColor: k >= 0 ? _fileColors[k] : null,
-                    onChanged: (_) => _toggle(f),
-                    title: Text('${k >= 0 ? '${_shapes[k]}  ' : ''}$short',
-                        style: TextStyle(color: k >= 0 ? _fileColors[k] : null, fontWeight: k >= 0 ? FontWeight.w800 : null)),
-                    subtitle: Text(k >= 0 ? '${_runs[k].source} · ${_runs[k].t.length} แถว' : '${(f.lengthSync() / 1024).toStringAsFixed(0)} KB'),
+                  return logTreeRow(
+                    checked: k >= 0,
+                    color: k >= 0 ? _fileColors[k] : null,
+                    onTap: () => _toggle(f),
+                    title: '${k >= 0 ? '${_shapes[k]}  ' : ''}$short',
+                    sub: k >= 0 ? '${_runs[k].t.length} แถว' : '${(f.lengthSync() / 1024).toStringAsFixed(0)}K',
                   );
                 },
               ),

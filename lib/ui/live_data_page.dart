@@ -94,6 +94,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
       position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx + 1, at.dy + 1),
       items: const [
         PopupMenuItem(value: 0, child: Text('เปลี่ยนค่า (Parameter)…')),
+        PopupMenuItem(value: 3, child: Text('เปลี่ยนชื่อที่แสดง…')),
         PopupMenuItem(value: 1, child: Text('เลือกสีตัวเลข…')),
         PopupMenuDivider(),
         PopupMenuItem(value: 2, child: Text('เอาช่องนี้ออก')),
@@ -102,6 +103,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
     if (v == 0) _change(n, at);
     if (v == 1) _pick(i);
     if (v == 2) s.setLive(n, pin: false);
+    if (v == 3) _rename(n, i);
   }
 
   /// เลือกค่าใหม่ให้ช่องนี้ (รายการโชว์ค่าสดทุกตัว) · เลือกแล้วช่องเปลี่ยนทันที
@@ -393,7 +395,37 @@ class _LiveDataPageState extends State<LiveDataPage> {
     if (mounted) setState(() {});
   }
 
-  String _name(int i) => gInfo(kGMetrics[i], widget.hub.settings).$1;
+  String _name(int i) {
+    final c = widget.hub.settings.liveLabel(kGMetrics[i].name);
+    return c.isNotEmpty ? c : gInfo(kGMetrics[i], widget.hub.settings).$1;
+  }
+
+  /// เปลี่ยนชื่อที่แสดงของค่านี้ (ว่าง = กลับเป็นชื่อเดิม)
+  Future<void> _rename(String n, int i) async {
+    final s = widget.hub.settings;
+    final c = TextEditingController(text: s.liveLabel(n));
+    final r = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${tr('เปลี่ยนชื่อที่แสดง')} · ${gInfo(kGMetrics[i], s).$1}'),
+        content: SizedBox(
+          width: 360,
+          child: TextField(
+            controller: c,
+            autofocus: true,
+            maxLength: 40,
+            decoration: InputDecoration(hintText: gInfo(kGMetrics[i], s).$1, helperText: tr('ปล่อยว่าง = ใช้ชื่อเดิม')),
+            onSubmitted: (v) => Navigator.pop(ctx, v),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ยกเลิก')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('บันทึก')),
+        ],
+      ),
+    );
+    if (r != null) s.setLiveLabel(n, r);
+  }
   String _unit(int i) => gInfo(kGMetrics[i], widget.hub.settings).$2;
   String _f(double? v, int i) => v == null || !v.isFinite ? '-' : v.toStringAsFixed(gDec(kGMetrics[i], widget.hub.settings));
 
@@ -608,9 +640,9 @@ class _LiveDataPageState extends State<LiveDataPage> {
                       _dnd(s, n, w, s.tileStyleOn
                         ? GestureDetector(
                           onSecondaryTapDown: (d) => tileMenu(context, d.globalPosition, s, kGMetrics[i].name, _name(i), () => _pick(i),
-                              onRemove: () => s.setLive(n, pin: false), onChange: () => _change(n, d.globalPosition)),
+                              onRemove: () => s.setLive(n, pin: false), onChange: () => _change(n, d.globalPosition), onRename: () => _rename(n, i)),
                           onLongPressStart: (d) => tileMenu(context, d.globalPosition, s, kGMetrics[i].name, _name(i), () => _pick(i),
-                              onRemove: () => s.setLive(n, pin: false), onChange: () => _change(n, d.globalPosition)),
+                              onRemove: () => s.setLive(n, pin: false), onChange: () => _change(n, d.globalPosition), onRename: () => _rename(n, i)),
                           child: StyledTile(
                             s: s,
                             name: kGMetrics[i].name,

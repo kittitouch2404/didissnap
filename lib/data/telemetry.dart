@@ -301,6 +301,7 @@ class Telemetry extends ChangeNotifier {
     final tl = lt.line;
     if (tl != null) {
       j['ln'] = [tl.lat, tl.lon];
+      j['tn'] = tl.name.isEmpty ? 'สนามที่ตั้งเอง' : tl.name; // ชื่อสนาม (หน้าพิทโชว์)
       if (tl.splits.isNotEmpty) j['sp'] = [for (final x in tl.splits) [x.lat, x.lon]];
     }
     final ses = lt.cur;
@@ -314,6 +315,7 @@ class Telemetry extends ChangeNotifier {
         'ld': lt.lastLapDelta == null ? null : double.parse(lt.lastLapDelta!.toStringAsFixed(2)),
         'sec': lt.curSector,
         'trk': ses.trackName,
+        'st': ses.start.millisecondsSinceEpoch, // เวลาเริ่ม session (หน้าพิทคิด Total time)
         if (ses.line != null) 'ln': [ses.line!.lat, ses.line!.lon],
       };
       // รอบใหม่ครบ → ส่งรายการรอบทั้งหมด (เก็บค้างไว้ พิทเปิดทีหลังก็เห็น)

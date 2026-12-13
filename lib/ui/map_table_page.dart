@@ -192,12 +192,11 @@ class _MapTablePageState extends State<MapTablePage> {
                   : LogGroups(
                       files: _files,
                       selected: (f) => _runs.any((r) => r.file.path == f.path),
-                      item: (f, short) => CheckboxListTile(
-                        dense: true,
-                        value: _runs.any((r) => r.file.path == f.path),
-                        onChanged: (_) => _toggle(f),
-                        title: Text(short),
-                        subtitle: Text('${(f.lengthSync() / 1024).toStringAsFixed(0)} KB'),
+                      item: (f, short) => logTreeRow(
+                        checked: _runs.any((r) => r.file.path == f.path),
+                        onTap: () => _toggle(f),
+                        title: short,
+                        sub: '${(f.lengthSync() / 1024).toStringAsFixed(0)}K',
                       ),
                     ),
             ),
