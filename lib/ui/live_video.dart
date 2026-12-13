@@ -2,10 +2,8 @@
 //  หน้าพิท (Windows): ช่องดูไลฟ์สดจากสนาม — วางลิงก์ YouTube (หรือเว็บอื่น) แล้วดูในแอป
 //  ใช้ WebView2 ของ Edge (มีมากับ Windows 10/11) · พับเก็บได้
 //
-//  หมายเหตุ YouTube: เปิดหน้า watch ตรง ๆ (ไม่ใช้ /embed) เพราะ embed ในแอปที่ไม่มีเว็บต้นทาง
-//  มักขึ้น Error 153 → ฉีด CSS ให้เหลือแต่ตัววิดีโอเต็มช่อง
+//  YouTube: ฝังผ่านหน้าเว็บจากเซิร์ฟเวอร์ในเครื่อง (ต้องมีเว็บต้นทาง ไม่งั้น Error 153)
 // ======================================================================
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart' hide Text;
@@ -15,13 +13,13 @@ import '../i18n.dart';
 import '../settings.dart';
 import 'ui_theme.dart';
 
-/// แปลงลิงก์ที่วางมา → ลิงก์ที่จะเปิด (YouTube: หน้า watch ของคลิปนั้น)
-String liveUrlOf(String raw) {
+/// รหัสคลิป YouTube จากลิงก์ (watch?v= · youtu.be · /live/ · /embed/ · /shorts/) · ไม่ใช่ YouTube = null
+String? ytIdOf(String raw) {
   var s = raw.trim();
-  if (s.isEmpty) return '';
+  if (s.isEmpty) return null;
   if (!s.contains('://')) s = 'https://$s';
   final u = Uri.tryParse(s);
-  if (u == null) return s;
+  if (u == null) return null;
   final h = u.host.toLowerCase();
   String? id;
   if (h.endsWith('youtu.be')) {
@@ -31,58 +29,71 @@ String liveUrlOf(String raw) {
     final seg = u.pathSegments;
     if (id == null && seg.length >= 2 && const ['live', 'embed', 'shorts'].contains(seg[0])) id = seg[1];
   }
-  if (id == null || id.isEmpty) return s;
-  return 'https://m.youtube.com/watch?v=$id';
+  return id == null || id.isEmpty || !RegExp(r'^[A-Za-z0-9_-]{6,20}$').hasMatch(id) ? null : id;
 }
 
-// YouTube แบบมือถือ: ตัวเล่นอยู่บนสุด กว้างเต็มจอ 16:9 (พอดีช่อง) → ซ่อนแถบบน + ล็อกไม่ให้เลื่อน
-// (รุ่นก่อนบังคับตัวเล่นของหน้าเดสก์ท็อปให้เต็มจอ → ขึ้นจอดำ)
-const _ytCss = '''
-(function(){
-  if (!location.host.includes('youtube.com')) return;
-  var id='didi-live-css'; if (document.getElementById(id)) return;
-  var s=document.createElement('style'); s.id=id;
-  s.textContent='html,body{overflow:hidden!important;background:#000!important}'
-   +'ytm-mobile-topbar-renderer,#header-bar,header.mobile-topbar-header{display:none!important}'
-   +'#player-container-id,.player-container{position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;z-index:9999!important;background:#000!important}'
-   +'#player-container-id #player,#player-container-id .html5-video-player,#player-container-id .html5-video-container{width:100vw!important;height:100vh!important;padding:0!important}'
-   +'#player-container-id video{width:100vw!important;height:100vh!important;left:0!important;top:0!important;object-fit:contain!important}';
-  document.documentElement.appendChild(s);
-  window.scrollTo(0,0);
-  window.dispatchEvent(new Event('resize'));
-})();
-''';
+/// ลิงก์เต็มสำหรับเปิดในเบราว์เซอร์
+String liveUrlOf(String raw) {
+  final id = ytIdOf(raw);
+  if (id != null) return 'https://www.youtube.com/watch?v=$id';
+  var s = raw.trim();
+  if (s.isNotEmpty && !s.contains('://')) s = 'https://$s';
+  return s;
+}
 
-// ใส่ตั้งแต่หน้าเว็บเริ่มโหลด:
-//  1) บอกเว็บว่า "หน้านี้มองเห็นอยู่เสมอ" — WebView ในแอปบางทีรายงานว่าซ่อน → YouTube หยุดวิดีโอเอง (อาการหยุด ๆ เล่น ๆ)
-//  2) ถ้าวิดีโอหยุดเองโดยที่ไม่ได้กด → เล่นต่อ
-//  3) ลดความละเอียดลง (ช่องเล็ก · เน็ตในสนามช้า) ลดการโหลดค้าง
-const _ytBoot = '''
+// ---- เซิร์ฟเวอร์เล็ก ๆ ในเครื่อง (127.0.0.1) ให้หน้าเว็บที่ฝังวิดีโอมี "เว็บต้นทาง" จริง
+//  YouTube ไม่ยอมเล่นวิดีโอฝังที่ไม่มีต้นทาง (Error 153) · หน้าฝังเป็นตัวเล่นล้วน ๆ (ไม่มีเมนู/คอมเมนต์)
+//  + สั่งเล่นต่อเองเมื่อหยุดโดยไม่ได้กด · ถ้าฝังไม่ได้ (เจ้าของปิดการฝัง) → เปิดหน้า YouTube มือถือแทน
+HttpServer? _srv;
+
+Future<int> _serverPort() async {
+  final s = _srv ??= await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  if (s.port > 0 && _srvOn) return s.port;
+  _srvOn = true;
+  s.listen((req) {
+    final id = req.uri.queryParameters['v'] ?? '';
+    final ok = RegExp(r'^[A-Za-z0-9_-]{6,20}$').hasMatch(id);
+    req.response.headers.contentType = ContentType.html;
+    req.response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    req.response.write(ok ? _embedHtml(id) : '<html><body style="background:#000"></body></html>');
+    req.response.close();
+  });
+  return s.port;
+}
+
+bool _srvOn = false;
+
+String _embedHtml(String id) => '''<!doctype html><html><head><meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:fixed;inset:0;width:100vw;height:100vh}</style>
+</head><body><div id="p"></div>
+<script>
+var player, userAt=0, failed=false;
+window.addEventListener('blur', function(){ userAt=Date.now(); }); // คลิกในตัวเล่น = ผู้ใช้กดเอง
+var tag=document.createElement('script'); tag.src='https://www.youtube.com/iframe_api'; document.head.appendChild(tag);
+function onYouTubeIframeAPIReady(){
+  player=new YT.Player('p',{videoId:'$id',width:'100%',height:'100%',
+    playerVars:{autoplay:1,mute:1,playsinline:1,rel:0,controls:1,origin:location.origin},
+    events:{
+      onReady:function(e){ try{e.target.setPlaybackQuality('medium');}catch(x){} e.target.playVideo(); },
+      onStateChange:function(e){
+        if (e.data===2 && Date.now()-userAt>3000) setTimeout(function(){ try{player.playVideo();}catch(x){} },400);
+      },
+      onError:function(e){ if(!failed){ failed=true; location.href='https://m.youtube.com/watch?v=$id'; } }
+    }});
+}
+</script></body></html>''';
+
+// กันเว็บเข้าใจว่าหน้าถูกซ่อน (WebView ในแอปบางทีรายงานแบบนั้น → วิดีโอหยุดเอง)
+const _visBoot = '''
 (function(){
   try {
     Object.defineProperty(document,'hidden',{configurable:true,get:function(){return false;}});
     Object.defineProperty(document,'visibilityState',{configurable:true,get:function(){return 'visible';}});
-    Object.defineProperty(document,'webkitHidden',{configurable:true,get:function(){return false;}});
-    document.hasFocus=function(){return true;};
-    var stop=function(e){e.stopImmediatePropagation();};
-    document.addEventListener('visibilitychange',stop,true);
-    window.addEventListener('blur',stop,true);
-    window.addEventListener('pagehide',stop,true);
+    document.addEventListener('visibilitychange',function(e){e.stopImmediatePropagation();},true);
   } catch(e) {}
-  var userAt=0;
-  ['pointerdown','keydown','touchstart'].forEach(function(n){window.addEventListener(n,function(){userAt=Date.now();},true);});
-  setInterval(function(){
-    if (!location.host.includes('youtube.com')) return;
-    var v=document.querySelector('video');
-    if (v && v.paused && !v.ended && v.readyState>=2 && Date.now()-userAt>4000) { v.play().catch(function(){ v.muted=true; v.play().catch(function(){}); }); }
-    var p=document.getElementById('movie_player');
-    if (p && p.setPlaybackQualityRange && !window.__didiQ) { try { p.setPlaybackQualityRange('medium','medium'); window.__didiQ=1; } catch(e){} }
-  },1500);
 })();
 ''';
-
-// ให้ YouTube ส่งหน้าแบบมือถือ (ตัวเล่นบนสุด)
-const _mobileUA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
 class LiveVideoPanel extends StatefulWidget {
   const LiveVideoPanel({super.key, required this.settings});
@@ -95,7 +106,6 @@ class LiveVideoPanel extends StatefulWidget {
 class _LiveVideoPanelState extends State<LiveVideoPanel> {
   final _wv = WebviewController();
   final _link = TextEditingController();
-  StreamSubscription? _sub;
   bool _ready = false;
   String _err = '';
 
@@ -118,39 +128,40 @@ class _LiveVideoPanelState extends State<LiveVideoPanel> {
       await _wv.initialize();
       await _wv.setBackgroundColor(Colors.black);
       await _wv.setPopupWindowPolicy(WebviewPopupWindowPolicy.deny);
-      await _wv.setUserAgent(_mobileUA);
-      await _wv.addScriptToExecuteOnDocumentCreated(_ytBoot);
-      _sub = _wv.loadingState.listen((st) {
-        if (st == LoadingState.navigationCompleted) {
-          _wv.executeScript(_ytCss);
-          // YouTube โหลดตัวเล่นทีหลัง → ฉีดซ้ำอีกรอบ
-          Future.delayed(const Duration(seconds: 2), () => _ready ? _wv.executeScript(_ytCss) : null);
-        }
-      });
+      await _wv.addScriptToExecuteOnDocumentCreated(_visBoot);
       if (!mounted) return;
       setState(() => _ready = true);
-      final u = liveUrlOf(s.pitLive);
-      if (u.isNotEmpty) await _wv.loadUrl(u);
+      await _load();
     } catch (e) {
       if (mounted) setState(() => _err = '${tr('เปิดช่องดูไลฟ์ไม่ได้')}: $e');
     }
   }
 
+  /// YouTube → หน้าฝังจากเซิร์ฟเวอร์ในเครื่อง · เว็บอื่น → เปิดตรง
+  Future<void> _load() async {
+    final id = ytIdOf(s.pitLive);
+    if (id != null) {
+      final port = await _serverPort();
+      await _wv.loadUrl('http://127.0.0.1:$port/?v=$id');
+    } else {
+      final u = liveUrlOf(s.pitLive);
+      if (u.isNotEmpty) await _wv.loadUrl(u);
+    }
+  }
+
   Future<void> _go() async {
     s.pitLive = _link.text;
-    final u = liveUrlOf(s.pitLive);
-    if (u.isEmpty) return;
+    if (s.pitLive.isEmpty) return;
     if (!_ready) {
       await _init();
     } else {
-      await _wv.loadUrl(u);
+      await _load();
     }
     if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    _sub?.cancel();
     if (_ready) _wv.dispose();
     _link.dispose();
     super.dispose();
@@ -205,7 +216,7 @@ class _LiveVideoPanelState extends State<LiveVideoPanel> {
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.open_in_new, size: 17),
             onPressed: () {
-              final u = liveUrlOf(_link.text).replaceFirst('://m.youtube.com', '://www.youtube.com');
+              final u = liveUrlOf(_link.text);
               if (u.isNotEmpty && Platform.isWindows) Process.run('rundll32', ['url.dll,FileProtocolHandler', u]);
             },
           ),

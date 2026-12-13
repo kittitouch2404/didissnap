@@ -1,3 +1,8 @@
+## 1.2.44
+- ช่องไลฟ์หน้าพิท: เปลี่ยนเป็นตัวเล่น YouTube แบบฝัง (ผ่านหน้าเว็บในเครื่อง) — ไม่มีเมนูหน้าเว็บมากวน · หยุดเองแล้วเล่นต่ออัตโนมัติ · ถ้าคลิปปิดการฝังจะสลับไปหน้า YouTube มือถือเอง
+### EN
+- Pit live view: switched to the embedded YouTube player (served from a local page) — no page UI · auto-resume when it pauses by itself · falls back to the mobile page if embedding is disabled
+
 ## 1.2.43
 - ช่องไลฟ์หน้าพิท: แก้วิดีโอหยุด ๆ เล่น ๆ — กันเว็บเข้าใจว่าหน้าถูกซ่อน · หยุดเองแล้วเล่นต่ออัตโนมัติ · ลดความละเอียดเหลือ medium (เน็ตสนาม) · วิดีโอเต็มช่อง
 ### EN
