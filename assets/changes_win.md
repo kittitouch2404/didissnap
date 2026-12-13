@@ -3,7 +3,9 @@
 - Live Data: เปลี่ยนชื่อที่แสดงของแต่ละค่าได้ (คลิกขวา → เปลี่ยนชื่อที่แสดง · ว่าง = ชื่อเดิม)
 - หน้าพิท: แถบสถานะสนาม — ยังไม่เจอ = "Track Search…" กะพริบ · เจอแล้ว = ชื่อสนาม · เพิ่ม Total time (เวลารวมตั้งแต่กด START)
 - XY Scatter Plot / ตาราง Fuel-Ignition: รายการไฟล์เป็นแบบ tree ตัวเล็ก ช่องติ๊กเล็ก · เข้าหน้าหุบหมด (กลุ่มที่มีไฟล์ที่เลือกจะกางไว้)
+- เส้นความเร็วบนแผนที่สนาม: แดง = ช้า · ฟ้า = เร็ว
 ### EN
+- Track map speed line: red = slow · blue = fast
 - Live Data: rename how each value is shown (right-click → Rename · empty = original)
 - Pit page: track status — "Track Search…" blinking until found, then the track name · added Total time since START
 - XY Scatter Plot / Fuel-Ignition table: compact tree file list with small checkboxes, collapsed on entry

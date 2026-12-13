@@ -42,8 +42,9 @@ class TrackPainter extends CustomPainter {
   final MapStyle style;
   final (int, int)? cmp; // ช่วงของรอบดีสุด วาดเส้นม่วงไว้เทียบ
 
+  /// สีตามความเร็ว: แดง = ช้า → เหลือง → เขียว → ฟ้า = เร็ว
   static Color speedColor(double f) =>
-      HSVColor.fromAHSV(1, (1 - f.clamp(0.0, 1.0)) * 230, 0.9, 1).toColor();
+      HSVColor.fromAHSV(1, f.clamp(0.0, 1.0) * 230, 0.9, 1).toColor();
 
   @override
   void paint(Canvas c, Size size) {
