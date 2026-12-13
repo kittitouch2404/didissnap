@@ -1516,14 +1516,13 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     ]);
   }
 
-  /// แถบแอปแนวตั้ง (ธีม Showcase): หน้าปัด · จับเวลา · 4 ช่องลัด · แอปทั้งหมด
+  /// แถบแอปแนวตั้ง (ธีม Showcase): เพิ่ม/ลบ/เรียงเองได้ · กดค้าง = เมนู · ปุ่ม + = เพิ่ม
   Widget _rail() {
-    final dock = s.lnDock;
-    const names = ['แผนที่', 'เพลง', 'วิทยุ', 'ตั้งค่า'];
-    const icons = [Icons.place_outlined, Icons.music_note_outlined, Icons.radio_outlined, Icons.tune];
-    Widget btn(Widget icon, String label, VoidCallback onTap, {VoidCallback? onLong, bool hi = false}) => Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+    final items = s.lnRail;
+    Widget btn(Widget icon, String label, VoidCallback onTap, {VoidCallback? onLong, bool hi = false}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: SizedBox(
+            height: 76,
             child: _PressScale(
               child: Material(
                 type: MaterialType.transparency,
@@ -1536,7 +1535,10 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                       icon,
                       const SizedBox(height: 4),
-                      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(11.5, c: hi ? const Color(0xFFFFB27A) : _mute)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(11.5, c: hi ? const Color(0xFFFFB27A) : _mute)),
+                      ),
                     ]),
                   ),
                 ),
@@ -1544,20 +1546,124 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
             ),
           ),
         );
-    return Column(children: [
-      btn(const Icon(Icons.speed, color: _acc, size: 26), 'หน้าปัด', () => _openDash()),
-      btn(const Icon(Icons.timer_outlined, color: _ink, size: 26), 'Lap', () => _openDash('lapdash')),
-      for (var i = 0; i < 4; i++)
-        btn(
-          AppCatalog.has(dock[i]) && i != 3 ? AppIcon(dock[i], size: 28, label: AppCatalog.labels[dock[i]]!) : Icon(icons[i], color: _ink, size: 26),
-          AppCatalog.has(dock[i]) && i != 3 ? AppCatalog.labels[dock[i]]! : names[i],
-          () => _launchOrPick(dock[i], (p) => s.setLnDock(i, p)),
-          onLong: () => _slotMenu(dock[i], (p) => s.setLnDock(i, p)),
-        ),
-      btn(const Icon(Icons.apps, color: Color(0xFFFF9A4D), size: 26), 'แอป',
-          () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AppsPage(settings: s))),
-          hi: true),
-    ]);
+    Widget item(int i) {
+      final k = items[i];
+      void set(String v) {
+        final l = List<String>.from(items);
+        l[i] = v;
+        s.lnRail = l;
+        if (mounted) setState(() {});
+      }
+
+      final long = () => _railMenu(i);
+      switch (k) {
+        case '@dash':
+          return btn(const Icon(Icons.speed, color: _acc, size: 26), 'หน้าปัด', () => _openDash(), onLong: long);
+        case '@lap':
+          return btn(const Icon(Icons.timer_outlined, color: _ink, size: 26), 'Lap', () => _openDash('lapdash'), onLong: long);
+        case '@all':
+          return btn(const Icon(Icons.apps, color: Color(0xFFFF9A4D), size: 26), 'แอป',
+              () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AppsPage(settings: s))),
+              onLong: long, hi: true);
+      }
+      final has = AppCatalog.has(k);
+      final fb = k.contains('maps')
+          ? ('แผนที่', Icons.place_outlined)
+          : k == 'com.android.settings'
+              ? ('ตั้งค่า', Icons.settings_outlined)
+              : ('แอป', Icons.add_box_outlined);
+      return btn(
+        has ? AppIcon(k, size: 28, label: AppCatalog.labels[k]!) : Icon(fb.$2, color: _ink, size: 26),
+        has ? AppCatalog.labels[k]! : fb.$1,
+        () => _launchOrPick(k, set),
+        onLong: long,
+      );
+    }
+
+    return SingleChildScrollView(
+      child: Column(children: [
+        for (var i = 0; i < items.length; i++) item(i),
+        if (items.length < 7)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: SizedBox(
+              height: 48,
+              width: double.infinity,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => _railAdd(),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0x33FFFFFF))),
+                    child: const Center(child: Icon(Icons.add, color: _mute, size: 24)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  Future<String?> _railChoose() async {
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: _panel,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final (k, n, ic) in const [
+            ('@dash', 'หน้าปัด', Icons.speed),
+            ('@lap', 'Lap', Icons.timer_outlined),
+            ('@all', 'แอปทั้งหมด', Icons.apps),
+            ('pick', 'เลือกแอป…', Icons.add_box_outlined),
+          ])
+            ListTile(leading: Icon(ic, color: _ink), title: Text(n, style: _t(17)), onTap: () => Navigator.pop(ctx, k)),
+        ]),
+      ),
+    );
+    if (v == 'pick') return _pickApp();
+    return v;
+  }
+
+  Future<void> _railAdd() async {
+    final v = await _railChoose();
+    if (v == null || v.isEmpty) return;
+    s.lnRail = [...s.lnRail, v];
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _railMenu(int i) async {
+    final l = List<String>.from(s.lnRail);
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: _panel,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.swap_horiz, color: _ink), title: Text('เปลี่ยน', style: _t(17)), onTap: () => Navigator.pop(ctx, 'chg')),
+          if (i > 0)
+            ListTile(leading: const Icon(Icons.arrow_upward, color: _ink), title: Text('เลื่อนขึ้น', style: _t(17)), onTap: () => Navigator.pop(ctx, 'up')),
+          if (i < l.length - 1)
+            ListTile(leading: const Icon(Icons.arrow_downward, color: _ink), title: Text('เลื่อนลง', style: _t(17)), onTap: () => Navigator.pop(ctx, 'down')),
+          if (l.length > 1)
+            ListTile(leading: const Icon(Icons.remove_circle_outline, color: _ink), title: Text('เอาออก', style: _t(17)), onTap: () => Navigator.pop(ctx, 'del')),
+        ]),
+      ),
+    );
+    if (v == null) return;
+    if (v == 'chg') {
+      final n = await _railChoose();
+      if (n == null || n.isEmpty) return;
+      l[i] = n;
+    } else if (v == 'up') {
+      l.insert(i - 1, l.removeAt(i));
+    } else if (v == 'down') {
+      l.insert(i + 1, l.removeAt(i));
+    } else if (v == 'del') {
+      l.removeAt(i);
+    }
+    s.lnRail = l;
+    if (mounted) setState(() {});
   }
 
   Widget _dock() {

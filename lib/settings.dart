@@ -865,6 +865,9 @@ class AppSettings extends ChangeNotifier {
   set lnGaugeM(String v) => _setStrN('lnGaugeM', v);
   String get lnBigM => _s('lnBigM', 'SPEED');
   set lnBigM(String v) => _setStrN('lnBigM', v);
+  /// แถบแอปซ้ายของธีม Showcase: '@dash' หน้าปัด · '@lap' จับเวลา · '@all' แอปทั้งหมด · หรือชื่อแพ็กเกจแอป
+  List<String> get lnRail => _p.getStringList('lnRail') ?? const ['@dash', 'com.google.android.apps.maps', 'com.android.settings'];
+  set lnRail(List<String> v) => _p.setStringList('lnRail', v);
   List<String> get lnTiles {
     final l = _p.getStringList('lnTiles') ?? const ['COOLANT', 'BOOST', 'AFR', 'VOLT', 'TPS', 'IAT'];
     const def = ['COOLANT', 'BOOST', 'AFR', 'VOLT', 'TPS', 'IAT'];
