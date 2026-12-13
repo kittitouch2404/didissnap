@@ -75,6 +75,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
   Timer? _play;
   int _speed = 100; // % ความเร็วเล่น
   bool _showFiles = true; // แถบซ้าย: ไฟล์ / Quick Views
+  final _openG = <String>{}; // กลุ่มไฟล์ที่กางอยู่ (เข้าหน้า = หุบหมด)
   double? _gh; // ความสูงช่องเกจด้านล่าง (ลากปรับ · จำไว้)
   final _gsc = ScrollController();
   Map<int, (double, double)> _rng = const {}; // ต่ำสุด-สูงสุดทั้งไฟล์ (ไว้ทำมาตรวัด)
@@ -791,36 +792,80 @@ class _LogViewerPageState extends State<LogViewerPage> {
   }
 
 
-  Widget _fileList(LogRun? r) => ListView(children: [
-      for (final g in _groups().entries)
-        ExpansionTile(
-          key: PageStorageKey('grp_${g.key}'),
-          dense: true,
-          initiallyExpanded: g.key.isNotEmpty && g.key != '\u0000extra' && g.key != LogRun.importDir || g.value.any((f) => f.path == r?.file.path) || _groups().length == 1,
-          leading: Icon(g.key == '\u0000extra' || g.key == LogRun.importDir ? Icons.file_open_outlined : (g.key.isEmpty ? Icons.folder_outlined : Icons.directions_car), size: 20),
-          title: Text(g.key == '\u0000extra' ? 'ไฟล์ที่เปิดเพิ่ม' : (g.key.isEmpty ? 'ไม่ระบุรถ' : g.key),
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
-          subtitle: Text('${g.value.length} ไฟล์', style: const TextStyle(fontSize: 11)),
-          tilePadding: const EdgeInsets.symmetric(horizontal: 8),
-          childrenPadding: EdgeInsets.zero,
-          children: [
-            for (final f in g.value)
-              ListTile(
-                dense: true,
-                contentPadding: const EdgeInsets.only(left: 22, right: 8),
-                selected: r?.file.path == f.path,
-                title: Text(
-                    LogRun.base(f.path)
-                        .replaceFirst(RegExp(r'^log_'), '')
-                        .replaceFirst(RegExp(r'\.csv$', caseSensitive: false), '')
-                        .replaceFirst(g.key.isEmpty || g.key == '\u0000extra' ? '\u0000' : '${g.key}_', ''),
-                    maxLines: 2),
-                subtitle: Text('${(f.lengthSync() / 1024).toStringAsFixed(0)} KB'),
-                onTap: () => _open(f),
-              ),
-          ],
+  /// รายการไฟล์แบบ tree เล็ก ๆ · เข้าหน้านี้ = หุบทุกกลุ่ม (กดเปิดเฉพาะที่อยากดู)
+  Widget _fileList(LogRun? r) {
+    final gs = _groups();
+    return ListView(padding: const EdgeInsets.symmetric(vertical: 4), children: [
+      for (final g in gs.entries) ...[
+        _treeRow(
+          depth: 0,
+          open: _openG.contains(g.key),
+          icon: g.key == '\u0000extra' || g.key == LogRun.importDir ? Icons.file_open_outlined : (g.key.isEmpty ? Icons.folder_outlined : Icons.directions_car_outlined),
+          title: g.key == '\u0000extra' ? 'ไฟล์ที่เปิดเพิ่ม' : (g.key.isEmpty ? 'ไม่ระบุรถ' : g.key),
+          trail: '${g.value.length}',
+          bold: true,
+          onTap: () => setState(() => _openG.contains(g.key) ? _openG.remove(g.key) : _openG.add(g.key)),
         ),
+        if (_openG.contains(g.key))
+          for (var i = 0; i < g.value.length; i++)
+            _treeRow(
+              depth: 1,
+              last: i == g.value.length - 1,
+              icon: Icons.insert_drive_file_outlined,
+              title: LogRun.base(g.value[i].path)
+                  .replaceFirst(RegExp(r'^log_'), '')
+                  .replaceFirst(RegExp(r'\.csv$', caseSensitive: false), '')
+                  .replaceFirst(g.key.isEmpty || g.key == '\u0000extra' ? '\u0000' : '${g.key}_', ''),
+              trail: '${(g.value[i].lengthSync() / 1024).toStringAsFixed(0)}K',
+              selected: r?.file.path == g.value[i].path,
+              onTap: () => _open(g.value[i]),
+            ),
+      ],
     ]);
+  }
+
+  Widget _treeRow({
+    required int depth,
+    required IconData icon,
+    required String title,
+    String trail = '',
+    bool open = false,
+    bool last = false,
+    bool bold = false,
+    bool selected = false,
+    required VoidCallback onTap,
+  }) {
+    final col = selected ? Ui.accent : Ui.text;
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        height: 26,
+        color: selected ? Ui.accent.withValues(alpha: 0.14) : null,
+        padding: const EdgeInsets.only(left: 4, right: 8),
+        child: Row(children: [
+          if (depth == 0)
+            Icon(open ? Icons.expand_more : Icons.chevron_right, size: 16, color: Ui.text3)
+          else
+            // เส้นกิ่ง tree
+            SizedBox(width: 26, height: 26, child: CustomPaint(painter: _TreeLine(last, Ui.border))),
+          const SizedBox(width: 2),
+          Icon(icon, size: 14, color: depth == 0 ? Ui.accent : Ui.text3),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Tooltip(
+              message: title,
+              waitDuration: const Duration(milliseconds: 600),
+              child: Text(title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, fontWeight: bold || selected ? FontWeight.w700 : FontWeight.w400, color: col)),
+            ),
+          ),
+          if (trail.isNotEmpty) Text(trail, style: TextStyle(fontSize: 11, color: Ui.text3)),
+        ]),
+      ),
+    );
+  }
 
   // =================== MultiLog (หน้าตาแบบ MegaLogViewer) ===================
   void _stop() {
@@ -2315,4 +2360,24 @@ class _MiniGauge extends CustomPainter {
 
   @override
   bool shouldRepaint(_MiniGauge o) => o.f != f;
+}
+
+/// เส้นกิ่ง tree ของแถวไฟล์ (├ / └)
+class _TreeLine extends CustomPainter {
+  _TreeLine(this.last, this.col);
+  final bool last;
+  final Color col;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final p = Paint()
+      ..color = col
+      ..strokeWidth = 1;
+    const x = 11.0;
+    c.drawLine(const Offset(x, 0), Offset(x, last ? s.height / 2 : s.height), p);
+    c.drawLine(Offset(x, s.height / 2), Offset(s.width - 2, s.height / 2), p);
+  }
+
+  @override
+  bool shouldRepaint(_TreeLine o) => o.last != last || o.col != col;
 }

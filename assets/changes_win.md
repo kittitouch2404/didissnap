@@ -1,3 +1,8 @@
+## 1.2.45
+- Timeplot / MultiLog: รายการไฟล์ด้านซ้ายเป็นแบบ tree ตัวเล็ก (ไอคอนเล็ก · แถวเตี้ย · ชื่อยาวชี้ค้างดูเต็ม) · เข้าหน้านี้ทุกกลุ่มหุบก่อน กดชื่อรถเพื่อกาง
+### EN
+- Timeplot / MultiLog: compact tree file list (small icons, short rows, hover for full name) · all groups start collapsed, click a car to expand
+
 ## 1.2.44
 - ช่องไลฟ์หน้าพิท: เปลี่ยนเป็นตัวเล่น YouTube แบบฝัง (ผ่านหน้าเว็บในเครื่อง) — ไม่มีเมนูหน้าเว็บมากวน · หยุดเองแล้วเล่นต่ออัตโนมัติ · ถ้าคลิปปิดการฝังจะสลับไปหน้า YouTube มือถือเอง
 ### EN
