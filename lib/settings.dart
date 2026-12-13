@@ -831,9 +831,26 @@ class AppSettings extends ChangeNotifier {
   String get lnBigM => _s('lnBigM', 'SPEED');
   set lnBigM(String v) => _setStrN('lnBigM', v);
   List<String> get lnTiles {
-    final l = _p.getStringList('lnTiles') ?? const ['COOLANT', 'BOOST', 'AFR', 'VOLT'];
-    return [for (var i = 0; i < 4; i++) i < l.length ? l[i] : 'RPM'];
+    final l = _p.getStringList('lnTiles') ?? const ['COOLANT', 'BOOST', 'AFR', 'VOLT', 'TPS', 'IAT'];
+    const def = ['COOLANT', 'BOOST', 'AFR', 'VOLT', 'TPS', 'IAT'];
+    return [for (var i = 0; i < 6; i++) i < l.length ? l[i] : def[i]];
   }
+  /// ธีมหน้าปัด: 0 เดิม · 1 Cockpit · 2 Arc band · 3 Night minimal
+  int get lnTheme => _i('lnTheme', 0).clamp(0, 3);
+  set lnTheme(int v) => _setI('lnTheme', v);
+  /// ธีม Arc band / Night: ใช้เกจเข็มแทนแถบ
+  bool get lnThemeNeedle => _b('lnThemeNeedle', false);
+  set lnThemeNeedle(bool v) => _setB('lnThemeNeedle', v);
+  /// สัญลักษณ์ค่าแบบไฟหน้าปัด
+  bool get lnIcons => _b('lnIcons', true);
+  set lnIcons(bool v) => _setB('lnIcons', v);
+  /// พื้นหลังในกรอบ (k = dash / music / fav): 0 ไม่มี · 1 คาร์บอน · 2 อะลูมิเนียม · 3 รังผึ้ง · 4 รูปของฉัน
+  int lnFrBg(String k) => _i('lnFrBg_$k', 0).clamp(0, 4);
+  void setLnFrBg(String k, int v) => _setI('lnFrBg_$k', v);
+  String lnFrImg(String k) => _s('lnFrImg_$k', '');
+  void setLnFrImg(String k, String v) => _setStrN('lnFrImg_$k', v);
+  int lnFrDim(String k) => _i('lnFrDim_$k', 55).clamp(0, 85);
+  void setLnFrDim(String k, int v) => _setI('lnFrDim_$k', v);
   void setLnTile(int i, String v) {
     final l = List<String>.from(lnTiles);
     l[i] = v;

@@ -16,6 +16,7 @@ import '../i18n.dart';
 import '../settings.dart';
 import 'dash_shell.dart';
 import 'live.dart' show Smooth;
+import 'launcher_extras.dart';
 
 // Didi Launcher: หน้าหลัก (Home) ของจอแอนดรอยด์ในรถ
 //  ออกแบบที่ 1280×720 แล้วย่อ/ขยายให้พอดีจอ · หน้าปัดย่อ (เกจเลือกได้ 4 แบบ) + เพลง + แอปใช้ประจำ + ปุ่มลัด
@@ -316,9 +317,137 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('ธีมหน้าปัด', style: _t(18, w: FontWeight.w500)),
+              const SizedBox(height: 10),
+              Wrap(spacing: 10, runSpacing: 8, children: [
+                for (final (i, n) in const [(0, 'เดิม'), (1, 'Cockpit'), (2, 'Arc band'), (3, 'Night minimal')])
+                  ChoiceChip(
+                    label: Text(n, style: _t(16, c: s.lnTheme == i ? Colors.black : _ink)),
+                    selected: s.lnTheme == i,
+                    selectedColor: _acc,
+                    backgroundColor: _cell,
+                    onSelected: (_) {
+                      s.lnTheme = i;
+                      set(() {});
+                      if (mounted) setState(() {});
+                    },
+                  ),
+              ]),
+              if (s.lnTheme == 2 || s.lnTheme == 3)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  activeThumbColor: _acc,
+                  title: Text('ใช้เกจเข็มแทนแถบ', style: _t(16)),
+                  subtitle: Text('ใช้แบบเข็มที่เลือกไว้ (กดค้างที่หน้าปัด → แบบเกจ)', style: _t(13, c: _mute)),
+                  value: s.lnThemeNeedle,
+                  onChanged: (v) {
+                    s.lnThemeNeedle = v;
+                    set(() {});
+                    if (mounted) setState(() {});
+                  },
+                ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeThumbColor: _acc,
+                title: Text('สัญลักษณ์ค่าแบบไฟหน้าปัด', style: _t(16)),
+                subtitle: Text('สีเปลี่ยนตามค่า · น้ำ/น้ำมันร้อน หรือแบตต่ำ = แดงกะพริบ', style: _t(13, c: _mute)),
+                value: s.lnIcons,
+                onChanged: (v) {
+                  s.lnIcons = v;
+                  set(() {});
+                  if (mounted) setState(() {});
+                },
+              ),
+              const SizedBox(height: 14),
+              Text('พื้นหลังในกรอบ', style: _t(18, w: FontWeight.w500)),
+              const SizedBox(height: 6),
+              for (final (k, n) in const [('dash', 'กรอบหน้าปัด'), ('music', 'กรอบเพลง'), ('fav', 'กรอบแอปโปรด')]) ...[
+                const SizedBox(height: 8),
+                Text(n, style: _t(15, c: _mute)),
+                const SizedBox(height: 6),
+                Row(children: [
+                  for (final (i, bn) in const [(0, 'ไม่มี'), (1, 'คาร์บอน'), (2, 'อะลูมิเนียม'), (3, 'รังผึ้ง'), (4, 'รูปของฉัน')])
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: GestureDetector(
+                          onTap: () async {
+                            if (i == 4 && (s.lnFrImg(k).isEmpty || !File(s.lnFrImg(k)).existsSync())) {
+                              final d = await _pickImg('lnfr_${k}_');
+                              if (d == null) return;
+                              final old = s.lnFrImg(k);
+                              s.setLnFrImg(k, d);
+                              if (old.isNotEmpty && old != d) {
+                                try {
+                                  File(old).deleteSync();
+                                } catch (_) {}
+                              }
+                            }
+                            s.setLnFrBg(k, i);
+                            set(() {});
+                            if (mounted) setState(() {});
+                          },
+                          child: Column(children: [
+                            AspectRatio(
+                              aspectRatio: 16 / 9,
+                              child: Container(
+                                clipBehavior: Clip.antiAlias,
+                                decoration: BoxDecoration(
+                                  color: _cell,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: s.lnFrBg(k) == i ? _acc : _line, width: s.lnFrBg(k) == i ? 2.5 : 1),
+                                ),
+                                child: LnFrameBg(style: i, path: s.lnFrImg(k), dim: s.lnFrDim(k), preview: true),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(bn, style: _t(13, c: s.lnFrBg(k) == i ? _acc : _ink)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                ]),
+                if (s.lnFrBg(k) == 4)
+                  Row(children: [
+                    TextButton.icon(
+                      onPressed: () async {
+                        final d = await _pickImg('lnfr_${k}_');
+                        if (d == null) return;
+                        final old = s.lnFrImg(k);
+                        s.setLnFrImg(k, d);
+                        if (old.isNotEmpty && old != d) {
+                          try {
+                            File(old).deleteSync();
+                          } catch (_) {}
+                        }
+                        set(() {});
+                        if (mounted) setState(() {});
+                      },
+                      icon: const Icon(Icons.image_outlined, color: _acc),
+                      label: Text('เปลี่ยนรูป', style: _t(15, c: _acc)),
+                    ),
+                    Text('ความมืด', style: _t(15, c: _mute)),
+                    Expanded(
+                      child: Slider(
+                        value: s.lnFrDim(k).toDouble(),
+                        min: 0,
+                        max: 85,
+                        divisions: 17,
+                        activeColor: _acc,
+                        label: '${s.lnFrDim(k)}%',
+                        onChanged: (v) {
+                          s.setLnFrDim(k, v.round());
+                          set(() {});
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                    ),
+                  ]),
+              ],
+              const SizedBox(height: 18),
               Text('พื้นหลัง', style: _t(18, w: FontWeight.w500)),
               const SizedBox(height: 12),
               Row(children: [
@@ -433,6 +562,38 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         ),
       ),
     );
+  }
+
+  /// เลือกรูปแล้วก๊อปเก็บในแอป → path ใหม่ (null = ยกเลิก/ไม่ใช่รูป)
+  Future<String?> _pickImg(String prefix) async {
+    final src = await Native.pickFile();
+    if (src == null) return null;
+    final f = File(src);
+    try {
+      final head = await f.openRead(0, 12).fold<List<int>>([], (a, b) => a..addAll(b));
+      String? ext;
+      if (head.length >= 3 && head[0] == 0xFF && head[1] == 0xD8) {
+        ext = '.jpg';
+      } else if (head.length >= 4 && head[0] == 0x89 && head[1] == 0x50 && head[2] == 0x4E && head[3] == 0x47) {
+        ext = '.png';
+      } else if (head.length >= 12 && String.fromCharCodes(head.sublist(0, 4)) == 'RIFF' && String.fromCharCodes(head.sublist(8, 12)) == 'WEBP') {
+        ext = '.webp';
+      }
+      if (ext == null) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ใช้ได้เฉพาะรูป JPG / PNG / WEBP')));
+        return null;
+      }
+      final docs = await getApplicationDocumentsDirectory();
+      final dst = '${docs.path}/$prefix${DateTime.now().millisecondsSinceEpoch}$ext';
+      await f.copy(dst);
+      return dst;
+    } catch (_) {
+      return null;
+    } finally {
+      try {
+        f.deleteSync();
+      } catch (_) {}
+    }
   }
 
   /// เลือกรูปพื้นหลัง แล้วก๊อปเก็บไว้ในแอป
@@ -612,7 +773,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
       'g': {'t': g.$1, 'u': g.$2.isEmpty ? g.$3 : g.$2, 'f': f, 'rf': rf, 'lo': g.$5, 'hi': g.$6, 'red': red},
       'b': {'t': big.$1, 'u': big.$2.isEmpty ? big.$3 : big.$2},
       'tl': [
-        for (final n in s.lnTiles)
+        for (final n in s.lnTiles.take(4))
           () {
             final v = _val(n);
             return {'l': v.$3, 't': v.$1, 'u': v.$2};
@@ -738,60 +899,297 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
 
   BoxDecoration get _box => lnDeco();
 
+  /// กรอบ + พื้นหลังที่เลือกเองของกรอบนั้น (k = dash / music / fav)
+  Widget _framed(String k, BoxDecoration deco, EdgeInsets pad, Widget child, {double r = 20}) {
+    final bg = s.lnFrBg(k);
+    return Container(
+      decoration: deco,
+      child: Stack(children: [
+        if (bg != 0)
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.all(1.5),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(r - 1.5),
+                child: RepaintBoundary(child: LnFrameBg(style: bg, path: s.lnFrImg(k), dim: s.lnFrDim(k))),
+              ),
+            ),
+          ),
+        Padding(padding: pad, child: child),
+      ]),
+    );
+  }
+
+  /// แผ่นรองตัวเลข: มีพื้นหลังในกรอบ = แผ่นทึบ 72% อ่านชัดทุกพื้น
+  BoxDecoration _plate({double r = 14}) =>
+      s.lnFrBg('dash') != 0 ? BoxDecoration(color: const Color(0xB805070B), borderRadius: BorderRadius.circular(r)) : lnCellDeco();
+
+  Widget _brand() => const Align(
+        alignment: Alignment.centerRight,
+        child: Text('DESIGN BY DIDISSNAP.', style: TextStyle(fontFamily: 'Orbitron', fontSize: 15, color: Color(0xFF7A8490), letterSpacing: 2, height: 1)),
+      );
+
   Widget _dashPanel() {
     final g = _val(s.lnGaugeM);
-    final big = _val(s.lnBigM);
-    final tiles = s.lnTiles;
     final gp = _gaugePos(g);
     final red = gp.$3;
     _lnRpmF = gp.$1;
     _lnRedF = gp.$2;
+    final th = s.lnTheme;
+    final night = th == 3;
+    final body = switch (th) {
+      1 => _dashCockpit(g, red),
+      2 => _dashArc(g, red),
+      3 => _dashNight(g, red),
+      _ => _dashClassic(g, red),
+    };
     return GestureDetector(
       onTap: _openDash,
       onLongPress: _gaugeMenu,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-        decoration: lnDeco(live: true),
-        child: Stack(children: [
+      child: _framed(
+        'dash',
+        night
+            ? BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0x22FFFFFF)))
+            : lnDeco(live: true),
+        th == 0 ? const EdgeInsets.fromLTRB(24, 20, 24, 20) : const EdgeInsets.fromLTRB(22, 16, 22, 16),
+        Stack(children: [
+          body,
           if (s.lnFps)
             Positioned(
               right: 0,
               top: 0,
               child: Text('$_lnFpsNow fps', style: _t(14, c: _lnFpsNow >= 50 ? const Color(0xFF3DDC84) : _lnFpsNow >= 30 ? const Color(0xFFFFC53D) : const Color(0xFFFF4D4D))),
             ),
-          Row(children: [
-          SizedBox(width: 400, height: 400, child: _gauge(g, red)),
-          const SizedBox(width: 20),
-          Expanded(
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(big.$1, style: _t(110, w: FontWeight.w500, h: 1)))),
-                const SizedBox(width: 10),
-                Text(big.$2.isEmpty ? big.$3 : big.$2, style: _t(24, c: _mute)),
-              ]),
-              const SizedBox(height: 16),
-              for (var r = 0; r < 2; r++) ...[
-                Row(children: [
-                  for (var c = 0; c < 2; c++) ...[
-                    if (c == 1) const SizedBox(width: 12),
-                    Expanded(child: _tile(r * 2 + c, tiles[r * 2 + c])),
-                  ],
-                ]),
-                const SizedBox(height: 12),
-              ],
-              _hint(Text('แตะเพื่อเปิดหน้าปัดเต็มจอ · กดค้างเพื่อเปลี่ยนค่า', style: _t(14, c: _mute))),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text('DESIGN BY DIDISSNAP.',
-                    style: const TextStyle(fontFamily: 'Orbitron', fontSize: 17, color: const Color(0xFF7A8490), letterSpacing: 2, height: 1)),
-              ),
-            ]),
-          ),
-        ]),
         ]),
       ),
     );
+  }
+
+  Widget _dashClassic((String, String, String, double?, double, double) g, double red) {
+    final big = _val(s.lnBigM);
+    final tiles = s.lnTiles;
+    return Row(children: [
+      SizedBox(width: 400, height: 400, child: _gauge(g, red)),
+      const SizedBox(width: 20),
+      Expanded(
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(big.$1, style: _t(110, w: FontWeight.w500, h: 1)))),
+            const SizedBox(width: 10),
+            Text(big.$2.isEmpty ? big.$3 : big.$2, style: _t(24, c: _mute)),
+          ]),
+          const SizedBox(height: 16),
+          for (var r = 0; r < 2; r++) ...[
+            Row(children: [
+              for (var c = 0; c < 2; c++) ...[
+                if (c == 1) const SizedBox(width: 12),
+                Expanded(child: _tile(r * 2 + c, tiles[r * 2 + c])),
+              ],
+            ]),
+            const SizedBox(height: 12),
+          ],
+          _hint(Text('แตะเพื่อเปิดหน้าปัดเต็มจอ · กดค้างเพื่อเปลี่ยนค่า', style: _t(14, c: _mute))),
+          const SizedBox(height: 12),
+          _brand(),
+        ]),
+      ),
+    ]);
+  }
+
+  /// แถบไฟเปลี่ยนเกียร์ 12 ดวง (เริ่มติดที่ 55% ของเรดไลน์ · ถึงเรดไลน์ = แดงกะพริบทั้งแถบ)
+  Widget _shiftBar(double h) {
+    final f = _sweep(_lnRpmF), rf = _lnRedF <= 0 ? 1.0 : _lnRedF;
+    final blink = f >= rf && (DateTime.now().millisecondsSinceEpoch ~/ 110).isEven;
+    return SizedBox(
+      height: h,
+      child: Row(children: [
+        for (var k = 0; k < 12; k++) ...[
+          if (k > 0) const SizedBox(width: 5),
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(3),
+                color: f >= rf
+                    ? (blink ? const Color(0xFFFF3B3B) : const Color(0xFF3A1010))
+                    : f >= rf * (0.55 + 0.45 * k / 11)
+                        ? (k < 6 ? const Color(0xFF3DDC84) : k < 9 ? const Color(0xFFFFD166) : const Color(0xFFFF4D4D))
+                        : const Color(0x1FFFFFFF),
+              ),
+            ),
+          ),
+        ],
+      ]),
+    );
+  }
+
+  /// ช่องค่าแบบมีสัญลักษณ์ (+ แถบระดับ)
+  Widget _vtile(int i, {double h = 96, bool bar = true, double vs = 28, bool line = false}) {
+    final name = s.lnTiles[i];
+    final v = _val(name);
+    final span = (v.$6 - v.$5) == 0 ? 1.0 : v.$6 - v.$5;
+    final fr = v.$4 == null ? 0.0 : ((v.$4! - v.$5) / span).clamp(0.0, 1.0);
+    final warn = lnSymWarn(name, v.$4);
+    final kind = lnSymKind(name, v.$2);
+    return GestureDetector(
+      onLongPress: () async {
+        final m = await _pickMetric(name, '${tr('ช่องที่')} ${i + 1}');
+        if (m != null) s.setLnTile(i, m);
+      },
+      child: Container(
+        height: h,
+        padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+        decoration: line ? const BoxDecoration(border: Border(top: BorderSide(color: Color(0x33FFFFFF)))) : _plate(),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            if (s.lnIcons && kind != null) ...[lnSym(name, v.$4, 22, unit: v.$2, glow: !line), const SizedBox(width: 6)],
+            Expanded(child: Text(v.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(13, c: _mute))),
+          ]),
+          const Spacer(),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: RichText(
+                text: TextSpan(children: [
+              TextSpan(text: v.$1, style: _t(vs, w: FontWeight.w500, h: 1.05, c: warn == 2 ? const Color(0xFFFF5A5A) : _ink)),
+              if (v.$2.isNotEmpty) TextSpan(text: ' ${v.$2}', style: _t(14, c: _mute)),
+            ])),
+          ),
+          if (bar) ...[
+            const SizedBox(height: 6),
+            Container(
+              height: 4,
+              decoration: BoxDecoration(color: const Color(0x22FFFFFF), borderRadius: BorderRadius.circular(2)),
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: fr,
+                child: Container(decoration: BoxDecoration(color: kind == null ? _acc : lnSymColor(kind, warn), borderRadius: BorderRadius.circular(2))),
+              ),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  (String, String) _bigVal() {
+    final b = _val(s.lnBigM);
+    return (b.$1, b.$2.isEmpty ? b.$3 : b.$2);
+  }
+
+  String _gTxt((String, String, String, double?, double, double) g) => '${g.$1} ${g.$2.isEmpty ? g.$3 : g.$2}';
+
+  // ---- ธีม 1 Cockpit: ไฟเปลี่ยนเกียร์ + เกจเข็มเดิม + ความเร็วใหญ่ + 6 ช่องมีแถบระดับ
+  Widget _dashCockpit((String, String, String, double?, double, double) g, double red) {
+    final (bv, bu) = _bigVal();
+    return Column(children: [
+      _shiftBar(14),
+      const SizedBox(height: 12),
+      Expanded(
+        child: Row(children: [
+          SizedBox(width: 362, height: 362, child: _gauge(g, red)),
+          const SizedBox(width: 18),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(bv, style: _t(92, w: FontWeight.w500, h: 1)))),
+                const SizedBox(width: 8),
+                Text(bu, style: _t(20, c: _mute)),
+              ]),
+              const SizedBox(height: 2),
+              Text(_gTxt(g), style: _t(18, c: const Color(0xFFFFB020))),
+              const Spacer(),
+              for (var r = 0; r < 2; r++) ...[
+                if (r == 1) const SizedBox(height: 10),
+                Row(children: [
+                  for (var c = 0; c < 3; c++) ...[
+                    if (c > 0) const SizedBox(width: 10),
+                    Expanded(child: _vtile(r * 3 + c, h: 100, vs: 24)),
+                  ],
+                ]),
+              ],
+              const SizedBox(height: 10),
+              _brand(),
+            ]),
+          ),
+        ]),
+      ),
+    ]);
+  }
+
+  // ---- ธีม 2 Arc band: แถบรอบโค้งพาดหัว (หรือเกจเข็ม) + ความเร็วตัวใหญ่ + 5 ช่องเรียงแถว
+  Widget _dashArc((String, String, String, double?, double, double) g, double red) {
+    final (bv, bu) = _bigVal();
+    final top = s.lnThemeNeedle
+        ? Row(children: [
+            SizedBox(width: 280, height: 280, child: _gauge(g, red)),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                FittedBox(fit: BoxFit.scaleDown, child: Text(bv, style: _t(130, w: FontWeight.w500, h: 1))),
+                Text('$bu · ${_gTxt(g)}', style: _t(18, c: _mute)),
+              ]),
+            ),
+          ])
+        : Stack(children: [
+            Positioned.fill(child: CustomPaint(painter: LnBandPainter(_sweep(_lnRpmF), _lnRedF))),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Column(children: [
+                FittedBox(fit: BoxFit.scaleDown, child: Text(bv, style: _t(128, w: FontWeight.w500, h: 1))),
+                Text('$bu · ${_gTxt(g)}', style: _t(18, c: _mute)),
+              ]),
+            ),
+          ]);
+    return Column(children: [
+      Expanded(child: top),
+      const SizedBox(height: 12),
+      Row(children: [
+        for (var c = 0; c < 5; c++) ...[
+          if (c > 0) const SizedBox(width: 10),
+          Expanded(child: _vtile(c, h: 98, vs: 24)),
+        ],
+      ]),
+      const SizedBox(height: 8),
+      _brand(),
+    ]);
+  }
+
+  // ---- ธีม 3 Night minimal: ดำสนิท · ตัวเลขใหญ่ · เส้นบาง (หรือเกจเข็ม)
+  Widget _dashNight((String, String, String, double?, double, double) g, double red) {
+    final (bv, bu) = _bigVal();
+    const amber = Color(0xFFFF9F1C);
+    final f = _sweep(_lnRpmF);
+    final left = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      FittedBox(fit: BoxFit.scaleDown, child: Text(bv, style: _t(150, w: FontWeight.w500, h: 1, c: Colors.white))),
+      Text(bu, style: _t(18, c: const Color(0xFF777777))),
+      const SizedBox(height: 14),
+      if (!s.lnThemeNeedle) ...[
+        Container(
+          height: 6,
+          decoration: BoxDecoration(color: const Color(0xFF1C1C1C), borderRadius: BorderRadius.circular(3)),
+          alignment: Alignment.centerLeft,
+          child: FractionallySizedBox(
+            widthFactor: f.clamp(0.0, 1.0),
+            child: Container(decoration: BoxDecoration(color: f >= _lnRedF ? const Color(0xFFFF3B3B) : amber, borderRadius: BorderRadius.circular(3))),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(_gTxt(g), style: _t(18, c: amber)),
+      ],
+      const Spacer(),
+      Row(children: [
+        for (var c = 0; c < 3; c++) ...[
+          if (c > 0) const SizedBox(width: 16),
+          Expanded(child: _vtile(c, h: 90, bar: false, vs: 30, line: true)),
+        ],
+      ]),
+    ]);
+    return Row(children: [
+      Expanded(child: left),
+      if (s.lnThemeNeedle) ...[const SizedBox(width: 18), SizedBox(width: 330, height: 330, child: _gauge(g, red))],
+    ]);
   }
 
   Widget _tile(int i, String name) {
@@ -804,9 +1202,12 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
       child: Container(
         height: 86,
         padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
-        decoration: lnCellDeco(),
+        decoration: _plate(),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(v.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(14, c: _mute)),
+          Row(children: [
+            if (s.lnIcons && lnSymKind(name, v.$2) != null) ...[lnSym(name, v.$4, 20, unit: v.$2), const SizedBox(width: 6)],
+            Expanded(child: Text(v.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(14, c: _mute))),
+          ]),
           const Spacer(),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -932,10 +1333,11 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
             ),
           ),
         );
-    return Container(
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
-      decoration: _box,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+    return _framed(
+      'music',
+      _box,
+      const EdgeInsets.fromLTRB(22, 20, 22, 20),
+      Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         Row(children: [
           Expanded(child: Text(_hintOn ? 'เพลง · ปุ่มควบคุมใช้กับแอปที่กำลังเล่นอยู่' : 'เพลง', maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(14, c: _mute))),
           InkWell(
@@ -989,10 +1391,11 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   Widget _favCard() {
     if (s.lnFavMode == 1) return _miniMusic();
     final fav = s.lnFav;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
-      decoration: _box,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return _framed(
+      'fav',
+      _box,
+      const EdgeInsets.fromLTRB(18, 12, 18, 10),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Text('แอปใช้ประจำ', style: _t(15, c: _mute)),
           const SizedBox(width: 10),

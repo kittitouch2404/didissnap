@@ -1,4 +1,5 @@
 ## 1.0.80
+- Didi Launcher: ธีมหน้าปัดใหม่ 3 แบบ (Cockpit · Arc band · Night minimal) · สัญลักษณ์ค่าแบบไฟหน้าปัด สีเปลี่ยนตามค่า · พื้นหลังแยกทีละกรอบ (คาร์บอน · อะลูมิเนียม · รังผึ้ง · รูปของฉัน)
 - จับเวลารอบ: เพิ่มสนามสำเร็จรูป 4 สนาม (ช้าง บุรีรัมย์ · แก่งกระจาน · Thailand Circuit · พีระ) — ไม่ต้องตั้งเส้นสตาร์ตเอง · ทิศเส้นเรียนจากรอบแรก
 - เจอสนามแล้วเริ่มเอง: วิ่งผ่านเส้นสตาร์ตที่ ≥ 40 กม./ชม. = เริ่มจับเวลารอบทันที (ช้ากว่านั้น เช่น ขับในพิท/ลานจอด ไม่เริ่ม)
 - ตั้งค่า Telemetry: ปุ่มรูปตาดูรหัส · เตือนเมื่อพิมพ์ตอนแป้นเป็นภาษาไทย
@@ -28,6 +29,7 @@
 - Didi Launcher: มีหน้าเปิดตอนเปิดเครื่องแล้ว (โลโก้สุ่ม / คลิปเปิด / โลโก้ของฉัน ตามที่ตั้งใน "หน้าเปิด") แล้วค่อยเข้าหน้าหลัก · กดปุ่ม Home ทีหลังไม่เล่นซ้ำ
 - Didi Launcher: เอาหน้าปัด เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph ออก
 ### EN
+- Didi Launcher: 3 new dash themes (Cockpit · Arc band · Night minimal) · dash-light value symbols that change color with the value · per-panel backgrounds (carbon · aluminium · honeycomb · my photo)
 - Lap timer: 4 built-in tracks (Chang Buriram · Kaeng Krachan · Thailand Circuit · Bira) — no need to set the start line; direction learned on the first lap
 - Auto start: crossing the start line at ≥ 40 km/h starts lap timing right away (slower, e.g. pit/paddock, doesn't)
 - Telemetry settings: eye button to reveal password · warns about Thai-keyboard input
