@@ -1878,6 +1878,7 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'เปิดในเบราว์เซอร์': 'Open in browser',
   'เครื่องนี้ไม่มี WebView2 Runtime — ติดตั้งจาก Microsoft (ฟรี) แล้วเปิดแอปใหม่': 'WebView2 Runtime not found — install it from Microsoft (free) and restart the app',
   'เปิดช่องดูไลฟ์ไม่ได้': 'Cannot open the live view',
   'ไลฟ์สนาม': 'Track live',

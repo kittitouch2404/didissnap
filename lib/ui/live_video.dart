@@ -32,23 +32,27 @@ String liveUrlOf(String raw) {
     if (id == null && seg.length >= 2 && const ['live', 'embed', 'shorts'].contains(seg[0])) id = seg[1];
   }
   if (id == null || id.isEmpty) return s;
-  return 'https://www.youtube.com/watch?v=$id';
+  return 'https://m.youtube.com/watch?v=$id';
 }
 
-// เหลือแต่ตัวเล่นวิดีโอเต็มหน้า (ซ่อนเมนู คอมเมนต์ คลิปแนะนำ)
+// YouTube แบบมือถือ: ตัวเล่นอยู่บนสุด กว้างเต็มจอ 16:9 (พอดีช่อง) → ซ่อนแถบบน + ล็อกไม่ให้เลื่อน
+// (รุ่นก่อนบังคับตัวเล่นของหน้าเดสก์ท็อปให้เต็มจอ → ขึ้นจอดำ)
 const _ytCss = '''
 (function(){
   if (!location.host.includes('youtube.com')) return;
   var id='didi-live-css'; if (document.getElementById(id)) return;
   var s=document.createElement('style'); s.id=id;
   s.textContent='html,body{overflow:hidden!important;background:#000!important}'
-   +'#masthead-container,#secondary,#below,#comments,#related,ytd-masthead,tp-yt-app-drawer{display:none!important}'
-   +'#movie_player,.html5-video-player{position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;z-index:99999!important;background:#000!important}'
-   +'#movie_player video{width:100%!important;height:100%!important;left:0!important;top:0!important;object-fit:contain!important}';
+   +'ytm-mobile-topbar-renderer,#header-bar,header.mobile-topbar-header{display:none!important}'
+   +'#player-container-id,.player-container{position:fixed!important;top:0!important;left:0!important;width:100vw!important;z-index:9999!important}';
   document.documentElement.appendChild(s);
+  window.scrollTo(0,0);
   window.dispatchEvent(new Event('resize'));
 })();
 ''';
+
+// ให้ YouTube ส่งหน้าแบบมือถือ (ตัวเล่นบนสุด)
+const _mobileUA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
 class LiveVideoPanel extends StatefulWidget {
   const LiveVideoPanel({super.key, required this.settings});
@@ -84,6 +88,7 @@ class _LiveVideoPanelState extends State<LiveVideoPanel> {
       await _wv.initialize();
       await _wv.setBackgroundColor(Colors.black);
       await _wv.setPopupWindowPolicy(WebviewPopupWindowPolicy.deny);
+      await _wv.setUserAgent(_mobileUA);
       _sub = _wv.loadingState.listen((st) {
         if (st == LoadingState.navigationCompleted) {
           _wv.executeScript(_ytCss);
@@ -164,6 +169,15 @@ class _LiveVideoPanelState extends State<LiveVideoPanel> {
             ),
           ),
           IconButton(tooltip: tr('เปิด / โหลดใหม่'), visualDensity: VisualDensity.compact, icon: const Icon(Icons.refresh, size: 18), onPressed: _go),
+          IconButton(
+            tooltip: tr('เปิดในเบราว์เซอร์'),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.open_in_new, size: 17),
+            onPressed: () {
+              final u = liveUrlOf(_link.text).replaceFirst('://m.youtube.com', '://www.youtube.com');
+              if (u.isNotEmpty && Platform.isWindows) Process.run('rundll32', ['url.dll,FileProtocolHandler', u]);
+            },
+          ),
           IconButton(
             tooltip: tr('พับเก็บ'),
             visualDensity: VisualDensity.compact,

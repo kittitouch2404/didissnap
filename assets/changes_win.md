@@ -1,3 +1,8 @@
+## 1.2.42
+- ช่องไลฟ์หน้าพิท: แก้จอดำ — เปิด YouTube แบบหน้ามือถือ (ตัวเล่นอยู่บนสุดพอดีช่อง) · เพิ่มปุ่มเปิดในเบราว์เซอร์
+### EN
+- Pit live view: fixed black screen — opens YouTube's mobile page (player on top, fits the panel) · added open-in-browser button
+
 ## 1.2.41
 - หน้าพิท: ช่องดูไลฟ์สดจากสนาม ข้างกราฟ — วางลิงก์ YouTube แล้วกด Enter · พับเก็บ/เปิดได้ · จำลิงก์ไว้ (ใช้ WebView2 ที่มากับ Windows 10/11)
 ### EN
