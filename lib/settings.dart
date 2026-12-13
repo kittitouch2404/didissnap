@@ -889,6 +889,16 @@ class AppSettings extends ChangeNotifier {
   void setLnFrImg(String k, String v) => _setStrN('lnFrImg_$k', v);
   int lnFrDim(String k) => _i('lnFrDim_$k', 55).clamp(0, 85);
   void setLnFrDim(String k, int v) => _setI('lnFrDim_$k', v);
+  /// ธีม Showcase: จำนวนช่องค่ารถที่โชว์ 1..6 (ใช้ lnTiles ตัวแรกๆ)
+  int get lnScN => _i('lnScN', 6).clamp(1, 6);
+  set lnScN(int v) => _setI('lnScN', v.clamp(1, 6));
+  /// เอาช่องที่ i ออก: เลื่อนค่าที่เหลือขึ้นมา (ค่าที่เอาออกไปต่อท้าย เผื่อเพิ่มกลับ)
+  void removeLnScTile(int i) {
+    final l = List<String>.from(lnTiles);
+    l.add(l.removeAt(i));
+    _p.setStringList('lnTiles', l);
+    lnScN = lnScN - 1;
+  }
   void setLnTile(int i, String v) {
     final l = List<String>.from(lnTiles);
     l[i] = v;

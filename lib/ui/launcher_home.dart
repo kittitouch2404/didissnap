@@ -1027,7 +1027,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   }
 
   /// ช่องค่าแบบมีสัญลักษณ์ (+ แถบระดับ)
-  Widget _vtile(int i, {double h = 96, bool bar = true, double vs = 28, bool line = false}) {
+  Widget _vtile(int i, {double h = 96, bool bar = true, double vs = 28, bool line = false, VoidCallback? onLong}) {
     final name = s.lnTiles[i];
     final v = _val(name);
     final span = (v.$6 - v.$5) == 0 ? 1.0 : v.$6 - v.$5;
@@ -1035,10 +1035,11 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     final warn = lnSymWarn(name, v.$4);
     final kind = lnSymKind(name, v.$2);
     return GestureDetector(
-      onLongPress: () async {
-        final m = await _pickMetric(name, '${tr('ช่องที่')} ${i + 1}');
-        if (m != null) s.setLnTile(i, m);
-      },
+      onLongPress: onLong ??
+          () async {
+            final m = await _pickMetric(name, '${tr('ช่องที่')} ${i + 1}');
+            if (m != null) s.setLnTile(i, m);
+          },
       child: Container(
         height: h,
         padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
@@ -1460,7 +1461,13 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         const SizedBox(width: 16),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(height: 396, child: RepaintBoundary(child: LnGifCard(settings: s, onChanged: () => mounted ? setState(() {}) : null))),
+            SizedBox(
+              height: 396,
+              child: Stack(fit: StackFit.expand, children: [
+                RepaintBoundary(child: LnGifCard(settings: s, onChanged: () => mounted ? setState(() {}) : null)),
+                Positioned(left: 16, bottom: 12, child: IgnorePointer(child: _hint(_hintChip('แตะ = ภาพถัดไป · กดค้าง = จัดการภาพ')))),
+              ]),
+            ),
             const SizedBox(height: 16),
             Expanded(child: _favCard()),
           ]),
@@ -1486,6 +1493,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
             const EdgeInsets.all(26),
             Stack(children: [
               Center(child: AspectRatio(aspectRatio: 1, child: _gauge(g, gp.$3))),
+              Positioned(left: 0, right: 0, bottom: -18, child: IgnorePointer(child: Center(child: _hint(_hintChip('แตะ = หน้าปัดเต็มจอ · กดค้าง = เปลี่ยนเกจ'))))),
               if (s.lnFps)
                 Positioned(right: 0, top: 0, child: Text('$_lnFpsNow fps', style: _t(13, c: _lnFpsNow >= 50 ? const Color(0xFF3DDC84) : const Color(0xFFFFC53D)))),
             ]),
@@ -1493,27 +1501,83 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         ),
       ),
       const SizedBox(height: 16),
-      Expanded(
-        child: _framed(
-          'vals',
-          lnDeco(),
-          const EdgeInsets.all(10),
-          Column(children: [
-            for (var r = 0; r < 2; r++) ...[
-              if (r == 1) const SizedBox(height: 8),
-              Expanded(
-                child: Row(children: [
-                  for (var c = 0; c < 3; c++) ...[
-                    if (c > 0) const SizedBox(width: 10),
-                    Expanded(child: _vtile(r * 3 + c, h: double.infinity, vs: 22)),
-                  ],
+      Expanded(child: _framed('vals', lnDeco(), const EdgeInsets.all(10), _scVals())),
+    ]);
+  }
+
+  Widget _hintChip(String m) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(color: const Color(0xB3000000), borderRadius: BorderRadius.circular(10)),
+        child: Text(m, style: _t(13, c: _mute)),
+      );
+
+  /// ช่องค่ารถของ Showcase: 1..6 ช่อง · กดค้าง = เปลี่ยน/เอาออก · ช่อง + = เพิ่ม
+  Widget _scVals() {
+    final n = s.lnScN;
+    final cells = n + (n < 6 ? 1 : 0);
+    final cols = cells <= 3 ? cells : (cells == 4 ? 2 : 3);
+    final rows = (cells + cols - 1) ~/ cols;
+    Widget cell(int k) {
+      if (k >= cells) return const SizedBox();
+      if (k == n) {
+        return Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () async {
+              final m = await _pickMetric(s.lnTiles[n], '${tr('ช่องที่')} ${n + 1}');
+              if (m == null) return;
+              s.setLnTile(n, m);
+              s.lnScN = n + 1;
+            },
+            child: DecoratedBox(
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0x33FFFFFF))),
+              child: Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.add, color: _mute, size: 22),
+                  _hint(Text('เพิ่มค่า', style: _t(12, c: _mute))),
                 ]),
               ),
+            ),
+          ),
+        );
+      }
+      return _vtile(k, h: double.infinity, vs: 22, onLong: () => _scTileMenu(k));
+    }
+
+    return Column(children: [
+      for (var r = 0; r < rows; r++) ...[
+        if (r > 0) const SizedBox(height: 8),
+        Expanded(
+          child: Row(children: [
+            for (var c = 0; c < cols; c++) ...[
+              if (c > 0) const SizedBox(width: 10),
+              Expanded(child: cell(r * cols + c)),
             ],
           ]),
         ),
-      ),
+      ],
     ]);
+  }
+
+  Future<void> _scTileMenu(int i) async {
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: _panel,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.swap_horiz, color: _ink), title: Text('เปลี่ยนค่า', style: _t(17)), onTap: () => Navigator.pop(ctx, 'chg')),
+          if (s.lnScN > 1)
+            ListTile(leading: const Icon(Icons.remove_circle_outline, color: _ink), title: Text('เอาออก', style: _t(17)), onTap: () => Navigator.pop(ctx, 'del')),
+        ]),
+      ),
+    );
+    if (v == 'del') s.removeLnScTile(i);
+    if (v == 'chg') {
+      final m = await _pickMetric(s.lnTiles[i], '${tr('ช่องที่')} ${i + 1}');
+      if (m != null) s.setLnTile(i, m);
+    }
+    if (mounted) setState(() {});
   }
 
   /// แถบแอปแนวตั้ง (ธีม Showcase): เพิ่ม/ลบ/เรียงเองได้ · กดค้าง = เมนู · ปุ่ม + = เพิ่ม
