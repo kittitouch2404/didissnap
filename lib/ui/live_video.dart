@@ -44,10 +44,40 @@ const _ytCss = '''
   var s=document.createElement('style'); s.id=id;
   s.textContent='html,body{overflow:hidden!important;background:#000!important}'
    +'ytm-mobile-topbar-renderer,#header-bar,header.mobile-topbar-header{display:none!important}'
-   +'#player-container-id,.player-container{position:fixed!important;top:0!important;left:0!important;width:100vw!important;z-index:9999!important}';
+   +'#player-container-id,.player-container{position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;z-index:9999!important;background:#000!important}'
+   +'#player-container-id #player,#player-container-id .html5-video-player,#player-container-id .html5-video-container{width:100vw!important;height:100vh!important;padding:0!important}'
+   +'#player-container-id video{width:100vw!important;height:100vh!important;left:0!important;top:0!important;object-fit:contain!important}';
   document.documentElement.appendChild(s);
   window.scrollTo(0,0);
   window.dispatchEvent(new Event('resize'));
+})();
+''';
+
+// ใส่ตั้งแต่หน้าเว็บเริ่มโหลด:
+//  1) บอกเว็บว่า "หน้านี้มองเห็นอยู่เสมอ" — WebView ในแอปบางทีรายงานว่าซ่อน → YouTube หยุดวิดีโอเอง (อาการหยุด ๆ เล่น ๆ)
+//  2) ถ้าวิดีโอหยุดเองโดยที่ไม่ได้กด → เล่นต่อ
+//  3) ลดความละเอียดลง (ช่องเล็ก · เน็ตในสนามช้า) ลดการโหลดค้าง
+const _ytBoot = '''
+(function(){
+  try {
+    Object.defineProperty(document,'hidden',{configurable:true,get:function(){return false;}});
+    Object.defineProperty(document,'visibilityState',{configurable:true,get:function(){return 'visible';}});
+    Object.defineProperty(document,'webkitHidden',{configurable:true,get:function(){return false;}});
+    document.hasFocus=function(){return true;};
+    var stop=function(e){e.stopImmediatePropagation();};
+    document.addEventListener('visibilitychange',stop,true);
+    window.addEventListener('blur',stop,true);
+    window.addEventListener('pagehide',stop,true);
+  } catch(e) {}
+  var userAt=0;
+  ['pointerdown','keydown','touchstart'].forEach(function(n){window.addEventListener(n,function(){userAt=Date.now();},true);});
+  setInterval(function(){
+    if (!location.host.includes('youtube.com')) return;
+    var v=document.querySelector('video');
+    if (v && v.paused && !v.ended && v.readyState>=2 && Date.now()-userAt>4000) { v.play().catch(function(){ v.muted=true; v.play().catch(function(){}); }); }
+    var p=document.getElementById('movie_player');
+    if (p && p.setPlaybackQualityRange && !window.__didiQ) { try { p.setPlaybackQualityRange('medium','medium'); window.__didiQ=1; } catch(e){} }
+  },1500);
 })();
 ''';
 
@@ -89,6 +119,7 @@ class _LiveVideoPanelState extends State<LiveVideoPanel> {
       await _wv.setBackgroundColor(Colors.black);
       await _wv.setPopupWindowPolicy(WebviewPopupWindowPolicy.deny);
       await _wv.setUserAgent(_mobileUA);
+      await _wv.addScriptToExecuteOnDocumentCreated(_ytBoot);
       _sub = _wv.loadingState.listen((st) {
         if (st == LoadingState.navigationCompleted) {
           _wv.executeScript(_ytCss);
@@ -192,7 +223,7 @@ class _LiveVideoPanelState extends State<LiveVideoPanel> {
                 ? Center(child: Padding(padding: const EdgeInsets.all(12), child: Text(_err, textAlign: TextAlign.center, style: TextStyle(color: Ui.text2))))
                 : !_ready
                     ? Center(child: Text(tr('วางลิงก์ไลฟ์จากสนามด้านบน'), style: TextStyle(color: Ui.text3)))
-                    : Webview(_wv),
+                    : RepaintBoundary(child: Webview(_wv)),
           ),
         ),
       ]),

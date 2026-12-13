@@ -1,3 +1,8 @@
+## 1.2.43
+- ช่องไลฟ์หน้าพิท: แก้วิดีโอหยุด ๆ เล่น ๆ — กันเว็บเข้าใจว่าหน้าถูกซ่อน · หยุดเองแล้วเล่นต่ออัตโนมัติ · ลดความละเอียดเหลือ medium (เน็ตสนาม) · วิดีโอเต็มช่อง
+### EN
+- Pit live view: fixed stop-and-go playback — page always reported visible · auto-resume when it pauses by itself · quality capped at medium · video fills the panel
+
 ## 1.2.42
 - ช่องไลฟ์หน้าพิท: แก้จอดำ — เปิด YouTube แบบหน้ามือถือ (ตัวเล่นอยู่บนสุดพอดีช่อง) · เพิ่มปุ่มเปิดในเบราว์เซอร์
 ### EN
