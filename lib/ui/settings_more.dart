@@ -779,9 +779,9 @@ class _LivelogSetupPageState extends State<LivelogSetupPage> {
             conn && widget.hub.state == LinkState.connected, 'ตั้งค่า', () => _page(tr('การเชื่อมต่อ'), () => ConnectionTab(settings: s, hub: widget.hub))),
         _step(3, 'ส่งสดถึงพิท (ถ้าใช้)', s.teleUser.isEmpty ? 'ใส่ชื่อผู้ใช้ / รหัส / รหัสรถ ให้ตรงกับคอมที่พิท' : 'ตั้งไว้แล้ว · รหัสรถ ${s.teleCar}',
             s.teleUser.isNotEmpty, 'ตั้งค่า', () => showTeleSettings(context, widget.hub).then((_) => setState(() {}))),
-        _step(4, 'สแกนค่า Honda (ถ้าเป็น Honda)', s.hondaSel.isEmpty ? 'ติดเครื่อง → สแกนรถ → เลือกค่า (บันทึกไว้ ไม่ต้องสแกนซ้ำ)' : 'เลือกไว้ ${s.hondaSel.length} ${tr('ค่า')}',
+        if (!kToyota) _step(4, 'สแกนค่า Honda (ถ้าเป็น Honda)', s.hondaSel.isEmpty ? 'ติดเครื่อง → สแกนรถ → เลือกค่า (บันทึกไว้ ไม่ต้องสแกนซ้ำ)' : 'เลือกไว้ ${s.hondaSel.length} ${tr('ค่า')}',
             s.hondaSel.isNotEmpty, 'สแกน', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HondaScanPage(hub: widget.hub))).then((_) => setState(() {}))),
-        _step(5, 'เส้นสตาร์ตสนาม', 'ไปถึงสนาม → หน้าจับเวลา → "ตั้งเส้น" ตอนอยู่บนเส้นสตาร์ต (ครั้งเดียวต่อสนาม · ครั้งต่อไปเริ่มจับเวลาเอง)',
+        _step(kToyota ? 4 : 5, 'เส้นสตาร์ตสนาม', 'ไปถึงสนาม → หน้าจับเวลา → "ตั้งเส้น" ตอนอยู่บนเส้นสตาร์ต (ครั้งเดียวต่อสนาม · ครั้งต่อไปเริ่มจับเวลาเอง)',
             widget.hub.lap.tracks.isNotEmpty || widget.hub.lap.builtin.isNotEmpty, 'เข้าใจแล้ว', () {}),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),

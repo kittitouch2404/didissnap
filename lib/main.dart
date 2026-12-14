@@ -142,7 +142,7 @@ class _DashAppState extends State<DashApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: kLivelog ? 'Didislivelog' : kLauncher ? 'Didi Launcher' : 'OBD2_Didissnap',
+      title: kAppName,
       debugShowCheckedModeBanner: false,
       // คอม: ลากด้วยเมาส์เลื่อนหน้าปัด / รายการได้เหมือนปัดนิ้ว
       scrollBehavior: const MaterialScrollBehavior().copyWith(

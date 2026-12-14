@@ -67,7 +67,9 @@ class Updater extends ChangeNotifier {
   static const _apiListLl = 'https://api.github.com/repos/kittitouch2404/didissnap/git/matching-refs/tags/lla-';
   /// แอป Didi Launcher: release ชื่อ dla-N
   static const _apiListDl = 'https://api.github.com/repos/kittitouch2404/didissnap/git/matching-refs/tags/dla-';
-  static String get _tagPre => kLivelog ? 'lla-' : kLauncher ? 'dla-' : 'win-';
+  /// แอป Didislivelog_T (Toyota): release ชื่อ llt-N
+  static const _apiListLt = 'https://api.github.com/repos/kittitouch2404/didissnap/git/matching-refs/tags/llt-';
+  static String get _tagPre => kToyota ? 'llt-' : kLivelog ? 'lla-' : kLauncher ? 'dla-' : 'win-';
 
   int latest = 0;
   String assetApi = ''; // URL ของไฟล์ผ่าน API (ใช้ token โหลด)
@@ -165,7 +167,7 @@ class Updater extends ChangeNotifier {
     final c = _client();
     await _netOpen();
     try {
-      final rq = await c.getUrl(Uri.parse(kLivelog ? _apiListLl : kLauncher ? _apiListDl : (kDesktop ? _apiList : _api)));
+      final rq = await c.getUrl(Uri.parse(kToyota ? _apiListLt : kLivelog ? _apiListLl : kLauncher ? _apiListDl : (kDesktop ? _apiList : _api)));
       rq.headers.set('Accept', 'application/vnd.github+json');
       _auth(rq);
       final rs = await rq.close().timeout(const Duration(seconds: 12));
@@ -371,7 +373,7 @@ class Updater extends ChangeNotifier {
       final dir = Directory('${d.path}/updates');
       await dir.create(recursive: true);
       final winSetup = kDesktop && _assetIsSetup;
-      final f = File('${dir.path}/${kLivelog ? 'Didislivelog.apk' : kLauncher ? 'DidiLauncher.apk' : !kDesktop ? 'Didissnap.apk' : (winSetup ? 'Didissnap_Setup.exe' : 'Didissnap_Windows.zip')}');
+      final f = File('${dir.path}/${kToyota ? 'Didislivelog_T.apk' : kLivelog ? 'Didislivelog.apk' : kLauncher ? 'DidiLauncher.apk' : !kDesktop ? 'Didissnap.apk' : (winSetup ? 'Didissnap_Setup.exe' : 'Didissnap_Windows.zip')}');
       final sink = f.openWrite();
       var got = 0;
       await for (final ch in rs) {

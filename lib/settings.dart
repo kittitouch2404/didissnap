@@ -1030,7 +1030,7 @@ class AppSettings extends ChangeNotifier {
   static const int nHonda = 24;
 
   /// ค่าที่เลือก "DID:SYMBOL" เช่น "2610:NE" · ตำแหน่ง = ช่อง HONDA 1..24
-  List<String> get hondaSel => _p.getStringList('hondaSel') ?? const [];
+  List<String> get hondaSel => kToyota ? const [] : (_p.getStringList('hondaSel') ?? const []);
   set hondaSel(List<String> v) {
     _p.setStringList('hondaSel', v.take(nHonda).toList());
     notifyListeners();

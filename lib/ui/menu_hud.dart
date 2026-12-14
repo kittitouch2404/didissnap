@@ -280,9 +280,9 @@ class _HudMenuPageState extends State<HudMenuPage> {
               () => _open('บันทึก CSV', () => LogTab(settings: s, hub: hub))),
           if (!kDesktop) ('รถ / สำรอง', (langEn.value ? 'Cars: ${s.profiles.length} · using ${s.profiles[s.profCur]}' : '${s.profiles.length} คัน · ใช้ ${s.profiles[s.profCur]}'), Icons.directions_car_outlined,
               () => _open('รถ / สำรอง', () => ProfileTab(settings: s))),
-          (kLivelog ? 'Custom PID / Honda' : kDesktop ? 'Custom PID / Honda' : 'Custom PID',
-              '${kDesktop || kLivelog ? 'Honda ${s.hondaSel.length} ${tr('ค่า')} · ' : ''}${nCust == 0 ? 'Custom ยังไม่ได้ตั้ง' : 'Custom $nCust ${tr('ช่อง')}'}${s.cvtTempOn ? ' · CVT' : ''}', Icons.tune,
-              () => _open(kLivelog ? 'Custom PID / Honda' : kDesktop ? 'Custom PID / Honda / CVT' : 'Custom PID / CVT', () => CustomPidTab(settings: s, hub: hub))),
+          (kToyota ? 'Custom PID' : kLivelog ? 'Custom PID / Honda' : kDesktop ? 'Custom PID / Honda' : 'Custom PID',
+              '${(kDesktop || kLivelog) && !kToyota ? 'Honda ${s.hondaSel.length} ${tr('ค่า')} · ' : ''}${nCust == 0 ? 'Custom ยังไม่ได้ตั้ง' : 'Custom $nCust ${tr('ช่อง')}'}${s.cvtTempOn ? ' · CVT' : ''}', Icons.tune,
+              () => _open(kToyota ? 'Custom PID' : kLivelog ? 'Custom PID / Honda' : kDesktop ? 'Custom PID / Honda / CVT' : 'Custom PID / CVT', () => CustomPidTab(settings: s, hub: hub))),
           if (!kDesktop) ('เปิดอัตโนมัติ', s.autoWake ? 'จอรถตื่น · เปิด' : (s.autoBoot || s.autoPower || s.autoBt || s.autoBle ? 'เปิดอยู่' : 'ปิด'), Icons.power_settings_new,
               () => _open('เปิดอัตโนมัติ', () => AutoStartTab(settings: s))),
           if (!kLivelog) (kDesktop ? 'โลโก้' : 'โลโก้ / เสียง',
@@ -296,7 +296,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
         final small = <(String, VoidCallback)>[
           if (kLivelog) ('ตั้งค่าครั้งแรก', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LivelogSetupPage(hub: hub)))),
           if (!kDesktop) ('ส่ง log ไปคอม', () => showExportLogs(context)),
-          if (kLivelog || kLauncher) ('สแกนค่า Honda', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HondaScanPage(hub: hub)))),
+          if ((kLivelog || kLauncher) && !kToyota) ('สแกนค่า Honda', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HondaScanPage(hub: hub)))),
           ('โค้ดเครื่องยนต์', () => _open('โค้ดเครื่องยนต์ (DTC)', () => DtcTab(hub: hub))),
           if (!kDesktop && !kLivelog) ('จอ ESP32', () => _open('จอ ESP32', () => Esp32Tab(settings: s, hub: hub))),
           if (kDesktop && kLicenseOn) ('สิทธิ์ใช้งาน / คีย์', () => showLicenseManage(context, s)),
@@ -327,7 +327,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () => SvcTap.tap(context, hub),   // แตะ 7 ครั้ง = โหมดเซอร์วิส
-                        child: Text(kDesktop || kLivelog ? 'DIDISLIVELOG OBD2 · $kVersion' : 'DIDISSNAP · OBD2 GAUGE · $kVersion',
+                        child: Text(kToyota ? 'DIDISLIVELOG_T OBD2 · $kVersion' : kDesktop || kLivelog ? 'DIDISLIVELOG OBD2 · $kVersion' : 'DIDISSNAP · OBD2 GAUGE · $kVersion',
                             style: const TextStyle(fontSize: 13, color: Color(0xFF8A8A8A), letterSpacing: 1)),
                       ),
                     ]),

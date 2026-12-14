@@ -585,7 +585,7 @@ class MainActivity : FlutterActivity() {
     }
 
     /** ก๊อปไฟล์ไปไว้ในโฟลเดอร์ Download ของเครื่อง (เปิดด้วยแอปไฟล์ได้) */
-    private val dlFolder: String get() = if (packageName.endsWith(".livelog")) "Didislivelog" else if (packageName.endsWith(".launcher")) "DidiLauncher" else "Didissnap"
+    private val dlFolder: String get() = if (packageName.endsWith(".livelogt")) "Didislivelog_T" else if (packageName.endsWith(".livelog")) "Didislivelog" else if (packageName.endsWith(".launcher")) "DidiLauncher" else "Didissnap"
     private fun saveToDownloads(src: java.io.File, name: String, mime: String): Boolean = try {
         if (Build.VERSION.SDK_INT >= 29) {
             val v = android.content.ContentValues().apply {

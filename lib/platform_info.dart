@@ -13,7 +13,14 @@ const bool kLivelog = bool.fromEnvironment('LIVELOG');
 const bool kLauncher = bool.fromEnvironment('LAUNCHER');
 
 /// โฟลเดอร์ใน Download ที่แอปเก็บไฟล์ (ตรงกับ MainActivity.dlFolder)
-const String kDlFolder = kLivelog ? 'Didislivelog' : kLauncher ? 'DidiLauncher' : 'Didissnap';
+/// Didislivelog_T: Didislivelog สำหรับรถ Toyota (build ด้วย LIVELOG=true + TOYOTA=true · build-livelog-t.yml · release llt-N)
+///  ใช้งานเหมือน Didislivelog ทุกอย่าง (OBD2 มาตรฐาน CAN / K-Line ผ่าน Superlink) · ไม่มีเมนู/ค่าเฉพาะ Honda
+const bool kToyota = bool.fromEnvironment('TOYOTA');
+
+/// ชื่อแอป (แสดงในแอป)
+const String kAppName = kToyota ? 'Didislivelog_T' : kLivelog ? 'Didislivelog' : kLauncher ? 'Didi Launcher' : 'OBD2_Didissnap';
+
+const String kDlFolder = kToyota ? 'Didislivelog_T' : kLivelog ? 'Didislivelog' : kLauncher ? 'DidiLauncher' : 'Didissnap';
 
 /// หน้าที่ Didislivelog ไม่มี
 /// หน้าปัดที่ Didi Launcher ไม่ใช้ (เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph)

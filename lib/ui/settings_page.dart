@@ -2723,7 +2723,7 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
   Widget build(BuildContext context) {
     final s = widget.s;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (kDesktop || kLivelog) _hondaCard(s),   // คอม + Didislivelog (Didissnap มือถือยังไม่เปิด)
+      if ((kDesktop || kLivelog) && !kToyota) _hondaCard(s),   // คอม + Didislivelog (Didissnap มือถือยังไม่เปิด)
       _FoldList(scroll: false, children: [
       const _Header('Custom PID (ตั้งค่าเอง แบบ Torque)'),
       for (var k = 0; k < AppSettings.nCustom; k++)
@@ -2867,7 +2867,7 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
           if (_ecuMsg.isNotEmpty) Text(_ecuMsg, style: TextStyle(fontSize: 12.5, color: Ui.text2)),
         ]),
       ),
-      if (kLivelog)
+      if (kLivelog && !kToyota)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Align(
