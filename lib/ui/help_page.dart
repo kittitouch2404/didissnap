@@ -565,11 +565,43 @@ class HelpPage extends StatelessWidget {
     ]),
   ];
 
+  /// Didislivelog_T: ตัดเรื่อง Honda ออกจากคู่มือ (สแกนค่า Honda / ไฟล์ Hondata / ชุดกราฟเครื่อง Honda)
+  static List<(IconData, String, List<String>)> _noHonda(List<(IconData, String, List<String>)> secs) {
+    String fix(String x) => x
+        .replaceAll(' (Honda / Toyota / รถที่มี OBD2)', ' (Toyota / รถที่มี OBD2)')
+        .replaceAll(' (Honda / Toyota / any OBD2 car)', ' (Toyota / any OBD2 car)')
+        .replaceAll(' · แว่นขยาย (สแกนค่า Honda)', '')
+        .replaceAll(' · magnifier (Honda scan)', '')
+        .replaceAll(' (จากส่วน Honda) — หรือค่าเดียวกันที่เลือกในหน้าสแกนค่า Honda', '')
+        .replaceAll(' (from the Honda section) — or the same values picked in Honda scan', '')
+        .replaceAll('เปิดไฟล์อื่น = Hondata / HDS ฯลฯ', 'เปิดไฟล์อื่น = ไฟล์ CSV')
+        .replaceAll('Open other file = Hondata / HDS etc.', 'Open other file = CSV files')
+        .replaceAll(' · L-Series · K-Series · L-Series Turbo', '')
+        .replaceAll('Custom PID / Honda', 'Custom PID');
+    bool honda(String x) => RegExp(r'Honda|HDS|VTEC|18DA').hasMatch(x);
+    return [
+      for (final (ic, t, lines) in secs)
+        if (!t.contains('Honda') || t.contains('Custom PID'))
+          (
+            ic,
+            fix(t),
+            t.contains('Custom PID')
+                ? [
+                    langEn.value
+                        ? 'MENU → Custom PID: set your own values like Torque (mode / PID / formula) · shows on every page and in logs'
+                        : 'MENU → Custom PID: ตั้งค่าเองแบบ Torque (โหมด / PID / สูตร) · โชว์ได้ทุกหน้าและบันทึกลง log',
+                  ]
+                : [for (final l in lines.map(fix)) if (!honda(l)) l],
+          ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     LangScope.watch(context);
     final a = Theme.of(context).colorScheme.primary;
-    final secs = kDesktop ? (langEn.value ? _winEn : _win) : (langEn.value ? _secEn : _sec);
+    final secs0 = kDesktop ? (langEn.value ? _winEn : _win) : (langEn.value ? _secEn : _sec);
+    final secs = kToyota ? _noHonda(secs0) : secs0;
     return Scaffold(
       appBar: AppBar(
         title: const Text('คู่มือ', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic)),

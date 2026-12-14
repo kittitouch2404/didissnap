@@ -656,7 +656,7 @@ class _DeskBar extends StatelessWidget {
             ]),
             _group(context, 'รถ', Icons.directions_car_outlined, [
               (Icons.podcasts, 'PIT', 'ดูค่าสดจากรถในสนาม (Telemetry)', () => PitPage(hub: hub)),
-              (Icons.manage_search, 'สแกนค่า Honda', 'อ่านค่าจากกล่องเครื่องโดยตรง · เลือกได้ 24 ค่า', () => HondaScanPage(hub: hub)),
+              if (!kToyota) (Icons.manage_search, 'สแกนค่า Honda', 'อ่านค่าจากกล่องเครื่องโดยตรง · เลือกได้ 24 ค่า', () => HondaScanPage(hub: hub)),
             ]),
             const SizedBox(width: 4),
             IconButton(

@@ -1,6 +1,8 @@
 ## 1.2.48
+- Didislivelog_T: ตัดคำ/เมนูของ Honda ออกทั้งหมด (แว่นขยายสแกนค่า Honda · ชุดกราฟ L/K-Series · ปุ่มเปิดไฟล์ = CSV · CVT TEMP · รุ่นรถ Honda ในไดโน่ · คำอธิบาย DTC ของ Honda · คู่มือ)
 - รายการไฟล์ log (Timeplot / XY / ตารางน้ำมัน-ไฟ): คลิกขวาที่ไฟล์ → เปลี่ยนชื่อไฟล์ · ย้ายไปโฟลเดอร์รถอื่น (หรือสร้างโฟลเดอร์ใหม่)
 ### EN
+- Didislivelog_T: all Honda wording/menus removed (Honda scan icon · L/K-Series layouts · open-file = CSV · CVT TEMP · Honda dyno presets · Honda DTC texts · help)
 - Log file lists (Timeplot / XY / Fuel-Ignition table): right-click a file → rename · move to another car folder (or a new one)
 
 ## 1.2.47

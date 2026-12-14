@@ -1,5 +1,6 @@
 // log_layouts.dart — Logger Layout ของหน้า Timeplot: ชุดแถบกราฟ (แต่ละแถบมีหลายค่าซ้อนกันได้ แบบ MegaLogViewer)
 //  ค่าอ้างอิงด้วยชื่อ (kGMetrics.name / kExtra key) จะได้ใช้ได้ทุกไฟล์
+import '../platform_info.dart' show kToyota;
 import 'dart:convert';
 
 import '../settings.dart';
@@ -61,7 +62,12 @@ class LogLayouts {
     return [];
   }
 
-  static List<LogLayout> all(AppSettings s) => [...kLogLayoutsBuiltIn, ...user(s)];
+  static List<LogLayout> all(AppSettings s) => [
+        // Didislivelog_T: ไม่มีชุดของเครื่อง Honda (L / K-Series)
+        for (final l in kLogLayoutsBuiltIn)
+          if (!kToyota || !l.name.contains('-Series')) l,
+        ...user(s),
+      ];
 
   static void save(AppSettings s, LogLayout l) {
     final u = user(s)..removeWhere((x) => x.name == l.name);

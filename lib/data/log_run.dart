@@ -3,6 +3,7 @@
 //  ตัวคั่นหาเอง: Tab / , / ;  · ชื่อคอลัมน์จับคู่ตามตาราง _alias
 //  ค่าเพิ่ม (ไม่มีใน kGMetrics): MAP kPa, Knock retard, หัวฉีด ms / %, AFR เป้าหมาย, AFR − เป้า
 //  ดัชนีค่า: ≥ 0 = kGMetrics · ลบ = kExtra (-1 = ตัวแรก)
+import '../platform_info.dart' show kToyota;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -331,7 +332,7 @@ class LogRun {
       cols.removeWhere((k, v) => v.every((x) => x.isNaN));
       var n = base(f.path).replaceFirst(RegExp(r'\.(csv|txt|tsv|log)$', caseSensitive: false), '');
       n = n.replaceFirst(RegExp(r'^log_'), '');
-      return LogRun(f, n, t, cols, st, ours ? 'Didissnap' : 'Hondata');
+      return LogRun(f, n, t, cols, st, ours ? 'Didissnap' : (kToyota ? 'CSV' : 'Hondata'));
     } catch (_) {
       return null;
     }

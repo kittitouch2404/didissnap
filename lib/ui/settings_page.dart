@@ -212,10 +212,10 @@ class _ConnectionTabState extends State<ConnectionTab> {
         SourceType.wifiElm => 'ตัวเสียบ OBD2 ที่ปล่อย WiFi เอง — ต่อ WiFi ของตัวนั้นแล้วเปิดแอป',
         SourceType.esp32 => 'ระบบเดิมที่บอร์ดจอปล่อย WiFi — ใช้เมื่อยังไม่มีตัวเสียบ Superlink',
         SourceType.c3 => kDesktop
-            ? 'ตัวเสียบ Superlink ต่อคอมทางสาย USB หรือ Bluetooth — หา CAN ก่อน ไม่เจอค่อยหา K-Line เอง (Honda / Toyota / ฯลฯ)'
+            ? 'ตัวเสียบ Superlink ต่อคอมทางสาย USB หรือ Bluetooth — หา CAN ก่อน ไม่เจอค่อยหา K-Line เอง (' + (kToyota ? 'Toyota / รถที่มี OBD2' : 'Honda / Toyota / ฯลฯ') + ')'
             : 'ตัวเสียบ Superlink (C3 หรือบอร์ด 30 ขา) อ่าน CAN / K-line เอง ส่งให้แอป + จอ 2.8" / 4.3" / 7" พร้อมกัน',
         SourceType.comElm => 'ตัว ELM327 / vLinker / OBDLink แบบสาย USB หรือ Bluetooth ที่จับคู่ใน Windows (ขึ้นเป็น COM) — เลือกโปรโตคอลอัตโนมัติ CAN → K-Line',
-        SourceType.j2534 => 'สาย J2534 ต่อคอมตรง ไม่ต้องมี Superlink — หา CAN ก่อน ไม่เจอค่อยหา K-Line · สแกนค่า Honda ได้',
+        SourceType.j2534 => kToyota ? 'สาย J2534 ต่อคอมตรง ไม่ต้องมี Superlink — หา CAN ก่อน ไม่เจอค่อยหา K-Line' : 'สาย J2534 ต่อคอมตรง ไม่ต้องมี Superlink — หา CAN ก่อน ไม่เจอค่อยหา K-Line · สแกนค่า Honda ได้',
       };
 
   Future<void> _pickBt() async {
@@ -348,10 +348,10 @@ class _ConnectionTabState extends State<ConnectionTab> {
                     ]
                   : const [
                 (-1, 'จำลอง (Demo)', 'ทดสอบหน้าจอโดยไม่ต้องต่อรถ'),
-                (3, 'Superlink · สาย USB  ★', 'เสียบสาย USB จาก Superlink เข้าคอม — หา CAN ก่อน ไม่เจอค่อยหา K-Line เอง (Honda / Toyota / ฯลฯ)'),
+                (3, 'Superlink · สาย USB  ★', 'เสียบสาย USB จาก Superlink เข้าคอม — หา CAN ก่อน ไม่เจอค่อยหา K-Line เอง (' + (kToyota ? 'Toyota / รถที่มี OBD2' : 'Honda / Toyota / ฯลฯ') + ')'),
                 (0, 'Superlink · Bluetooth BLE', 'ใช้ Bluetooth ในโน้ตบุ๊ก ไม่ต้องเสียบสาย · ครั้งแรกกด BOOT ที่ Superlink ค้าง 6 วิ (เปิดโหมดจับคู่) · นับเป็น 1 ใน 3 จอ BLE'),
                 (1, 'Superlink · WiFi', 'Superlink กับคอมต่อฮอตสปอต/WiFi เดียวกัน (ตั้ง WiFi ให้ Superlink ผ่านสาย USB ก่อนครั้งแรก)'),
-                (9, 'Tactrix OpenPort 2.0 · สาย J2534', 'สาย J2534 ต่อคอมตรง ไม่ต้องมี Superlink — หา CAN ก่อน ไม่เจอค่อยหา K-Line · สแกนค่า Honda ได้'),
+                (9, 'Tactrix OpenPort 2.0 · สาย J2534', kToyota ? 'สาย J2534 ต่อคอมตรง ไม่ต้องมี Superlink — หา CAN ก่อน ไม่เจอค่อยหา K-Line' : 'สาย J2534 ต่อคอมตรง ไม่ต้องมี Superlink — หา CAN ก่อน ไม่เจอค่อยหา K-Line · สแกนค่า Honda ได้'),
               ])
                 RadioListTile<int>(
                   dense: true,
@@ -392,7 +392,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
               const _Header('กล่อง ECU'),
               for (final (k, t, sub) in const [
                 (4, 'หาเองอัตโนมัติ (Link / MaxxECU / FuelTech / Haltech / MoTeC / OBD)', 'ฟังหากล่องแต่งก่อน (Link → MaxxECU → FuelTech → Haltech → MoTeC) ไม่เจอค่อยถาม OBD ปกติ · Haltech / MoTeC ต้องเฟิร์มแวร์ 2026.12.10b ขึ้นไป'),
-                (0, 'กล่องเดิมรถ (OBD / Honda)', 'ถามค่าผ่าน OBD2 · สแกนค่า Honda ได้'),
+                (0, kToyota ? 'กล่องเดิมรถ (OBD)' : 'กล่องเดิมรถ (OBD / Honda)', kToyota ? 'ถามค่าผ่าน OBD2' : 'ถามค่าผ่าน OBD2 · สแกนค่า Honda ได้'),
                 (1, 'Link ECU (G4X / G4+) · Generic Dash', 'ฟังสตรีม Generic Dash · หา 1 Mbps / 500k เอง'),
                 (2, 'MaxxECU · Default CAN 1.2 / 1.3', 'ฟังสตรีม MaxxECU Default (ID 0x520-0x542) · หา 500k / 1 Mbps เอง'),
                 (3, 'FuelTech (FT450 / 550 / 600 / 500) · FTCAN 2.0', 'ฟังสตรีม FTCAN 2.0 · 1 Mbps'),
@@ -2422,7 +2422,7 @@ class CustomPidTab extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             _CustomPidSection(s: settings, hub: hub),
-            if (!kLivelog) _CvtTempSection(s: settings, hub: hub), // Didislivelog: ไม่มี CVT TEMP
+            if (!kLivelog && !kToyota) _CvtTempSection(s: settings, hub: hub), // Didislivelog: ไม่มี CVT TEMP
           ],
         ),
       );
@@ -4017,8 +4017,7 @@ class _J2534SectionState extends State<_J2534Section> {
         }),
       ),
       const _Hint('ลงไดรเวอร์ Tactrix (EcuFlash / OpenPort driver) → เสียบสายเข้าคอมและเข้ารถ → เปิดสวิตช์กุญแจ\n'
-          'อ่านอย่างเดียว ไม่มีคำสั่งแฟลชกล่อง · ใช้กับสาย J2534 ยี่ห้ออื่นที่ลงไดรเวอร์ไว้ได้ด้วย\n'
-          'รถ Honda CAN: ใช้หน้าสแกนค่า Honda ได้เหมือนตอนใช้ Superlink'),
+          'อ่านอย่างเดียว ไม่มีคำสั่งแฟลชกล่อง · ใช้กับสาย J2534 ยี่ห้ออื่นที่ลงไดรเวอร์ไว้ได้ด้วย\n' + (kToyota ? '' : '\n' 'รถ Honda CAN: ใช้หน้าสแกนค่า Honda ได้เหมือนตอนใช้ Superlink')),
     ]);
   }
 }

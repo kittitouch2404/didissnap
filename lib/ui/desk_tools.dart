@@ -1,4 +1,5 @@
 // desk_tools.dart — เครื่องมือบนคอม: ข้อมูลรถก่อนเริ่มงาน · ตั้งค่าอัดอัตโนมัติ / แจ้งเตือน · แถบเตือนบนจอ
+import '../platform_info.dart' show kToyota;
 import 'dart:async';
 
 import 'package:flutter/material.dart' hide Text;
@@ -46,7 +47,7 @@ Future<void> showSessionDialog(BuildContext context, AppSettings s) async {
             controller: note,
             minLines: 2,
             maxLines: 4,
-            decoration: InputDecoration(labelText: tr('ของที่แต่ง / หมายเหตุรถ (ไม่ใส่ก็ได้)'), hintText: tr('เช่น หัวฉีด 440cc · ท่อ 2 นิ้ว · กล่อง Hondata')),
+            decoration: InputDecoration(labelText: tr('ของที่แต่ง / หมายเหตุรถ (ไม่ใส่ก็ได้)'), hintText: tr(kToyota ? 'เช่น หัวฉีด 440cc · ท่อ 2 นิ้ว · กล่องแต่ง' : 'เช่น หัวฉีด 440cc · ท่อ 2 นิ้ว · กล่อง Hondata')),
           ),
           const SizedBox(height: 10),
           Align(
@@ -142,7 +143,7 @@ Future<void> showDeskSettings(BuildContext context, AppSettings s) async {
               row('IAT ≥ (°C)', s.dAlertIat, const [0, 45, 50, 55, 60, 70], (v) => s.dAlertIat = v, fmt: (v) => off(v, (x) => '$x')),
               Align(
                 alignment: Alignment.centerLeft,
-                child: Text('Knock / Injector Duty / Injector PW ใช้ค่าจากหน้าสแกนค่า Honda (Knock Retard · Injector Duty · หัวฉีด ms) หรือ Custom PID ชื่อ KNOCK RTD / INJ DUTY / INJ MS',
+                child: Text(kToyota ? 'Knock / Injector Duty / Injector PW ใช้ Custom PID ชื่อ KNOCK RTD / INJ DUTY / INJ MS' : 'Knock / Injector Duty / Injector PW ใช้ค่าจากหน้าสแกนค่า Honda (Knock Retard · Injector Duty · หัวฉีด ms) หรือ Custom PID ชื่อ KNOCK RTD / INJ DUTY / INJ MS',
                     style: TextStyle(fontSize: 12, color: Ui.text3)),
               ),
               const Divider(),

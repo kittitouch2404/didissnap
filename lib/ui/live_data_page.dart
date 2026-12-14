@@ -10,7 +10,7 @@ import '../i18n.dart';
 import '../data/hub.dart';
 import '../data/services.dart';
 import '../settings.dart';
-import '../platform_info.dart' show kDesktop;
+import '../platform_info.dart' show kDesktop, kToyota;
 import 'metric_colors.dart';
 import 'graph_style.dart';
 import 'styled_tile.dart';
@@ -534,7 +534,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
                   () => setState(() => s.liveObdOpen = !s.liveObdOpen),
                 ),
                 for (final i in shown) ...[
-                  if (i == firstOther) _grpHdr(tr('ค่า Honda / Custom / ECU'), null, null),
+                  if (i == firstOther) _grpHdr(tr(kToyota ? 'ค่า Custom / ECU' : 'ค่า Honda / Custom / ECU'), null, null),
                   Container(
                     height: 30,
                     decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Ui.border))),

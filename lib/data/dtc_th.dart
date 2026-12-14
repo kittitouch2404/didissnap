@@ -1,3 +1,4 @@
+import '../platform_info.dart' show kToyota;
 import '../i18n.dart' show langEn;
 /// ======================================================================
 ///  คำอธิบายรหัส DTC ภาษาไทย (รหัสมาตรฐาน SAE + รหัสที่พบบ่อยของ Honda / Toyota)
@@ -265,11 +266,17 @@ String? _pattern(String c) {
   return null;
 }
 
+/// Didislivelog_T: ไม่ใช้คำอธิบายรหัสเฉพาะของ Honda (รหัส P1xxx ซ้ำกันคนละความหมายระหว่างยี่ห้อ)
+String? _fx(Map<String, String> m, String c) {
+  final v = m[c];
+  return v != null && kToyota && v.startsWith('(Honda)') ? null : v;
+}
+
 /// คำอธิบายภาษาไทย (ไม่มีในตาราง = บอกหมวดของระบบ)
 String dtcThai(String code) {
   final c = code.toUpperCase().trim();
   if (langEn.value) return _dtcEn(c);
-  final f = _fixed[c] ?? _pattern(c);
+  final f = _fx(_fixed, c) ?? _pattern(c);
   if (f != null) return f;
   if (c.length < 4) return '';
   final sys = switch (c[0]) {
@@ -295,7 +302,7 @@ String dtcThai(String code) {
 }
 
 String _dtcEn(String c) {
-  final f = _fixedEn[c] ?? _patternEn(c);
+  final f = _fx(_fixedEn, c) ?? _patternEn(c);
   if (f != null) return f;
   if (c.length < 4) return '';
   final sys = switch (c[0]) {

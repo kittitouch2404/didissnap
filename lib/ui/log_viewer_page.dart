@@ -22,7 +22,7 @@ import '../data/license.dart';
 import 'fold_side.dart';
 import 'ui_theme.dart';
 import 'log_groups.dart' show logFileMenuArea;
-import '../platform_info.dart' show kDesktop;
+import '../platform_info.dart' show kDesktop, kToyota;
 import 'car_import.dart';
 
 class LogViewerPage extends StatefulWidget {
@@ -653,7 +653,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.folder_open, size: 18),
-                      label: const Text('เปิดไฟล์อื่น (Hondata ฯลฯ)'),
+                      label: Text(kToyota ? 'เปิดไฟล์อื่น (CSV)' : 'เปิดไฟล์อื่น (Hondata ฯลฯ)'),
                       onPressed: _more,
                     ),
                   ),

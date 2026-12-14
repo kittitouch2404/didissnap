@@ -1,4 +1,5 @@
 // XY Scatter Plot (Windows)
+import '../platform_info.dart' show kToyota;
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -302,7 +303,7 @@ class _XyPlotPageState extends State<XyPlotPage> {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: OutlinedButton.icon(
                 icon: const Icon(Icons.folder_open, size: 18),
-                label: const Text('เปิดไฟล์อื่น (Hondata ฯลฯ)'),
+                label: Text(kToyota ? 'เปิดไฟล์อื่น (CSV)' : 'เปิดไฟล์อื่น (Hondata ฯลฯ)'),
                 onPressed: _more,
               ),
             ),

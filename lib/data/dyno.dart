@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../platform_info.dart' show kToyota;
 import 'dart:math' as math;
 
 import '../settings.dart';
@@ -28,7 +29,8 @@ class CarPreset {
   String get title => '$brand $name';
 }
 
-const List<CarPreset> kCarPresets = [
+List<CarPreset> get kCarPresets => kToyota ? _kPresets.where((p) => p.brand != 'Honda').toList() : _kPresets;
+const List<CarPreset> _kPresets = [
   // ---- Honda
   CarPreset('jazz-gd-vtec', 'Honda', 'Jazz GD 1.5 VTEC (03-07)', 1050, .33, 2.15, 'CVT', false, 1497, 110),
   CarPreset('jazz-gd-idsi', 'Honda', 'Jazz GD 1.5 i-DSI (03-07)', 1040, .33, 2.15, 'CVT', false, 1497, 88),
