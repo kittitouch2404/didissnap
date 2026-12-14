@@ -1,7 +1,9 @@
 ## 1.2.48
+- Didislivelog_T: หน้าใหม่ "สแกนกล่อง Toyota" (ไอคอนแว่นขยาย) — หากล่อง 7E0–7E7 · VIN / Calibration ID · ค่ามาตรฐานของแต่ละกล่อง → Custom PID · สแกนค่าเฉพาะยี่ห้อ Mode 21 / 22 + เฝ้าดูไบต์ → ตั้งเป็น Custom PID (อ่านอย่างเดียว)
 - Didislivelog_T: ตัดคำ/เมนูของ Honda ออกทั้งหมด (แว่นขยายสแกนค่า Honda · ชุดกราฟ L/K-Series · ปุ่มเปิดไฟล์ = CSV · CVT TEMP · รุ่นรถ Honda ในไดโน่ · คำอธิบาย DTC ของ Honda · คู่มือ)
 - รายการไฟล์ log (Timeplot / XY / ตารางน้ำมัน-ไฟ): คลิกขวาที่ไฟล์ → เปลี่ยนชื่อไฟล์ · ย้ายไปโฟลเดอร์รถอื่น (หรือสร้างโฟลเดอร์ใหม่)
 ### EN
+- Didislivelog_T: new "Toyota ECU scan" page (magnifier) — find ECUs 7E0–7E7 · VIN / calibration ID · each ECU's standard values → Custom PID · scan brand values Mode 21 / 22 + watch bytes → Custom PID (read-only)
 - Didislivelog_T: all Honda wording/menus removed (Honda scan icon · L/K-Series layouts · open-file = CSV · CVT TEMP · Honda dyno presets · Honda DTC texts · help)
 - Log file lists (Timeplot / XY / Fuel-Ignition table): right-click a file → rename · move to another car folder (or a new one)
 

@@ -601,7 +601,26 @@ class HelpPage extends StatelessWidget {
     LangScope.watch(context);
     final a = Theme.of(context).colorScheme.primary;
     final secs0 = kDesktop ? (langEn.value ? _winEn : _win) : (langEn.value ? _secEn : _sec);
-    final secs = kToyota ? _noHonda(secs0) : secs0;
+    final secs = kToyota
+        ? [
+            ..._noHonda(secs0),
+            (
+              Icons.manage_search,
+              langEn.value ? 'Toyota scan (magnifier icon)' : 'สแกนกล่อง Toyota (ไอคอนแว่นขยาย)',
+              langEn.value
+                  ? [
+                      'Read-only · Superlink or J2534 · engine running or ignition ON',
+                      'Find ECUs: asks 7E0–7E7 · shows VIN / calibration ID / ECU name and the standard values each ECU has · tap a value = Custom PID',
+                      'Brand values (Mode 21 / 22): scan → Watch → rev / A/C / warm up → bytes that move (orange) = that value → tap the byte = Custom PID (name / formula / unit)',
+                    ]
+                  : [
+                      'อ่านอย่างเดียว · ใช้กับ Superlink หรือสาย J2534 · ติดเครื่องหรือสวิตช์ ON',
+                      'หากล่อง: ถาม 7E0–7E7 · โชว์ VIN / Calibration ID / ชื่อกล่อง และค่ามาตรฐานที่แต่ละกล่องมี · แตะค่า = ตั้งเป็น Custom PID',
+                      'ค่าเฉพาะยี่ห้อ (Mode 21 / 22): สแกน → เฝ้าดู → เร่งเครื่อง / เปิดแอร์ / รอเครื่องร้อน → ไบต์ที่ขยับ (สีส้ม) = ค่านั้น → แตะไบต์ = ตั้งเป็น Custom PID (ชื่อ / สูตร / หน่วย)',
+                    ],
+            ),
+          ]
+        : secs0;
     return Scaffold(
       appBar: AppBar(
         title: const Text('คู่มือ', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic)),

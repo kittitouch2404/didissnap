@@ -36,6 +36,7 @@ import 'live_data_page.dart';
 import 'tune_page.dart';
 import 'ui_theme.dart';
 import 'honda_scan_page.dart';
+import 'toyota_scan_page.dart';
 import 'telemetry_ui.dart';
 import 'lap_compose_page.dart';
 import 'aim_dash.dart';
@@ -656,6 +657,7 @@ class _DeskBar extends StatelessWidget {
             ]),
             _group(context, 'รถ', Icons.directions_car_outlined, [
               (Icons.podcasts, 'PIT', 'ดูค่าสดจากรถในสนาม (Telemetry)', () => PitPage(hub: hub)),
+              if (kToyota) (Icons.manage_search, 'สแกนกล่อง Toyota', 'หากล่อง · ค่ามาตรฐาน · ค่าเฉพาะยี่ห้อ (อ่านอย่างเดียว)', () => ToyotaScanPage(hub: hub)),
               if (!kToyota) (Icons.manage_search, 'สแกนค่า Honda', 'อ่านค่าจากกล่องเครื่องโดยตรง · เลือกได้ 24 ค่า', () => HondaScanPage(hub: hub)),
             ]),
             const SizedBox(width: 4),
