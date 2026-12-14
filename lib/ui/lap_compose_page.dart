@@ -189,8 +189,7 @@ class _LapComposePageState extends State<LapComposePage> {
                   : MapTablePage(key: ValueKey('mt$k'), hub: widget.hub, runs: s.data),
     );
   }
-        },
-      );
+
   String _msg = '';
   double? _seekAt; // จุดที่กด MAX/MIN ล่าสุด
   String _seekMsg = '';
