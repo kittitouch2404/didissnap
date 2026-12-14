@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'app_dirs.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -755,7 +756,7 @@ class LapTimer extends ChangeNotifier {
 
   // ---------------- ไฟล์ ----------------
   static Future<Directory> dir() async {
-    final d = Directory('${(await getApplicationDocumentsDirectory()).path}/laps');
+    final d = Directory('${(await appDocs()).path}/laps');
     if (!await d.exists()) await d.create(recursive: true);
     return d;
   }

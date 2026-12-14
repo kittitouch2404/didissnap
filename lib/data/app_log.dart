@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'app_dirs.dart';
 import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
@@ -13,7 +14,7 @@ class AppLog {
 
   static Future<void> init() async {
     try {
-      final d = await getApplicationDocumentsDirectory();
+      final d = await appDocs();
       _f = File('${d.path}/app_log.txt');
       if (_f!.existsSync() && _f!.lengthSync() > 400 * 1024) {
         final t = _f!.readAsStringSync();

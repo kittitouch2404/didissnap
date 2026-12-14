@@ -36,7 +36,7 @@ String winVer(int b) {
 
 String verName(int b) => b <= 0
     ? '?'
-    : (kDesktop ? 'Win ${winVer(b)}' : (kLivelog || kLauncher ? 'v1.0.$b' : (b <= kVerBase ? 'build-$b' : 'v1.0.${b - kVerBase}')));
+    : (kDesktop ? (kToyota ? 'Win 1.0.$b' : 'Win ${winVer(b)}') : (kLivelog || kLauncher ? 'v1.0.$b' : (b <= kVerBase ? 'build-$b' : 'v1.0.${b - kVerBase}')));
 
 /// เวอร์ชันของแอปนี้
 String get kVersion => verName(kBuild);
@@ -69,7 +69,9 @@ class Updater extends ChangeNotifier {
   static const _apiListDl = 'https://api.github.com/repos/kittitouch2404/didissnap/git/matching-refs/tags/dla-';
   /// แอป Didislivelog_T (Toyota): release ชื่อ llt-N
   static const _apiListLt = 'https://api.github.com/repos/kittitouch2404/didissnap/git/matching-refs/tags/llt-';
-  static String get _tagPre => kToyota ? 'llt-' : kLivelog ? 'lla-' : kLauncher ? 'dla-' : 'win-';
+  /// โปรแกรม Windows ของ Didislivelog_T: release ชื่อ wint-N
+  static const _apiListWt = 'https://api.github.com/repos/kittitouch2404/didissnap/git/matching-refs/tags/wint-';
+  static String get _tagPre => kToyota ? (kDesktop ? 'wint-' : 'llt-') : kLivelog ? 'lla-' : kLauncher ? 'dla-' : 'win-';
 
   int latest = 0;
   String assetApi = ''; // URL ของไฟล์ผ่าน API (ใช้ token โหลด)
@@ -167,7 +169,7 @@ class Updater extends ChangeNotifier {
     final c = _client();
     await _netOpen();
     try {
-      final rq = await c.getUrl(Uri.parse(kToyota ? _apiListLt : kLivelog ? _apiListLl : kLauncher ? _apiListDl : (kDesktop ? _apiList : _api)));
+      final rq = await c.getUrl(Uri.parse(kToyota ? (kDesktop ? _apiListWt : _apiListLt) : kLivelog ? _apiListLl : kLauncher ? _apiListDl : (kDesktop ? _apiList : _api)));
       rq.headers.set('Accept', 'application/vnd.github+json');
       _auth(rq);
       final rs = await rq.close().timeout(const Duration(seconds: 12));
@@ -373,7 +375,7 @@ class Updater extends ChangeNotifier {
       final dir = Directory('${d.path}/updates');
       await dir.create(recursive: true);
       final winSetup = kDesktop && _assetIsSetup;
-      final f = File('${dir.path}/${kToyota ? 'Didislivelog_T.apk' : kLivelog ? 'Didislivelog.apk' : kLauncher ? 'DidiLauncher.apk' : !kDesktop ? 'Didissnap.apk' : (winSetup ? 'Didissnap_Setup.exe' : 'Didissnap_Windows.zip')}');
+      final f = File('${dir.path}/${kToyota && !kDesktop ? 'Didislivelog_T.apk' : kLivelog ? 'Didislivelog.apk' : kLauncher ? 'DidiLauncher.apk' : !kDesktop ? 'Didissnap.apk' : (winSetup ? 'Didissnap_Setup.exe' : 'Didissnap_Windows.zip')}');
       final sink = f.openWrite();
       var got = 0;
       await for (final ch in rs) {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'app_dirs.dart';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -334,7 +335,7 @@ class DataLogger {
   List<GMetric> _cols = const []; // คอลัมน์ของไฟล์นี้ (ช่อง Honda ที่ไม่ได้เลือก = ไม่ใส่)
 
   static Future<Directory> dir() async {
-    final b = await getApplicationDocumentsDirectory();
+    final b = await appDocs();
     final d = Directory('${b.path}/logs');
     await d.create(recursive: true);
     return d;

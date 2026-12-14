@@ -1,0 +1,136 @@
+# โปรแกรม Didislivelog_T (รถ Toyota) บน Windows 10/11 — โค้ดเดียวกับโปรแกรม Windows เดิม (--dart-define=TOYOTA=true)
+#  แยกชื่อ / ไอคอน / ตัวติดตั้ง / ค่าตั้ง / โฟลเดอร์ข้อมูล (Documents\Didislivelog_T) · release ชื่อ wint-N
+#  สั่ง build: push ไปที่ branch windows-t-build (หรือกด Run workflow)
+name: Build Windows Didislivelog_T
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows-t-build]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # เครื่อง build Windows ของ GitHub (image ใหม่) ไม่มี unzip แล้ว → flutter-action ติดตั้ง Flutter ไม่ได้
+      - name: unzip (for flutter-action)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # เติมโครงโปรเจกต์ Windows (ไม่ได้เก็บใน repo · ไฟล์ที่มีอยู่แล้วไม่ถูกทับ)
+      - name: Create Windows project files
+        run: flutter create --org com.didissnap --platforms windows --project-name didissnap .
+
+      - name: Window title / size
+        shell: pwsh
+        run: |
+          $f = "windows/runner/main.cpp"
+          (Get-Content $f -Raw) -replace 'L"didissnap"', 'L"Didislivelog_T"' -replace 'Win32Window::Size size\(\d+, \d+\)', 'Win32Window::Size size(1280, 760)' | Set-Content $f
+          Select-String -Path $f -Pattern 'Didislivelog_T|Size size'
+          $r = "windows/runner/Runner.rc"
+          (Get-Content $r -Raw) -replace '"didissnap"', '"Didislivelog_T"' | Set-Content $r
+
+      # webview_windows (ช่องไลฟ์หน้าพิท) ยังใช้ <experimental/coroutine> → VS ใหม่ล็อกเป็น error · ปิดคำเตือนนี้ทั้งโปรเจกต์
+      - name: Allow experimental coroutine (webview_windows)
+        shell: pwsh
+        run: |
+          $f = "windows/CMakeLists.txt"
+          $c = Get-Content $f -Raw
+          if ($c -notmatch '_SILENCE_EXPERIMENTAL_COROUTINE') {
+            $c = $c -replace '(project\([^\)]*\)\r?\n)', "`$1add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)`n"
+            Set-Content $f $c
+          }
+          Select-String -Path $f -Pattern 'project\(|_SILENCE_EXPERIMENTAL'
+
+      - name: App icon
+        shell: pwsh
+        run: |
+          Copy-Item assets/icon/didislivelog_t.ico windows/runner/resources/app_icon.ico -Force
+
+      - run: flutter pub get
+
+      - name: Version
+        shell: pwsh
+        run: echo "VER=1.0.${{ github.run_number }}" >> $env:GITHUB_ENV
+
+      - name: Build
+        run: flutter build windows --release --build-name=${{ env.VER }} --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=TOYOTA=true
+
+      # ตัวกลาง 32 บิตสำหรับสาย J2534 (Tactrix OpenPort 2.0 ฯลฯ) — ไดรเวอร์ J2534 เป็น DLL 32 บิต โปรแกรมเป็น 64 บิต
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: J2534 bridge (32-bit)
+        run: |
+          cl /nologo /O2 /MT /W3 /utf-8 /D_CRT_SECURE_NO_WARNINGS tools\j2534bridge\j2534bridge.c /Fe:build\windows\x64\runner\Release\j2534bridge.exe advapi32.lib
+          Get-Item build\windows\x64\runner\Release\j2534bridge.exe
+
+      # ใส่ไฟล์ Visual C++ runtime ไปด้วย (เครื่องที่ไม่เคยลงจะเปิดไม่ขึ้น)
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "build/windows/x64/runner/Release"
+          foreach ($d in "msvcp140.dll","vcruntime140.dll","vcruntime140_1.dll") {
+            if (Test-Path "C:/Windows/System32/$d") { Copy-Item "C:/Windows/System32/$d" $out -Force }
+          }
+          Rename-Item "$out/didissnap.exe" "Didislivelog_T.exe" -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path pkg/Didislivelog_T | Out-Null
+          Copy-Item "$out/*" pkg/Didislivelog_T -Recurse -Force
+          Compress-Archive -Path pkg/Didislivelog_T -DestinationPath Didislivelog_T_Windows.zip -Force
+          Get-ChildItem pkg/Didislivelog_T
+
+      # ตัวติดตั้ง (Setup.exe): ทางลัดบน Desktop / Start menu + ถอนการติดตั้งได้
+      - name: Installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyVer=${{ env.VER }}" installer_t.iss
+          Get-Item Didislivelog_T_Setup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Didislivelog_T_Windows
+          path: |
+            Didislivelog_T_Windows.zip
+            Didislivelog_T_Setup.exe
+
+      # prerelease = ไม่กลายเป็น "ล่าสุด" (แอปแอนดรอยด์เช็กอัปเดตจาก release ของ APK)
+      # คำอธิบาย release = ส่วนบนสุดของ assets/changes_win.md (แอปอ่านไปโชว์ในหน้าอัปเดต)
+      - name: Release notes
+        shell: pwsh
+        run: |
+          $t = Get-Content assets/changes_win.md -Raw -Encoding utf8
+          $parts = $t -split '(?m)^## '
+          $top = ($parts | Where-Object { $_.Trim() -ne '' } | Select-Object -First 1)
+          # แต่ละเวอร์ชัน: รายการไทย แล้ว "### EN" + รายการอังกฤษ (แอปเลือกตามภาษาที่ตั้ง)
+          $lines = $top -split "`n"
+          $items = ($lines | Select-Object -Skip 1) -join "`n"
+          $two = $items -split '(?m)^### EN\s*$'
+          $th = $two[0].Trim()
+          $en = if ($two.Count -gt 1) { $two[1].Trim() } else { '' }
+          $body = "### มีอะไรใหม่`n$th`n`n### What's new`n$en`n`n---`nDidislivelog_T_Setup.exe = ตัวติดตั้ง (แนะนำ) · Didislivelog_T_Windows.zip = แบบพกพา แตกไฟล์แล้วเปิด Didislivelog_T.exe`nWindows 10/11 64-bit · โปรแกรมอัปเดตตัวเองจาก release นี้"
+          [IO.File]::WriteAllText("$PWD/notes.md", $body, (New-Object Text.UTF8Encoding $false))
+          Get-Content notes.md
+
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: wint-${{ github.run_number }}
+          name: Didislivelog_T Windows ${{ env.VER }}
+          prerelease: true
+          body_path: notes.md
+          files: |
+            Didislivelog_T_Windows.zip
+            Didislivelog_T_Setup.exe
