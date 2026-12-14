@@ -854,7 +854,7 @@ class AppSettings extends ChangeNotifier {
   int lnGifSecK(int k) => _i(_gk('lnGifSec', k), 30);
   void setLnGifSecK(int k, int v) => _setI(_gk('lnGifSec', k), v);
   /// ฟอนต์ลายเซ็น DESIGN BY DIDISSNAP.
-  String get lnBrandFont => _s('lnBrandFont', 'Orbitron');
+  String get lnBrandFont => _s('lnBrandFont', 'Michroma');
   set lnBrandFont(String v) => _setStrN('lnBrandFont', v);
   bool get lnGifRand => _b('lnGifRand', true);
   set lnGifRand(bool v) => _setB('lnGifRand', v);
