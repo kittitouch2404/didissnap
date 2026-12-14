@@ -77,6 +77,13 @@ jobs:
           cl /nologo /O2 /MT /W3 /utf-8 /D_CRT_SECURE_NO_WARNINGS tools\j2534bridge\j2534bridge.c /Fe:build\windows\x64\runner\Release\j2534bridge.exe advapi32.lib
           Get-Item build\windows\x64\runner\Release\j2534bridge.exe
 
+      # ตัวบันทึก J2534 (32 บิต) ให้ Techstream ใช้แทนสายจริง แล้วจดข้อความ (ส่งผ่านอย่างเดียว) — ดู tools/j2534log
+      - name: J2534 logger (32-bit DLL)
+        run: |
+          cl /nologo /O2 /MT /LD /W3 /utf-8 /D_CRT_SECURE_NO_WARNINGS tools\j2534log\j2534log.c /Fe:build\windows\x64\runner\Release\j2534log.dll /link /DEF:tools\j2534log\j2534log.def advapi32.lib
+          Get-Item build\windows\x64\runner\Release\j2534log.dll
+          dumpbin /exports build\windows\x64\runner\Release\j2534log.dll | Select-String PassThru
+
       # ใส่ไฟล์ Visual C++ runtime ไปด้วย (เครื่องที่ไม่เคยลงจะเปิดไม่ขึ้น)
       - name: Package
         shell: pwsh

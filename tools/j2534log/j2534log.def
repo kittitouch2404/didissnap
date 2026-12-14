@@ -1,0 +1,16 @@
+LIBRARY j2534log
+EXPORTS
+  PassThruOpen
+  PassThruClose
+  PassThruConnect
+  PassThruDisconnect
+  PassThruReadMsgs
+  PassThruWriteMsgs
+  PassThruStartPeriodicMsg
+  PassThruStopPeriodicMsg
+  PassThruStartMsgFilter
+  PassThruStopMsgFilter
+  PassThruSetProgrammingVoltage
+  PassThruReadVersion
+  PassThruGetLastError
+  PassThruIoctl

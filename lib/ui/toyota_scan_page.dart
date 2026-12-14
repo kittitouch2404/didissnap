@@ -3,7 +3,11 @@ import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart' hide Text;
 
 import '../data/custom_pid.dart';
+import 'dart:io';
+
 import '../data/hub.dart';
+import '../data/ts_logger.dart';
+import '../platform_info.dart' show kDesktop;
 import '../i18n.dart';
 import '../settings.dart';
 import 'paint_utils.dart';
@@ -95,6 +99,162 @@ class _ToyotaScanPageState extends State<ToyotaScanPage> {
   int _done = 0, _total = 0, _neg = 0, _none = 0;
   String _msg = '';
   final _hits = <_Hit>[];
+
+  // ---------------- 3) ตัวบันทึก J2534 (Techstream) ----------------
+  bool? _tsInst;
+  List<(String, String)> _tsDevs = const [];
+  String _tsReal = '';
+  bool _tsBusy = false;
+  List<File> _tsFiles = const [];
+  File? _tsFile;
+  final _tsHits = <(String, _Hit, int)>[]; // (header, ค่า, จำนวนครั้ง)
+
+  @override
+  void initState() {
+    super.initState();
+    if (kDesktop) _tsRefresh();
+  }
+
+  Future<void> _tsRefresh() async {
+    try {
+      final inst = await TsLogger.installed();
+      final devs = await TsLogger.realDevices();
+      final files = await TsLogger.files();
+      if (!mounted) return;
+      setState(() {
+        _tsInst = inst;
+        _tsDevs = devs;
+        _tsReal = TsLogger.realDll;
+        if (_tsReal.isEmpty && devs.isNotEmpty) _tsReal = devs.first.$2;
+        _tsFiles = files;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _tsInst = false);
+    }
+  }
+
+  Future<void> _tsInstall() async {
+    if (!TsLogger.hasDll) {
+      _toast(tr('ไม่พบ j2534log.dll ในโฟลเดอร์โปรแกรม — ติดตั้งโปรแกรมเวอร์ชันใหม่'));
+      return;
+    }
+    if (_tsReal.isEmpty) {
+      _toast(tr('เลือกสายจริงก่อน'));
+      return;
+    }
+    setState(() => _tsBusy = true);
+    await TsLogger.setReal(_tsReal);
+    final ok = await TsLogger.install();
+    if (!mounted) return;
+    setState(() => _tsBusy = false);
+    _toast(ok ? tr('ติดตั้งตัวบันทึกแล้ว — ใน Techstream เลือก VIM เป็น "Didis J2534 Logger"') : tr('ติดตั้งไม่สำเร็จ (ต้องกดอนุญาตสิทธิ์ admin)'));
+    _tsRefresh();
+  }
+
+  Future<void> _tsUninstall() async {
+    setState(() => _tsBusy = true);
+    final ok = await TsLogger.uninstall();
+    if (!mounted) return;
+    setState(() => _tsBusy = false);
+    _toast(ok ? tr('ถอนตัวบันทึกแล้ว') : tr('ถอนไม่สำเร็จ'));
+    _tsRefresh();
+  }
+
+  Future<void> _tsOpen(File f) async {
+    setState(() {
+      _tsFile = f;
+      _tsHits.clear();
+    });
+    final reqs = await TsLogger.parse(f);
+    if (!mounted) return;
+    setState(() {
+      for (final r in reqs) {
+        final h = _Hit(r.cmd, r.samples.first.$2);
+        for (final s in r.samples.skip(1)) {
+          h.update(s.$2);
+        }
+        _tsHits.add((r.hdr, h, r.samples.length));
+      }
+    });
+    if (reqs.isEmpty) _toast(tr('ไฟล์นี้ไม่มีคำขออ่านค่าที่มีคำตอบ (CAN)'));
+  }
+
+  Future<void> _tsUseByte(String hdr, _Hit h, int i) async {
+    final l = String.fromCharCode(0x41 + i);
+    await _toCustom(hdr: hdr == '7E0' ? '' : hdr, cmd: h.cmd, name: '${h.cmd} $l', unit: '', formula: l, lo: 0, hi: 255, sample: h.bytes);
+  }
+
+  Widget _tsCard() {
+    final inst = _tsInst;
+    return _card('3) ${tr('บันทึกจาก Techstream (J2534 Logger)')}', [
+      Text(
+          tr('ให้ Techstream ใช้ตัวบันทึกแทนสายจริง: ตัวบันทึกส่งต่อทุกคำสั่งไปที่สายจริงตามเดิม (ไม่สร้าง / ไม่แก้คำสั่ง) แล้วจดว่า Techstream ถามอะไร กล่องตอบอะไร → มาเปิดที่นี่ ดูไบต์ที่ขยับ แตะ = ตั้งเป็น Custom PID'),
+          style: const TextStyle(fontSize: 12, color: Colors.white60)),
+      const SizedBox(height: 6),
+      Text(
+          tr('ขั้นตอน: 1) เลือกสายจริง → ติดตั้งตัวบันทึก (กดอนุญาต admin)  2) Techstream: Setup → VIM Select → "Didis J2534 Logger"  3) เปิด Data List ปล่อยเดินเบา / เร่งเครื่อง สักพัก  4) ปิด Techstream แล้วเปิดไฟล์ล่าสุดด้านล่าง'),
+          style: const TextStyle(fontSize: 12, color: Colors.white70)),
+      const SizedBox(height: 10),
+      Row(children: [
+        Text('${tr('สถานะ')}: ', style: const TextStyle(fontWeight: FontWeight.w700)),
+        Text(
+            inst == null
+                ? '…'
+                : inst
+                    ? tr('ติดตั้งแล้ว')
+                    : tr('ยังไม่ได้ติดตั้ง'),
+            style: TextStyle(color: inst == true ? kAccent : kAmber, fontWeight: FontWeight.w800)),
+        const SizedBox(width: 16),
+        Expanded(
+          child: DropdownButton<String>(
+            isExpanded: true,
+            value: _tsDevs.any((d) => d.$2 == _tsReal) ? _tsReal : null,
+            hint: Text(_tsDevs.isEmpty ? tr('ไม่พบไดรเวอร์สาย J2534 ในเครื่อง') : tr('เลือกสายจริง')),
+            items: [for (final d in _tsDevs) DropdownMenuItem(value: d.$2, child: Text('${d.$1}  ·  ${d.$2.split(RegExp(r'[\\/]')).last}'))],
+            onChanged: _tsBusy ? null : (v) => setState(() => _tsReal = v ?? ''),
+          ),
+        ),
+      ]),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        FilledButton.icon(
+            onPressed: _tsBusy ? null : _tsInstall,
+            icon: const Icon(Icons.download_done),
+            label: Text(inst == true ? tr('ติดตั้งใหม่ / เปลี่ยนสาย') : tr('ติดตั้งตัวบันทึก'))),
+        if (inst == true) OutlinedButton.icon(onPressed: _tsBusy ? null : _tsUninstall, icon: const Icon(Icons.delete_outline), label: Text(tr('ถอนตัวบันทึก'))),
+        OutlinedButton.icon(
+            onPressed: () async => Process.run('explorer', [(await TsLogger.logDir()).path]),
+            icon: const Icon(Icons.folder_open),
+            label: Text(tr('โฟลเดอร์ไฟล์บันทึก'))),
+        TextButton.icon(onPressed: _tsRefresh, icon: const Icon(Icons.refresh), label: Text(tr('รีเฟรช'))),
+      ]),
+      const SizedBox(height: 10),
+      if (_tsFiles.isEmpty)
+        Text(tr('ยังไม่มีไฟล์บันทึก'), style: const TextStyle(color: kGrey))
+      else
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final f in _tsFiles.take(8))
+            ChoiceChip(
+              label: Text('${f.path.split(RegExp(r'[\\/]')).last}  ${(f.lengthSync() / 1024).toStringAsFixed(0)}K'),
+              selected: _tsFile?.path == f.path,
+              onSelected: (_) => _tsOpen(f),
+            ),
+        ]),
+      if (_tsHits.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text('${tr('คำขออ่านค่า')} ${_tsHits.length} ${tr('รายการ')} · ${tr('สีส้ม = ไบต์ที่ขยับระหว่างบันทึก · แตะไบต์ = ตั้งเป็น Custom PID')}',
+            style: const TextStyle(fontSize: 12, color: kGrey)),
+        for (final (hdr, h, n) in _tsHits)
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('$hdr · ${h.cmd} · ${tr('ตอบ')} $n ${tr('ครั้ง')}', style: const TextStyle(fontSize: 12, color: kAccent, fontFeatures: _mono)),
+            ),
+            _hitRow(h, onTap: (i) => _tsUseByte(hdr, h, i)),
+          ]),
+      ],
+    ]);
+  }
 
   @override
   void dispose() {
@@ -425,8 +585,8 @@ class _ToyotaScanPageState extends State<ToyotaScanPage> {
     );
   }
 
-  Widget _hitRow(_Hit h) {
-    final n = h.bytes.length.clamp(0, 20);
+  Widget _hitRow(_Hit h, {void Function(int i)? onTap}) {
+    final n = h.bytes.length.clamp(0, 40);
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFF262626)))),
@@ -438,7 +598,7 @@ class _ToyotaScanPageState extends State<ToyotaScanPage> {
               Tooltip(
                 message: '${tr('ไบต์')} ${String.fromCharCode(0x41 + i)} · ${tr('แตะ = ตั้งเป็น Custom PID')}',
                 child: InkWell(
-                  onTap: () => _useByte(h, i),
+                  onTap: () => onTap == null ? _useByte(h, i) : onTap(i),
                   borderRadius: BorderRadius.circular(6),
                   child: Container(
                     width: 54,
@@ -599,6 +759,7 @@ class _ToyotaScanPageState extends State<ToyotaScanPage> {
                   style: const TextStyle(fontSize: 11, color: Colors.white38)),
             ),
         ]),
+        if (kDesktop) ...[const SizedBox(height: 10), _tsCard()],
       ]),
     );
   }
