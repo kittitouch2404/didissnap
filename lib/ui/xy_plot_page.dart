@@ -76,6 +76,25 @@ class _XyPlotPageState extends State<XyPlotPage> {
     _ver++;
   }
 
+  /// คลิกขวาเปลี่ยนชื่อ/ย้ายไฟล์แล้ว: ไฟล์ที่เลือกอยู่ โหลดใหม่จากที่ใหม่
+  Future<void> _fileMoved(File o, File n) async {
+    final i = _runs.indexWhere((r) => r.file.path == o.path);
+    if (i >= 0) {
+      final r = await LogRun.load(n);
+      r?.applyUnits();
+      if (!mounted) return;
+      setState(() {
+        if (r == null) {
+          _runs.removeAt(i);
+        } else {
+          _runs[i] = r;
+        }
+        _ver++;
+      });
+    }
+    await _scan();
+  }
+
   Future<void> _scan() async {
     final f = await DataLogger.logs();
     if (mounted) setState(() => _files = [...LogRun.extraFiles, ...f]);
@@ -289,6 +308,7 @@ class _XyPlotPageState extends State<XyPlotPage> {
             ),
             Expanded(
               child: LogGroups(
+                onFileChanged: _fileMoved,
                 files: _files,
                 selected: (f) => _runs.any((r) => r.file.path == f.path),
                 item: (f, short) {

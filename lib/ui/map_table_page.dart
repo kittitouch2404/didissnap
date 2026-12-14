@@ -73,6 +73,25 @@ class _MapTablePageState extends State<MapTablePage> {
   int get _maxRuns => 99;
   void _afterPreset() {}
 
+  /// คลิกขวาเปลี่ยนชื่อ/ย้ายไฟล์แล้ว: ไฟล์ที่เลือกอยู่ โหลดใหม่จากที่ใหม่
+  Future<void> _fileMoved(File o, File n) async {
+    final i = _runs.indexWhere((r) => r.file.path == o.path);
+    if (i >= 0) {
+      final r = await LogRun.load(n);
+      
+      if (!mounted) return;
+      setState(() {
+        if (r == null) {
+          _runs.removeAt(i);
+        } else {
+          _runs[i] = r;
+        }
+        
+      });
+    }
+    await _scan();
+  }
+
   Future<void> _scan() async {
     final f = await DataLogger.logs();
     if (mounted) setState(() => _files = [...LogRun.extraFiles, ...f]);
@@ -203,6 +222,7 @@ class _MapTablePageState extends State<MapTablePage> {
                       child: Text('ยังไม่มีไฟล์ — กด REC ที่หน้าปัดตอนวิ่ง', style: TextStyle(color: Ui.text3)),
                     )
                   : LogGroups(
+                      onFileChanged: _fileMoved,
                       files: _files,
                       selected: (f) => _runs.any((r) => r.file.path == f.path),
                       item: (f, short) => logTreeRow(

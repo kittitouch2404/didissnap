@@ -21,6 +21,7 @@ import 'dyno_page.dart';
 import '../data/license.dart';
 import 'fold_side.dart';
 import 'ui_theme.dart';
+import 'log_groups.dart' show logFileMenuArea;
 import '../platform_info.dart' show kDesktop;
 import 'car_import.dart';
 
@@ -808,7 +809,14 @@ class _LogViewerPageState extends State<LogViewerPage> {
         ),
         if (_openG.contains(g.key))
           for (var i = 0; i < g.value.length; i++)
-            _treeRow(
+            logFileMenuArea(
+              file: g.value[i],
+              onChanged: (o, n) async {
+                final wasOpen = r?.file.path == o.path;
+                await _scan();
+                if (wasOpen) await _open(n);
+              },
+              child: _treeRow(
               depth: 1,
               last: i == g.value.length - 1,
               icon: Icons.insert_drive_file_outlined,
@@ -819,6 +827,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
               trail: '${(g.value[i].lengthSync() / 1024).toStringAsFixed(0)}K',
               selected: r?.file.path == g.value[i].path,
               onTap: () => _open(g.value[i]),
+            ),
             ),
       ],
     ]);

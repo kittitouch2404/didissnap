@@ -1,6 +1,8 @@
 ## 1.2.47
 - รวมรอบ (Lap compose): เพิ่มปุ่ม XY Scatter และ ตารางน้ำมัน / ไฟ — ใช้ข้อมูลจากรอบที่ติ๊กไว้ได้เลย (ไฟล์ pit_… / …_data.csv ที่หน้า XY / ตารางข้างนอกไม่มีให้เลือก)
+- รายการไฟล์ log (Timeplot / XY / ตารางน้ำมัน-ไฟ): คลิกขวาที่ไฟล์ → เปลี่ยนชื่อไฟล์ · ย้ายไปโฟลเดอร์รถอื่น (หรือสร้างโฟลเดอร์ใหม่)
 ### EN
+- Log file lists (Timeplot / XY / Fuel-Ignition table): right-click a file → rename · move to another car folder (or a new one)
 - Lap compose: new XY Scatter and Fuel / Ignition table views using the ticked laps (lap logs that aren't listed on the standalone XY / table pages)
 
 ## 1.2.46
