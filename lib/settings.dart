@@ -845,6 +845,17 @@ class AppSettings extends ChangeNotifier {
   /// GIF ในการ์ด (path ในแอป บรรทัดละไฟล์)
   List<String> get lnGifs => _s('lnGifs', '').split('\n').where((e) => e.isNotEmpty).toList();
   set lnGifs(List<String> v) => _setStrN('lnGifs', v.join('\n'));
+  /// ชุดภาพ GIF แยกช่อง: k 0 = กรอบหลัก · 1 = กรอบเล็ก (Showcase)
+  String _gk(String b, int k) => k == 0 ? b : '$b$k';
+  List<String> lnGifsK(int k) => _s(_gk('lnGifs', k), '').split('\n').where((e) => e.isNotEmpty).toList();
+  void setLnGifsK(int k, List<String> v) => _setStrN(_gk('lnGifs', k), v.join('\n'));
+  bool lnGifRandK(int k) => _b(_gk('lnGifRand', k), true);
+  void setLnGifRandK(int k, bool v) => _setB(_gk('lnGifRand', k), v);
+  int lnGifSecK(int k) => _i(_gk('lnGifSec', k), 30);
+  void setLnGifSecK(int k, int v) => _setI(_gk('lnGifSec', k), v);
+  /// ฟอนต์ลายเซ็น DESIGN BY DIDISSNAP.
+  String get lnBrandFont => _s('lnBrandFont', 'Orbitron');
+  set lnBrandFont(String v) => _setStrN('lnBrandFont', v);
   bool get lnGifRand => _b('lnGifRand', true);
   set lnGifRand(bool v) => _setB('lnGifRand', v);
   /// เปลี่ยนภาพทุก ๆ กี่วินาที (0 = ไม่เปลี่ยนเอง แตะเพื่อเปลี่ยน)

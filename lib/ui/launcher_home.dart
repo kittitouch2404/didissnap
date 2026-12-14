@@ -336,6 +336,23 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                     },
                   ),
               ]),
+              const SizedBox(height: 14),
+              Text('ฟอนต์ DESIGN BY DIDISSNAP.', style: _t(16, c: _mute)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final f in const ['Orbitron', 'Michroma', 'Audiowide', 'RussoOne', 'Rajdhani', 'BebasNeue', 'Teko', 'ShareTechMono', 'BlackOpsOne', 'Bungee'])
+                  ChoiceChip(
+                    label: Text(f, style: TextStyle(fontFamily: f, fontSize: 15, color: s.lnBrandFont == f ? Colors.black : _ink)),
+                    selected: s.lnBrandFont == f,
+                    selectedColor: _acc,
+                    backgroundColor: _cell,
+                    onSelected: (_) {
+                      s.lnBrandFont = f;
+                      set(() {});
+                      if (mounted) setState(() {});
+                    },
+                  ),
+              ]),
               if (s.lnTheme == 2 || s.lnTheme == 3)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -928,9 +945,9 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   BoxDecoration _plate({double r = 14}) =>
       s.lnFrBg('dash') != 0 ? BoxDecoration(color: const Color(0xB805070B), borderRadius: BorderRadius.circular(r)) : lnCellDeco();
 
-  Widget _brand() => const Align(
+  Widget _brand() => Align(
         alignment: Alignment.centerRight,
-        child: Text('DESIGN BY DIDISSNAP.', style: TextStyle(fontFamily: 'Orbitron', fontSize: 15, color: Color(0xFF7A8490), letterSpacing: 2, height: 1)),
+        child: Text('DESIGN BY DIDISSNAP.', style: TextStyle(fontFamily: s.lnBrandFont, fontSize: 15, color: const Color(0xFF7A8490), letterSpacing: 2, height: 1)),
       );
 
   Widget _dashPanel() {
@@ -1469,7 +1486,19 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
               ]),
             ),
             const SizedBox(height: 16),
-            Expanded(child: _favCard()),
+            Expanded(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                SizedBox(
+                  width: 300,
+                  child: Stack(fit: StackFit.expand, children: [
+                    RepaintBoundary(child: LnGifCard(k: 1, settings: s, onChanged: () => mounted ? setState(() {}) : null)),
+                    Positioned(left: 10, bottom: 10, child: IgnorePointer(child: _hint(_hintChip('กดค้าง = จัดการภาพ')))),
+                  ]),
+                ),
+                const SizedBox(width: 16),
+                Expanded(child: _favCard()),
+              ]),
+            ),
           ]),
         ),
         const SizedBox(width: 16),
@@ -1493,7 +1522,18 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
             const EdgeInsets.all(26),
             Stack(clipBehavior: Clip.none, children: [
               Center(child: AspectRatio(aspectRatio: 1, child: _gauge(g, gp.$3))),
-              Positioned(left: 0, right: 0, bottom: -18, child: IgnorePointer(child: Center(child: _hint(_hintChip('แตะ = หน้าปัดเต็มจอ · กดค้าง = เปลี่ยนเกจ'))))),
+              Positioned(left: 0, right: 0, top: -18, child: IgnorePointer(child: Center(child: _hint(_hintChip('แตะ = หน้าปัดเต็มจอ · กดค้าง = เปลี่ยนเกจ'))))),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: -20,
+                child: IgnorePointer(
+                  child: Center(
+                    child: Text('DESIGN BY DIDISSNAP.',
+                        style: TextStyle(fontFamily: s.lnBrandFont, fontSize: 11.5, color: const Color(0xFF7A8490), letterSpacing: 2, height: 1)),
+                  ),
+                ),
+              ),
               if (s.lnFps)
                 Positioned(right: 0, top: 0, child: Text('$_lnFpsNow fps', style: _t(13, c: _lnFpsNow >= 50 ? const Color(0xFF3DDC84) : const Color(0xFFFFC53D)))),
             ]),
@@ -2274,8 +2314,9 @@ class _GridPainter extends CustomPainter {
 /// การ์ด GIF (แทนการ์ดเพลง): หลายภาพ เล่นวน/สุ่ม · แตะ = ภาพถัดไป · กดค้าง = จัดการภาพ
 ///  ไฟล์ก๊อปเก็บในแอป (โฟลเดอร์ lngif) ไม่ต้องเลือกใหม่
 class LnGifCard extends StatefulWidget {
-  const LnGifCard({super.key, required this.settings, required this.onChanged});
+  const LnGifCard({super.key, required this.settings, required this.onChanged, this.k = 0});
   final AppSettings settings;
+  final int k;
   final VoidCallback onChanged;
 
   static Future<Directory> _dir() async {
@@ -2285,11 +2326,11 @@ class LnGifCard extends StatefulWidget {
   }
 
   /// เลือกหลายไฟล์ แล้วก๊อปเก็บในแอป → จำนวนที่เพิ่ม
-  static Future<int> add(AppSettings s) async {
+  static Future<int> add(AppSettings s, {int k = 0}) async {
     final picked = await Native.pickFiles(mime: 'image/*');
     if (picked.isEmpty) return 0;
     final dir = await _dir();
-    final list = s.lnGifs;
+    final list = s.lnGifsK(k);
     var n = 0;
     for (final (i, src) in picked.indexed) {
       final f = File(src);
@@ -2317,17 +2358,17 @@ class LnGifCard extends StatefulWidget {
         } catch (_) {}
       }
     }
-    if (n > 0) s.lnGifs = list;
+    if (n > 0) s.setLnGifsK(k, list);
     return n;
   }
 
   /// หน้าจัดการภาพ GIF
-  static Future<void> manage(BuildContext context, AppSettings s) => showModalBottomSheet<void>(
+  static Future<void> manage(BuildContext context, AppSettings s, {int k = 0}) => showModalBottomSheet<void>(
         context: context,
         backgroundColor: _panel,
         isScrollControlled: true,
         builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-          final gifs = s.lnGifs.where((p) => File(p).existsSync()).toList();
+          final gifs = s.lnGifsK(k).where((p) => File(p).existsSync()).toList();
           return SafeArea(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
@@ -2341,7 +2382,7 @@ class LnGifCard extends StatefulWidget {
                     const Spacer(),
                     TextButton.icon(
                       onPressed: () async {
-                        await add(s);
+                        await add(s, k: k);
                         set(() {});
                       },
                       icon: const Icon(Icons.add_photo_alternate_outlined, color: _acc),
@@ -2377,7 +2418,7 @@ class LnGifCard extends StatefulWidget {
                                       try {
                                         File(gifs[i]).deleteSync();
                                       } catch (_) {}
-                                      s.lnGifs = s.lnGifs.where((p) => p != gifs[i]).toList();
+                                      s.setLnGifsK(k, s.lnGifsK(k).where((p) => p != gifs[i]).toList());
                                       set(() {});
                                     },
                                     child: const Padding(padding: EdgeInsets.all(5), child: Icon(Icons.close, color: _ink, size: 18)),
@@ -2393,9 +2434,9 @@ class LnGifCard extends StatefulWidget {
                     activeThumbColor: _acc,
                     title: Text('เล่นสุ่ม', style: _t(17)),
                     subtitle: Text('ปิด = เล่นเรียงตามลำดับ', style: _t(14, c: _mute)),
-                    value: s.lnGifRand,
+                    value: s.lnGifRandK(k),
                     onChanged: (v) {
-                      s.lnGifRand = v;
+                      s.setLnGifRandK(k, v);
                       set(() {});
                     },
                   ),
@@ -2404,17 +2445,18 @@ class LnGifCard extends StatefulWidget {
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     for (final (sec, n) in const [(10, '10 วิ'), (30, '30 วิ'), (60, '1 นาที'), (300, '5 นาที'), (0, 'แตะเพื่อเปลี่ยนเอง')])
                       ChoiceChip(
-                        label: Text(n, style: _t(15, c: s.lnGifSec == sec ? Colors.black : _ink)),
-                        selected: s.lnGifSec == sec,
+                        label: Text(n, style: _t(15, c: s.lnGifSecK(k) == sec ? Colors.black : _ink)),
+                        selected: s.lnGifSecK(k) == sec,
                         selectedColor: _acc,
                         backgroundColor: _cell,
                         onSelected: (_) {
-                          s.lnGifSec = sec;
+                          s.setLnGifSecK(k, sec);
                           set(() {});
                         },
                       ),
                   ]),
                   const SizedBox(height: 10),
+                  if (k == 0)
                   TextButton.icon(
                     onPressed: () {
                       s.lnCard = 0;
@@ -2435,6 +2477,7 @@ class LnGifCard extends StatefulWidget {
 }
 
 class _LnGifCardState extends State<LnGifCard> {
+  int get k => widget.k;
   final _rnd = math.Random();
   Timer? _timer;
   int _idx = 0;
@@ -2445,13 +2488,13 @@ class _LnGifCardState extends State<LnGifCard> {
   @override
   void initState() {
     super.initState();
-    final n = s.lnGifs.length;
-    if (n > 1 && s.lnGifRand) _idx = _rnd.nextInt(n);
+    final n = s.lnGifsK(k).length;
+    if (n > 1 && s.lnGifRandK(k)) _idx = _rnd.nextInt(n);
     _arm();
   }
 
   void _arm() {
-    _sec = s.lnGifSec;
+    _sec = s.lnGifSecK(k);
     _timer?.cancel();
     if (_sec > 0) _timer = Timer.periodic(Duration(seconds: _sec), (_) => _next());
   }
@@ -2462,11 +2505,11 @@ class _LnGifCardState extends State<LnGifCard> {
 
   /// ภาพถัดไป: ถอดรหัสภาพใหม่ให้เสร็จก่อนแล้วค่อยสลับ (ค่อย ๆ จางเข้า ไม่กะพริบ)
   Future<void> _next() async {
-    final gifs = s.lnGifs;
+    final gifs = s.lnGifsK(k);
     final n = gifs.length;
     if (n < 2 || !mounted || _busy) return;
     int j;
-    if (s.lnGifRand) {
+    if (s.lnGifRandK(k)) {
       j = _rnd.nextInt(n - 1);
       if (j >= _idx % n) j++;
     } else {
@@ -2488,13 +2531,13 @@ class _LnGifCardState extends State<LnGifCard> {
 
   @override
   Widget build(BuildContext context) {
-    if (_sec != s.lnGifSec) _arm();
-    final gifs = s.lnGifs;
+    if (_sec != s.lnGifSecK(k)) _arm();
+    final gifs = s.lnGifsK(k);
     final path = gifs.isEmpty ? null : gifs[_idx % gifs.length];
     return GestureDetector(
       onTap: _next,
       onLongPress: () async {
-        await LnGifCard.manage(context, s);
+        await LnGifCard.manage(context, s, k: k);
         widget.onChanged();
         if (mounted) setState(() {});
       },
