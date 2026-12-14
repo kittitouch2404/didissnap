@@ -15,6 +15,8 @@
 */
 
 #include <Arduino.h>
+struct Strip;                 // ประกาศล่วงหน้า (ให้ prototype อัตโนมัติของ Arduino รู้จัก)
+struct Canvas;
 // ---------- ทางรับข้อมูลจากรถ ----------
 // 1 = ต่อ CAN ตรงจากปลั๊ก OBD2 (ทรานซีฟเวอร์ SN65HVD230: CTX -> GPIO22, CRX -> GPIO27) ไม่ใช้ Bluetooth
 //     + จอหลับเองเมื่อสาย CAN เงียบ (ดับรถ) และตื่นเองเมื่อมีสัญญาณบนสาย CAN หรือแตะจอ
@@ -104,7 +106,6 @@ struct QInfo { const char *lab, *unit; int8_t dec; float lo, hi; };   // ชื�
 #define HAS_CARPAGE2 0      // ไม่มีไฟล์ = ไม่มีหน้า 12
 #endif
 
-#define HAS_ANIME2 0        // หน้า 13 เปลี่ยนเป็นรถวิ่ง (car3.h / wheels3.h) แล้ว ไม่ใช้ anime2.h
 
 #if __has_include("car3.h") && __has_include("wheels3.h")
 #include "car3.h"           // หน้า 13 (รถวิ่ง Jazz แดง #69 กลางคืนใต้พระจันทร์): car3_jpg = ภาพเต็มจอเฟรมแรก 320x240
@@ -112,6 +113,28 @@ struct QInfo { const char *lab, *unit; int8_t dec; float lo, hi; };   // ชื�
 #define HAS_CARPAGE3 1
 #else
 #define HAS_CARPAGE3 0      // ไม่มีไฟล์ = ไม่มีหน้า 13
+#endif
+
+#if __has_include("car4.h") && __has_include("wheels4.h")
+#include "car4.h"           // หน้า GIF (car4.h / wheels4.h) เลย์เอาต์เดียวกับหน้า 10
+#include "wheels4.h"
+#define HAS_CARPAGE4 1
+#else
+#define HAS_CARPAGE4 0
+#endif
+#if __has_include("car5.h") && __has_include("wheels5.h")
+#include "car5.h"           // หน้า GIF (car5.h / wheels5.h) เลย์เอาต์เดียวกับหน้า 10 (wheels5.h แบบ --full = ขยับทั้งจอ)
+#include "wheels5.h"
+#define HAS_CARPAGE5 1
+#else
+#define HAS_CARPAGE5 0
+#endif
+// ช่องหน้า PG_K: ถ้าไม่มี car3.h แต่มี anime2.h = ภาพนิ่ง + ตัวเลขแบบหน้า 9
+#if !HAS_CARPAGE3 && __has_include("anime2.h")
+#include "anime2.h"         // anime2_jpg 320x240 (tools/make_pixel_bg.py --name anime2)
+#define HAS_ANIME2 1
+#else
+#define HAS_ANIME2 0
 #endif
 
 #if __has_include("logo.h")
@@ -125,7 +148,7 @@ struct QInfo { const char *lab, *unit; int8_t dec; float lo, hi; };   // ชื�
 // ---------- ค่าเริ่มต้น ----------
 #define OBD_NAME       "OBDII"   // ใช้เมื่อยังไม่ได้เลือกอุปกรณ์ในเมนู Bluetooth
 #define DEF_PIN        "1234"
-#define DEF_MAX_RPM    5000      // redline เริ่มต้น (เปลี่ยนได้ในเมนู MAX RPM)
+#define DEF_MAX_RPM    7500      // redline เริ่มต้น (เปลี่ยนได้ในเมนู MAX RPM)
 #define DEF_TEMP_ALERT 100
 #define MAX_RPM_LIMIT  10000     // ตั้งรอบสูงสุดในเมนูได้ถึงค่านี้
 #define MAX_SPEED      300       // ความเร็วสูงสุดที่แสดง (km/h)
@@ -361,14 +384,21 @@ const int PG_K = 12;                                // หน้า 13 รถว
 const int PG_Q = 13;                                // หน้า 9 (ตามลำดับที่เห็น) GIF ในกรอบ + ตัวเลขไตเติลอนิเมะ (gifbox.h)
 const int PG_Q2 = 14, PG_Q3 = 15;                   // หน้า 10 / 11 แบบเดียวกัน (gifbox2.h / gifbox3.h)
 const int PG_Q4 = 16, PG_Q5 = 17;                   // หน้า 12 / 13 แบบเดียวกัน (gifbox4.h / gifbox5.h)
-const int N_PAGES = 18;
+const int PG_M = 18, PG_N = 19;                      // หน้า GIF car4.h / car5.h (เลย์เอาต์หน้า 10) — อยู่ท้ายสุด
+const int N_PAGES = 20;
 #define Q_NP 5                                      // จำนวนหน้า GIF (หน้า 9-13)
 inline bool isQPage(int p) { return p == PG_Q || (p >= PG_Q2 && p <= PG_Q5); }
 inline int  qPageIdx(int p) { return p == PG_Q ? 0 : p - PG_Q2 + 1; }
-inline bool isFPage(int p) { return p == PG_I || p == PG_J || p == PG_L || p == PG_K; }   // หน้าที่ใช้เลย์เอาต์หน้า 10 (รอบ/ความร้อนด้านบน)
-inline bool isHPage(int p) { return p == PG_H; }   // หน้าที่ใช้เลย์เอาต์หน้า 9 (ภาพพื้นหลัง + ตัวเลขลอย)
+inline bool isFPage(int p) { return p == PG_I || p == PG_J || p == PG_L || p == PG_M || p == PG_N || (p == PG_K && HAS_CARPAGE3); }
+#if HAS_CARPAGE5 && defined(ROAD5_FULL)
+#define FULL5 1             // หน้า car5 ขยับทั้งจอ (wheels5.h สร้างด้วย --full)
+#else
+#define FULL5 0
+#endif
+inline bool isFullF(int p) { return FULL5 && p == PG_N; }   // หน้าที่ใช้เลย์เอาต์หน้า 10 (รอบ/ความร้อนด้านบน)
+inline bool isHPage(int p) { return p == PG_H || (p == PG_K && HAS_ANIME2); }   // หน้าที่ใช้เลย์เอาต์หน้า 9 (ภาพพื้นหลัง + ตัวเลขลอย)
 uint32_t pageOff = 0;                                // หน้าที่ปิดไว้ (บิตตามเลขหน้าภายใน) ตั้งในเมนู PAGES
-bool pageAvail(int p) { return p >= 0 && p < N_PAGES && !(pageOff & (1UL << p)) && !(p == PG_H && !HAS_ANIME) && !(p == PG_I && !HAS_CARPAGE) && !(p == PG_J && !HAS_PHOTO2) && !(p == PG_K && !HAS_CARPAGE3) && !(p == PG_L && !HAS_CARPAGE2); }
+bool pageAvail(int p) { return p >= 0 && p < N_PAGES && !(pageOff & (1UL << p)) && !(p == PG_H && !HAS_ANIME) && !(p == PG_I && !HAS_CARPAGE) && !(p == PG_J && !HAS_PHOTO2) && !(p == PG_K && !HAS_CARPAGE3 && !HAS_ANIME2) && !(p == PG_M && !HAS_CARPAGE4) && !(p == PG_N && !HAS_CARPAGE5) && !(p == PG_L && !HAS_CARPAGE2); }
 int nextPage(int p) { do { p = (p + 1) % N_PAGES; } while (!pageAvail(p)); return p; }
 
 // ---- โหมดเดโม: จำลองค่าขับรถเองทั้งหมด (เริ่ม/หยุดที่ปุ่ม DEMO ในเมนู) ----
@@ -1000,7 +1030,7 @@ void obdSample() {                                       // เรียกท�
 }
 // ค่ารองที่แต่ละหน้าใช้ (-1 = จบรายการ)
 int pageMetrics(int pg, int *out) {
-  static const int8_t L[18][9] = {
+  static const int8_t L[N_PAGES][9] = {
     {M_COOLANT, M_IAT, M_MAP, M_MAF, M_LOAD, M_TPS, M_AFR, M_BATT, -1},   // หน้า 1
     {M_COOLANT, M_IAT, M_LOAD, M_MAF, M_AFR, M_BATT, M_MAP, -1, -1},       // หน้า 2
     {M_COOLANT, M_BATT, M_TPS, M_MAP, -1, -1, -1, -1, -1},                  // หน้า 3
@@ -1018,7 +1048,9 @@ int pageMetrics(int pg, int *out) {
     {M_COOLANT, M_IAT, M_BATT, -1, -1, -1, -1, -1, -1},                     // PG_Q2
     {M_COOLANT, M_IAT, M_BATT, -1, -1, -1, -1, -1, -1},                     // PG_Q3
     {M_COOLANT, M_IAT, M_BATT, -1, -1, -1, -1, -1, -1},                     // PG_Q4
-    {M_COOLANT, M_IAT, M_BATT, -1, -1, -1, -1, -1, -1}};                    // PG_Q5
+    {M_COOLANT, M_IAT, M_BATT, -1, -1, -1, -1, -1, -1},                     // PG_Q5
+    {M_COOLANT, -1, -1, -1, -1, -1, -1, -1, -1},                           // PG_M (แบบหน้า 10)
+    {M_COOLANT, -1, -1, -1, -1, -1, -1, -1, -1}};                          // PG_N (แบบหน้า 10)
   int n = 0;
   pg = constrain(pg, 0, N_PAGES - 1);
   for (int i = 0; i < 9 && L[pg][i] >= 0; i++) {
@@ -1352,7 +1384,7 @@ int PSPR_W = 112, PSPR_H = 60;
 #define USE_RAM_POOL   1
 #if HAS_ANIME
 #define POOL_FULL      49792     // หน้า 9: พื้นหลังใต้ตัวเลข 46 KB + แถบสไปรท์วาดตัวเลข 3 KB
-#elif HAS_CARPAGE || HAS_PHOTO2 || HAS_CARPAGE2 || HAS_CARPAGE3
+#elif HAS_CARPAGE || HAS_PHOTO2 || HAS_CARPAGE2 || HAS_CARPAGE3 || HAS_CARPAGE4 || HAS_CARPAGE5
 #define POOL_FULL      36416     // ไม่มีหน้า 9: หน้ารถวิ่ง = สไปรท์ตัวเลข 13.1 KB + พื้นหลังใต้ตัวเลข 22.4 KB
 #else
 #define POOL_FULL      13440     // มีแต่หน้า 1-8 (กราฟิกล้วน): สไปรท์วาดตัวเลข 112x60 อย่างเดียว
@@ -1388,7 +1420,7 @@ bool sprFromPool(lgfx::LGFX_Sprite *sp, int w, int h) {
 }
 
 void pSprEnsure() {                                       // ลองสไปรท์ใหญ่ก่อน ถ้าแรมไม่พอลองเล็กลง (ทุกที่วาดเป็นชิ้น ๆ ได้ ไม่กะพริบ)
-  if (pSprOk || isHPage(page)) return;                      // หน้า 9 / 13 ไม่ใช้สไปรท์นี้ (ใช้ก้อนกลางทั้งก้อน)
+  if (pSprOk || isHPage(page) || isFullF(page)) return;                      // หน้า 9 / 13 ไม่ใช้สไปรท์นี้ (ใช้ก้อนกลางทั้งก้อน)
   if (gPool) {                                              // มีก้อนกลาง: สไปรท์อยู่ต้นก้อนเสมอ ไม่ต้องรอ/ไม่ต้องคืนให้ Bluetooth
     PSPR_W = 112; PSPR_H = 60;
     pSpr.setColorDepth(16); pSpr.setBuffer(gPool, PSPR_W, PSPR_H, 16); pSprOk = true;
@@ -2997,7 +3029,7 @@ void hFree() {} void hStatic() { lcd.fillScreen(TFT_BLACK); } void updateH(uint3
 // ทั้งสองหน้าใช้เลย์เอาต์เดียวกัน ต่างกันที่ภาพ (หน้า 11 ไม่มีส่วนเคลื่อนไหว)
 // car.h = ภาพเต็มจอเฟรมแรก, wheels.h = ส่วนล่างที่เคลื่อนไหว (ROAD_Y ลงไป) สร้างด้วย tools/make_gif_page.py
 // ส่วนบน (ท้องฟ้า) นิ่ง: รอบ + ความร้อนตัวเล็ก + แถบรอบ วาดทับภาพ โดยเก็บพื้นหลังใต้ตัวเลขไว้ในแรม (เฉพาะตอนอยู่หน้านี้ ~23 KB)
-#if HAS_CARPAGE || HAS_PHOTO2 || HAS_CARPAGE2 || HAS_CARPAGE3
+#if HAS_CARPAGE || HAS_PHOTO2 || HAS_CARPAGE2 || HAS_CARPAGE3 || HAS_CARPAGE4 || HAS_CARPAGE5
 static const int8_t OL8F[8][2] = {{-1,-1},{0,-1},{1,-1},{-1,0},{1,0},{-1,1},{0,1},{1,1}};
 struct FBox { int x, y, w, h; lgfx::LGFX_Sprite *bg; };
 FBox fBox[3] = {{4, 4, 112, 48, nullptr}, {130, 4, 100, 48, nullptr}, {236, 4, 82, 16, nullptr}};    // รอบ / ความร้อน / สถานะ
@@ -3006,8 +3038,21 @@ int fRoadIdx = -1; uint32_t fRoadT = 0;
 const uint8_t *fImg = nullptr; uint32_t fImgLen = 0; bool fAnim = false;   // ภาพของหน้าที่แสดงอยู่
 const uint8_t *const *fRoadJpg = nullptr; const unsigned int *fRoadLen = nullptr;   // เฟรมเคลื่อนไหวของหน้าที่แสดงอยู่ (หน้า 10 / 12)
 int fRoadN = 0, fRoadY = 0; float fRoadFps = 25.0f;
-void fFree() { for (auto &b : fBox) if (b.bg) { b.bg->deleteSprite(); delete b.bg; b.bg = nullptr; } }
+bool fFull = false;                                          // หน้าที่แสดงอยู่ขยับทั้งจอ
+const uint8_t *const *fTopJpg = nullptr; const unsigned int *fTopLen = nullptr; int fTopH = 0;
+lgfx::LGFX_Sprite fTop(&lcd); bool fTopOk = false;           // ส่วนบน 320 x fTopH: ภาพเฟรมปัจจุบัน + ตัวเลข + แถบรอบ
+char fTopPrev[64] = ""; uint32_t fTopT = 0;
+void fFree() {
+  for (auto &b : fBox) if (b.bg) { b.bg->deleteSprite(); delete b.bg; b.bg = nullptr; }
+  if (fTopOk) { fTop.deleteSprite(); fTopOk = false; }
+}
 void fAlloc() {
+  if (fFull) {                                              // ขยับทั้งจอ: ใช้ก้อนกลางตั้งแต่ต้น (สไปรท์ตัวเลขถูกปลดแล้ว)
+    poolReset(0);
+    fTopOk = sprFromPool(&fTop, 320, fTopH);
+    if (!fTopOk) { fFull = false; Serial.println("full-anim top alloc FAILED -> top static"); pSprEnsure(); }
+    else return;
+  }
   poolReset(PSPR_BYTES);                                    // หน้า 10/11: ต่อจากสไปรท์ตัวเลข (อยู่ต้นก้อน)
   for (auto &b : fBox) {
     if (b.bg) continue;
@@ -3055,6 +3100,7 @@ void fBarSpan(int x0, int x1, int litW, bool flash) {
 }
 void fStatic() {
   fFree();                                                   // หน้า 10 / 11 / 12 ใช้ภาพคนละภาพ: ถอดพื้นหลังใหม่
+  fFull = false; fTopPrev[0] = 0;
 #if HAS_CARPAGE
   if (page == PG_I) { fImg = car_jpg; fImgLen = car_jpg_len; fAnim = true;
     fRoadJpg = ROAD_JPG; fRoadLen = ROAD_LEN; fRoadN = N_ROAD_FRAMES; fRoadY = ROAD_Y; fRoadFps = BAND_FPS; }
@@ -3067,6 +3113,18 @@ void fStatic() {
   if (page == PG_K) { fImg = car3_jpg; fImgLen = car3_jpg_len; fAnim = true;
     fRoadJpg = ROAD3_JPG; fRoadLen = ROAD3_LEN; fRoadN = N_ROAD3_FRAMES; fRoadY = ROAD3_Y; fRoadFps = BAND3_FPS; }
 #endif
+#if HAS_CARPAGE4
+  if (page == PG_M) { fImg = car4_jpg; fImgLen = car4_jpg_len; fAnim = true;
+    fRoadJpg = ROAD4_JPG; fRoadLen = ROAD4_LEN; fRoadN = N_ROAD4_FRAMES; fRoadY = ROAD4_Y; fRoadFps = BAND4_FPS; }
+#endif
+#if HAS_CARPAGE5
+  if (page == PG_N) { fImg = car5_jpg; fImgLen = car5_jpg_len; fAnim = true;
+    fRoadJpg = ROAD5_JPG; fRoadLen = ROAD5_LEN; fRoadN = N_ROAD5_FRAMES; fRoadY = ROAD5_Y; fRoadFps = BAND5_FPS;
+#if FULL5
+    fFull = true; fTopJpg = TOP5_JPG; fTopLen = TOP5_LEN; fTopH = TOP5_H;
+#endif
+  }
+#endif
 #if HAS_PHOTO2
   if (page == PG_J) { fImg = photo2_jpg; fImgLen = photo2_jpg_len; fAnim = false; }
 #endif
@@ -3078,11 +3136,62 @@ void fStatic() {
   fBarSpan(0, F_BW, 0, false);
   fRoadIdx = -1;
 }
+// หน้าขยับทั้งจอ: ทุกเฟรมใหม่ (หรือค่าเปลี่ยน) ถอดภาพส่วนบนของเฟรมนั้นลงสไปรท์ -> วาดตัวเลข/แถบรอบทับ -> ดันขึ้นจอทีเดียว (ไม่กะพริบ)
+void fTopText(int i, const char *lab, const char *val, const char *unit, uint16_t col) {
+  FBox &b = fBox[i];
+  auto outl = [&](const char *s, int x, int y, uint16_t c) {
+    fTop.setTextColor(TFT_BLACK);
+    for (auto &o : OL8F) fTop.drawString(s, b.x + x + o[0], b.y + y + o[1]);
+    fTop.setTextColor(c); fTop.drawString(s, b.x + x, b.y + y);
+  };
+  fTop.setTextDatum(lgfx::textdatum_t::top_left);
+  if (lab) { fTop.setFont(&fonts::Font2); fTop.setTextSize(1.0f); outl(lab, 2, 0, C_LABEL); }
+  if (unit) { fTop.setFont(&fonts::Font2); fTop.setTextSize(1.0f); outl(unit, b.w - 2 - fTop.textWidth(unit), 31, C_LABEL); }
+  if (val) {
+    if (lab) { fTop.setFont(&fonts::Font7); fTop.setTextSize(0.6f); outl(val, 2, 17, col); }
+    else     { fTop.setFont(&fonts::Font2); fTop.setTextSize(1.0f); outl(val, b.w - 2 - fTop.textWidth(val), 0, col); }
+  }
+  fTop.setTextSize(1.0f);
+}
+void fTopUpdate(uint32_t now, bool over, bool newFrame) {
+  bool flash = over && fastBlink;
+  static char rpmTxt[8] = ""; static uint32_t lastR = 0;
+  char b[8]; fmtRpm(b);
+  uint16_t rc = flash ? C_RED : C_TXT;
+  if (now - lastR >= 80 || !rpmTxt[0]) { strcpy(rpmTxt, b); lastR = now; }   // เลขรอบเปลี่ยนไม่ถี่เกิน ~12 ครั้ง/วินาที
+  char cb[8]; fmtV(cb, coolHave(), pd[M_COOLANT], 0);
+  uint16_t cc = coolCol(C_TXT);
+  bool o2 = rpm >= maxRpm;
+  const char *msg = o2 ? (fastBlink ? "REDLINE" : "") : curStatus();
+  uint16_t sc = o2 ? C_RED : (statusOk(msg) ? C_OK : C_WARN);
+  int litW = (int)constrain(dispRpm / (gScaleMax() * 1000.0f) * F_BW, 0.0f, (float)F_BW);
+  char key[64]; snprintf(key, sizeof(key), "%s|%04X|%s|%04X|%s|%04X|%d|%d", rpmTxt, rc, cb, cc, msg, sc, litW, flash ? 1 : 0);
+  bool changed = strcmp(key, fTopPrev) != 0;
+  if (!newFrame && (!changed || now - fTopT < 33)) return;   // ไม่มีเฟรมใหม่: วาดใหม่เฉพาะค่าเปลี่ยน ไม่เกิน ~30 ครั้ง/วินาที
+  strcpy(fTopPrev, key); fTopT = now;
+  int idx = fRoadIdx < 0 ? 0 : fRoadIdx;
+  fTop.drawJpg(fTopJpg[idx], fTopLen[idx], 0, 0);
+  fTopText(0, "RPM", rpmTxt, nullptr, rc);
+  fTopText(1, "COOLANT", cb, "deg C", cc);
+  fTopText(2, nullptr, msg, nullptr, sc);
+  fTop.fillRect(F_BX - 1, F_BY - 1, F_BW + 2, F_BH + 2, TFT_BLACK);   // แถบรอบ
+  for (int x = 0; x < F_BW;) {
+    uint16_t c = fColAt(x, x < litW, flash);
+    int e = x + 1;
+    while (e < F_BW && fColAt(e, e < litW, flash) == c) e++;
+    fTop.fillRect(F_BX + x, F_BY, e - x, F_BH, c);
+    x = e;
+  }
+  int sm = gScaleMax();
+  for (int n = 1; n < sm; n++) fTop.drawFastVLine(F_BX + F_BW * n / sm, F_BY - 3, 2, (n * 1000 >= maxRpm) ? C_RED : C_LABEL);
+  fTop.pushSprite(0, 0);
+}
 void updateF(uint32_t now, bool over) {
   char b[8];
+  bool newFrame = false;
   bool flash = over && fastBlink;
   // ภาพเคลื่อนไหวส่วนล่าง (หน้า 10 / 12): เล่นทีละเฟรมตามจังหวะ GIF
-#if HAS_CARPAGE || HAS_CARPAGE2 || HAS_CARPAGE3
+#if HAS_CARPAGE || HAS_CARPAGE2 || HAS_CARPAGE3 || HAS_CARPAGE4 || HAS_CARPAGE5
   const float fps = (CAR_FPS > 0) ? (float)CAR_FPS : fRoadFps;
   if (fAnim && fRoadN > 0 && (fRoadIdx < 0 || now - fRoadT >= (uint32_t)(1000.0f / fps))) {
     fRoadT = (fRoadIdx < 0) ? now : fRoadT + (uint32_t)(1000.0f / fps);
@@ -3090,8 +3199,10 @@ void updateF(uint32_t now, bool over) {
     fRoadIdx = (fRoadIdx + 1) % fRoadN;
     lcd.drawJpg(fRoadJpg[fRoadIdx], fRoadLen[fRoadIdx], 0, fRoadY);
     drawDots();
+    newFrame = true;
   }
 #endif
+  if (fFull && fTopOk) { fTopUpdate(now, over, newFrame); return; }
   contBarUpdate(dispRpm / (gScaleMax() * 1000.0f) * F_BW, F_BW, flash, F_BX, F_BY, F_BH, fBarSpan, fColAt);
   fmtRpm(b);
   static uint32_t lastR = 0;
@@ -3641,7 +3752,8 @@ void updateQ(uint32_t now, bool over) {
 void p3Static();
 void p4Static();
 void drawStatic(bool) {                                    // วาดส่วนคงที่ของหน้าปัจจุบัน
-  if (!isHPage(page)) hFree(); else pSprFree();            // หน้า 9 / 13 ใช้แรมพื้นหลังของตัวเอง (~67 KB) แทนสไปรท์ตัวเลข
+  if (!isHPage(page)) hFree(); else pSprFree();
+  if (isFullF(page)) pSprFree();                           // หน้าขยับทั้งจอ ใช้ก้อนแรมกลางทั้งก้อน            // หน้า 9 / 13 ใช้แรมพื้นหลังของตัวเอง (~67 KB) แทนสไปรท์ตัวเลข
   if (!isFPage(page)) fFree();                             // หน้า 10/11/12: พื้นหลังใต้ตัวเลข (~23 KB) เฉพาะตอนอยู่หน้านี้
   pSprEnsure();
   switch (page) {
@@ -3653,7 +3765,9 @@ void drawStatic(bool) {                                    // วาดส่ว
     case PG_Q: case PG_Q2: case PG_Q3: case PG_Q4: case PG_Q5: qStatic(); break;
     case PG_F: gStatic(); break;
     case PG_H: hStatic(); break;
-    case PG_K: fStatic(); break;
+    case PG_K: if (HAS_ANIME2) hStatic(); else fStatic(); break;
+    case PG_M: fStatic(); break;
+    case PG_N: fStatic(); break;
     case PG_I: fStatic(); break;
     case PG_J: fStatic(); break;
     case PG_L: fStatic(); break;
@@ -3702,7 +3816,9 @@ void updateUI() {
     case PG_Q: case PG_Q2: case PG_Q3: case PG_Q4: case PG_Q5: updateQ(now, rpmOver); break;
     case PG_F: updateG(now, rpmOver); break;
     case PG_H: updateH(now, dt, rpmOver, fastChanged); break;
-    case PG_K: updateF(now, rpmOver); break;
+    case PG_K: if (HAS_ANIME2) updateH(now, dt, rpmOver, fastChanged); else updateF(now, rpmOver); break;
+    case PG_M: updateF(now, rpmOver); break;
+    case PG_N: updateF(now, rpmOver); break;
     case PG_I: updateF(now, rpmOver); break;
     case PG_J: updateF(now, rpmOver); break;
     case PG_L: updateF(now, rpmOver); break;
