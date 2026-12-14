@@ -1878,6 +1878,8 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'รอบที่เลือก': 'selected laps',
+  'รอบที่เลือกไม่มีค่ารถใน log': 'Selected laps have no engine data in the log',
   'กดค้าง = จัดการภาพ': 'Hold = manage images',
   'แตะ = ภาพถัดไป · กดค้าง = จัดการภาพ': 'Tap = next image · hold = manage',
   'แตะ = หน้าปัดเต็มจอ · กดค้าง = เปลี่ยนเกจ': 'Tap = full dash · hold = change gauge',

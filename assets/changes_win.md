@@ -1,3 +1,8 @@
+## 1.2.47
+- รวมรอบ (Lap compose): เพิ่มปุ่ม XY Scatter และ ตารางน้ำมัน / ไฟ — ใช้ข้อมูลจากรอบที่ติ๊กไว้ได้เลย (ไฟล์ pit_… / …_data.csv ที่หน้า XY / ตารางข้างนอกไม่มีให้เลือก)
+### EN
+- Lap compose: new XY Scatter and Fuel / Ignition table views using the ticked laps (lap logs that aren't listed on the standalone XY / table pages)
+
 ## 1.2.46
 - Live Data: คลิกขวาที่ช่อง → "เปลี่ยนค่า (Parameter)" เลือกค่าใหม่จากรายการที่โชว์ค่าสดทุกตัว ช่องเปลี่ยนทันที (ค่าที่ปักอยู่แล้ว = สลับตำแหน่งกัน) · ใช้ได้ทั้งช่องสไตล์ใหม่และแบบเดิม
 - Live Data: เปลี่ยนชื่อที่แสดงของแต่ละค่าได้ (คลิกขวา → เปลี่ยนชื่อที่แสดง · ว่าง = ชื่อเดิม)

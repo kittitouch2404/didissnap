@@ -16,8 +16,10 @@ import 'ui_theme.dart';
 /// XY Scatter Plot (แบบจุด): แต่ละแถวใน log = 1 จุด · เลือกแกน X / แกน Y / สีจุด เอง
 ///  หลายไฟล์ = รูปทรงจุดต่างกัน · ลากกรอบ = ซูม · ดับเบิลคลิก = กลับ · ชี้จุด = ดูค่าทั้งแถว
 class XyPlotPage extends StatefulWidget {
-  const XyPlotPage({super.key, required this.hub});
+  const XyPlotPage({super.key, required this.hub, this.runs});
   final DataHub hub;
+  /// ใส่มา = ฝังในหน้าอื่น (รอบจาก Lap compose): ไม่มีรายการไฟล์ ไม่มีแถบหัว
+  final List<LogRun>? runs;
 
   @override
   State<XyPlotPage> createState() => _XyPlotPageState();
@@ -56,7 +58,22 @@ class _XyPlotPageState extends State<XyPlotPage> {
   @override
   void initState() {
     super.initState();
+    final rs = widget.runs;
+    if (rs != null) {
+      _runs.addAll(rs.take(_maxRuns));
+      _afterPreset();
+      return;
+    }
     _scan();
+  }
+
+  int get _maxRuns => _fileColors.length;
+  void _afterPreset() {
+    for (final r in _runs) {
+      r.applyUnits();
+    }
+    if (_c != null && !_runs.any((x) => x.cols.containsKey(_c))) _c = null;
+    _ver++;
   }
 
   Future<void> _scan() async {
@@ -246,13 +263,13 @@ class _XyPlotPageState extends State<XyPlotPage> {
         );
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: widget.runs != null ? null : AppBar(
         title: const Text('XY Scatter Plot'),
         actions: [IconButton(tooltip: tr('รีเฟรชรายการ'), icon: const Icon(Icons.refresh), onPressed: _scan)],
       ),
       body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // ---- ไฟล์ (พับได้)
-        FoldSide(
+        if (widget.runs == null) FoldSide(
           s: widget.hub.settings,
           id: 'xy',
           label: 'ไฟล์',
@@ -288,7 +305,7 @@ class _XyPlotPageState extends State<XyPlotPage> {
             ),
           ]),
         ),
-        const VerticalDivider(width: 1),
+        if (widget.runs == null) const VerticalDivider(width: 1),
         // ---- กราฟ
         Expanded(
           child: Padding(

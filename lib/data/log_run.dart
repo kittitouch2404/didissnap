@@ -175,9 +175,27 @@ class LogRun {
     'FUEL STATUS': '@ST', 'FUEL SYSTEM SUPPLY': '@ST',
   };
 
-  static Future<LogRun?> load(File f) async {
+  /// สร้างจากรอบในหน้ารวมรอบ (Lap compose) · ใช้กับ XY / ตารางน้ำมัน-ไฟ
+  static Future<LogRun?> fromLap(String id, String name, List<double> ts, Map<String, List<double?>> v) async {
+    final names = v.keys.toList();
+    final b = StringBuffer('time_s,${names.map((n) => n.replaceAll('*', '').replaceAll(',', ' ')).join(',')}\n');
+    for (var i = 0; i < ts.length; i++) {
+      b.write(ts[i].toStringAsFixed(3));
+      for (final n in names) {
+        final c = v[n]!;
+        final x = i < c.length ? c[i] : null;
+        b.write(',');
+        if (x != null) b.write(x);
+      }
+      b.write('\n');
+    }
+    final r = await load(File(id), text: b.toString());
+    return r == null ? null : LogRun(r.file, name, r.t, r.cols, r.status, r.source);
+  }
+
+  static Future<LogRun?> load(File f, {String? text}) async {
     try {
-      final text = utf8.decode(await f.readAsBytes(), allowMalformed: true);
+      text ??= utf8.decode(await f.readAsBytes(), allowMalformed: true);
       final lines = const LineSplitter().convert(text).where((l) => l.trim().isNotEmpty).toList();
       if (lines.length < 3) return null;
       final h0 = lines.first;

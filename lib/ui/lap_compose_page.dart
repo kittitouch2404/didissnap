@@ -7,6 +7,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart' show KeyDownEvent, KeyRepeatEvent, LogicalKeyboardKey, HardwareKeyboard;
 
 import '../data/hub.dart';
+import '../data/log_run.dart';
 import '../data/lap_compose.dart';
 import '../data/laptimer.dart' show fmtLap, LapTimer;
 import '../data/services.dart' show DataLogger;
@@ -17,6 +18,8 @@ import 'lap_split_report.dart';
 import 'car_import.dart';
 import 'fold_side.dart';
 import 'ui_theme.dart';
+import 'map_table_page.dart';
+import 'xy_plot_page.dart';
 
 // ======================================================================
 //  Lap log composition (Windows) — เทียบรอบจาก log พิท / log ในรถ
@@ -157,7 +160,37 @@ class _LapComposePageState extends State<LapComposePage> {
   final _kf = FocusNode(debugLabel: 'lapcomp');
   double? _xa, _xb; // ช่วงที่ซูม (null = ทั้งรอบ)
   bool _follow = false;
-  bool _split = false; // true = หน้า Split report (ตัดเวลาตามโค้ง)
+  int _view = 0; // 0 กราฟ · 1 Split report · 2 XY scatter · 3 ตารางน้ำมัน/ไฟ
+  bool get _split => _view == 1;
+  // รอบที่เลือก → LogRun (ใช้กับ XY / ตาราง) · สร้างใหม่เมื่อรายการรอบหรือหน้าเปลี่ยน (XY แปลงหน่วยในสำเนาของตัวเอง)
+  String _runsKey = '';
+  Future<List<LogRun>>? _runsF;
+  Future<List<LogRun>> _lapRuns(String k) {
+    if (_runsF == null || k != _runsKey) {
+      _runsKey = k;
+      final laps = List<LcLap>.from(_on);
+      _runsF = Future.wait([for (final l in laps) LogRun.fromLap('${l.file.path}#L${l.n}', l.label, l.t, l.v)])
+          .then((v) => v.whereType<LogRun>().toList());
+    }
+    return _runsF!;
+  }
+
+  Widget _lapView(bool xy) {
+    final k = '${_on.map((l) => l.id).join('|')}#$xy';
+    return FutureBuilder<List<LogRun>>(
+      key: ValueKey(k),
+      future: _lapRuns(k),
+      builder: (ctx, s) => !s.hasData
+          ? const Center(child: CircularProgressIndicator())
+          : s.data!.isEmpty
+              ? Center(child: Text('รอบที่เลือกไม่มีค่ารถใน log', style: TextStyle(color: Ui.text3)))
+              : xy
+                  ? XyPlotPage(key: ValueKey('xy$k'), hub: widget.hub, runs: s.data)
+                  : MapTablePage(key: ValueKey('mt$k'), hub: widget.hub, runs: s.data),
+    );
+  }
+        },
+      );
   String _msg = '';
   double? _seekAt; // จุดที่กด MAX/MIN ล่าสุด
   String _seekMsg = '';
@@ -808,6 +841,13 @@ class _LapComposePageState extends State<LapComposePage> {
     }
     final xu = _byDist ? 'm' : 's';
     final gap = _byDist && _on.length > 1;
+    if (_view >= 2) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _toolbar(),
+        const SizedBox(height: 6),
+        Expanded(child: _lapView(_view == 2)),
+      ]);
+    }
     if (_split) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _toolbar(),
@@ -846,16 +886,18 @@ class _LapComposePageState extends State<LapComposePage> {
       color: Ui.panel,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 14, runSpacing: 4, children: [
-        SegmentedButton<bool>(
+        SegmentedButton<int>(
           style: const ButtonStyle(visualDensity: VisualDensity.compact),
           segments: [
-            ButtonSegment(value: false, icon: const Icon(Icons.show_chart, size: 16), label: Text(tr('กราฟ'))),
-            const ButtonSegment(value: true, icon: Icon(Icons.table_chart_outlined, size: 16), label: Text('Split report')),
+            ButtonSegment(value: 0, icon: const Icon(Icons.show_chart, size: 16), label: Text(tr('กราฟ'))),
+            const ButtonSegment(value: 1, icon: Icon(Icons.table_chart_outlined, size: 16), label: Text('Split report')),
+            const ButtonSegment(value: 2, icon: Icon(Icons.scatter_plot_outlined, size: 16), label: Text('XY Scatter')),
+            ButtonSegment(value: 3, icon: const Icon(Icons.grid_on, size: 16), label: Text(tr('ตารางน้ำมัน / ไฟ'))),
           ],
-          selected: {_split},
-          onSelectionChanged: (v) => setState(() => _split = v.first),
+          selected: {_view},
+          onSelectionChanged: (v) => setState(() => _view = v.first),
         ),
-        if (!_split) Row(mainAxisSize: MainAxisSize.min, children: [
+        if (_view == 0) Row(mainAxisSize: MainAxisSize.min, children: [
           lab(tr('แกน X')),
           SegmentedButton<bool>(
             style: const ButtonStyle(visualDensity: VisualDensity.compact),
@@ -871,7 +913,7 @@ class _LapComposePageState extends State<LapComposePage> {
             }),
           ),
         ]),
-        Row(mainAxisSize: MainAxisSize.min, children: [
+        if (_view < 2) Row(mainAxisSize: MainAxisSize.min, children: [
           lab(tr('รอบอ้างอิง')),
           DropdownButton<LcLap>(
             value: r,
@@ -884,11 +926,11 @@ class _LapComposePageState extends State<LapComposePage> {
             }),
           ),
         ]),
-        if (!_split) OutlinedButton.icon(onPressed: _chooseParams, icon: const Icon(Icons.tune, size: 18), label: Text('${tr('เลือกค่า')} (${_params.length}/4)')),
-        if (_xa != null && !_split)
+        if (_view == 0) OutlinedButton.icon(onPressed: _chooseParams, icon: const Icon(Icons.tune, size: 18), label: Text('${tr('เลือกค่า')} (${_params.length}/4)')),
+        if (_xa != null && _view == 0)
           TextButton.icon(
               onPressed: () => setState(() => _xa = _xb = null), icon: const Icon(Icons.zoom_out_map, size: 18), label: const Text('ดูทั้งรอบ')),
-        if (!_split) Text(tr('ลากซ้ายแล้วปล่อย = ซูม · ล้อเมาส์ = ซูม · ดับเบิลคลิก = ทั้งรอบ · คลิกขวา = Graph Properties · คลิกขวาลาก / Ctrl + ลาก = เลื่อน · ← → เลื่อนเคอร์เซอร์ (Shift ×10) · ↑ ↓ ซูม · Home ทั้งรอบ'), style: TextStyle(fontSize: 11, color: Ui.text3)),
+        if (_view == 0) Text(tr('ลากซ้ายแล้วปล่อย = ซูม · ล้อเมาส์ = ซูม · ดับเบิลคลิก = ทั้งรอบ · คลิกขวา = Graph Properties · คลิกขวาลาก / Ctrl + ลาก = เลื่อน · ← → เลื่อนเคอร์เซอร์ (Shift ×10) · ↑ ↓ ซูม · Home ทั้งรอบ'), style: TextStyle(fontSize: 11, color: Ui.text3)),
       ]),
     );
   }

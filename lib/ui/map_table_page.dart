@@ -15,8 +15,10 @@ import 'ui_theme.dart';
 /// ตารางน้ำมัน / ไฟ จากรอบวิ่งที่บันทึกไว้ (ดูอย่างเดียว ไม่ได้แก้กล่อง ECU)
 ///  แถว = รอบเครื่อง · คอลัมน์ = MAP (kPa) / LOAD / TPS · ช่อง = ค่าเฉลี่ยที่วัดได้จริงตอนเครื่องอยู่ในช่องนั้น
 class MapTablePage extends StatefulWidget {
-  const MapTablePage({super.key, required this.hub});
+  const MapTablePage({super.key, required this.hub, this.runs});
   final DataHub hub;
+  /// ใส่มา = ฝังในหน้าอื่น (รอบจาก Lap compose): ไม่มีรายการไฟล์ ไม่มีแถบหัว
+  final List<LogRun>? runs;
 
   @override
   State<MapTablePage> createState() => _MapTablePageState();
@@ -59,8 +61,17 @@ class _MapTablePageState extends State<MapTablePage> {
   @override
   void initState() {
     super.initState();
+    final rs = widget.runs;
+    if (rs != null) {
+      _runs.addAll(rs.take(_maxRuns));
+      _afterPreset();
+      return;
+    }
     _scan();
   }
+
+  int get _maxRuns => 99;
+  void _afterPreset() {}
 
   Future<void> _scan() async {
     final f = await DataLogger.logs();
@@ -157,15 +168,17 @@ class _MapTablePageState extends State<MapTablePage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ตารางน้ำมัน / ไฟ'),
+        toolbarHeight: widget.runs != null ? 40 : null,
+        automaticallyImplyLeading: widget.runs == null,
+        title: Text(widget.runs != null ? 'ตารางน้ำมัน / ไฟ · ${tr('รอบที่เลือก')} ${_runs.length}' : 'ตารางน้ำมัน / ไฟ'),
         actions: [
           if (_runs.isNotEmpty)
             TextButton.icon(icon: const Icon(Icons.download), label: const Text('ส่งออก CSV'), onPressed: () => _export(t)),
-          IconButton(tooltip: tr('รีเฟรชรายการ'), icon: const Icon(Icons.refresh), onPressed: _scan),
+          if (widget.runs == null) IconButton(tooltip: tr('รีเฟรชรายการ'), icon: const Icon(Icons.refresh), onPressed: _scan),
         ],
       ),
       body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        FoldSide(
+        if (widget.runs == null) FoldSide(
           s: widget.hub.settings,
           id: 'maptable',
           label: 'รอบวิ่ง',
@@ -202,7 +215,7 @@ class _MapTablePageState extends State<MapTablePage> {
             ),
           ]),
         ),
-        const VerticalDivider(width: 1),
+        if (widget.runs == null) const VerticalDivider(width: 1),
         Expanded(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
