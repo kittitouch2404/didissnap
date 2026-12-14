@@ -2499,7 +2499,7 @@ class _LnGifCardState extends State<LnGifCard> {
     if (_sec > 0) _timer = Timer.periodic(Duration(seconds: _sec), (_) => _next());
   }
 
-  static ImageProvider _img(String p) => ResizeImage(FileImage(File(p)), width: 640, policy: ResizeImagePolicy.fit);
+  ImageProvider _img(String p) => ResizeImage(FileImage(File(p)), width: widget.k == 0 ? 800 : 640, policy: ResizeImagePolicy.fit);
 
   bool _busy = false;
 
