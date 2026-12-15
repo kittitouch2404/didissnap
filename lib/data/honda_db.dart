@@ -497,6 +497,22 @@ class HondaLive {
   static final ValueNotifier<Map<int, (int, Uint8List?)>> scan = ValueNotifier(const {});
   static final ValueNotifier<bool> scanning = ValueNotifier(false);
   static Completer<void>? _chunk;
+  static bool _cancel = false;
+  static bool get cancelled => _cancel;
+
+  /// หยุดสแกนกลางทาง: Superlink เลิกไล่ก้อน กลับไปถามเฉพาะค่าที่เลือก · ผลสแกนเดิมกลับมา
+  static Future<void> cancelScan() async {
+    if (!scanning.value) return;
+    _cancel = true;
+    _chunk?.complete();
+    _chunk = null;
+    final st = s, send = sender;
+    if (st != null && send != null) {
+      try {
+        await send(packet(neededDids(st), gapMs: st.hondaGap));
+      } catch (_) {}
+    }
+  }
 
   static int get hdr16 {
     final st = s;
@@ -580,11 +596,14 @@ class HondaLive {
     await HondaDb.load();
     if (scanning.value) return;
     scanning.value = true;
+    _cancel = false;
+    final prev = scan.value;
     scan.value = const {};
     try {
       final all = HondaDb.dids.keys.toList()..sort();
       if (demo) {
         for (final did in all) {
+          if (_cancel) break;
           await Future<void>.delayed(const Duration(milliseconds: 35));
           final r = _demoBlk(did);
           scan.value = {...scan.value, did: (r == null ? -1 : r.length - 3, r)};
@@ -594,11 +613,13 @@ class HondaLive {
         if (send == null) throw Exception(langEn.value ? 'Superlink is not connected' : 'ยังไม่ได้ต่อ Superlink');
         _gotBlk = false;
         for (var i = 0; i < all.length; i += 12) {
+          if (_cancel) break;
           final part = all.sublist(i, math.min(all.length, i + 12));
           _chunk = Completer<void>();
           await send(packet(part, scanOnce: true));
           await _chunk!.future.timeout(Duration(milliseconds: 600 + part.length * 400), onTimeout: () {});
           _chunk = null;
+          if (_cancel) break;
           if (!_gotBlk) {
             // ชุดแรกเงียบหมด = เฟิร์มแวร์ Superlink ยังไม่รองรับคำสั่งสแกน (ไม่ใช่รถไม่ตอบ)
             scan.value = const {};
@@ -610,6 +631,10 @@ class HondaLive {
             if (!scan.value.containsKey(did)) scan.value = {...scan.value, did: (-1, null)};
           }
         }
+      }
+      if (_cancel) {
+        scan.value = prev; // ยกเลิก = ไม่บันทึกผลครึ่ง ๆ กลาง ๆ ใช้ผลสแกนเดิม
+        return;
       }
       s?.hondaScan = jsonEncode({for (final e in scan.value.entries) hex4(e.key): e.value.$1});
       final ss = s;

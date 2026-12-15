@@ -88,6 +88,7 @@ class _HondaScanPageState extends State<HondaScanPage> {
         }
       }
       await HondaLive.runScan();
+      if (HondaLive.cancelled) return;
       var ok = HondaLive.scan.value.values.where((v) => v.$1 > 0).length;
       var moved = '';
       if (ok == 0) {
@@ -589,14 +590,32 @@ class _HondaScanPageState extends State<HondaScanPage> {
                     padding: const EdgeInsets.all(10),
                     child: ValueListenableBuilder<bool>(
                       valueListenable: HondaLive.scanning,
-                      builder: (_, busy, __) => FilledButton.icon(
-                        style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-                        icon: busy
-                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5))
-                            : const Icon(Icons.manage_search),
-                        label: Text(busy ? _l('กำลังสแกน ${sc.length} / ${dids.length}', 'Scanning ${sc.length} / ${dids.length}') : (scanned ? 'สแกนใหม่' : 'สแกนรถ')),
-                        onPressed: busy ? null : _scan,
-                      ),
+                      builder: (_, busy, __) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+                          icon: busy
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5))
+                              : const Icon(Icons.manage_search),
+                          label: Text(busy ? _l('กำลังสแกน ${sc.length} / ${dids.length}', 'Scanning ${sc.length} / ${dids.length}') : (scanned ? 'สแกนใหม่' : 'สแกนรถ')),
+                          onPressed: busy ? null : _scan,
+                        ),
+                        // ระหว่างสแกน Superlink ไล่ถามทุกก้อน ค่าอื่นบนจอจะช้า → หยุดได้ทันที (ใช้ผลสแกนเดิม)
+                        if (busy) ...[
+                          const SizedBox(height: 8),
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE53935), padding: const EdgeInsets.symmetric(vertical: 14)),
+                            icon: const Icon(Icons.stop),
+                            label: Text(_l('หยุดสแกน', 'Stop scan')),
+                            onPressed: () async {
+                              await HondaLive.cancelScan();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                    content: Text(_l('หยุดสแกนแล้ว — ใช้ผลสแกนเดิม', 'Scan stopped — previous results kept'))));
+                              }
+                            },
+                          ),
+                        ],
+                      ]),
                     ),
                   ),
                   Padding(
