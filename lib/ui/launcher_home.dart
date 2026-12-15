@@ -15,6 +15,7 @@ import '../data/services.dart' show kGMetrics, metricOn, gInfo, gVal, gDec, GMet
 import '../i18n.dart';
 import '../settings.dart';
 import 'dash_shell.dart';
+import 'perf_page.dart';
 import 'live.dart' show Smooth;
 import 'launcher_extras.dart';
 
@@ -268,6 +269,34 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
 
   void _openDash([String? id]) => Navigator.of(context)
       .push(MaterialPageRoute<void>(builder: (_) => DashShell(settings: s, hub: widget.hub, initialId: id)));
+
+  /// ปุ่ม Lap → หน้าจับเวลารอบ (สนาม GPS) ตรง ๆ · ปิดหน้า Record ไว้ = เปิดหน้าจับเวลาแยก
+  void _openLap() {
+    widget.hub.lap.lapMode = true;
+    if (s.pages.contains('perf')) {
+      _openDash('perf');
+      return;
+    }
+    widget.hub.pollMode = PollMode.perf;
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (ctx) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: Stack(children: [
+            Positioned.fill(child: PerfPage(hub: widget.hub)),
+            Positioned(
+              left: 4,
+              top: 4,
+              child: IconButton(
+                icon: const Icon(Icons.arrow_back, color: Colors.white70),
+                onPressed: () => Navigator.of(ctx).pop(),
+              ),
+            ),
+          ]),
+        ),
+      );
+    })).then((_) => widget.hub.pollMode = PollMode.normal);
+  }
 
   Future<String?> _pickApp() =>
       Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => AppsPage(settings: s, pick: true)));
@@ -1664,7 +1693,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         case '@dash':
           return btn(const Icon(Icons.speed, color: _acc, size: 26), 'หน้าปัด', () => _openDash(), onLong: long);
         case '@lap':
-          return btn(const Icon(Icons.timer_outlined, color: _ink, size: 26), 'Lap', () => _openDash('lapdash'), onLong: long);
+          return btn(const Icon(Icons.timer_outlined, color: _ink, size: 26), 'Lap', _openLap, onLong: long);
         case '@all':
           return btn(const Icon(Icons.apps, color: Color(0xFFFF9A4D), size: 26), 'แอป',
               () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AppsPage(settings: s))),
@@ -1799,7 +1828,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         );
     return Row(children: [
       btn(const Icon(Icons.speed, color: _acc, size: 30), 'หน้าปัด', () => _openDash()),
-      btn(const Icon(Icons.timer_outlined, color: _ink, size: 30), 'จับเวลา / Lap', () => _openDash('lapdash')),
+      btn(const Icon(Icons.timer_outlined, color: _ink, size: 30), 'จับเวลา / Lap', _openLap),
       for (var i = 0; i < 4; i++)
         btn(
           AppCatalog.has(dock[i]) && i != 3 ? AppIcon(dock[i], size: 32, label: AppCatalog.labels[dock[i]]!) : Icon(icons[i], color: _ink, size: 30),
