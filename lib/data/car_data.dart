@@ -5,6 +5,9 @@ class CarData {
   static final Stopwatch clock = Stopwatch()..start();
 
   double rpm = 0;
+
+  /// นับครั้งที่ได้ค่าจากรถ (ใช้คิดอัตรา ครั้ง/วินาที ที่โชว์ในหน้า Live data)
+  int upd = 0;
   double _speed = 0; // ความเร็วจากรถ (OBD หลังชดเชย)
   double? _gps; // ความเร็ว GPS ล่าสุด km/h
   int _gpsT = 0, _obdT = 0;

@@ -149,7 +149,7 @@ class _Spark extends CustomPainter {
   final Color c;
   @override
   void paint(Canvas cv, Size sz) {
-    final n = math.min(100, v.length);
+    final n = math.min(200, v.length);
     if (n < 2) return;
     final i0 = v.length - n;
     var lo = double.infinity, hi = -double.infinity;

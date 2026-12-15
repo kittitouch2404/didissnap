@@ -666,6 +666,7 @@ class ElmSource implements CarSource {
         if (!_running || ses.dead) break;
         try {
           final ok = await _poll(ses, p, d);
+          if (ok) d.upd++;
           miss[p] = ok ? 0 : (miss[p] ?? 0) + 1;
           timeouts = 0;
         } on TimeoutException {

@@ -52,6 +52,17 @@ class DataHub extends ChangeNotifier {
     setMetricSettings(settings);
     settings.addListener(_onSettings);
     _tripTimer = Timer.periodic(const Duration(milliseconds: 100), (_) => _tick());
+    // กราฟย้อนหลัง 20 ครั้ง/วินาที (History.hz) + อัตราการได้ค่าจากรถ (ครั้ง/วินาที)
+    _histTimer = Timer.periodic(Duration(milliseconds: 1000 ~/ History.hz), (_) {
+      if (state == LinkState.connected) history.add(data, settings);
+      final now = DateTime.now();
+      final ms = now.difference(_rateAt).inMilliseconds;
+      if (ms >= 1000) {
+        rateHz = (data.upd - _rateN) * 1000 / ms;
+        _rateN = data.upd;
+        _rateAt = now;
+      }
+    });
     // บันทึก CSV แยกจังหวะ: ทุก 40 ms (สูงสุด 25 แถว/วินาที) ให้ log ละเอียดเท่าค่าที่เข้ามาจริง
     _logTimer = Timer.periodic(const Duration(milliseconds: 40), (_) => logger.tick(data, state == LinkState.connected));
     cyd = CydLink(settings, this)..start();
@@ -84,7 +95,6 @@ class DataHub extends ChangeNotifier {
       final lph = data.fuelLph;
       final fresh = lph != null && now.difference(data.mafAt).inSeconds < 5;
       settings.addTrip(km, fresh ? lph * dt / 3600 : 0, fresh ? km : 0);
-      history.add(data, settings);
     }
     if (now.difference(_lastFlush).inSeconds >= 10) {
       _lastFlush = now;
@@ -97,7 +107,12 @@ class DataHub extends ChangeNotifier {
   /// ส่งค่าต่อให้จอ ESP32 CYD ทาง WiFi
   late final CydLink cyd;
 
-  Timer? _tripTimer, _logTimer;
+  Timer? _tripTimer, _logTimer, _histTimer;
+
+  /// ได้ค่าจากรถกี่ครั้ง/วินาที (คำตอบจากรถ หรือแพ็กเก็ตจาก Superlink)
+  double rateHz = 0;
+  int _rateN = 0;
+  DateTime _rateAt = DateTime.now();
 
   /// หน้าที่กำลังแสดงอยู่บอกว่าควรอ่านค่าแบบไหน
   PollMode pollMode = PollMode.normal;
@@ -316,6 +331,7 @@ class DataHub extends ChangeNotifier {
     _disposed = true;
     _tripTimer?.cancel();
     _logTimer?.cancel();
+    _histTimer?.cancel();
     settings.flushTrip();
     logger.close();
     cyd.dispose();

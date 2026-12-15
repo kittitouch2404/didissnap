@@ -43,7 +43,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
   @override
   void initState() {
     super.initState();
-    _t = Timer.periodic(const Duration(milliseconds: 66), (_) => _tick());   // ~15 ครั้ง/วิ ตัวเลขไม่หน่วง
+    _t = Timer.periodic(const Duration(milliseconds: 40), (_) => _tick());   // ~25 ครั้ง/วิ ตัวเลขไม่หน่วง
   }
 
   @override
@@ -454,7 +454,8 @@ class _LiveDataPageState extends State<LiveDataPage> {
     final conn = widget.hub.state == LinkState.connected;
     // แอนดรอยด์ (Didislivelog): เว้นขอบบนให้ไฟสถานะ / ปุ่มเมนูที่ลอยอยู่ · จอแคบ = แถบเลือกค่า / ตารางแคบลง
     final narrow = !kDesktop && MediaQuery.sizeOf(context).width < 1100;
-    return Container(
+    final hz = widget.hub.rateHz;
+    final page = Container(
       color: Ui.bg,
       padding: EdgeInsets.only(top: kDesktop ? 0 : 40),
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -725,6 +726,22 @@ class _LiveDataPageState extends State<LiveDataPage> {
         ),
       ]),
     );
+    // อัตราการได้ค่าจากรถ (ครั้ง/วินาที) มุมขวาล่าง · เขียว ≥ 15 · เหลือง ≥ 6 · แดง ต่ำกว่า
+    return Stack(children: [
+      Positioned.fill(child: page),
+      if (conn)
+        Positioned(
+          right: 10,
+          bottom: 6,
+          child: IgnorePointer(
+            child: Text('${hz.toStringAsFixed(0)} ${tr('ครั้ง/วิ')}',
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: hz >= 15 ? const Color(0xFF3DDC84) : hz >= 6 ? const Color(0xFFFFC53D) : const Color(0xFFFF5252))),
+          ),
+        ),
+    ]);
   }
 
   /// หัวแผงพับได้ · whole = ทั้งแถบกดได้ (ตอนพับอยู่)

@@ -212,6 +212,7 @@ class C3Source implements CarSource {
     final hub = _hub;
     if (hub == null) return;
     final d = hub.data;
+    d.upd++;
     double f(int o) => b.getFloat32(o, Endian.little);
     final link = b.getUint8(5);
     if (link == 2 && _link != 2) {
