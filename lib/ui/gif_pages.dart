@@ -132,7 +132,9 @@ class _Gif {
       final d = fr.duration.inMilliseconds;
       _ahead.add((fr.image, d <= 10 ? 80 : d));
       fill();
-    }, onError: (_) => pending = false);
+    }, onError: (_) {
+      pending = false;
+    });
   }
 
   /// สตรีม: ไปเฟรมถัดไป (ใช้เฟรมที่ถอดไว้แล้ว) · ยังไม่มี = รอ (คืน false)
