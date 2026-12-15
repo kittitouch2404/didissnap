@@ -116,10 +116,12 @@ class _Gif {
   int get count => stream ? (cur == null ? 0 : 1) : frames.length;
   ui.Image? frameAt(int i) => stream ? cur : (frames.isEmpty ? null : frames[i.clamp(0, frames.length - 1)]);
 
-  /// สตรีม: ขอเฟรมถัดไป (ไม่รอ) · codec วนกลับเฟรมแรกเองเมื่อจบ
-  void next() {
+  /// สตรีม: ถอดล่วงหน้าเก็บไว้ 3 เฟรม (ถอดช้าบางเฟรม ภาพไม่สะดุด) · codec วนกลับเฟรมแรกเองเมื่อจบ
+  final List<(ui.Image, int)> _ahead = [];
+  bool get ready => _ahead.isNotEmpty;
+  void fill() {
     final c = codec;
-    if (c == null || pending || disposed) return;
+    if (c == null || pending || disposed || _ahead.length >= 3) return;
     pending = true;
     c.getNextFrame().then((fr) {
       pending = false;
@@ -127,12 +129,25 @@ class _Gif {
         fr.image.dispose();
         return;
       }
-      final old = cur;
-      cur = fr.image;
       final d = fr.duration.inMilliseconds;
-      curMs = d <= 10 ? 80 : d;
-      old?.dispose();
+      _ahead.add((fr.image, d <= 10 ? 80 : d));
+      fill();
     }, onError: (_) => pending = false);
+  }
+
+  /// สตรีม: ไปเฟรมถัดไป (ใช้เฟรมที่ถอดไว้แล้ว) · ยังไม่มี = รอ (คืน false)
+  bool next() {
+    if (_ahead.isEmpty) {
+      fill();
+      return false;
+    }
+    final (img, ms) = _ahead.removeAt(0);
+    final old = cur;
+    cur = img;
+    curMs = ms;
+    old?.dispose();
+    fill();
+    return true;
   }
 
   void dispose() {
@@ -143,6 +158,10 @@ class _Gif {
     frames.clear();
     cur?.dispose();
     cur = null;
+    for (final f in _ahead) {
+      f.$1.dispose();
+    }
+    _ahead.clear();
     codec?.dispose();
     codec = null;
   }
@@ -150,9 +169,9 @@ class _Gif {
 
 /// แคช GIF แบบเก็บเฟรม (เรียงตามใช้ล่าสุด) · เกินงบแรม = ทิ้งตัวที่ไม่มีหน้าไหนใช้
 final Map<String, _Gif> _gifCache = {};
-const _kGifCacheBytes = 96 << 20; // 96 MB
-const _kGifStreamFrames = 60; // ยาวกว่านี้ = สตรีม
-const _kGifMaxBytes = 48 << 20; // ภาพรวมทุกเฟรมเกินนี้ = สตรีม
+const _kGifCacheBytes = 128 << 20; // 128 MB
+const _kGifKeepFrames = 240; // เก็บในแรมได้ถึงเท่านี้เฟรม (ยาวกว่า = ข้ามเฟรมเท่า ๆ กัน)
+const _kGifMaxBytes = 64 << 20; // ภาพรวมทุกเฟรม (หลังย่อแล้ว) เกินนี้ = สตรีม (ถอดล่วงหน้า 3 เฟรม)
 const _kGifScrubFrames = 90; // โหมดลากตามรอบ: เก็บไม่เกินนี้ (ข้ามเฟรมเท่า ๆ กัน)
 
 void _gifTrim() {
@@ -193,11 +212,36 @@ Future<_Gif?> _loadGif(String path, double availW, double availH, bool scrub, vo
     if (hit.frames.isNotEmpty) onFirst(hit);
     return hit;
   }
-  final codec = await ui.instantiateImageCodec(bytes, targetWidth: tw, targetHeight: th);
+  // GIF ยาว: ย่อความละเอียดลง (ไม่ต่ำกว่า 55%) ให้เก็บทุกเฟรมในแรมได้ → เล่นลื่น ไม่ต้องถอดระหว่างเล่น
+  var tw2 = tw, th2 = th;
+  if (!scrub) {
+    final probe = await ui.instantiateImageCodec(bytes, targetWidth: 16, targetHeight: 16);
+    final n0 = probe.frameCount;
+    probe.dispose();
+    final keep0 = math.min(n0, _kGifKeepFrames);
+    if (n0 > 1 && keep0 * tw * th * 4 > _kGifMaxBytes) {
+      final f = math.sqrt(_kGifMaxBytes / (keep0 * tw * th * 4));
+      if (f >= 0.55) {
+        tw2 = math.max(16, (tw * f).floor());
+        th2 = math.max(16, (th * f).floor());
+      }
+    }
+  }
+  final key2 = '$path|$tw2|${scrub ? 's' : 'p'}';
+  if (key2 != key) {
+    final hit2 = _gifCache.remove(key2);
+    if (hit2 != null && !hit2.disposed) {
+      _gifCache[key2] = hit2;
+      hit2.users++;
+      if (hit2.frames.isNotEmpty) onFirst(hit2);
+      return hit2;
+    }
+  }
+  final codec = await ui.instantiateImageCodec(bytes, targetWidth: tw2, targetHeight: th2);
   final n = codec.frameCount;
-  final per = tw * th * 4;
-  final g = _Gif(key)..users = 1;
-  if (!scrub && n > 1 && (n > _kGifStreamFrames || n * per > _kGifMaxBytes)) {
+  final per = tw2 * th2 * 4;
+  final g = _Gif(key2)..users = 1;
+  if (!scrub && n > 1 && math.min(n, _kGifKeepFrames) * per > _kGifMaxBytes) {
     // GIF ยาว: สตรีม (ไม่เข้าแคช)
     g.codec = codec;
     final fr = await codec.getNextFrame();
@@ -205,11 +249,12 @@ Future<_Gif?> _loadGif(String path, double availW, double availH, bool scrub, vo
     final d = fr.duration.inMilliseconds;
     g.curMs = d <= 10 ? 80 : d;
     g.done = true;
+    g.fill();
     onFirst(g);
     return g;
   }
-  _gifCache[key] = g;
-  final keep = math.min(n, scrub ? _kGifScrubFrames : 150);
+  _gifCache[key2] = g;
+  final keep = math.min(n, scrub ? _kGifScrubFrames : _kGifKeepFrames);
   final step = n / math.max(1, keep);
   var nextPick = 0.0;
   var accMs = 0;
@@ -385,9 +430,8 @@ class _GifPageState extends State<GifPage> {
     _acc += dtMs * rate;
     if (g.stream) {
       // สตรีม: ถึงเวลาเฟรมถัดไป → ขอถอดเฟรมใหม่ (เฟรมเดียวในแรม)
-      if (_acc >= g.curMs && !g.pending) {
+      if (_acc >= g.curMs && g.next()) {
         _acc = math.min(_acc - g.curMs, g.curMs.toDouble());
-        g.next();
       }
       return;
     }
