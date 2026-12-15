@@ -49,6 +49,19 @@ const Map<int, (String, String, String, double, double, int)> _kStd = {
   0x5E: ('FUEL RATE', 'L/h', '(A*256+B)/20', 0, 50, 1),
 };
 
+/// ค่าตัวอย่างสำหรับ Toyota เบนซิน (VVT-i / น็อค) — จากฟอรัม / รายการ Torque ที่คนถอดเอง (FJ Cruiser, Auris, MR2, Prius)
+///  ยังไม่ยืนยัน · ใช้ไม่ได้กับเครื่องดีเซล · ต้องเทียบกับ Techstream ก่อนใช้จริง
+///  (ชื่อ, คำสั่ง, สูตร, หน่วย, ต่ำ, สูง, ทศนิยม)
+const List<(String, String, String, String, double, double, int)> _kGasTry = [
+  ('VVT AIM #1', '2144', '(A*256+B)*25/4096', '°CA', -10, 60, 1),
+  ('VVT OCV DUTY #1', '2144', '(C*256+D)*399.9/65535', '%', 0, 100, 1),
+  ('VVT ANGLE #1', '2144', '(E*256+F)*5/512', '°CA', -10, 60, 1),
+  ('VVT EX OCV DUTY', '2144', '(I*256+J)*25/4096', '%', 0, 100, 1),
+  ('VVT EX ANGLE', '2144', '(K*256+L)*5/512', '°CA', -10, 60, 1),
+  ('KNOCK LEARN', '21B2', '(A*256+B)/32-64', '°CA', -20, 20, 1),
+  ('KNOCK FB', '21B2', 'S16(C*256+D)/32', '°CA', -10, 5, 1),
+];
+
 class _Ecu {
   _Ecu(this.hdr);
   final int hdr;
@@ -99,6 +112,84 @@ class _ToyotaScanPageState extends State<ToyotaScanPage> {
   int _done = 0, _total = 0, _neg = 0, _none = 0;
   String _msg = '';
   final _hits = <_Hit>[];
+
+  // ---------------- ค่าตัวอย่าง Toyota เบนซิน ----------------
+  bool _tryBusy = false;
+  final _tryRes = <(int, String, List<int>?)>[]; // (ลำดับใน _kGasTry, ผล, ไบต์)
+
+  Future<void> _tryGas() async {
+    if (!hub.canRawHdr) {
+      _toast(tr('ต่อรถผ่าน Superlink หรือสาย J2534 ก่อน'));
+      return;
+    }
+    setState(() {
+      _tryBusy = true;
+      _tryRes.clear();
+    });
+    final got = <String, List<int>?>{};
+    for (final cmd in {for (final p in _kGasTry) p.$2}) {
+      List<int>? r;
+      for (var k = 0; k < 2 && (r == null || r.isEmpty); k++) {
+        r = await _ask(0x7E0, cmd);
+      }
+      got[cmd] = r;
+      if (!mounted) return;
+    }
+    for (var i = 0; i < _kGasTry.length; i++) {
+      final p = _kGasTry[i];
+      final r = got[p.$2];
+      String res;
+      if (r == null) {
+        res = tr('ไม่ตอบ');
+      } else if (r.isEmpty) {
+        res = tr('ปฏิเสธ (ไม่มีค่านี้)');
+      } else {
+        final v = evalFormula(p.$3, r);
+        res = v == null ? tr('ไบต์ไม่พอ') : '${v.toStringAsFixed(p.$7)} ${p.$4}';
+      }
+      _tryRes.add((i, res, r != null && r.isNotEmpty ? r : null));
+    }
+    if (mounted) setState(() => _tryBusy = false);
+  }
+
+  Widget _tryCard() => _card(tr('ลองค่าตัวอย่าง Toyota เบนซิน (VVT-i / น็อค)'), [
+        Text(
+            tr('ค่าจากฟอรัม / รายการ Torque ที่คนถอดเอง (FJ Cruiser, Auris, MR2, Prius) · ยังไม่ยืนยัน · ใช้ไม่ได้กับเครื่องดีเซล · ถาม 7E0 คำสั่ง 2144 / 21B2 แล้วโชว์ค่าที่ได้ — ดูว่าสมเหตุสมผล (หรือตรงกับ Techstream) ก่อนแตะ ใช้'),
+            style: const TextStyle(fontSize: 12, color: Colors.white60)),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.tonal(
+            onPressed: _tryBusy || _run || _watch || _finding ? null : _tryGas,
+            child: Text(_tryBusy ? tr('กำลังลอง…') : tr('ลองค่าตัวอย่าง')),
+          ),
+        ),
+        for (final (i, res, b) in _tryRes)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text(_kGasTry[i].$1),
+            subtitle: Text('7E0 · ${_kGasTry[i].$2} · ${_kGasTry[i].$3}', style: const TextStyle(fontFeatures: _mono)),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(res, style: TextStyle(color: b == null ? kGrey : kAccent, fontWeight: FontWeight.w800)),
+              if (b != null)
+                TextButton(
+                  onPressed: () => _toCustom(
+                    hdr: '',
+                    cmd: _kGasTry[i].$2,
+                    name: _kGasTry[i].$1,
+                    unit: _kGasTry[i].$4,
+                    formula: _kGasTry[i].$3,
+                    lo: _kGasTry[i].$5,
+                    hi: _kGasTry[i].$6,
+                    dec: _kGasTry[i].$7,
+                    sample: b,
+                  ),
+                  child: Text(tr('ใช้')),
+                ),
+            ]),
+          ),
+      ]);
 
   // ---------------- 3) ตัวบันทึก J2534 (Techstream) ----------------
   bool? _tsInst;
@@ -653,6 +744,8 @@ class _ToyotaScanPageState extends State<ToyotaScanPage> {
           ]),
           for (final e in _ecus) _ecuTile(e),
         ]),
+        const SizedBox(height: 10),
+        _tryCard(),
         const SizedBox(height: 10),
         _card('2) ${tr('ค่าเฉพาะยี่ห้อ (Mode 21 / 22)')}', [
           Text(

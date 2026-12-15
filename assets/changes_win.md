@@ -1,9 +1,11 @@
 ## 1.2.48
+- Didislivelog_T: สแกนกล่อง Toyota → ปุ่ม "ลองค่าตัวอย่าง" สำหรับ Toyota เบนซิน (VVT-i 2144 / น็อค 21B2 · ค่าจากฟอรัม ยังไม่ยืนยัน) ได้ค่า → กด ใช้ = Custom PID
 - Didislivelog_T: สแกนกล่อง Toyota → ข้อ 3 "บันทึกจาก Techstream (J2534 Logger)" — ให้ Techstream ใช้ตัวบันทึกแทนสายจริง แล้วเปิดไฟล์บันทึก ดูไบต์ที่ขยับ แตะ = ตั้งเป็น Custom PID (ส่งผ่านอย่างเดียว)
 - Didislivelog_T: หน้าใหม่ "สแกนกล่อง Toyota" (ไอคอนแว่นขยาย) — หากล่อง 7E0–7E7 · VIN / Calibration ID · ค่ามาตรฐานของแต่ละกล่อง → Custom PID · สแกนค่าเฉพาะยี่ห้อ Mode 21 / 22 + เฝ้าดูไบต์ → ตั้งเป็น Custom PID (อ่านอย่างเดียว)
 - Didislivelog_T: ตัดคำ/เมนูของ Honda ออกทั้งหมด (แว่นขยายสแกนค่า Honda · ชุดกราฟ L/K-Series · ปุ่มเปิดไฟล์ = CSV · CVT TEMP · รุ่นรถ Honda ในไดโน่ · คำอธิบาย DTC ของ Honda · คู่มือ)
 - รายการไฟล์ log (Timeplot / XY / ตารางน้ำมัน-ไฟ): คลิกขวาที่ไฟล์ → เปลี่ยนชื่อไฟล์ · ย้ายไปโฟลเดอร์รถอื่น (หรือสร้างโฟลเดอร์ใหม่)
 ### EN
+- Didislivelog_T: Toyota scan → "Try sample values" for Toyota petrol engines (VVT-i 2144 / knock 21B2 · community values, unverified) → Use = Custom PID
 - Didislivelog_T: Toyota scan → part 3 "Record from Techstream (J2534 Logger)" — Techstream uses the logger instead of the real cable; open the log, see moving bytes, tap = Custom PID (pass-through only)
 - Didislivelog_T: new "Toyota ECU scan" page (magnifier) — find ECUs 7E0–7E7 · VIN / calibration ID · each ECU's standard values → Custom PID · scan brand values Mode 21 / 22 + watch bytes → Custom PID (read-only)
 - Didislivelog_T: all Honda wording/menus removed (Honda scan icon · L/K-Series layouts · open-file = CSV · CVT TEMP · Honda dyno presets · Honda DTC texts · help)
