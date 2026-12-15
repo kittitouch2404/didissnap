@@ -152,7 +152,8 @@ class _CachedGifState extends State<CachedGif> with SingleTickerProviderStateMix
 
   void _open() {
     _g?.users--;
-    final g = loadGifFrames(widget.path, widget.maxW)..users++;
+    final g = loadGifFrames(widget.path, widget.maxW);
+    g.users++;
     _g = g;
     _idx = 0;
     _acc = 0;
