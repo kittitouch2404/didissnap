@@ -14,6 +14,7 @@ import '../data/native.dart';
 import '../data/services.dart' show kGMetrics, metricOn, gInfo, gVal, gDec, GMetric;
 import '../i18n.dart';
 import '../settings.dart';
+import 'cached_gif.dart';
 import 'dash_shell.dart';
 import 'perf_page.dart';
 import 'live.dart' show Smooth;
@@ -2528,6 +2529,9 @@ class _LnGifCardState extends State<LnGifCard> {
     if (_sec > 0) _timer = Timer.periodic(Duration(seconds: _sec), (_) => _next());
   }
 
+  int get _w => widget.k == 0 ? 800 : 640;
+  static bool _isGif(String p) => p.toLowerCase().endsWith('.gif');
+
   ImageProvider _img(String p) => ResizeImage(FileImage(File(p)), width: widget.k == 0 ? 800 : 640, policy: ResizeImagePolicy.fit);
 
   bool _busy = false;
@@ -2546,7 +2550,11 @@ class _LnGifCardState extends State<LnGifCard> {
     }
     _busy = true;
     try {
-      await precacheImage(_img(gifs[j]), context);
+      if (_isGif(gifs[j])) {
+        await loadGifFrames(gifs[j], _w).first; // GIF: ถอดเก็บในแคชครั้งเดียว
+      } else {
+        await precacheImage(_img(gifs[j]), context);
+      }
     } catch (_) {}
     _busy = false;
     if (mounted) setState(() => _idx = j);
@@ -2584,7 +2592,9 @@ class _LnGifCardState extends State<LnGifCard> {
             : AnimatedSwitcher(
                 duration: const Duration(milliseconds: 450),
                 layoutBuilder: (cur, prev) => Stack(fit: StackFit.expand, children: [...prev, if (cur != null) cur]),
-                child: Image(
+                child: _isGif(path)
+                    ? CachedGif(key: ValueKey(path), path: path, maxW: _w)
+                    : Image(
                   key: ValueKey(path),
                   image: _img(path),
                   fit: BoxFit.cover,
