@@ -19,7 +19,7 @@ class BootVideoPage extends StatefulWidget {
 
 class _BootVideoPageState extends State<BootVideoPage> {
   late final VideoPlayerController _c =
-      VideoPlayerController.asset('assets/boot.mp4');
+      VideoPlayerController.asset('assets/boot.mp4', videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
   bool _ready = false;
   bool _ending = false;
   double _black = 0;

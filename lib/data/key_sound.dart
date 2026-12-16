@@ -15,6 +15,9 @@ class KeySound {
     ('ไฟล์ของฉัน', ''),
   ];
 
+  /// เล่นทับเพลงที่เปิดอยู่ (ไม่แย่งเสียง) — เดิมแย่งเสียงจนแอปเพลงหยุด/ปิดไป
+  static final _mix = VideoPlayerOptions(mixWithOthers: true);
+
   static DateTime _last = DateTime.fromMillisecondsSinceEpoch(0);
   static VideoPlayerController? _c;
 
@@ -29,9 +32,9 @@ class KeySound {
     if (k == 4) {
       final p = s.keySoundPath;
       if (p.isEmpty || !File(p).existsSync()) return;
-      c = VideoPlayerController.file(File(p));
+      c = VideoPlayerController.file(File(p), videoPlayerOptions: _mix);
     } else {
-      c = VideoPlayerController.asset(builtIn[k].$2);
+      c = VideoPlayerController.asset(builtIn[k].$2, videoPlayerOptions: _mix);
     }
     await _stop();
     _c = c;

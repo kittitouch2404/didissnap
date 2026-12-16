@@ -77,7 +77,7 @@ class _CustomLogoPageState extends State<CustomLogoPage> {
     final s = widget.settings;
     final p = s.myLogoPath;
     if (CustomLogoPage.isVideo(p)) {
-      final c = VideoPlayerController.file(File(p));
+      final c = VideoPlayerController.file(File(p), videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
       _v = c;
       c.initialize().then((_) async {
         if (!mounted) return;

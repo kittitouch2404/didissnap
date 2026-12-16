@@ -131,6 +131,8 @@ class _DashAppState extends State<DashApp> {
       return null;
     });
     Native.launchReason().then((r) {
+      // Didi Launcher ถูกระบบเปิดใหม่ระหว่างใช้งาน (ไม่ใช่บิดกุญแจ) = ไม่เล่นเสียง
+      if (kLauncher && gSkipBoot && r == null) return;
       if (r != null || widget.settings.keySoundAlways) KeySound.play(widget.settings);
     });
   }
