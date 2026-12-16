@@ -855,6 +855,15 @@ class AppSettings extends ChangeNotifier {
   void setLnGifSecK(int k, int v) => _setI(_gk('lnGifSec', k), v);
   /// ฟอนต์ลายเซ็น DESIGN BY DIDISSNAP.
   String get lnBrandFont => _s('lnBrandFont', 'Michroma');
+  /// Didi Launcher Showcase: ช่องเล็กล่างซ้าย 0 = ภาพ GIF · 1 = แผนที่
+  int get lnSmallCard => _i('lnSm', 0).clamp(0, 1);
+  set lnSmallCard(int v) => _setI('lnSm', v);
+  int get lnMapZoom => _i('lnMz', 16).clamp(12, 18);
+  set lnMapZoom(int v) => _setI('lnMz', v);
+  int get lnMapStyle => _i('lnMst', 1).clamp(1, 3);
+  set lnMapStyle(int v) => _setI('lnMst', v);
+  String get lnMapApp => _s('lnMapApp', '');
+  set lnMapApp(String v) => _setStrN('lnMapApp', v);
   set lnBrandFont(String v) => _setStrN('lnBrandFont', v);
   bool get lnGifRand => _b('lnGifRand', true);
   set lnGifRand(bool v) => _setB('lnGifRand', v);

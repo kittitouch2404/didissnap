@@ -83,10 +83,37 @@ class MainActivity : FlutterActivity() {
                         "prev" -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
                         else -> android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
                     }
+                    val pkg = call.argument<String>("pkg") ?: ""
+                    // 1) แอปที่เลือกมี media session อยู่ → สั่งตรงที่แอปนั้น
+                    if (pkg.isNotEmpty()) {
+                        try {
+                            val cn = android.content.ComponentName(this, MediaListener::class.java)
+                            val msm = getSystemService(Context.MEDIA_SESSION_SERVICE) as android.media.session.MediaSessionManager
+                            val c = msm.getActiveSessions(cn).firstOrNull { it.packageName == pkg }
+                            if (c != null) {
+                                val tc = c.transportControls
+                                when (code) {
+                                    android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> tc.skipToNext()
+                                    android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS -> tc.skipToPrevious()
+                                    else -> if (c.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING) tc.pause() else tc.play()
+                                }
+                                result.success("session"); return@setMethodCallHandler
+                            }
+                        } catch (e: Exception) {}
+                        // 2) ยังไม่มี session (แอปยังไม่เคยเล่น) → ส่งปุ่มสื่อไปที่แอปนั้นโดยตรง
+                        try {
+                            val k = if (code == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) android.view.KeyEvent.KEYCODE_MEDIA_PLAY else code
+                            for (a in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
+                                sendBroadcast(Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(pkg).putExtra(Intent.EXTRA_KEY_EVENT, android.view.KeyEvent(a, k)))
+                            }
+                            result.success("bcast"); return@setMethodCallHandler
+                        } catch (e: Exception) {}
+                    }
+                    // 3) ไม่ได้เลือกแอป → ปุ่มสื่อของระบบ (แอปที่เล่นล่าสุด)
                     val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
                     am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
                     am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
-                    result.success(true)
+                    result.success("sys")
                 }
                 // Didi Launcher: ชื่อเพลงที่กำลังเล่น (ต้องเปิดสิทธิ์เข้าถึงการแจ้งเตือนให้ MediaListener)
                 "nowPlaying" -> {

@@ -15,6 +15,8 @@ import '../data/services.dart' show kGMetrics, metricOn, gInfo, gVal, gDec, GMet
 import '../i18n.dart';
 import '../settings.dart';
 import 'cached_gif.dart';
+import 'ln_minimap.dart';
+import 'map_tiles.dart' show MapStyle;
 import 'dash_shell.dart';
 import 'perf_page.dart';
 import 'live.dart' show Smooth;
@@ -1292,6 +1294,58 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         center: b.$1, centerUnit: b.$2.isEmpty ? b.$3 : b.$2);
   }
 
+  // ---- แผนที่เล็ก (ช่องล่างซ้าย Showcase)
+  String get _mapPkg {
+    if (AppCatalog.has(s.lnMapApp)) return s.lnMapApp;
+    const g = 'com.google.android.apps.maps';
+    return AppCatalog.has(g) ? g : '';
+  }
+
+  void _openMapApp() => _launchOrPick(_mapPkg, (p) => setState(() => s.lnMapApp = p));
+
+  Future<void> _mapMenu() async {
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: _panel,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.fromLTRB(20, 16, 20, 8), child: Text('แผนที่', style: _t(18, w: FontWeight.w500))),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Wrap(spacing: 8, children: [
+              for (final i in [1, 2, 3])
+                ChoiceChip(
+                  label: Text(MapStyle.of(i).name, style: _t(15, c: s.lnMapStyle == i ? Colors.black : _ink)),
+                  selected: s.lnMapStyle == i,
+                  selectedColor: _acc,
+                  backgroundColor: _cell,
+                  onSelected: (_) => Navigator.pop(ctx, 'st$i'),
+                ),
+            ]),
+          ),
+          ListTile(
+            leading: const Icon(Icons.map_outlined, color: _ink),
+            title: Text('แอปที่เปิดเมื่อแตะ: ${AppCatalog.labels[_mapPkg] ?? 'ยังไม่ได้เลือก'}', style: _t(16)),
+            onTap: () => Navigator.pop(ctx, 'app'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.gif_box_outlined, color: _ink),
+            title: Text('กลับไปใช้ภาพ GIF', style: _t(16)),
+            onTap: () => Navigator.pop(ctx, 'gif'),
+          ),
+        ]),
+      ),
+    );
+    if (v == null || !mounted) return;
+    if (v.startsWith('st')) s.lnMapStyle = int.parse(v.substring(2));
+    if (v == 'gif') s.lnSmallCard = 0;
+    if (v == 'app') {
+      final p = await _pickApp();
+      if (p != null) s.lnMapApp = p;
+    }
+    if (mounted) setState(() {});
+  }
+
   Future<void> _pollNp() async {
     try {
       final r = await Native.m.invokeMethod<Map<Object?, Object?>>('nowPlaying');
@@ -1303,9 +1357,24 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   String get _npTitle => '${_np['title'] ?? ''}';
   String get _npArtist => '${_np['artist'] ?? ''}';
 
-  void _media(String key) {
-    Native.m.invokeMethod<bool>('mediaKey', {'key': key}).then((_) {}, onError: (_) {});
-    Future<void>.delayed(const Duration(milliseconds: 400), _pollNp);
+  /// ปุ่มเพลง: สั่งแอปเพลงที่เลือกไว้ตรง ๆ (ไม่มีแอปเลือก = สั่งแอปที่เล่นอยู่)
+  ///  แอปเลือกไว้ยังไม่เปิด → ส่งปุ่ม Play ให้แอปนั้น ถ้ายังไม่เล่นใน 2 วิ = เปิดแอปให้
+  Future<void> _media(String key) async {
+    final pkg = AppCatalog.has(s.lnMusic) ? s.lnMusic : '';
+    String? r;
+    try {
+      r = await Native.m.invokeMethod<String>('mediaKey', {'key': key, 'pkg': pkg});
+    } catch (_) {}
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    await _pollNp();
+    if (mounted) setState(() {});
+    if (key == 'play' && pkg.isNotEmpty && r == 'bcast') {
+      await Future<void>.delayed(const Duration(milliseconds: 1600));
+      await _pollNp();
+      if (!mounted) return;
+      if (!(_np['pkg'] == pkg && _np['playing'] == true)) await AppCatalog.launch(pkg);
+      setState(() {});
+    }
   }
 
   /// ช่องเพลงเล็ก (แทนแอปใช้ประจำ): ชื่อเพลง + กลับ · เล่น · ถัดไป
@@ -1345,11 +1414,29 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         ]),
         const Spacer(),
         Row(children: [
+          GestureDetector(
+            onTap: () => _launchOrPick(s.lnMusic, (p) => setState(() => s.lnMusic = p)),
+            onLongPress: () => _slotMenu(s.lnMusic, (p) => setState(() => s.lnMusic = p)),
+            child: AppCatalog.has(s.lnMusic)
+                ? AppIcon(s.lnMusic, size: 50, label: AppCatalog.labels[s.lnMusic]!)
+                : Container(
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(border: Border.all(color: const Color(0xFF5A3510)), borderRadius: BorderRadius.circular(14)),
+                    child: const Icon(Icons.library_music_outlined, color: Color(0xFFFF9A4D), size: 26),
+                  ),
+          ),
+          const SizedBox(width: 12),
           Expanded(
-            child: !_npOk
+            child: !AppCatalog.has(s.lnMusic) && _npTitle.isEmpty
+                ? GestureDetector(
+                    onTap: () => _launchOrPick('', (p) => setState(() => s.lnMusic = p)),
+                    child: Text('แตะเพื่อเลือกแอปเพลง', maxLines: 2, style: _t(15, c: const Color(0xFFFFB27A))),
+                  )
+                : !_npOk
                 ? GestureDetector(
                     onTap: () => Native.m.invokeMethod<bool>('mediaAccess').then((_) {}, onError: (_) {}),
-                    child: Text('แตะเพื่อเปิดสิทธิ์ให้โชว์ชื่อเพลง', maxLines: 2, style: _t(15, c: const Color(0xFFFFB27A))),
+                    child: Text('${AppCatalog.labels[s.lnMusic] ?? ''}\nแตะเพื่อเปิดสิทธิ์โชว์ชื่อเพลง', maxLines: 2, style: _t(14, c: const Color(0xFFFFB27A))),
                   )
                 : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                     Text(title.isEmpty ? '—' : title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(19, w: FontWeight.w500)),
@@ -1521,8 +1608,14 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                 SizedBox(
                   width: 300,
                   child: Stack(fit: StackFit.expand, children: [
-                    RepaintBoundary(child: LnGifCard(k: 1, settings: s, onChanged: () => mounted ? setState(() {}) : null)),
-                    Positioned(left: 10, bottom: 10, child: IgnorePointer(child: _hint(_hintChip('กดค้าง = จัดการภาพ')))),
+                    if (s.lnSmallCard == 1)
+                      LnMiniMap(hub: widget.hub, deco: lnDeco(), onTap: _openMapApp, onLong: _mapMenu)
+                    else
+                      RepaintBoundary(child: LnGifCard(k: 1, settings: s, onChanged: () => mounted ? setState(() {}) : null)),
+                    Positioned(
+                        left: 10,
+                        bottom: s.lnSmallCard == 1 ? 22 : 10,
+                        child: IgnorePointer(child: _hint(_hintChip(s.lnSmallCard == 1 ? 'แตะ = เปิดแผนที่ · กดค้าง = ตั้งค่า' : 'กดค้าง = จัดการภาพ')))),
                   ]),
                 ),
                 const SizedBox(width: 16),
@@ -2486,6 +2579,15 @@ class LnGifCard extends StatefulWidget {
                       ),
                   ]),
                   const SizedBox(height: 10),
+                  if (k == 1)
+                    TextButton.icon(
+                      onPressed: () {
+                        s.lnSmallCard = 1;
+                        Navigator.pop(ctx);
+                      },
+                      icon: const Icon(Icons.map_outlined, color: _mute),
+                      label: Text('สลับช่องนี้เป็นแผนที่', style: _t(16, c: _mute)),
+                    ),
                   if (k == 0)
                   TextButton.icon(
                     onPressed: () {
