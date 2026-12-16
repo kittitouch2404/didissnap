@@ -69,6 +69,7 @@ class MainActivity : FlutterActivity() {
                         mainHandler.post { result.success(b) }
                     }
                 }
+                "uptime" -> result.success(android.os.SystemClock.elapsedRealtime())
                 "launchApp" -> {
                     val pkg = call.argument<String>("pkg") ?: ""
                     val li = packageManager.getLaunchIntentForPackage(pkg)

@@ -51,6 +51,9 @@ class TileCache extends ChangeNotifier {
   int _active = 0;
   final _queue = Queue<(MapStyle, int, int, int, String)>();
 
+  /// คืนแรม (แอปไปอยู่เบื้องหลัง) · ภาพที่ทิ้งจะโหลดจากดิสก์ใหม่ตอนวาด
+  void trimMem() => _mem.clear();
+
   /// คืนรูป tile ถ้ามีในหน่วยความจำ ไม่งั้นสั่งโหลด (เสร็จแล้วจะ notify ให้วาดใหม่)
   ui.Image? get(MapStyle st, int z, int x, int y) {
     final n = 1 << z;

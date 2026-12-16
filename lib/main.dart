@@ -38,6 +38,9 @@ void miniMain() {
   runApp(const MiniDashApp());
 }
 
+/// Didi Launcher: ข้ามหน้าเปิด (แอปถูกเปิดใหม่ระหว่างใช้งาน ไม่ใช่เพิ่งเปิดเครื่อง)
+bool gSkipBoot = false;
+
 Future<void> main() async {
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
@@ -60,6 +63,17 @@ Future<void> main() async {
       purgeGifPageCache();
       PaintingBinding.instance.imageCache.clear();
     };
+    // Didi Launcher: หน้าเปิด (โลโก้/คลิป) เฉพาะตอนเปิดเครื่อง · ระบบปิดแอปแล้วเปิดใหม่ (กด Home) = เข้าหน้าหลักทันที
+    if (kLauncher) {
+      try {
+        final up = await Native.m.invokeMethod<int>('uptime') ?? 0;
+        final bootMin = (DateTime.now().millisecondsSinceEpoch - up) ~/ 60000;
+        final prev = settings.lnBootMin;
+        gSkipBoot = prev > 0 && (bootMin - prev).abs() <= 2;
+        settings.lnBootMin = bootMin;
+        if (gSkipBoot) AppLog.i('หน้าหลักถูกเปิดใหม่ (ไม่ใช่เปิดเครื่อง) · ข้ามหน้าเปิด');
+      } catch (_) {}
+    }
     AppLog.i('เปิดแอป $kVersion (build $kBuild)');
     runApp(DashApp(settings: settings, hub: hub));
   }, (err, st) => AppLog.e('Uncaught', err, st));
@@ -195,6 +209,7 @@ class _DashAppState extends State<DashApp> {
         ? LauncherHome(settings: widget.settings, hub: widget.hub)
         : DashShell(settings: widget.settings, hub: widget.hub);
     Widget mine() => CustomLogoPage.has(widget.settings) ? CustomLogoPage(settings: widget.settings, next: first) : first();
+    if (kLauncher && gSkipBoot) return first();
     return switch (widget.settings.bootMode) {
         1 => BootVideoPage(settings: widget.settings, next: first),
         2 => BootLogoPage(

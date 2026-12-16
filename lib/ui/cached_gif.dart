@@ -45,8 +45,8 @@ class GifFrames {
 }
 
 final Map<String, GifFrames> _cache = {};
-const _kTotal = 160 << 20; // งบรวมทุกไฟล์
-const _kPerGif = 56 << 20; // งบต่อไฟล์
+const _kTotal = 96 << 20; // งบรวมทุกไฟล์
+const _kPerGif = 40 << 20; // งบต่อไฟล์
 const _kMaxFrames = 240;
 
 void _trim() {
@@ -63,10 +63,10 @@ void _trim() {
   }
 }
 
-/// ทิ้ง GIF ในแคชที่ไม่มีหน้าไหนโชว์อยู่ (คืนแรม)
-void purgeCachedGifs() {
+/// ทิ้ง GIF ในแคช (คืนแรม) · all = ทิ้งตัวที่โชว์อยู่ด้วย (แอปไปอยู่เบื้องหลัง → กลับมาโหลดใหม่เอง)
+void purgeCachedGifs({bool all = false}) {
   for (final k in _cache.keys.toList()) {
-    if (_cache[k]!.users > 0) continue;
+    if (!all && _cache[k]!.users > 0) continue;
     _cache.remove(k)!._dispose();
   }
 }
@@ -159,7 +159,7 @@ class _CachedGifState extends State<CachedGif> with SingleTickerProviderStateMix
   }
 
   void _open() {
-    _g?.users--;
+    if (_g != null) _g!.users--;
     final g = loadGifFrames(widget.path, widget.maxW);
     g.users++;
     _g = g;
@@ -177,6 +177,10 @@ class _CachedGifState extends State<CachedGif> with SingleTickerProviderStateMix
 
   void _onTick(Duration now) {
     final g = _g;
+    if (g != null && g.disposed) {
+      if (mounted) setState(() {});
+      return;
+    }
     if (g == null || g.frames.length < 2) {
       _last = now;
       return;
@@ -216,6 +220,14 @@ class _CachedGifState extends State<CachedGif> with SingleTickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
+    if (_g != null && _g!.disposed) {
+      // ถูกคืนแรมไปตอนแอปอยู่เบื้องหลัง → โหลดใหม่ (ระหว่างนั้นไม่วาดภาพเก่าที่ทิ้งแล้ว)
+      _g = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _open();
+      });
+      return const SizedBox.expand();
+    }
     final g = _g;
     final img = (g == null || g.frames.isEmpty) ? null : g.frames[_idx.clamp(0, g.frames.length - 1)];
     if (img == null) return const SizedBox.expand();

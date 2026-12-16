@@ -16,7 +16,8 @@ import '../i18n.dart';
 import '../settings.dart';
 import 'cached_gif.dart';
 import 'ln_minimap.dart';
-import 'map_tiles.dart' show MapStyle;
+import 'map_tiles.dart' show MapStyle, TileCache;
+import 'gif_pages.dart' show purgeGifPageCache;
 import 'dash_shell.dart';
 import 'perf_page.dart';
 import 'live.dart' show Smooth;
@@ -252,6 +253,14 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState st) {
+    // ไปอยู่เบื้องหลัง (เปิดแอปอื่น): คืนแรมภาพ/GIF/แผนที่ ให้ระบบไม่ปิดหน้าหลักทิ้ง (กลับมาแล้วต้องเปิดใหม่ทั้งหมด)
+    if (st == AppLifecycleState.paused || st == AppLifecycleState.hidden) {
+      purgeCachedGifs(all: true);
+      purgeGifPageCache();
+      TileCache.i.trimMem();
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
+    }
     // กลับมาหน้าหลัก: อาจเพิ่ง ลง / ลบ แอป
     if (st == AppLifecycleState.resumed) {
       _hintFrom = DateTime.now();
