@@ -1758,6 +1758,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     Widget btn(Widget icon, String label, VoidCallback onTap, {VoidCallback? onLong, bool hi = false}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: SizedBox(
+            width: 76,
             height: 76,
             child: _PressScale(
               child: Material(
@@ -1769,7 +1770,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                     onTap: onTap,
                     onLongPress: onLong,
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      icon,
+                      SizedBox(width: 30, height: 30, child: FittedBox(child: icon)), // ไอคอนทุกปุ่มขนาดเท่ากัน
                       const SizedBox(height: 4),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -1817,14 +1818,14 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     }
 
     return SingleChildScrollView(
-      child: Column(children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var i = 0; i < items.length; i++) item(i),
         if (items.length < 7)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: SizedBox(
               height: 48,
-              width: double.infinity,
+              width: 76,
               child: Material(
                 type: MaterialType.transparency,
                 child: InkWell(
