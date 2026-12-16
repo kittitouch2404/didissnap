@@ -80,6 +80,8 @@ class Updater extends ChangeNotifier {
   bool busy = false;
   bool dismissed = false;
   double progress = -1; // 0..1 ระหว่างโหลด
+  /// เรียกก่อนเริ่มโหลดไฟล์อัปเดต (หน้าหลักใช้คืนแรม เช่น แคช GIF)
+  VoidCallback? onBeforeDownload;
 
   void dismiss() {
     dismissed = true;
@@ -352,9 +354,30 @@ class Updater extends ChangeNotifier {
     status = 'กำลังโหลด...';
     notifyListeners();
     await _ensureCtx();
+    onBeforeDownload?.call(); // คืนแรม (แคช GIF ฯลฯ) ก่อนโหลดไฟล์ใหญ่
     final c = _client()..autoUncompress = false;
     await _netOpen();
     try {
+      final d = await getTemporaryDirectory();
+      final dir = Directory('${d.path}/updates');
+      await dir.create(recursive: true);
+      final winSetup = kDesktop && _assetIsSetup;
+      final f = File('${dir.path}/${kToyota && !kDesktop ? 'Didislivelog_T.apk' : kLivelog ? 'Didislivelog.apk' : kLauncher ? 'DidiLauncher.apk' : !kDesktop ? 'Didissnap.apk' : (winSetup ? 'Didissnap_Setup.exe' : 'Didissnap_Windows.zip')}');
+      // โหลดต่อจากที่ค้าง: ไฟล์ .part ของเวอร์ชันเดียวกัน (แอปเด้ง/เน็ตหลุดกลางทาง ไม่ต้องเริ่มใหม่)
+      final part = File('${f.path}.part');
+      final tagF = File('${f.path}.tag');
+      final want = '$latest|$assetApi';
+      var have = 0;
+      try {
+        if (part.existsSync() && tagF.existsSync() && tagF.readAsStringSync() == want) {
+          have = part.lengthSync();
+        } else {
+          if (part.existsSync()) part.deleteSync();
+          tagF.writeAsStringSync(want);
+        }
+      } catch (_) {
+        have = 0;
+      }
       // 1) API ของไฟล์ -> ได้ลิงก์ชั่วคราว (redirect)  2) โหลดจากลิงก์นั้นโดยไม่ส่ง token ต่อ
       final rq = await c.getUrl(Uri.parse(assetApi));
       rq.followRedirects = false;
@@ -367,26 +390,41 @@ class Updater extends ChangeNotifier {
         if (loc == null) throw Exception('no redirect');
         final rq2 = await c.getUrl(Uri.parse(loc));
         rq2.headers.set('User-Agent', 'didissnap-app');
+        if (have > 0) rq2.headers.set('Range', 'bytes=$have-');
         rs = await rq2.close();
       }
-      if (rs.statusCode != 200) throw Exception('HTTP ${rs.statusCode}');
-      final total = rs.contentLength;
-      final d = await getTemporaryDirectory();
-      final dir = Directory('${d.path}/updates');
-      await dir.create(recursive: true);
-      final winSetup = kDesktop && _assetIsSetup;
-      final f = File('${dir.path}/${kToyota && !kDesktop ? 'Didislivelog_T.apk' : kLivelog ? 'Didislivelog.apk' : kLauncher ? 'DidiLauncher.apk' : !kDesktop ? 'Didissnap.apk' : (winSetup ? 'Didissnap_Setup.exe' : 'Didissnap_Windows.zip')}');
-      final sink = f.openWrite();
-      var got = 0;
-      await for (final ch in rs) {
-        sink.add(ch);
-        got += ch.length;
-        if (total > 0) {
-          progress = got / total;
-          notifyListeners();
-        }
+      if (rs.statusCode == 416) {
+        // ไฟล์ .part ครบแล้ว (หรือเสีย) → ถ้าครบก็ใช้ได้เลย
+        await rs.drain<void>();
+      } else if (rs.statusCode != 200 && rs.statusCode != 206) {
+        throw Exception('HTTP ${rs.statusCode}');
       }
-      await sink.close();
+      if (rs.statusCode == 200) have = 0; // เซิร์ฟเวอร์ไม่รับโหลดต่อ → เริ่มใหม่
+      final total = rs.statusCode == 416 ? have : (rs.contentLength > 0 ? have + rs.contentLength : -1);
+      if (rs.statusCode != 416) {
+        final sink = part.openWrite(mode: have > 0 ? FileMode.append : FileMode.write);
+        var got = have;
+        var lastUi = DateTime.now();
+        // addStream = เขียนลงดิสก์ทันตามที่โหลดมา (ไม่กองข้อมูลค้างในแรมจนแอปเด้ง)
+        await sink.addStream(rs.map((ch) {
+          got += ch.length;
+          final now = DateTime.now();
+          if (total > 0 && now.difference(lastUi).inMilliseconds >= 250) {
+            lastUi = now;
+            progress = got / total;
+            notifyListeners();
+          }
+          return ch;
+        }));
+        await sink.flush();
+        await sink.close();
+        if (total > 0 && got < total) throw Exception('โหลดไม่ครบ ($got/$total) — กดอีกครั้งเพื่อโหลดต่อ');
+      }
+      if (f.existsSync()) f.deleteSync();
+      part.renameSync(f.path);
+      try {
+        tagF.deleteSync();
+      } catch (_) {}
       if (kDesktop) {
         status = 'โหลดเสร็จ — กำลังติดตั้ง โปรแกรมจะปิดแล้วเปิดใหม่เอง';
         progress = -1;

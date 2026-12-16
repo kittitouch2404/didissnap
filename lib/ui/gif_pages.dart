@@ -190,6 +190,14 @@ void _gifTrim() {
   }
 }
 
+/// ทิ้ง GIF ในแคชที่ไม่มีหน้าไหนใช้อยู่ (คืนแรม)
+void purgeGifPageCache() {
+  for (final k in _gifCache.keys.toList()) {
+    if (_gifCache[k]!.users > 0) continue;
+    _gifCache.remove(k)!.dispose();
+  }
+}
+
 /// โหลด GIF ให้พอดีช่อง (availW × availH) · onFirst = มีเฟรมแรกแล้ว (เริ่มเล่นได้)
 Future<_Gif?> _loadGif(String path, double availW, double availH, bool scrub, void Function(_Gif) onFirst) async {
   final file = File(path);

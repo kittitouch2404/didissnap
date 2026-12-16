@@ -25,6 +25,8 @@ import 'ui/paint_utils.dart';
 import 'ui/ui_theme.dart';
 import 'ui/desk_intro.dart';
 import 'ui/launcher_home.dart';
+import 'ui/cached_gif.dart' show purgeCachedGifs;
+import 'ui/gif_pages.dart' show purgeGifPageCache;
 import 'ui/license_page.dart';
 import 'data/license.dart';
 import 'platform_info.dart';
@@ -52,6 +54,12 @@ Future<void> main() async {
     final settings = await AppSettings.load();
     langEn.value = settings.langEn;
     final hub = DataHub(settings);
+    // ก่อนโหลดไฟล์อัปเดตใหญ่: คืนแรมจากแคชภาพ (GIF ที่ไม่ได้โชว์อยู่) กันแอปเด้งตอนใกล้เสร็จ
+    hub.updater.onBeforeDownload = () {
+      purgeCachedGifs();
+      purgeGifPageCache();
+      PaintingBinding.instance.imageCache.clear();
+    };
     AppLog.i('เปิดแอป $kVersion (build $kBuild)');
     runApp(DashApp(settings: settings, hub: hub));
   }, (err, st) => AppLog.e('Uncaught', err, st));

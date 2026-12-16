@@ -63,6 +63,14 @@ void _trim() {
   }
 }
 
+/// ทิ้ง GIF ในแคชที่ไม่มีหน้าไหนโชว์อยู่ (คืนแรม)
+void purgeCachedGifs() {
+  for (final k in _cache.keys.toList()) {
+    if (_cache[k]!.users > 0) continue;
+    _cache.remove(k)!._dispose();
+  }
+}
+
 /// โหลด (หรือหยิบจากแคช) GIF ขนาดกว้างไม่เกิน [maxW] px
 GifFrames loadGifFrames(String path, int maxW) {
   final key = '$path|$maxW';
