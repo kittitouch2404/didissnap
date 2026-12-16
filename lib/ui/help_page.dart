@@ -19,6 +19,8 @@ class HelpPage extends StatelessWidget {
       'การเล่นภาพ: ค้างตามรอบ / วนเร็วตามความเร็วรถ / วนเร็วตามรอบ / ความเร็วปกติ',
       'สุ่มสี: เปิด "สุ่มสี 2 โทนทุกครั้งที่เปิดแอป" หรือกด "สุ่มเลย"',
       'เพิ่มหน้า GIF ได้ถึง 20 หน้า: MENU → หน้าปัด → เพิ่มหน้า GIF',
+      'ขนาดรูปที่พอดี (จอ 1280×720): แบบ A (กรอบซ้าย) ≈ 750×415 px (16:9) · แบบ B (กรอบกว้างเต็ม) ≈ 1224×458 px (8:3) · ภาพถูกครอปให้เต็มกรอบ ซูม/เลื่อนได้',
+      'GIF ลื่นสุด: ไม่เกินประมาณ 240 เฟรม · ยาวกว่านี้แอปข้ามเฟรมเท่า ๆ กัน · แบ่งจอกับแผนที่ = จัดหน้าแนวตั้งและย่อภาพให้เอง',
     ]),
     (Icons.show_chart, 'หน้ากราฟ', [
       'แตะชื่อค่า = เปลี่ยนค่า · + / − = จำนวนเส้น (1-6) · "30s" = ช่วงเวลา',
@@ -26,7 +28,7 @@ class HelpPage extends StatelessWidget {
       'เทียบไฟล์เก่า = เปิด CSV ที่บันทึกไว้ เป็นเส้นประจาง ๆ · แถบเลื่อนเลือกช่วง · "เลื่อนตาม" ให้เล่นไปพร้อมเวลาจริง',
     ]),
     (Icons.warning_amber_rounded, 'เตือน', [
-      'ตั้งที่ MENU → ทริป/เตือน: น้ำร้อน / แบตต่ำ / รอบเปลี่ยนเกียร์ / เร็วเกิน / เปลี่ยนน้ำมันเครื่อง',
+      'ตั้งที่ MENU → ทริป / เตือน: น้ำร้อน / แบตต่ำ / รอบเปลี่ยนเกียร์ / เร็วเกิน / เปลี่ยนน้ำมันเครื่อง',
       'เลือกเสียงแยกแต่ละเรื่อง + ปุ่ม ▶ ลองฟัง',
       'หน้าเตือนเต็มจอแดงกะพริบ: แตะจอ = ปิด และเงียบเรื่องนั้น 2 นาที',
     ]),
@@ -42,19 +44,20 @@ class HelpPage extends StatelessWidget {
       'ลบไฟล์เก่า: กดเองเมื่ออยากล้าง (เลือกเก็บกี่ไฟล์)',
     ]),
     (Icons.tune, 'Custom PID / CVT', [
-      'MENU → การเชื่อมต่อ → Custom PID: ใส่ header / คำสั่ง / สูตร แบบ Torque แล้วกด "บันทึก + ทดสอบ" ดูคำตอบดิบ',
-      'สูตร: A B C D = ไบต์ข้อมูล · ใช้ + - * / ( ) ได้ · {A:7} = บิต',
+      'MENU → Custom PID: ใส่ header / คำสั่ง / สูตร แบบ Torque แล้วกด "บันทึก + ทดสอบ" ดูคำตอบดิบ · มี 4 ช่อง',
+      'สูตร: A B C D = ไบต์ข้อมูล · ใช้ + - * / ( ) ได้ · {A:7} = บิต · SIGNED(A) / S16(A*256+B) = ค่าติดลบ',
       'โชว์ในช่องขวาหน้า GIF ได้ (CUSTOM 1-4) และส่งให้จอ CYD ด้วย',
     ]),
     (Icons.directions_car, 'รถหลายคัน / สำรอง', [
-      'MENU → รถ/สำรอง: แต่ละคันจำค่าตั้งของตัวเอง · แตะ CAR ที่แถบบน = สลับคัน',
+      'MENU → รถ / สำรอง: แต่ละคันจำค่าตั้งของตัวเอง · แตะ CAR ที่แถบบน = สลับคัน',
       'สำรองทั้งหมด = ไฟล์ .zip (ค่าตั้ง + รูป GIF + โลโก้ + เสียง) ใน Download/Didissnap',
       'ลงแอปใหม่ -> คืนค่าจากไฟล์สำรอง แล้วตั้งสิทธิ์ (แสดงทับแอปอื่น / แบต / GPS) ใหม่',
     ]),
     (Icons.power_settings_new, 'เปิดเอง / โลโก้ / เสียง', [
       'MENU → เปิดอัตโนมัติ: เปิด "จอรถตื่น / ติดเครื่อง" + อนุญาต "แสดงทับแอปอื่น" + ปิดประหยัดแบต',
       'ถ้าไม่เด้ง: ใช้เมนูของจอรถเอง "Auto start app / แอปเริ่มต้นเมื่อ ACC ON"',
-      'โลโก้สุ่ม OYT + โลโก้ของฉัน + เสียงบิดกุญแจ: MENU → หน้าปัด → ตอนเปิดแอป',
+      'โลโก้สุ่ม OYT + โลโก้ของฉัน + เสียงบิดกุญแจ: MENU → โลโก้ / เสียง',
+      'เสียงบิดกุญแจ / คลิปเปิดเครื่อง เล่นทับเพลงได้ ไม่ตัดเพลงที่เปิดอยู่',
     ]),
     (Icons.sports_score, 'จอแข่ง (แบบ AiM) / ส่งสดถึงพิท', [
       'กด START จับเวลา → แอปสลับมาหน้าจอแข่งเอง: ไฟเปลี่ยนเกียร์ด้านบน · ไฟซ้าย = เร็ว/ช้ากว่ารอบดีสุด · ไฟขวา = เตือน',
@@ -64,9 +67,10 @@ class HelpPage extends StatelessWidget {
       'หน่วยแสดงผล (°C/°F · kPa/psi/bar · km/h/mph …): MENU → หน้าปัด → หน่วย (แสดงผล)',
     ]),
     (Icons.system_update, 'อัปเดต / ปัญหา', [
-      'MENU → อัปเดตแอป: เช็ก / โหลด + ติดตั้งในแอป (ติดตั้งทับได้ ค่าตั้งไม่หาย)',
+      'MENU → อัปเดต / log → อัปเดตแอป: เช็ก / โหลด + ติดตั้งในแอป (ติดตั้งทับได้ ค่าตั้งไม่หาย)',
+      'โหลดค้าง / เน็ตหลุดกลางทาง: กดอีกครั้ง = โหลดต่อจากเดิม ไม่ต้องเริ่ม 0%',
       'repo ส่วนตัว: ใส่ GitHub token (อ่านอย่างเดียว) ในหน้าอัปเดต',
-      'เจอปัญหา: MENU → ส่ง log ปัญหา → บันทึกลง Download แล้วส่งไฟล์ให้ช่วยดู',
+      'เจอปัญหา: MENU → อัปเดต / log → ส่ง log ปัญหา → บันทึกลง Download แล้วส่งไฟล์ให้ช่วยดู',
       'สี MENU: แตะ "สี" มุมขวาบนของ MENU',
     ]),
   ];
@@ -84,6 +88,8 @@ class HelpPage extends StatelessWidget {
       'Playback: hold by RPM / loop with car speed / loop with RPM / normal speed',
       'Random colors: turn on "random two-tone colors every launch" or press "Randomize"',
       'Up to 20 GIF pages: MENU → Dashboard → Add GIF page',
+      'Image size that fits (1280×720 screen): style A (left frame) ≈ 750×415 px (16:9) · style B (wide frame) ≈ 1224×458 px (8:3) · cropped to fill, zoom/move allowed',
+      'Smoothest GIF: up to ~240 frames · longer GIFs skip frames evenly · split screen with a map = portrait layout, image scaled automatically',
     ]),
     (Icons.show_chart, 'Graph page', [
       'Tap a value name = change it · + / − = number of lines (1-6) · "30s" = time span',
@@ -91,7 +97,7 @@ class HelpPage extends StatelessWidget {
       'Compare old file = open a saved CSV as faint dashed lines · slider picks the range · "Follow" plays it along in real time',
     ]),
     (Icons.warning_amber_rounded, 'Alerts', [
-      'Set in MENU → Trip/Alerts: coolant hot / low battery / shift RPM / overspeed / oil change',
+      'Set in MENU → Trip / Alerts: coolant hot / low battery / shift RPM / overspeed / oil change',
       'Choose a sound for each alert + ▶ to preview',
       'Full-screen flashing red alert: tap = close and silence that alert for 2 minutes',
     ]),
@@ -107,8 +113,8 @@ class HelpPage extends StatelessWidget {
       'Delete old files: press it when you want (choose how many to keep)',
     ]),
     (Icons.tune, 'Custom PID / CVT', [
-      'MENU → Connection → Custom PID: header / command / formula like Torque, then "Save + test" to see the raw reply',
-      'Formula: A B C D = data bytes · + - * / ( ) allowed · {A:7} = bit',
+      'MENU → Custom PID: header / command / formula like Torque, then "Save + test" to see the raw reply · 4 slots',
+      'Formula: A B C D = data bytes · + - * / ( ) allowed · {A:7} = bit · SIGNED(A) / S16(A*256+B) = negative values',
       'Show in GIF right slots (CUSTOM 1-4), also sent to the CYD screen',
     ]),
     (Icons.directions_car, 'Multiple cars / backup', [
@@ -119,7 +125,8 @@ class HelpPage extends StatelessWidget {
     (Icons.power_settings_new, 'Auto start / logo / sound', [
       'MENU → Auto start: enable "Car screen wakes" + allow "Display over other apps" + disable battery saver',
       'If it does not pop up: use the head unit\'s own "Auto start app / start app on ACC ON" menu',
-      'Random OYT logo + my logo + key-on sound: MENU → Dashboard → On app start',
+      'Random OYT logo + my logo + key-on sound: MENU → Logo / sound',
+      'Key-on sound / boot clip play over your music, they do not stop it',
     ]),
     (Icons.sports_score, 'Race dash (AiM style) / live to the pit', [
       'Press START lap timing → the app switches to the race dash: shift lights on top · left lights = faster/slower than best · right lights = alerts',
@@ -129,9 +136,10 @@ class HelpPage extends StatelessWidget {
       'Display units (°C/°F · kPa/psi/bar · km/h/mph …): MENU → Dashboard → Units (display)',
     ]),
     (Icons.system_update, 'Update / problems', [
-      'MENU → Update app: check / download + install in the app (installs over, settings kept)',
+      'MENU → Update / log → Update app: check / download + install in the app (installs over, settings kept)',
+      'Download stuck / connection lost: tap again = resume where it stopped',
       'Private repo: enter a read-only GitHub token on the update page',
-      'Problem: MENU → Send problem log → Save to Download, then send the file',
+      'Problem: MENU → Update / log → Send problem log → Save to Download, then send the file',
       'Menu color: tap "Color" at the top-right of MENU · Language: tap LANG',
     ]),
   ];
@@ -601,34 +609,154 @@ class HelpPage extends StatelessWidget {
     LangScope.watch(context);
     final a = Theme.of(context).colorScheme.primary;
     final secs0 = kDesktop ? (langEn.value ? _winEn : _win) : (langEn.value ? _secEn : _sec);
-    final launcherSec = (
-      Icons.photo_size_select_large_outlined,
-      langEn.value ? 'Didi Launcher: image / GIF sizes' : 'Didi Launcher: ขนาดรูป / GIF แต่ละช่อง',
-      langEn.value
+    final en = langEn.value;
+    // ---- ทุกแอปแอนดรอยด์: การเชื่อมต่อ / เครื่องมือ / จับเวลา
+    final common = <(IconData, String, List<String>)>[
+      (
+        Icons.bluetooth_connected,
+        en ? 'Connection' : 'การเชื่อมต่อ',
+        en
+            ? [
+                'MENU → Connection: choose Superlink / WiFi / ESP32 / USB / DEMO (sample values, no car needed)',
+                'Status: top-left of the dashboard (colored dot) · Didi Launcher: green pill at the top-right',
+                'Superlink firmware: MENU → Update / log → Update Superlink firmware (connect Superlink first)',
+              ]
+            : [
+                'MENU → การเชื่อมต่อ: เลือก Superlink / WiFi / ESP32 / USB / DEMO (ค่าตัวอย่าง ไม่ต้องต่อรถ)',
+                'สถานะ: มุมซ้ายบนหน้าปัด (จุดสี) · Didi Launcher: ป้ายสีเขียวมุมขวาบน',
+                'เฟิร์มแวร์ Superlink: MENU → อัปเดต / log → อัปเดตเฟิร์มแวร์ Superlink (ต่อ Superlink ก่อน)',
+              ],
+      ),
+      (
+        Icons.timer_outlined,
+        en ? 'Record page: launch timing / GPS lap timer' : 'หน้า Record: จับเวลาออกตัว / จับเวลารอบสนาม',
+        en
+            ? [
+                'Switch at the top: Launch (0-100 km/h, 1/4 mile) | GPS track (lap timing)',
+                'Turn the Record page on: MENU → Dashboard → Pages shown · needs GPS permission',
+                'Didi Launcher: the Lap button on the left bar opens the GPS lap timer directly',
+              ]
+            : [
+                'สลับด้านบน: ออกตัว (0-100 km/h, 1/4 ไมล์) | สนาม GPS (จับเวลารอบ)',
+                'เปิดหน้า Record: MENU → หน้าปัด → หน้าที่แสดง · ต้องอนุญาต GPS',
+                'Didi Launcher: ปุ่ม Lap ที่แถบซ้าย = เปิดหน้าจับเวลารอบ (สนาม GPS) ทันที',
+              ],
+      ),
+      (
+        Icons.build_outlined,
+        en ? 'Tools (MENU → Update / log)' : 'เครื่องมือ (MENU → อัปเดต / log)',
+        [
+          if (en) 'Engine codes (DTC): read codes with descriptions · clear codes = engine off, key ON (write the codes down first)'
+          else 'โค้ดเครื่องยนต์ (DTC): อ่านโค้ด + คำอธิบาย · ลบโค้ด = ดับเครื่อง เปิดสวิตช์ ON ค้าง (จดโค้ดไว้ก่อน)',
+          if ((kLivelog || kLauncher) && !kToyota)
+            en
+                ? 'Honda scan: reads Honda-only values (knock, injector ms, VTEC …) · red "Stop scan" button while scanning'
+                : 'สแกนค่า Honda: อ่านค่าเฉพาะ Honda (knock, หัวฉีด ms, VTEC …) · ระหว่างสแกนมีปุ่มแดง "หยุดสแกน"',
+          if (!kLivelog) en ? 'ESP32 screen: send values / pictures to the CYD screen' : 'จอ ESP32: ส่งค่า / รูปให้จอ CYD',
+          en ? 'Send log to PC: share the logs for help' : 'ส่ง log ไปคอม: ส่งไฟล์ log ให้ช่วยดู',
+        ],
+      ),
+    ];
+    // ---- Didi Launcher
+    final launcher = <(IconData, String, List<String>)>[
+      (
+        Icons.home_outlined,
+        en ? 'Didi Launcher: home screen' : 'Didi Launcher: หน้าหลัก',
+        en
+            ? [
+                'Picture icon (top-right) = home settings: theme · background · DESIGN BY font · needle gauge · value icons · frame backgrounds',
+                'Left bar: tap = open · long-press = change / move up-down / remove · + = add (up to 7 buttons)',
+                'Gauge card: tap = full-screen dashboard · long-press = gauge style / gauge value / big number',
+                'Value tiles: long-press = choose a value · add / remove (up to 6)',
+                'Split screen button: dashboard beside another app',
+                'Boot logo / key-on sound play only when the car starts · if Android closes the home screen and reopens it, it goes straight to the home screen',
+              ]
+            : [
+                'ไอคอนรูปภาพ (มุมขวาบน) = ตั้งค่าหน้าหลัก: ธีม · พื้นหลัง · ฟอนต์ DESIGN BY · เกจเข็ม · สัญลักษณ์ค่า · พื้นหลังในกรอบ',
+                'แถบแอปซ้าย: แตะ = เปิด · กดค้าง = เปลี่ยน / เลื่อนขึ้น-ลง / เอาออก · + = เพิ่ม (สูงสุด 7 ปุ่ม)',
+                'ช่องเกจ: แตะ = หน้าปัดเต็มจอ · กดค้าง = แบบเกจ / ค่าในเกจ / ตัวเลขใหญ่',
+                'ช่องค่า: กดค้าง = เลือกค่า · เพิ่ม / ลบ (สูงสุด 6 ช่อง)',
+                'ปุ่ม แบ่งจอ: หน้าปัดคู่กับแอปอื่น',
+                'โลโก้ / เสียงบิดกุญแจ เล่นเฉพาะตอนสตาร์ทรถ · ถ้า Android ปิดหน้าหลักแล้วเปิดใหม่ = เข้าหน้าหลักทันที',
+              ],
+      ),
+      (
+        Icons.music_note_outlined,
+        en ? 'Didi Launcher: music / map' : 'Didi Launcher: เพลง / แผนที่',
+        en
+            ? [
+                'Music: tap ♪ Music on the apps card → app icon on the left = pick the music app · play / next / previous control that app even if it is not open',
+                'Song name and Google Maps turns need "Notification access": tap the orange text once',
+                'Map (Showcase small card): long-press the image card → "Switch this card to a map" · + / − zoom · long-press = map style / app / back to GIF',
+                'While navigating in Google Maps: green bar on the map = next turn · instruction · arrival time · tap = back to Google Maps',
+              ]
+            : [
+                'เพลง: แตะ ♪ เพลง ที่ช่องแอปใช้ประจำ → ไอคอนซ้าย = เลือกแอปเพลง · ปุ่มเล่น / ถัดไป / ก่อนหน้า สั่งแอปนั้นตรง ๆ แม้ยังไม่ได้เปิด',
+                'ชื่อเพลง และทางเลี้ยวจาก Google Maps ต้องเปิดสิทธิ์ "เข้าถึงการแจ้งเตือน": แตะข้อความสีส้มครั้งเดียว',
+                'แผนที่ (ช่องเล็ก Showcase): กดค้างช่องภาพ → "สลับช่องนี้เป็นแผนที่" · + / − ซูม · กดค้าง = แบบแผนที่ / แอปที่เปิด / กลับเป็น GIF',
+                'ระหว่างนำทางใน Google Maps: แถบเขียวบนแผนที่ = ทางเลี้ยวถัดไป · คำสั่ง · เวลาถึง · แตะ = กลับไปหน้า Google Maps',
+              ],
+      ),
+      (
+        Icons.photo_size_select_large_outlined,
+        en ? 'Didi Launcher: image / GIF sizes' : 'Didi Launcher: ขนาดรูป / GIF แต่ละช่อง',
+        en
+            ? [
+                'Showcase · big image card: 724×396 px (about 11:6)',
+                'Showcase · small card (bottom left): 300×200 px (3:2)',
+                'Other themes · music card in GIF mode: 440×296 px (3:2)',
+                'Home background: 1280×720 px (blurred + dimmed)',
+                'Frame backgrounds · Showcase: gauge 400×396 · apps/music card 408×200 px',
+                'Frame backgrounds · other themes: dashboard 776×462 · music 440×296 · apps 440×150 px',
+                'Images are cropped to fill (overflowing edges are cut) · keep the subject in the middle · bigger files are shrunk automatically',
+                'GIF: up to ~180 frames and ~5 MB plays smoothest · longer GIFs skip frames evenly',
+                'Add images: long-press the card → Add images (pick several) · random / change every 10 s – 5 min',
+              ]
+            : [
+                'Showcase · ช่องรูปใหญ่: 724×396 px (ประมาณ 11:6)',
+                'Showcase · ช่องเล็กล่างซ้าย: 300×200 px (3:2)',
+                'ธีมอื่น · ช่องเพลงตอนตั้งเป็นภาพ GIF: 440×296 px (3:2)',
+                'พื้นหลังหน้าหลัก: 1280×720 px (เบลอ + หรี่ให้เอง)',
+                'พื้นหลังในกรอบ · Showcase: เกจ 400×396 · ช่องแอป/เพลง 408×200 px',
+                'พื้นหลังในกรอบ · ธีมอื่น: หน้าปัด 776×462 · เพลง 440×296 · แอปใช้ประจำ 440×150 px',
+                'ภาพถูกครอปให้เต็มช่อง (ขอบที่เกินถูกตัด) · วางจุดสำคัญไว้ตรงกลาง · ไฟล์ใหญ่กว่านี้แอปย่อให้เอง',
+                'GIF: ไม่เกินประมาณ 180 เฟรม และ 5 MB ลื่นที่สุด · ยาวกว่านี้แอปข้ามเฟรมเท่า ๆ กัน',
+                'เพิ่มภาพ: กดค้างที่ช่อง → เพิ่มภาพ (เลือกหลายไฟล์ได้) · เล่นสุ่ม / เปลี่ยนทุก 10 วิ – 5 นาที',
+              ],
+      ),
+    ];
+    // หน้ารูปพื้นหลัง (หน้าปัดรูป) ไม่มีใน Didislivelog
+    final picSec = (
+      Icons.image_outlined,
+      en ? 'Picture page (MENU → Dashboard → Background pictures)' : 'หน้ารูปพื้นหลัง (MENU → หน้าปัด → รูปพื้นหลัง)',
+      en
           ? [
-              'Showcase theme · big image card: 724×396 px (about 11:6)',
-              'Showcase theme · small card (bottom left): 300×200 px (3:2) · long-press → can switch it to a map',
-              'Other themes · music card in GIF mode: 440×296 px (3:2)',
-              'Images are cropped to fill the card (overflowing edges are cut) · keep the subject in the middle',
-              'Bigger files are shrunk automatically · no need to go above the sizes listed',
-              'GIF: up to ~180 frames and ~5 MB plays smoothest · longer GIFs skip frames evenly',
-              'Add images: long-press the card → Add images (pick several at once) · random / change every 10 s – 5 min',
+              'Full screen: 1280×720 px (16:9) · cropped to fill · still images or GIF',
+              'Several pictures = change by RPM (auto split up to redline, or set the RPM per picture) · one picture on = always shown',
+              'Long-press and drag to reorder · adjust numbers / text / color / font on this page',
             ]
           : [
-              'ธีม Showcase · ช่องรูปใหญ่: 724×396 px (ประมาณ 11:6)',
-              'ธีม Showcase · ช่องเล็กล่างซ้าย: 300×200 px (3:2) · กดค้าง → สลับเป็นแผนที่ได้',
-              'ธีมอื่น · ช่องเพลงตอนตั้งเป็นภาพ GIF: 440×296 px (3:2)',
-              'ภาพถูกครอปให้เต็มช่อง (ขอบที่เกินถูกตัด) · วางจุดสำคัญไว้ตรงกลาง',
-              'ไฟล์ใหญ่กว่านี้แอปย่อให้เอง · ไม่ต้องใหญ่เกินขนาดข้างบน',
-              'GIF: ไม่เกินประมาณ 180 เฟรม และ 5 MB ลื่นที่สุด · ยาวกว่านี้แอปข้ามเฟรมเท่า ๆ กัน',
-              'เพิ่มภาพ: กดค้างที่ช่อง → เพิ่มภาพ (เลือกหลายไฟล์ได้) · เล่นสุ่ม / เปลี่ยนทุก 10 วิ – 5 นาที',
+              'เต็มจอ: 1280×720 px (16:9) · ครอปให้เต็มจอ · ภาพนิ่งหรือ GIF ก็ได้',
+              'หลายรูป = เปลี่ยนตามรอบ (แบ่งเท่า ๆ กันถึง redline หรือตั้งรอบเองแต่ละรูป) · เปิดไว้รูปเดียว = แสดงตลอด',
+              'กดค้างแล้วลาก = เรียงลำดับ · ปรับตัวเลข / ข้อความ / สี / ฟอนต์บนหน้านี้ได้',
             ],
     );
+    final all0 = kDesktop
+        ? secs0
+        : [
+            // Didislivelog ไม่มีเมนูโลโก้ → ตัดบรรทัดเรื่องโลโก้ออก
+            for (final (ic, ti, ls) in secs0)
+              kLivelog && ic == Icons.power_settings_new
+                  ? (ic, en ? 'Auto start' : 'เปิดเอง', [for (final l in ls) if (!RegExp('โลโก้|logo|คลิป|clip').hasMatch(l)) l])
+                  : (ic, ti, ls),
+            if (!kLivelog) picSec,
+            ...common,
+          ];
     final secs = kLauncher
-        ? [launcherSec, ...secs0]
+        ? [...launcher, ...all0]
         : kToyota
         ? [
-            ..._noHonda(secs0),
+            ..._noHonda(all0),
             (
               Icons.manage_search,
               langEn.value ? 'Toyota scan (magnifier icon)' : 'สแกนกล่อง Toyota (ไอคอนแว่นขยาย)',
@@ -645,7 +773,7 @@ class HelpPage extends StatelessWidget {
                     ],
             ),
           ]
-        : secs0;
+        : all0;
     return Scaffold(
       appBar: AppBar(
         title: const Text('คู่มือ', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic)),
