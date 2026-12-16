@@ -1618,7 +1618,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                   width: 300,
                   child: Stack(fit: StackFit.expand, children: [
                     if (s.lnSmallCard == 1)
-                      LnMiniMap(hub: widget.hub, deco: lnDeco(), onTap: _openMapApp, onLong: _mapMenu)
+                      LnMiniMap(hub: widget.hub, deco: lnDeco(), onTap: _openMapApp, onLong: _mapMenu, onNavTap: (p) => AppCatalog.launch(p))
                     else
                       RepaintBoundary(child: LnGifCard(k: 1, settings: s, onChanged: () => mounted ? setState(() {}) : null)),
                     Positioned(

@@ -1,18 +1,22 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' hide Text;
 
 import '../data/hub.dart';
+import '../data/native.dart';
 import '../i18n.dart';
 import 'map_tiles.dart';
 
 /// Didi Launcher: แผนที่เล็ก (ตำแหน่งรถจาก GPS · หมุดลูกศรตามทิศ) · แตะ = เปิดแอปแผนที่ · กดค้าง = ตั้งค่า
 class LnMiniMap extends StatefulWidget {
-  const LnMiniMap({super.key, required this.hub, required this.onTap, required this.onLong, this.deco});
+  const LnMiniMap({super.key, required this.hub, required this.onTap, required this.onLong, this.deco, this.onNavTap});
   final DataHub hub;
   final VoidCallback onTap, onLong;
+  /// กำลังนำทาง: แตะ = เปิดแอปที่นำทางอยู่ (ชื่อแพ็กเกจ)
+  final void Function(String pkg)? onNavTap;
   final Decoration? deco;
 
   @override
@@ -23,11 +27,39 @@ class _LnMiniMapState extends State<LnMiniMap> {
   Timer? _t;
   static double? _lastLat, _lastLon, _lastHdg; // ตำแหน่งล่าสุด (เปิดกลับมาแล้วไม่ว่าง)
 
+  // ---- นำทางจาก Google Maps (อ่านจากแจ้งเตือน)
+  bool _nav = false;
+  String _navTitle = '', _navText = '', _navSub = '', _navPkg = '';
+  Uint8List? _navIcon;
+  int _tickN = 0;
+
+  Future<void> _pollNav() async {
+    try {
+      final m = await Native.m.invokeMethod<Map<Object?, Object?>>('navInfo');
+      if (m == null || !mounted) return;
+      _nav = m['ok'] == true && m['active'] == true;
+      _navTitle = '${m['title'] ?? ''}';
+      _navText = '${m['text'] ?? ''}';
+      _navSub = '${m['sub'] ?? ''}';
+      _navPkg = '${m['pkg'] ?? ''}';
+      final ic = m['icon'];
+      if (ic is Uint8List) {
+        final o = _navIcon;
+        // ภาพลูกศรเปลี่ยนเมื่อไรค่อยถอดใหม่
+        if (o == null || o.length != ic.length || (ic.length > 64 && o[ic.length ~/ 2] != ic[ic.length ~/ 2])) _navIcon = ic;
+      } else {
+        _navIcon = null;
+      }
+    } catch (_) {}
+  }
+
   @override
   void initState() {
     super.initState();
     widget.hub.lap.view(true); // เปิด GPS ระหว่างโชว์แผนที่
-    _t = Timer.periodic(const Duration(milliseconds: 500), (_) {
+    _pollNav();
+    _t = Timer.periodic(const Duration(milliseconds: 500), (_) async {
+      if (++_tickN % 2 == 0) await _pollNav();
       if (mounted) setState(() {});
     });
   }
@@ -59,7 +91,7 @@ class _LnMiniMapState extends State<LnMiniMap> {
           ),
         );
     return GestureDetector(
-      onTap: widget.onTap,
+      onTap: _nav && widget.onNavTap != null && _navPkg.isNotEmpty ? () => widget.onNavTap!(_navPkg) : widget.onTap,
       onLongPress: widget.onLong,
       child: Container(
         clipBehavior: Clip.antiAlias,
@@ -80,6 +112,33 @@ class _LnMiniMapState extends State<LnMiniMap> {
                 Text(lap.err.isNotEmpty ? lap.err : 'รอสัญญาณ GPS...', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF8A96A3), fontSize: 15)),
               ]),
             ),
+          if (_nav)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+                color: const Color(0xE6127A5E),
+                child: Row(children: [
+                  if (_navIcon != null)
+                    Image.memory(_navIcon!, width: 40, height: 40, gaplessPlayback: true, filterQuality: FilterQuality.medium)
+                  else
+                    const Icon(Icons.navigation_rounded, color: Colors.white, size: 34),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(_navTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
+                      if (_navText.isNotEmpty)
+                        Text(_navText, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFDDF5EC), fontSize: 13)),
+                      if (_navSub.isNotEmpty)
+                        Text(_navSub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFBFE8D9), fontSize: 12)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+          if (!_nav)
           Positioned(
             left: 10,
             top: 10,

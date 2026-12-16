@@ -70,6 +70,14 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "uptime" -> result.success(android.os.SystemClock.elapsedRealtime())
+                // ทางเลี้ยวถัดไปจาก Google Maps (อ่านจากแจ้งเตือนนำทาง · ต้องเปิดสิทธิ์เข้าถึงการแจ้งเตือน)
+                "navInfo" -> {
+                    val cn = android.content.ComponentName(this, MediaListener::class.java)
+                    val on = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(cn.flattenToString()) == true
+                    result.success(mapOf("ok" to on, "active" to (MediaListener.navAt > 0), "title" to MediaListener.navTitle,
+                        "text" to MediaListener.navText, "sub" to MediaListener.navSub, "icon" to MediaListener.navIcon,
+                        "at" to MediaListener.navAt, "pkg" to MediaListener.navPkg))
+                }
                 // แรมของเครื่อง + สาเหตุที่แอปถูกปิดครั้งก่อน (Android 11+) ไว้ลง log
                 "memInfo" -> {
                     val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
