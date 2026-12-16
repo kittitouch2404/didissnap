@@ -65,14 +65,14 @@ Future<void> main() async {
     };
     // Didi Launcher: หน้าเปิด (โลโก้/คลิป) เฉพาะตอนเปิดเครื่อง · ระบบปิดแอปแล้วเปิดใหม่ (กด Home) = เข้าหน้าหลักทันที
     if (kLauncher) {
-      try {
-        final up = await Native.m.invokeMethod<int>('uptime') ?? 0;
-        final bootMin = (DateTime.now().millisecondsSinceEpoch - up) ~/ 60000;
-        final prev = settings.lnBootMin;
-        gSkipBoot = prev > 0 && (bootMin - prev).abs() <= 2;
-        settings.lnBootMin = bootMin;
-        if (gSkipBoot) AppLog.i('หน้าหลักถูกเปิดใหม่ (ไม่ใช่เปิดเครื่อง) · ข้ามหน้าเปิด');
-      } catch (_) {}
+      // เดิมเทียบเวลาเปิดเครื่อง → จอรถส่วนใหญ่ "หลับ" ตอนดับรถ (ไม่ได้ปิดเครื่องจริง) เลยข้ามโลโก้ทุกครั้ง
+      // ใหม่: ข้ามเฉพาะถ้าหน้าหลักเพิ่งทำงานอยู่ไม่เกิน 90 วิ (ระบบปิดแล้วเปิดใหม่ระหว่างใช้งาน)
+      final nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final alive = settings.lnAliveAt;
+      gSkipBoot = alive > 0 && nowS - alive >= 0 && nowS - alive < 90;
+      settings.lnAliveAt = nowS;
+      Timer.periodic(const Duration(seconds: 20), (_) => settings.lnAliveAt = DateTime.now().millisecondsSinceEpoch ~/ 1000);
+      if (gSkipBoot) AppLog.i('หน้าหลักถูกเปิดใหม่ระหว่างใช้งาน · ข้ามโลโก้/เสียง');
     }
     AppLog.i('เปิดแอป $kVersion (build $kBuild)');
     if (kLauncher) {
