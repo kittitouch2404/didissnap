@@ -112,7 +112,7 @@ class TileCache extends ChangeNotifier {
       final codec = await ui.instantiateImageCodec(bytes);
       final fr = await codec.getNextFrame();
       _mem[k] = fr.image;
-      while (_mem.length > 160) {
+      while (_mem.length > 64) {
         final old = _mem.keys.first;
         _mem.remove(old)?.dispose();
       }

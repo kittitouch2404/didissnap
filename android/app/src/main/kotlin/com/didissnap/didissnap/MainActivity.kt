@@ -70,6 +70,30 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "uptime" -> result.success(android.os.SystemClock.elapsedRealtime())
+                // แรมของเครื่อง + สาเหตุที่แอปถูกปิดครั้งก่อน (Android 11+) ไว้ลง log
+                "memInfo" -> {
+                    val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                    val mi = android.app.ActivityManager.MemoryInfo(); am.getMemoryInfo(mi)
+                    var exit = ""
+                    if (Build.VERSION.SDK_INT >= 30) try {
+                        am.getHistoricalProcessExitReasons(packageName, 0, 3).forEach { e ->
+                            val r = when (e.reason) {
+                                android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY"
+                                android.app.ApplicationExitInfo.REASON_CRASH -> "CRASH"
+                                android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE"
+                                android.app.ApplicationExitInfo.REASON_ANR -> "ANR"
+                                android.app.ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED"
+                                android.app.ApplicationExitInfo.REASON_OTHER -> "OTHER"
+                                android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "USER"
+                                android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "EXCESSIVE"
+                                else -> "R${e.reason}"
+                            }
+                            exit += "$r imp=${e.importance} pss=${e.pss / 1024}MB rss=${e.rss / 1024}MB ${java.text.SimpleDateFormat("HH:mm:ss").format(java.util.Date(e.timestamp))} ${e.description ?: ""}; "
+                        }
+                    } catch (e: Exception) {}
+                    result.success(mapOf("total" to mi.totalMem / 1048576, "avail" to mi.availMem / 1048576, "low" to mi.lowMemory,
+                        "limit" to am.memoryClass, "large" to am.largeMemoryClass, "exit" to exit, "sdk" to Build.VERSION.SDK_INT))
+                }
                 "launchApp" -> {
                     val pkg = call.argument<String>("pkg") ?: ""
                     val li = packageManager.getLaunchIntentForPackage(pkg)

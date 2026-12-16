@@ -45,9 +45,9 @@ class GifFrames {
 }
 
 final Map<String, GifFrames> _cache = {};
-const _kTotal = 96 << 20; // งบรวมทุกไฟล์
-const _kPerGif = 40 << 20; // งบต่อไฟล์
-const _kMaxFrames = 240;
+const _kTotal = 56 << 20; // งบรวมทุกไฟล์ (จอรถแรมน้อย)
+const _kPerGif = 28 << 20; // งบต่อไฟล์
+const _kMaxFrames = 180;
 
 void _trim() {
   var total = 0;

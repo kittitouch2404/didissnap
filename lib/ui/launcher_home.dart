@@ -2640,10 +2640,10 @@ class _LnGifCardState extends State<LnGifCard> {
     if (_sec > 0) _timer = Timer.periodic(Duration(seconds: _sec), (_) => _next());
   }
 
-  int get _w => widget.k == 0 ? 800 : 640;
+  int get _w => widget.k == 0 ? 640 : 480;
   static bool _isGif(String p) => p.toLowerCase().endsWith('.gif');
 
-  ImageProvider _img(String p) => ResizeImage(FileImage(File(p)), width: widget.k == 0 ? 800 : 640, policy: ResizeImagePolicy.fit);
+  ImageProvider _img(String p) => ResizeImage(FileImage(File(p)), width: widget.k == 0 ? 640 : 480, policy: ResizeImagePolicy.fit);
 
   bool _busy = false;
 

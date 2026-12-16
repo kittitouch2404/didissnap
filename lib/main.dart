@@ -75,6 +75,14 @@ Future<void> main() async {
       } catch (_) {}
     }
     AppLog.i('เปิดแอป $kVersion (build $kBuild)');
+    if (kLauncher) {
+      Native.m.invokeMethod<Map<Object?, Object?>>('memInfo').then((m) {
+        if (m == null) return;
+        AppLog.i('แรม: ทั้งหมด ${m['total']}MB · ว่าง ${m['avail']}MB · ต่ำ=${m['low']} · ต่อแอป ${m['limit']}/${m['large']}MB · Android API ${m['sdk']}');
+        final ex = '${m['exit'] ?? ''}';
+        if (ex.isNotEmpty) AppLog.i('ปิดครั้งก่อนเพราะ: $ex');
+      }, onError: (_) {});
+    }
     runApp(DashApp(settings: settings, hub: hub));
   }, (err, st) => AppLog.e('Uncaught', err, st));
 }
