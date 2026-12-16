@@ -601,7 +601,32 @@ class HelpPage extends StatelessWidget {
     LangScope.watch(context);
     final a = Theme.of(context).colorScheme.primary;
     final secs0 = kDesktop ? (langEn.value ? _winEn : _win) : (langEn.value ? _secEn : _sec);
-    final secs = kToyota
+    final launcherSec = (
+      Icons.photo_size_select_large_outlined,
+      langEn.value ? 'Didi Launcher: image / GIF sizes' : 'Didi Launcher: ขนาดรูป / GIF แต่ละช่อง',
+      langEn.value
+          ? [
+              'Showcase theme · big image card: 724×396 px (about 11:6)',
+              'Showcase theme · small card (bottom left): 300×200 px (3:2) · long-press → can switch it to a map',
+              'Other themes · music card in GIF mode: 440×296 px (3:2)',
+              'Images are cropped to fill the card (overflowing edges are cut) · keep the subject in the middle',
+              'Bigger files are shrunk automatically · no need to go above the sizes listed',
+              'GIF: up to ~180 frames and ~5 MB plays smoothest · longer GIFs skip frames evenly',
+              'Add images: long-press the card → Add images (pick several at once) · random / change every 10 s – 5 min',
+            ]
+          : [
+              'ธีม Showcase · ช่องรูปใหญ่: 724×396 px (ประมาณ 11:6)',
+              'ธีม Showcase · ช่องเล็กล่างซ้าย: 300×200 px (3:2) · กดค้าง → สลับเป็นแผนที่ได้',
+              'ธีมอื่น · ช่องเพลงตอนตั้งเป็นภาพ GIF: 440×296 px (3:2)',
+              'ภาพถูกครอปให้เต็มช่อง (ขอบที่เกินถูกตัด) · วางจุดสำคัญไว้ตรงกลาง',
+              'ไฟล์ใหญ่กว่านี้แอปย่อให้เอง · ไม่ต้องใหญ่เกินขนาดข้างบน',
+              'GIF: ไม่เกินประมาณ 180 เฟรม และ 5 MB ลื่นที่สุด · ยาวกว่านี้แอปข้ามเฟรมเท่า ๆ กัน',
+              'เพิ่มภาพ: กดค้างที่ช่อง → เพิ่มภาพ (เลือกหลายไฟล์ได้) · เล่นสุ่ม / เปลี่ยนทุก 10 วิ – 5 นาที',
+            ],
+    );
+    final secs = kLauncher
+        ? [launcherSec, ...secs0]
+        : kToyota
         ? [
             ..._noHonda(secs0),
             (

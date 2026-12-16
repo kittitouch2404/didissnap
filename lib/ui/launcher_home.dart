@@ -2521,6 +2521,14 @@ class LnGifCard extends StatefulWidget {
                       label: Text('เพิ่มภาพ (เลือกได้หลายไฟล์)', style: _t(16, c: _acc)),
                     ),
                   ]),
+                  Text(
+                      k == 1
+                          ? 'ขนาดที่พอดีช่อง: 300×200 px (3:2)'
+                          : s.lnTheme == 4
+                              ? 'ขนาดที่พอดีช่อง: 724×396 px (ประมาณ 11:6)'
+                              : 'ขนาดที่พอดีช่อง: 440×296 px (3:2)',
+                      style: _t(14, c: _mute)),
+                  Text('ภาพถูกครอปให้เต็มช่อง (ขอบที่เกินถูกตัด) · GIF ไม่เกิน 180 เฟรม / 5 MB ลื่นสุด', style: _t(13, c: _mute)),
                   const SizedBox(height: 8),
                   Flexible(
                     child: gifs.isEmpty
@@ -2640,10 +2648,10 @@ class _LnGifCardState extends State<LnGifCard> {
     if (_sec > 0) _timer = Timer.periodic(Duration(seconds: _sec), (_) => _next());
   }
 
-  int get _w => widget.k == 0 ? 640 : 480;
+  int get _w => widget.k == 0 ? 728 : 320; // ถอดตามขนาดช่องจริง (ช่องใหญ่ 724 · เล็ก 300 px)
   static bool _isGif(String p) => p.toLowerCase().endsWith('.gif');
 
-  ImageProvider _img(String p) => ResizeImage(FileImage(File(p)), width: widget.k == 0 ? 640 : 480, policy: ResizeImagePolicy.fit);
+  ImageProvider _img(String p) => ResizeImage(FileImage(File(p)), width: widget.k == 0 ? 728 : 320, policy: ResizeImagePolicy.fit);
 
   bool _busy = false;
 
