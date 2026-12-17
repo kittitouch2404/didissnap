@@ -1312,7 +1312,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
 
   void _openMapApp() => _launchOrPick(_mapPkg, (p) => setState(() => s.lnMapApp = p));
 
-  Future<void> _mapMenu() async {
+  Future<void> _mapMenu({bool big = false}) async {
     final v = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: _panel,
@@ -1347,7 +1347,13 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     );
     if (v == null || !mounted) return;
     if (v.startsWith('st')) s.lnMapStyle = int.parse(v.substring(2));
-    if (v == 'gif') s.lnSmallCard = 0;
+    if (v == 'gif') {
+      if (big) {
+        s.lnBigCard = 0;
+      } else {
+        s.lnSmallCard = 0;
+      }
+    }
     if (v == 'app') {
       final p = await _pickApp();
       if (p != null) s.lnMapApp = p;
@@ -1607,8 +1613,14 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
             SizedBox(
               height: 396,
               child: Stack(fit: StackFit.expand, children: [
-                RepaintBoundary(child: LnGifCard(settings: s, onChanged: () => mounted ? setState(() {}) : null)),
-                Positioned(left: 16, bottom: 12, child: IgnorePointer(child: _hint(_hintChip('แตะ = ภาพถัดไป · กดค้าง = จัดการภาพ')))),
+                if (s.lnBigCard == 1)
+                  LnMiniMap(hub: widget.hub, deco: lnDeco(), onTap: _openMapApp, onLong: () => _mapMenu(big: true), onNavTap: (p) => AppCatalog.launch(p))
+                else
+                  RepaintBoundary(child: LnGifCard(settings: s, onChanged: () => mounted ? setState(() {}) : null)),
+                Positioned(
+                    left: 16,
+                    bottom: s.lnBigCard == 1 ? 24 : 12,
+                    child: IgnorePointer(child: _hint(_hintChip(s.lnBigCard == 1 ? 'แตะ = เปิดแผนที่ · กดค้าง = ตั้งค่า' : 'แตะ = ภาพถัดไป · กดค้าง = จัดการภาพ')))),
               ]),
             ),
             const SizedBox(height: 16),
@@ -2597,16 +2609,20 @@ class LnGifCard extends StatefulWidget {
                       ),
                   ]),
                   const SizedBox(height: 10),
-                  if (k == 1)
+                  if (k == 1 || s.lnTheme == 4)
                     TextButton.icon(
                       onPressed: () {
-                        s.lnSmallCard = 1;
+                        if (k == 1) {
+                          s.lnSmallCard = 1;
+                        } else {
+                          s.lnBigCard = 1;
+                        }
                         Navigator.pop(ctx);
                       },
                       icon: const Icon(Icons.map_outlined, color: _mute),
                       label: Text('สลับช่องนี้เป็นแผนที่', style: _t(16, c: _mute)),
                     ),
-                  if (k == 0)
+                  if (k == 0 && s.lnTheme != 4)
                   TextButton.icon(
                     onPressed: () {
                       s.lnCard = 0;

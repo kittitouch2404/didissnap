@@ -687,13 +687,13 @@ class HelpPage extends StatelessWidget {
             ? [
                 'Music: tap ♪ Music on the apps card → app icon on the left = pick the music app · play / next / previous control that app even if it is not open',
                 'Song name and Google Maps turns need "Notification access": tap the orange text once',
-                'Map (Showcase small card): long-press the image card → "Switch this card to a map" · + / − zoom · long-press = map style / app / back to GIF',
+                'Map (Showcase big or small image card): long-press the image card → "Switch this card to a map" · + / − zoom · long-press = map style / app / back to GIF',
                 'While navigating in Google Maps: green bar on the map = next turn · instruction · arrival time · tap = back to Google Maps',
               ]
             : [
                 'เพลง: แตะ ♪ เพลง ที่ช่องแอปใช้ประจำ → ไอคอนซ้าย = เลือกแอปเพลง · ปุ่มเล่น / ถัดไป / ก่อนหน้า สั่งแอปนั้นตรง ๆ แม้ยังไม่ได้เปิด',
                 'ชื่อเพลง และทางเลี้ยวจาก Google Maps ต้องเปิดสิทธิ์ "เข้าถึงการแจ้งเตือน": แตะข้อความสีส้มครั้งเดียว',
-                'แผนที่ (ช่องเล็ก Showcase): กดค้างช่องภาพ → "สลับช่องนี้เป็นแผนที่" · + / − ซูม · กดค้าง = แบบแผนที่ / แอปที่เปิด / กลับเป็น GIF',
+                'แผนที่ (Showcase ช่องรูปใหญ่หรือช่องเล็ก): กดค้างช่องภาพ → "สลับช่องนี้เป็นแผนที่" · + / − ซูม · กดค้าง = แบบแผนที่ / แอปที่เปิด / กลับเป็น GIF',
                 'ระหว่างนำทางใน Google Maps: แถบเขียวบนแผนที่ = ทางเลี้ยวถัดไป · คำสั่ง · เวลาถึง · แตะ = กลับไปหน้า Google Maps',
               ],
       ),

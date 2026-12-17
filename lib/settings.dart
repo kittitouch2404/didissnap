@@ -860,6 +860,9 @@ class AppSettings extends ChangeNotifier {
   /// หน้าหลักทำงานอยู่ล่าสุดเมื่อไร (วินาที epoch · อัปเดตทุก 20 วิ) — แยก "สตาร์ทรถ" กับ "ระบบเปิดแอปใหม่ระหว่างใช้"
   int get lnAliveAt => _i('lnAliveAt', 0);
   set lnAliveAt(int v) => _p.setInt('lnAliveAt', v); // ไม่แจ้ง listener (เขียนบ่อย)
+  /// Showcase ช่องรูปใหญ่: 0 = ภาพ GIF · 1 = แผนที่
+  int get lnBigCard => _i('lnBig', 0).clamp(0, 1);
+  set lnBigCard(int v) => _setI('lnBig', v);
   int get lnSmallCard => _i('lnSm', 0).clamp(0, 1);
   set lnSmallCard(int v) => _setI('lnSm', v);
   int get lnMapZoom => _i('lnMz', 16).clamp(12, 18);
