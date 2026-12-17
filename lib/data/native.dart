@@ -253,10 +253,22 @@ class Native {
     }
   }
 
+  /// แกลเลอรีในแอป (ตั้งจาก main) · คืน null = ใช้ไม่ได้ (ไม่ได้สิทธิ์) → ใช้ตัวเลือกไฟล์ของระบบแทน
+  static Future<List<String>?> Function(bool multi)? gallery;
+
+  /// เลือกรูป 1 รูป → path ไฟล์ใน cache · แอนดรอยด์ใช้แกลเลอรีในแอปก่อน (จอบางรุ่นตัวเลือกไฟล์ของระบบเปิดไม่ขึ้น)
+  static Future<String?> pickImageFile() async {
+    if (!_desk && gallery != null) {
+      final r = await gallery!(false);
+      if (r != null) return r.isEmpty ? null : r.first;
+    }
+    return pickFile(mime: 'image/*');
+  }
+
   /// เลือกรูปด้วยตัวเลือกไฟล์ของระบบ → ไบต์ต้นฉบับ + นามสกุลจริง (.gif/.jpg/.png/.webp)
   ///  (ตัวเลือกรูปจากแกลเลอรีบางเครื่องแปลง GIF เคลื่อนไหวเป็นภาพนิ่ง) · null = ยกเลิก/ไม่ใช่รูป
   static Future<({Uint8List bytes, String ext})?> pickImageRaw() async {
-    final p = await pickFile(mime: 'image/*');
+    final p = await pickImageFile();
     if (p == null) return null;
     final f = File(p);
     try {

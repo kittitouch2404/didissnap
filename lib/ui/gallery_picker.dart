@@ -9,16 +9,25 @@ import '../i18n.dart';
 /// เลือกรูปในแอปเอง (อ่านรูปในเครื่องด้วยสิทธิ์ "รูปภาพ") — จอรถบางรุ่นตัวเลือกไฟล์ของระบบเปิดไม่ขึ้น
 ///  คืน path ไฟล์ที่ก๊อปไว้ใน cache ตามลำดับที่แตะเลือก · ว่าง = ยกเลิก
 Future<List<String>> pickImagesSmart(BuildContext context) async {
+  final r = await galleryHook(true);
+  return r ?? await Native.pickFiles(mime: 'image/*');
+}
+
+/// ตัวนำทางหลักของแอป (เปิดแกลเลอรีจากที่ไหนก็ได้)
+final appNav = GlobalKey<NavigatorState>();
+
+/// เปิดแกลเลอรีในแอป · null = ใช้ไม่ได้ (ไม่ได้สิทธิ์) · [] = ยกเลิก
+Future<List<String>?> galleryHook(bool multi) async {
   bool ok = false;
   try {
     ok = await Native.m.invokeMethod<bool>('reqImages') ?? false;
   } catch (_) {}
-  if (!ok) {
-    AppLog.i('เลือกรูป: ไม่ได้สิทธิ์รูปภาพ → ใช้ตัวเลือกไฟล์ของระบบ');
-    return Native.pickFiles(mime: 'image/*');
+  final nav = appNav.currentState;
+  if (!ok || nav == null) {
+    AppLog.i('เลือกรูป: ${ok ? 'ไม่มีหน้าจอ' : 'ไม่ได้สิทธิ์รูปภาพ'} → ใช้ตัวเลือกไฟล์ของระบบ');
+    return null;
   }
-  if (!context.mounted) return const [];
-  final r = await Navigator.of(context).push<List<String>>(MaterialPageRoute(builder: (_) => const _Gallery()));
+  final r = await nav.push<List<String>>(MaterialPageRoute(builder: (_) => _Gallery(multi: multi)));
   return r ?? const [];
 }
 
@@ -28,7 +37,8 @@ class _Img {
 }
 
 class _Gallery extends StatefulWidget {
-  const _Gallery();
+  const _Gallery({this.multi = true});
+  final bool multi;
   @override
   State<_Gallery> createState() => _GalleryState();
 }
@@ -88,11 +98,11 @@ class _GalleryState extends State<_Gallery> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF121F45),
         foregroundColor: Colors.white,
-        title: Text(_sel.isEmpty ? 'เลือกรูป (แตะได้หลายรูป)' : '${tr('เลือกแล้ว')} ${_sel.length}'),
+        title: Text(!widget.multi ? 'แตะรูปที่ต้องการ' : _sel.isEmpty ? 'เลือกรูป (แตะได้หลายรูป)' : '${tr('เลือกแล้ว')} ${_sel.length}'),
         actions: [
           TextButton(
             onPressed: () async {
-              final p = await Native.pickFiles(mime: 'image/*');
+              final p = widget.multi ? await Native.pickFiles(mime: 'image/*') : [if (await Native.pickFile(mime: 'image/*') case final String f) f];
               if (context.mounted && p.isNotEmpty) Navigator.pop(context, p);
             },
             child: Text('ตัวเลือกไฟล์ของระบบ', style: const TextStyle(color: Color(0xFFB8C4E8))),
@@ -129,7 +139,17 @@ class _GalleryState extends State<_Gallery> {
                           final it = list[i];
                           final n = _sel.indexOf(it.uri);
                           return GestureDetector(
-                            onTap: () => setState(() => n >= 0 ? _sel.remove(it.uri) : _sel.add(it.uri)),
+                            onTap: () {
+                              if (!widget.multi) {
+                                // เลือกรูปเดียว: แตะ = เลือกเลย
+                                _sel
+                                  ..clear()
+                                  ..add(it.uri);
+                                _done();
+                                return;
+                              }
+                              setState(() => n >= 0 ? _sel.remove(it.uri) : _sel.add(it.uri));
+                            },
                             child: Stack(fit: StackFit.expand, children: [
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(10),
@@ -172,6 +192,7 @@ class _GalleryState extends State<_Gallery> {
                         },
                       ),
               ),
+              if (widget.multi)
               SafeArea(
                 top: false,
                 child: Padding(

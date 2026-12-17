@@ -26,6 +26,7 @@ import 'ui/ui_theme.dart';
 import 'ui/desk_intro.dart';
 import 'ui/launcher_home.dart';
 import 'ui/cached_gif.dart' show purgeCachedGifs;
+import 'ui/gallery_picker.dart' show appNav, galleryHook;
 import 'ui/gif_pages.dart' show purgeGifPageCache;
 import 'ui/license_page.dart';
 import 'data/license.dart';
@@ -57,6 +58,7 @@ Future<void> main() async {
     final settings = await AppSettings.load();
     langEn.value = settings.langEn;
     final hub = DataHub(settings);
+    Native.gallery = galleryHook; // เลือกรูป: แกลเลอรีในแอปก่อน (จอบางรุ่นตัวเลือกไฟล์ของระบบเปิดไม่ขึ้น)
     // ก่อนโหลดไฟล์อัปเดตใหญ่: คืนแรมจากแคชภาพ (GIF ที่ไม่ได้โชว์อยู่) กันแอปเด้งตอนใกล้เสร็จ
     hub.updater.onBeforeDownload = () {
       purgeCachedGifs();
@@ -174,6 +176,7 @@ class _DashAppState extends State<DashApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: appNav,
       title: kAppName,
       debugShowCheckedModeBanner: false,
       // คอม: ลากด้วยเมาส์เลื่อนหน้าปัด / รายการได้เหมือนปัดนิ้ว

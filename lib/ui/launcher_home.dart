@@ -743,7 +743,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
 
   /// เลือกรูปแล้วก๊อปเก็บในแอป → path ใหม่ (null = ยกเลิก/ไม่ใช่รูป)
   Future<String?> _pickImg(String prefix) async {
-    final src = await Native.pickFile();
+    final src = await Native.pickImageFile();
     if (src == null) return null;
     final f = File(src);
     try {
@@ -775,7 +775,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
 
   /// เลือกรูปพื้นหลัง แล้วก๊อปเก็บไว้ในแอป
   Future<bool> _pickBg() async {
-    final src = await Native.pickFile();
+    final src = await Native.pickImageFile();
     if (src == null) return false;
     final f = File(src);
     try {

@@ -1878,6 +1878,7 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'แตะรูปที่ต้องการ': 'Tap a picture',
   'เลือกรูป (แตะได้หลายรูป)': 'Pick pictures (tap several)',
   'เลือกแล้ว': 'Selected',
   'ตัวเลือกไฟล์ของระบบ': 'System file picker',
