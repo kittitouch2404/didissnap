@@ -18,6 +18,7 @@ import '../i18n.dart';
 import '../settings.dart';
 import 'cached_gif.dart';
 import 'ln_fx.dart';
+import 'ln_tilepics.dart';
 import 'ln_minimap.dart';
 import 'map_tiles.dart' show MapStyle, TileCache;
 import 'gif_pages.dart' show purgeGifPageCache;
@@ -469,6 +470,73 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                     if (mounted) setState(() {});
                   },
                 ),
+              const SizedBox(height: 10),
+              Text('รูปในช่องค่า', style: _t(18, w: FontWeight.w500)),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeThumbColor: _acc,
+                title: Text('แสดงรูป / GIF ในช่องค่า (แทนเส้นกราฟ)', style: _t(16)),
+                subtitle: Text('คลังรูป ${s.lnPicLib.length} รูป', style: _t(13, c: _mute)),
+                value: s.lnPicOn,
+                onChanged: (v) {
+                  s.lnPicOn = v;
+                  set(() {});
+                  if (mounted) setState(() {});
+                },
+              ),
+              Wrap(spacing: 8, runSpacing: 6, children: [
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final n = await TilePics.add(s);
+                    if (n > 0) s.lnPicOn = true;
+                    set(() {});
+                    if (mounted) setState(() {});
+                  },
+                  icon: const Icon(Icons.add_photo_alternate_outlined, color: _ink),
+                  label: Text('นำเข้าชุดรูป (เลือกหลายไฟล์)', style: _t(15)),
+                ),
+                if (s.lnPicLib.isNotEmpty)
+                  TextButton.icon(
+                    onPressed: () async {
+                      await TilePics.clear(s);
+                      set(() {});
+                      if (mounted) setState(() {});
+                    },
+                    icon: const Icon(Icons.delete_outline, color: _mute),
+                    label: Text('ล้างคลัง', style: _t(15, c: _mute)),
+                  ),
+              ]),
+              for (final (t, sub, get, put) in <(String, String, bool Function(), void Function(bool))>[
+                ('แจกท่าให้ทุกช่องอัตโนมัติ', 'ช่องละท่าไม่ซ้ำ ตามลำดับชื่อไฟล์ · ช่องที่ตั้งเองใช้ท่าที่ตั้ง', () => s.lnPicAuto, (v) => s.lnPicAuto = v),
+                ('เปลี่ยนท่าตามสถานะ', 'ค่าเข้าสถานะไหน ตัวละครเปลี่ยนเป็นท่าที่ตั้งไว้ · กลับปกติ = ท่าเดิม', () => s.lnPicState, (v) => s.lnPicState = v),
+              ])
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  activeThumbColor: _acc,
+                  title: Text(t, style: _t(16)),
+                  subtitle: Text(sub, style: _t(13, c: _mute)),
+                  value: get(),
+                  onChanged: (v) {
+                    put(v);
+                    set(() {});
+                    if (mounted) setState(() {});
+                  },
+                ),
+              if (s.lnPicState)
+                for (final (k, n) in const [('alarm', 'อันตราย (แดงกะพริบ)'), ('warn', 'ระวัง (ส้ม)'), ('warm', 'WARM UP (น้ำ/น้ำมันยังเย็น)')])
+                  ListTile(
+                    contentPadding: const EdgeInsets.only(left: 12),
+                    leading: SizedBox(width: 44, height: 44, child: _picThumb(s.lnPicFor(k))),
+                    title: Text(n, style: _t(15)),
+                    subtitle: Text(s.lnPicFor(k).isEmpty || s.lnPicFor(k) == '-' ? 'ไม่เปลี่ยนท่า' : 'แตะเพื่อเปลี่ยน', style: _t(13, c: _mute)),
+                    onTap: () async {
+                      final p = await _pickPic(n, allowAuto: false);
+                      if (p != null) s.setLnPicFor(k, p);
+                      set(() {});
+                      if (mounted) setState(() {});
+                    },
+                  ),
+              Text('เปลี่ยนท่าทีละช่อง: กดค้างที่ช่องค่า → รูปในช่อง', style: _t(13, c: _mute)),
               const SizedBox(height: 14),
               Text('พื้นหลังในกรอบ', style: _t(18, w: FontWeight.w500)),
               const SizedBox(height: 6),
@@ -1186,7 +1254,9 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     // ค4: น้ำ/น้ำมันยังเย็น (< 70°C) = ฟ้า + WARM UP
     final cold = s.lnFxBand && (kind == 'coolant' || kind == 'oilt') && v.$4 != null && v.$4! < 70;
     final barCol = cold ? const Color(0xFF2A9DFF) : (kind == null ? _acc : lnSymColor(kind, warn));
-    final valStyle = _t(vs, w: FontWeight.w500, h: 1.05, c: warn == 2 ? const Color(0xFFFF5A5A) : _ink);
+    final pic = _tilePic(i, warn, (kind == 'coolant' || kind == 'oilt') && v.$4 != null && v.$4! < 70);
+    final valStyle = _t(vs, w: FontWeight.w500, h: 1.05, c: warn == 2 ? const Color(0xFFFF5A5A) : _ink)
+        .copyWith(shadows: pic == null ? null : const [Shadow(color: Colors.black, blurRadius: 4), Shadow(color: Colors.black, blurRadius: 8)]);
     final blink = (DateTime.now().millisecondsSinceEpoch ~/ 300).isEven;
     final front = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
@@ -1248,11 +1318,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
           );
     return GestureDetector(
       onTap: s.lnFxFlip ? () => setState(() => _flip.contains(key) ? _flip.remove(key) : _flip.add(key)) : null,
-      onLongPress: onLong ??
-          () async {
-            final m = await _pickMetric(name, '${tr('ช่องที่')} ${i + 1}');
-            if (m != null) s.setLnTile(i, m);
-          },
+      onLongPress: onLong ?? () => _scTileMenu(i, allowDel: false),
       child: Container(
         height: h,
         clipBehavior: line ? Clip.none : Clip.antiAlias,
@@ -1260,8 +1326,16 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         decoration: line ? const BoxDecoration(border: Border(top: BorderSide(color: Color(0x33FFFFFF)))) : _plate(),
         foregroundDecoration: warnDeco,
         child: Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
+          // รูป / GIF ในช่อง (แทนเส้นกราฟ) · ชิดขวา เต็มความสูงช่อง
+          if (pic != null && !flipped)
+            Positioned(
+              right: -8,
+              top: -6,
+              bottom: -6,
+              child: IgnorePointer(child: AspectRatio(aspectRatio: 1, child: RepaintBoundary(child: _picThumb(pic)))),
+            ),
           // ค2: เส้นกราฟจาง ๆ หลังตัวเลข
-          if (s.lnFxSpark && !flipped && hist.length > 2)
+          if (pic == null && s.lnFxSpark && !flipped && hist.length > 2)
             Positioned(
               left: -12,
               right: -10,
@@ -1979,20 +2053,92 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     ]);
   }
 
-  Future<void> _scTileMenu(int i) async {
+  // ---- รูปในช่องค่า
+  bool _picOk(String p) => p.isNotEmpty && p != '-' && s.lnPicLib.contains(p);
+
+  /// รูปที่ช่องนี้ควรโชว์ตอนนี้ (null = ไม่มี)
+  String? _tilePic(int i, int warn, bool cold) {
+    if (!s.lnPicOn) return null;
+    final lib = s.lnPicLib;
+    if (lib.isEmpty) return null;
+    if (s.lnPicState) {
+      final st = warn == 2 ? 'alarm' : warn == 1 ? 'warn' : cold ? 'warm' : '';
+      if (st.isNotEmpty && _picOk(s.lnPicFor(st))) return s.lnPicFor(st);
+    }
+    final m = s.lnPicFor('tile$i');
+    if (m == '-') return null;
+    if (_picOk(m)) return m;
+    return s.lnPicAuto ? lib[i % lib.length] : null;
+  }
+
+  Widget _picThumb(String p, {BoxFit fit = BoxFit.contain}) {
+    if (!_picOk(p)) return const Icon(Icons.image_not_supported_outlined, color: _mute);
+    return p.toLowerCase().endsWith('.gif')
+        ? CachedGif(key: ValueKey(p), path: p, maxW: 192, fit: fit, filter: FilterQuality.none)
+        : Image.file(File(p), fit: fit, cacheWidth: 192, gaplessPlayback: true, filterQuality: FilterQuality.none);
+  }
+
+  /// เลือกรูปจากคลัง → path · '' = อัตโนมัติ · '-' = ไม่มีรูป · null = ยกเลิก
+  Future<String?> _pickPic(String title, {bool allowAuto = true}) => showModalBottomSheet<String>(
+        context: context,
+        backgroundColor: _panel,
+        isScrollControlled: true,
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: _t(18, w: FontWeight.w500)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, children: [
+                if (allowAuto) ActionChip(label: Text('อัตโนมัติ', style: _t(14)), onPressed: () => Navigator.pop(ctx, '')),
+                ActionChip(label: Text(allowAuto ? 'ไม่มีรูป' : 'ไม่เปลี่ยนท่า', style: _t(14)), onPressed: () => Navigator.pop(ctx, '-')),
+              ]),
+              const SizedBox(height: 10),
+              if (s.lnPicLib.isEmpty)
+                Text('ยังไม่มีรูปในคลัง: ตั้งค่าหน้าหลัก → รูปในช่องค่า → นำเข้าชุดรูป', style: _t(14, c: _mute))
+              else
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 360),
+                  child: GridView.count(
+                    shrinkWrap: true,
+                    crossAxisCount: 6,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    children: [
+                      for (final p in s.lnPicLib)
+                        InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => Navigator.pop(ctx, p),
+                          child: Ink(decoration: lnCellDeco(), child: Padding(padding: const EdgeInsets.all(4), child: _picThumb(p))),
+                        ),
+                    ],
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      );
+
+  Future<void> _scTileMenu(int i, {bool allowDel = true}) async {
     final v = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: _panel,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(leading: const Icon(Icons.swap_horiz, color: _ink), title: Text('เปลี่ยนค่า', style: _t(17)), onTap: () => Navigator.pop(ctx, 'chg')),
-          if (s.lnScN > 1)
+          if (s.lnPicOn)
+            ListTile(leading: const Icon(Icons.image_outlined, color: _ink), title: Text('รูปในช่อง', style: _t(17)), onTap: () => Navigator.pop(ctx, 'pic')),
+          if (allowDel && s.lnScN > 1)
             ListTile(leading: const Icon(Icons.remove_circle_outline, color: _ink), title: Text('เอาออก', style: _t(17)), onTap: () => Navigator.pop(ctx, 'del')),
           ListTile(leading: const Icon(Icons.restart_alt, color: _ink), title: Text('รีเซ็ตต่ำสุด/สูงสุด + กราฟ', style: _t(17)), onTap: () => Navigator.pop(ctx, 'rst')),
         ]),
       ),
     );
     if (v == 'del') s.removeLnScTile(i);
+    if (v == 'pic') {
+      final p = await _pickPic('${tr('รูปในช่อง')} ${i + 1}');
+      if (p != null) s.setLnPicFor('tile$i', p);
+    }
     if (v == 'rst') {
       _mm.remove(s.lnTiles[i]);
       _hist.remove(s.lnTiles[i]);

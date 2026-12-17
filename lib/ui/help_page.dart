@@ -715,6 +715,7 @@ class HelpPage extends StatelessWidget {
                 'Images are cropped to fill (overflowing edges are cut) · keep the subject in the middle · bigger files are shrunk automatically',
                 'GIF: up to ~180 frames and ~5 MB plays smoothest · longer GIFs skip frames evenly',
                 'Add images: long-press the card → Add images (pick several) · random / change every 10 s – 5 min',
+                'Pictures in value tiles: picture icon → Pictures in value tiles → Import a picture set (pick all files at once) → auto-assigned one per tile · long-press a tile → Tile picture to change · Change pose by state = pose for danger / caution / WARM UP · square images fit best (shown at the tile height, right side)',
               ]
             : [
                 'Showcase · ช่องรูปใหญ่: 724×396 px (ประมาณ 11:6)',
@@ -726,6 +727,7 @@ class HelpPage extends StatelessWidget {
                 'ภาพถูกครอปให้เต็มช่อง (ขอบที่เกินถูกตัด) · วางจุดสำคัญไว้ตรงกลาง · ไฟล์ใหญ่กว่านี้แอปย่อให้เอง',
                 'GIF: ไม่เกินประมาณ 180 เฟรม และ 5 MB ลื่นที่สุด · ยาวกว่านี้แอปข้ามเฟรมเท่า ๆ กัน',
                 'เพิ่มภาพ: กดค้างที่ช่อง → เพิ่มภาพ (เลือกหลายไฟล์ได้) · เล่นสุ่ม / เปลี่ยนทุก 10 วิ – 5 นาที',
+                'รูปในช่องค่า: ไอคอนรูปภาพ → รูปในช่องค่า → นำเข้าชุดรูป (เลือกทุกไฟล์ทีเดียว) → แจกให้ช่องละท่าอัตโนมัติ · กดค้างช่อง → รูปในช่อง = เปลี่ยนทีละช่อง · เปลี่ยนท่าตามสถานะ = ท่าตอนอันตราย / ระวัง / WARM UP · รูปสี่เหลี่ยมจัตุรัสพอดีสุด (โชว์สูงเท่าช่อง ชิดขวา)',
               ],
       ),
     ];

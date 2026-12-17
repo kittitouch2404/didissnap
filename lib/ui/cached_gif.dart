@@ -135,7 +135,8 @@ GifFrames loadGifFrames(String path, int maxW) {
 
 /// แสดง GIF จากแคช (ถอดครั้งเดียว เล่นวนจากแรม)
 class CachedGif extends StatefulWidget {
-  const CachedGif({super.key, required this.path, this.maxW = 800, this.fit = BoxFit.cover});
+  const CachedGif({super.key, required this.path, this.maxW = 800, this.fit = BoxFit.cover, this.filter = FilterQuality.low});
+  final FilterQuality filter;
   final String path;
   final int maxW;
   final BoxFit fit;
@@ -237,7 +238,7 @@ class _CachedGifState extends State<CachedGif> with SingleTickerProviderStateMix
         fit: widget.fit,
         width: double.infinity,
         height: double.infinity,
-        filterQuality: FilterQuality.low,
+        filterQuality: widget.filter,
       ),
     );
   }

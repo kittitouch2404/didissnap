@@ -904,6 +904,18 @@ class AppSettings extends ChangeNotifier {
   set lnFxMm(bool v) => _setB('lnFxMm', v);
   bool get lnFxFlip => _b('lnFxFlip', true);
   set lnFxFlip(bool v) => _setB('lnFxFlip', v);
+  // ---- Didi Launcher รูปในช่องค่า (คลังรูป · แจกอัตโนมัติ · ท่าตามสถานะ · ตั้งทีละช่อง)
+  bool get lnPicOn => _b('lnPicOn', false);
+  set lnPicOn(bool v) => _setB('lnPicOn', v);
+  bool get lnPicAuto => _b('lnPicAuto', true);
+  set lnPicAuto(bool v) => _setB('lnPicAuto', v);
+  bool get lnPicState => _b('lnPicState', false);
+  set lnPicState(bool v) => _setB('lnPicState', v);
+  List<String> get lnPicLib => _s('lnPicLib', '').split('\n').where((e) => e.isNotEmpty).toList();
+  set lnPicLib(List<String> v) => _setStrN('lnPicLib', v.join('\n'));
+  /// รูปของช่อง / สถานะ: key = tile0..tile5 / alarm / warn / warm · '' = อัตโนมัติ · '-' = ไม่มีรูป · อื่น = path
+  String lnPicFor(String key) => _s('lnPic_$key', '');
+  void setLnPicFor(String key, String v) => _setStrN('lnPic_$key', v);
   bool get lnFps => _b('lnFps', false);
   /// ช่องขวาล่าง: 0 แอปใช้ประจำ · 1 ช่องเพลงเล็ก
   int get lnFavMode => _i('lnFavMode', 0).clamp(0, 1);
