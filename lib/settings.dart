@@ -919,6 +919,9 @@ class AppSettings extends ChangeNotifier {
   /// รูปของช่อง / สถานะ: key = tile0..tile5 / alarm / warn / warm · '' = อัตโนมัติ · '-' = ไม่มีรูป · อื่น = path
   String lnPicFor(String key) => _s('lnPic_$key', '');
   void setLnPicFor(String key, String v) => _setStrN('lnPic_$key', v);
+  /// ช่องค่าในหน้าปัด (กดค้างที่ช่อง → เลือกค่า): '' = ค่าเดิมของหน้า · 'm:<metric>' / 'lap:..' / 'gear' / 'clock'
+  String pageSlot(String page, int i) => _s('ds_${page}_$i', '');
+  void setPageSlot(String page, int i, String v) => _setStrN('ds_${page}_$i', v);
   bool get lnFps => _b('lnFps', false);
   /// ช่องขวาล่าง: 0 แอปใช้ประจำ · 1 ช่องเพลงเล็ก
   int get lnFavMode => _i('lnFavMode', 0).clamp(0, 1);

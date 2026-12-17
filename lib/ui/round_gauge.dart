@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
 
+import 'dash_slots.dart';
 import 'live.dart';
 import 'paint_utils.dart';
 
@@ -19,6 +20,7 @@ class RoundGaugePainter extends CustomPainter {
   @override
   void paint(Canvas c, Size s) {
     final w = s.width, h = s.height;
+    DashSlots.begin('round', s);
     c.drawRect(Offset.zero & s, Paint()..color = Colors.black);
     final blink = (f.time * 8).floor().isEven;
 
@@ -78,9 +80,11 @@ class RoundGaugePainter extends CustomPainter {
         anchor: Alignment.center);
     drawText(c, 'x1000 r/min', ctr + Offset(0, -R * 0.2),
         size: R * 0.065, color: kGrey, anchor: Alignment.center);
-    drawText(c, fmt(f.speed), ctr + Offset(0, R * 0.42),
-        size: R * 0.26, weight: FontWeight.w800, anchor: Alignment.center);
-    drawText(c, 'km/h', ctr + Offset(0, R * 0.6),
+    final sv = DashSlots.v(f, 10, Rect.fromCenter(center: ctr + Offset(0, R * 0.48), width: R * 0.9, height: R * 0.4), 'km/h', '', fmt(f.speed),
+        stage: false);
+    drawText(c, sv.value, ctr + Offset(0, R * 0.42),
+        size: R * (sv.over ? 0.2 : 0.26), weight: FontWeight.w800, anchor: Alignment.center);
+    drawText(c, sv.labelUnit, ctr + Offset(0, R * 0.6),
         size: R * 0.07, color: kGrey, anchor: Alignment.center);
     drawText(c, '${fmt(f.rpm)} rpm', ctr + Offset(0, R * 0.78),
         size: R * 0.075, color: kGrey, anchor: Alignment.center);
@@ -100,6 +104,8 @@ class RoundGaugePainter extends CustomPainter {
     // ================= เกจความร้อน (ครึ่งวง) =================
     final ec = Offset(w * 0.8, h * 0.36);
     final er = math.min(w * 0.15, h * 0.26);
+    final ev = DashSlots.v(f, 4, Rect.fromCenter(center: ec, width: er * 2.2, height: er * 1.9), 'COOLANT', '°C', fmt(f.ect),
+        stage: false);
     const lo = 40.0, hi = 130.0;
     double ang(double t) => math.pi + math.pi * clampD((t - lo) / (hi - lo), 0, 1);
     c.drawArc(
@@ -132,17 +138,19 @@ class RoundGaugePainter extends CustomPainter {
         size: er * 0.16, color: kBlue, anchor: Alignment.topCenter);
     drawText(c, 'H', ec + Offset(er * 0.95, er * 0.12),
         size: er * 0.16, color: kRed, anchor: Alignment.topCenter);
-    if (f.ect != null) {
+    if (ev.over) {
+      if (ev.frac != null) _needle(c, ec, er * 0.85, math.pi + math.pi * ev.frac!, er * 0.05, er * 0.12, Colors.white);
+    } else if (f.ect != null) {
       _needle(c, ec, er * 0.85, ang(f.ect!), er * 0.05, er * 0.12,
           f.ectHot ? kRed : Colors.white);
     }
     c.drawCircle(ec, er * 0.08, Paint()..color = const Color(0xFF333333));
-    drawText(c, '${fmt(f.ect)}°C', ec + Offset(0, er * 0.3),
+    drawText(c, '${ev.value}${ev.over ? ' ' : ''}${ev.unit}', ec + Offset(0, er * 0.3),
         size: er * 0.24,
         weight: FontWeight.w800,
-        color: f.ectHot && blink ? kRed : Colors.white,
+        color: !ev.over && f.ectHot && blink ? kRed : Colors.white,
         anchor: Alignment.topCenter);
-    drawText(c, 'COOLANT', ec + Offset(0, er * 0.6),
+    drawText(c, ev.label, ec + Offset(0, er * 0.6),
         size: er * 0.11, color: kGrey, anchor: Alignment.topCenter);
 
     // ================= ค่าอื่น ๆ =================
@@ -155,7 +163,9 @@ class RoundGaugePainter extends CustomPainter {
     final x0 = w * 0.66, x1 = w * 0.95;
     var y = h * 0.62;
     final rh = h * 0.085;
-    for (final r in rows) {
+    for (final (ri, r0) in rows.indexed) {
+      final o = DashSlots.v(f, ri, Rect.fromLTRB(x0, y, x1, y + rh), r0.$1, '', r0.$2, stage: false);
+      final r = (o.label, o.over ? (o.unit.isEmpty ? o.value : '${o.value} ${o.unit}') : r0.$2);
       c.drawLine(Offset(x0, y), Offset(x1, y),
           Paint()..color = const Color(0xFF2A2A2A));
       drawText(c, r.$1, Offset(x0, y + rh * 0.5),

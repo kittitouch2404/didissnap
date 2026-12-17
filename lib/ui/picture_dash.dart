@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
 
 import '../data/pic_dash_cfg.dart';
+import 'dash_slots.dart';
 import 'live.dart';
 import 'paint_utils.dart';
 import 'pixel_font.dart';
@@ -103,6 +104,7 @@ class _OverlayPainter extends CustomPainter {
   @override
   void paint(Canvas c, Size s) {
     final w = s.width, h = s.height;
+    DashSlots.begin('picture', s);
     final blink = (f.time * 8).floor().isEven;
     final x = w * 0.04;
 
@@ -112,6 +114,7 @@ class _OverlayPainter extends CustomPainter {
     for (int i = 0; i < 4; i++) {
       final sl = cfg.slots[i];
       if (!sl.on) continue;
+      DashSlots.reg(i, Rect.fromLTWH(x, h * ys[i], w * 0.45, h * sz[i] * 1.45));
       final dec = PicDashCfg.keys[sl.key]?.$3 ?? 0;
       final v = _value(sl.key);
       Color col = Color(sl.valueColor);

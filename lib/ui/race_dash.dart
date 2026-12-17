@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
 
+import 'dash_slots.dart';
 import 'live.dart';
 import 'paint_utils.dart';
 
@@ -14,6 +15,7 @@ class RaceDashPainter extends CustomPainter {
   @override
   void paint(Canvas c, Size s) {
     final w = s.width, h = s.height;
+    DashSlots.begin('race', s);
     c.drawRect(Offset.zero & s, Paint()..color = Colors.black);
     final blink = (f.time * 8).floor().isEven;
     final redHit = f.atRedline;
@@ -114,17 +116,17 @@ class RaceDashPainter extends CustomPainter {
     final colTop = h * 0.39, rowH = h * 0.17;
     final hotCol = f.ectHot ? (blink ? kRed : const Color(0xFFFF8A3A)) : Colors.white;
     final voltCol = (f.volt != null && f.volt! < 12.0) ? kAmber : Colors.white;
-    _cell(c, Rect.fromLTWH(w * 0.03, colTop, w * 0.3, rowH), 'RPM',
+    _cell(c, 0, Rect.fromLTWH(w * 0.03, colTop, w * 0.3, rowH), 'RPM',
         fmt(f.rpm), Colors.white);
-    _cell(c, Rect.fromLTWH(w * 0.03, colTop + rowH, w * 0.3, rowH),
+    _cell(c, 1, Rect.fromLTWH(w * 0.03, colTop + rowH, w * 0.3, rowH),
         'COOLANT °C', fmt(f.ect), hotCol);
-    _cell(c, Rect.fromLTWH(w * 0.03, colTop + rowH * 2, w * 0.3, rowH),
+    _cell(c, 2, Rect.fromLTWH(w * 0.03, colTop + rowH * 2, w * 0.3, rowH),
         'IAT °C', fmt(f.iat), Colors.white);
-    _cell(c, Rect.fromLTWH(w * 0.67, colTop, w * 0.3, rowH), 'KM/H',
+    _cell(c, 3, Rect.fromLTWH(w * 0.67, colTop, w * 0.3, rowH), 'KM/H',
         fmt(f.speed), Colors.white);
-    _cell(c, Rect.fromLTWH(w * 0.67, colTop + rowH, w * 0.3, rowH),
+    _cell(c, 4, Rect.fromLTWH(w * 0.67, colTop + rowH, w * 0.3, rowH),
         'BATTERY V', fmt(f.volt, 1), voltCol);
-    _cell(c, Rect.fromLTWH(w * 0.67, colTop + rowH * 2, w * 0.3, rowH),
+    _cell(c, 5, Rect.fromLTWH(w * 0.67, colTop + rowH * 2, w * 0.3, rowH),
         'LOAD %', fmt(f.load), Colors.white);
 
     // ---------- แถวล่าง ----------
@@ -134,7 +136,9 @@ class RaceDashPainter extends CustomPainter {
         size: h * 0.04, color: kGrey, anchor: Alignment.topCenter);
   }
 
-  void _cell(Canvas c, Rect r, String label, String value, Color valueColor) {
+  void _cell(Canvas c, int slot, Rect r, String label0, String value0, Color color0) {
+    final o = DashSlots.v(f, slot, r, label0, '', value0, color: color0, stage: false);
+    final label = o.labelUnit, value = o.value, valueColor = o.color;
     c.drawLine(r.topLeft, r.topRight,
         Paint()
           ..color = const Color(0xFF2A2A2A)

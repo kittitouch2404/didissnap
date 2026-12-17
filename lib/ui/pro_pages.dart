@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
 
+import 'dash_slots.dart';
 import 'live.dart';
 import 'paint_utils.dart';
 
@@ -38,7 +39,10 @@ class SweepPainter extends CustomPainter {
   final Frame f;
 
   @override
-  void paint(Canvas canvas, Size size) => drawStage(canvas, size, _draw);
+  void paint(Canvas canvas, Size size) {
+    DashSlots.begin('sweep', size);
+    drawStage(canvas, size, _draw);
+  }
 
   void _draw(Canvas c) {
     final blink = _blink(f);
@@ -120,14 +124,16 @@ class SweepPainter extends CustomPainter {
     drawText(c, 'x1000 RPM', const Offset(12, 440),
         size: 14, italic: true, color: kGrey, anchor: Alignment.centerLeft);
 
-    drawText(c, fmt(f.speed), const Offset(355, 300),
-        size: 112, weight: FontWeight.w900, anchor: Alignment.center);
-    drawText(c, 'KM/H', const Offset(355, 362),
+    final sp = DashSlots.v(f, 10, const Rect.fromLTWH(240, 236, 230, 140), 'KM/H', '', fmt(f.speed));
+    drawText(c, sp.value, const Offset(355, 300),
+        size: sp.over ? 90 : 112, weight: FontWeight.w900, anchor: Alignment.center);
+    drawText(c, sp.labelUnit, const Offset(355, 362),
         size: 22, weight: FontWeight.w800, anchor: Alignment.center);
     const gb = Color(0xFF4FB3FF);
-    drawText(c, f.gear, const Offset(355, 408),
-        size: 46, weight: FontWeight.w900, color: gb, anchor: Alignment.center);
-    drawText(c, 'GEAR', const Offset(355, 442),
+    final gr = DashSlots.v(f, 11, const Rect.fromLTWH(290, 382, 130, 72), 'GEAR', '', f.gear);
+    drawText(c, gr.value, const Offset(355, 408),
+        size: gr.over ? 34 : 46, weight: FontWeight.w900, color: gb, anchor: Alignment.center);
+    drawText(c, gr.labelUnit, const Offset(355, 442),
         size: 13, color: gb, anchor: Alignment.center);
 
     final cells = <(String, String, String, Color)>[
@@ -143,7 +149,9 @@ class SweepPainter extends CustomPainter {
     for (var i = 0; i < cells.length; i++) {
       final x = gx[i % 2];
       final y = gy0 + (i ~/ 2) * rh;
-      final cell = cells[i];
+      final d0 = cells[i];
+      final o = DashSlots.v(f, i, Rect.fromLTWH(x, y, cw, rh), d0.$1, d0.$2, d0.$3, color: d0.$4);
+      final cell = (o.label, o.unit, o.value, o.color);
       drawText(c, cell.$1, Offset(x, y + 6),
           size: 15, color: _lbl, weight: FontWeight.w600);
       drawText(c, cell.$2, Offset(x + cw, y + 6),
@@ -176,7 +184,10 @@ class ArcPainter extends CustomPainter {
   final Frame f;
 
   @override
-  void paint(Canvas canvas, Size size) => drawStage(canvas, size, _draw);
+  void paint(Canvas canvas, Size size) {
+    DashSlots.begin('arc', size);
+    drawStage(canvas, size, _draw);
+  }
 
   void _draw(Canvas c) {
     final blink = _blink(f);
@@ -232,44 +243,53 @@ class ArcPainter extends CustomPainter {
         size: 14, color: kGrey, anchor: Alignment.centerLeft);
 
     // ---- ขวา ----
-    drawText(c, 'BOOST', const Offset(600, 22),
+    final bo = DashSlots.v(f, 0, const Rect.fromLTWH(590, 14, 220, 108), 'BOOST', 'bar', fmt(f.boost, 1));
+    drawText(c, bo.label, const Offset(600, 22),
         size: 20, color: _lbl, weight: FontWeight.w600);
-    drawText(c, 'bar', const Offset(690, 22),
-        size: 20, color: _lbl, weight: FontWeight.w400);
-    drawText(c, fmt(f.boost, 1), const Offset(690, 86),
+    drawText(c, bo.unit, const Offset(790, 22),
+        size: 20, color: _lbl, weight: FontWeight.w400, anchor: Alignment.topRight);
+    drawText(c, bo.value, const Offset(690, 86),
         size: 58, weight: FontWeight.w800, anchor: Alignment.center);
 
     const box = Rect.fromLTWH(520, 128, 470, 205);
     _rr(c, box, 14, _fill(const Color(0xFF0A1520)));
     _rr(c, box, 14, _stroke(const Color(0xFF2E6DA4), 2.5));
-    drawText(c, fmt(f.speed), const Offset(905, 322),
-        size: 180, weight: FontWeight.w900, anchor: Alignment.bottomRight);
-    drawText(c, 'KM/H', const Offset(978, 322),
+    final sp = DashSlots.v(f, 1, box, 'KM/H', '', fmt(f.speed));
+    drawText(c, sp.value, const Offset(905, 322),
+        size: sp.over ? 130 : 180, weight: FontWeight.w900, anchor: Alignment.bottomRight);
+    drawText(c, sp.labelUnit, const Offset(978, 322),
         size: 22, weight: FontWeight.w800, anchor: Alignment.bottomRight);
+    if (sp.over) {
+      drawText(c, sp.label, const Offset(535, 140), size: 20, color: _lbl, weight: FontWeight.w600);
+    }
 
     c.drawLine(const Offset(520, 347), const Offset(990, 347),
         _stroke(const Color(0xFF2E6DA4), 2));
-    drawText(c, 'BATT  V', const Offset(530, 357),
+    final bt = DashSlots.v(f, 2, const Rect.fromLTWH(520, 350, 240, 108), 'BATT', 'V', fmt(f.volt, 1),
+        color: (f.volt ?? 13) < 12 ? kAmber : Colors.white);
+    drawText(c, bt.labelUnit, const Offset(530, 357),
         size: 18, color: _lbl, weight: FontWeight.w600);
-    drawText(c, fmt(f.volt, 1), const Offset(540, 456),
+    drawText(c, bt.value, const Offset(540, 456),
         size: 70,
         weight: FontWeight.w800,
         anchor: Alignment.bottomLeft,
-        color: (f.volt ?? 13) < 12 ? kAmber : Colors.white);
-    drawText(c, 'WATER', const Offset(770, 357),
+        color: bt.color);
+    final wt = DashSlots.v(f, 3, const Rect.fromLTWH(765, 350, 225, 106), 'WATER', '', fmt(f.ect),
+        color: f.ectHot ? kRed : Colors.white, frac: clampD((f.ect ?? 0) / 120, 0, 1));
+    drawText(c, wt.labelUnit, const Offset(770, 357),
         size: 18, color: _lbl, weight: FontWeight.w600);
-    drawText(c, fmt(f.ect), const Offset(985, 357),
+    drawText(c, wt.value, const Offset(985, 357),
         size: 20,
         anchor: Alignment.topRight,
-        color: f.ectHot ? kRed : Colors.white);
+        color: wt.color);
 
     const bx = 770.0, bw = 215.0;
-    const marks = [0, 60, 120];
+    final marks = wt.over ? [wt.lo ?? '', '', wt.hi ?? ''] : const ['0', '60', '120'];
     for (var i = 0; i < marks.length; i++) {
-      drawText(c, '${marks[i]}', Offset(bx + bw * marks[i] / 120, 387),
+      drawText(c, marks[i], Offset(bx + bw * i / 2, 387),
           size: 14,
           anchor: Alignment.bottomCenter,
-          color: i == 2 ? kRed : const Color(0xFFDDDDDD));
+          color: i == 2 && !wt.over ? kRed : const Color(0xFFDDDDDD));
     }
     for (var v = 0; v <= 120; v += 10) {
       final x = bx + bw * v / 120;
@@ -279,8 +299,8 @@ class ArcPainter extends CustomPainter {
     c.drawRect(const Rect.fromLTWH(bx, 410, bw, 40),
         _fill(const Color(0xFF2A2A2A)));
     c.drawRect(
-        Rect.fromLTWH(bx, 410, bw * clampD((f.ect ?? 0) / 120, 0, 1), 40),
-        _fill(f.ectHot
+        Rect.fromLTWH(bx, 410, bw * (wt.frac ?? 0), 40),
+        _fill(!wt.over && f.ectHot
             ? (blink ? kRed : const Color(0xFFFF8A3A))
             : const Color(0xFF2E8CE6)));
   }
@@ -297,9 +317,14 @@ class YellowPainter extends CustomPainter {
   final Frame f;
 
   @override
-  void paint(Canvas canvas, Size size) => drawStage(canvas, size, _draw);
+  void paint(Canvas canvas, Size size) {
+    DashSlots.begin('yellow', size);
+    drawStage(canvas, size, _draw);
+  }
 
-  void _cell(Canvas c, Rect r, String label, String value, {bool warn = false}) {
+  void _cell(Canvas c, int slot, Rect r, String label0, String value0, {bool warn0 = false}) {
+    final o = DashSlots.v(f, slot, r, label0, '', value0);
+    final label = o.labelUnit, value = o.value, warn = !o.over && warn0;
     final blink = _blink(f);
     _rr(c, r, 7,
         _fill(warn && blink ? const Color(0xFFFF4A3A) : const Color(0xFFF6C21C)));
@@ -334,13 +359,14 @@ class YellowPainter extends CustomPainter {
     const sp = Rect.fromLTWH(330, 78, 310, 64);
     _rr(c, sp, 7, _fill(const Color(0xFFF6C21C)));
     _rr(c, sp, 7, _stroke(Colors.black, 2));
-    drawText(c, fmt(f.speed), sp.center,
+    final spv = DashSlots.v(f, 10, const Rect.fromLTWH(330, 78, 400, 64), 'Km/h', '', fmt(f.speed));
+    drawText(c, spv.value, sp.center,
         size: 58,
         weight: FontWeight.w900,
         italic: true,
         color: Colors.black,
         anchor: Alignment.center);
-    drawText(c, 'Km/h', const Offset(652, 110),
+    drawText(c, spv.labelUnit, const Offset(652, 110),
         size: 24, weight: FontWeight.w500, anchor: Alignment.centerLeft);
     drawText(c, 'GEAR', const Offset(485, 149),
         size: 15,
@@ -354,17 +380,17 @@ class YellowPainter extends CustomPainter {
         size: 230, weight: FontWeight.w900, anchor: Alignment.center);
 
     const r1 = 168.0, h1 = 103.0, r2 = 281.0, r3 = 394.0, h3 = 61.0;
-    _cell(c, const Rect.fromLTWH(20, r1, 180, h1), 'WATER T', fmt(f.ect),
-        warn: f.ectHot);
-    _cell(c, const Rect.fromLTWH(205, r1, 180, h1), 'AIR T', fmt(f.iat));
-    _cell(c, const Rect.fromLTWH(20, r2, 180, h1), 'ENG LOAD', fmt(f.load));
-    _cell(c, const Rect.fromLTWH(205, r2, 180, h1), 'AIRFLOW', fmt(f.maf, 1));
-    _cell(c, const Rect.fromLTWH(20, r3, 365, h3), 'FUEL %', fmt(f.fuel));
-    _cell(c, const Rect.fromLTWH(585, r1, 395, h1), 'r/min', fmt(f.rpm),
-        warn: f.atRedline);
-    _cell(c, const Rect.fromLTWH(585, r2, 195, h1), 'BATT V', fmt(f.volt, 1));
-    _cell(c, const Rect.fromLTWH(785, r2, 195, h1), 'BOOST', fmt(f.boost, 1));
-    _cell(c, const Rect.fromLTWH(585, r3, 395, h3), 'TRIP km', fmt(f.trip, 1));
+    _cell(c, 0, const Rect.fromLTWH(20, r1, 180, h1), 'WATER T', fmt(f.ect),
+        warn0: f.ectHot);
+    _cell(c, 1, const Rect.fromLTWH(205, r1, 180, h1), 'AIR T', fmt(f.iat));
+    _cell(c, 2, const Rect.fromLTWH(20, r2, 180, h1), 'ENG LOAD', fmt(f.load));
+    _cell(c, 3, const Rect.fromLTWH(205, r2, 180, h1), 'AIRFLOW', fmt(f.maf, 1));
+    _cell(c, 4, const Rect.fromLTWH(20, r3, 365, h3), 'FUEL %', fmt(f.fuel));
+    _cell(c, 5, const Rect.fromLTWH(585, r1, 395, h1), 'r/min', fmt(f.rpm),
+        warn0: f.atRedline);
+    _cell(c, 6, const Rect.fromLTWH(585, r2, 195, h1), 'BATT V', fmt(f.volt, 1));
+    _cell(c, 7, const Rect.fromLTWH(785, r2, 195, h1), 'BOOST', fmt(f.boost, 1));
+    _cell(c, 8, const Rect.fromLTWH(585, r3, 395, h3), 'TRIP km', fmt(f.trip, 1));
   }
 
   @override
@@ -379,11 +405,16 @@ class BarsPainter extends CustomPainter {
   final Frame f;
 
   @override
-  void paint(Canvas canvas, Size size) => drawStage(canvas, size, _draw);
+  void paint(Canvas canvas, Size size) {
+    DashSlots.begin('bars', size);
+    drawStage(canvas, size, _draw);
+  }
 
-  void _cell(Canvas c, double x, double y, String min, String max,
-      String value, String name, bool orange) {
+  void _cell(Canvas c, int slot, double x, double y, String min0, String max0,
+      String value0, String name0, bool orange) {
     const w = 180.0;
+    final o = DashSlots.v(f, slot, Rect.fromLTWH(x, y, w, 112), name0, '', value0, lo: min0, hi: max0);
+    final min = o.lo ?? min0, max = o.hi ?? max0, value = o.value, name = o.labelUnit;
     const border = Color(0xFF4A86D0);
     drawText(c, min, Offset(x + 2, y),
         size: 14, color: const Color(0xFFDDDDDD), weight: FontWeight.w500);
@@ -410,9 +441,10 @@ class BarsPainter extends CustomPainter {
   void _draw(Canvas c) {
     final blink = _blink(f);
     final max = f.maxRpm.toDouble();
-    drawText(c, fmt(f.speed), const Offset(20, 38),
+    final spv = DashSlots.v(f, 10, const Rect.fromLTWH(10, 30, 220, 118), 'Km/h', '', fmt(f.speed));
+    drawText(c, spv.value, const Offset(20, 38),
         size: 84, weight: FontWeight.w900, italic: true);
-    drawText(c, 'Km/h', const Offset(24, 124),
+    drawText(c, spv.labelUnit, const Offset(24, 124),
         size: 18, weight: FontWeight.w500);
 
     const x0 = 240.0, x1 = 905.0, base = 150.0, top = 48.0;
@@ -456,14 +488,14 @@ class BarsPainter extends CustomPainter {
     drawText(c, f.gear, gbox.center,
         size: 190, weight: FontWeight.w900, anchor: Alignment.center);
 
-    _cell(c, 20, 230, '40', '120', fmt(f.ect), 'WATER', f.ectHot && blink);
-    _cell(c, 212, 230, '10', '60', fmt(f.iat), 'AIR.T', true);
-    _cell(c, 608, 230, '0.0', '2.5', fmt(f.boost, 1), 'BOOST.P', true);
-    _cell(c, 800, 230, '0', '655', fmt(f.maf), 'AIR.FLOW', true);
-    _cell(c, 20, 346, '0', '100', fmt(f.load, 1), 'CALC.LOAD', false);
-    _cell(c, 212, 346, '0', '100', fmt(f.tps, 1), 'THRO.P', true);
-    _cell(c, 608, 346, '0', '100', fmt(f.fuel), 'FUEL.L', false);
-    _cell(c, 800, 346, '10.0', '16.0', fmt(f.volt, 1), 'BAT', true);
+    _cell(c, 0, 20, 230, '40', '120', fmt(f.ect), 'WATER', f.ectHot && blink);
+    _cell(c, 1, 212, 230, '10', '60', fmt(f.iat), 'AIR.T', true);
+    _cell(c, 2, 608, 230, '0.0', '2.5', fmt(f.boost, 1), 'BOOST.P', true);
+    _cell(c, 3, 800, 230, '0', '655', fmt(f.maf), 'AIR.FLOW', true);
+    _cell(c, 4, 20, 346, '0', '100', fmt(f.load, 1), 'CALC.LOAD', false);
+    _cell(c, 5, 212, 346, '0', '100', fmt(f.tps, 1), 'THRO.P', true);
+    _cell(c, 6, 608, 346, '0', '100', fmt(f.fuel), 'FUEL.L', false);
+    _cell(c, 7, 800, 346, '10.0', '16.0', fmt(f.volt, 1), 'BAT', true);
   }
 
   @override

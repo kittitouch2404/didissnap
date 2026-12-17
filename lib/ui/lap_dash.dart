@@ -114,6 +114,7 @@ class _Dash extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _pick(context, slot),
+      onLongPress: () => _pick(context, slot),
       child: Container(
         decoration: BoxDecoration(color: _kBg[slot], border: border ? Border.all(color: Colors.white, width: 3) : null),
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
@@ -228,7 +229,8 @@ class _Dash extends StatelessWidget {
 (String, String, String, String?) dashVal(DataHub hub, Frame f, String id) => _Dash(hub: hub, f: f)._val(id);
 
 /// เลือกค่าที่ช่องจะแสดง (เวลารอบ / เกียร์ / ค่ารถ) · คืน id หรือ null ถ้ายกเลิก
-Future<String?> pickDashValue(BuildContext context, DataHub hub, String cur) {
+/// [reset] = มีปุ่ม "ค่าเดิมของหน้า" (คืน '')
+Future<String?> pickDashValue(BuildContext context, DataHub hub, String cur, {bool reset = false}) {
   final s = hub.settings;
   return showModalBottomSheet<String>(
       context: context,
@@ -239,6 +241,13 @@ Future<String?> pickDashValue(BuildContext context, DataHub hub, String cur) {
           constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
           child: ListView(children: [
             Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text('ช่องนี้แสดง…', style: TextStyle(fontWeight: FontWeight.w900, color: Ui.accent))),
+            if (reset)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 2, 12, 2),
+                child: Wrap(children: [
+                  ActionChip(avatar: const Icon(Icons.restart_alt, size: 18), label: const Text('ค่าเดิมของหน้า'), onPressed: () => Navigator.pop(ctx, '')),
+                ]),
+              ),
             Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 2), child: Text('เวลารอบ', style: TextStyle(color: Ui.text3))),
             Wrap(children: [
               for (final o in kLapDashLap)

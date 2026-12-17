@@ -41,6 +41,8 @@ import 'telemetry_ui.dart';
 import 'lap_compose_page.dart';
 import 'aim_dash.dart';
 import 'lap_dash.dart';
+import 'dash_slots.dart';
+import '../data/pic_dash_cfg.dart';
 import 'service_page.dart';
 import 'desk_tools.dart';
 import '../data/runs.dart';
@@ -393,14 +395,64 @@ class _DashShellState extends State<DashShell> {
     ));
   }
 
+  /// กดค้างที่ช่องค่าในหน้าปัด → เลือกค่าที่จะแสดง (จำแยกแต่ละหน้า)
+  Widget _slotTap(String id, Widget child) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onLongPressStart: (d) async {
+          final i = DashSlots.hit(id, d.localPosition);
+          if (i == null) return;
+          final s = widget.hub.settings;
+          if (id == 'picture') {
+            await _pickPicSlot(i);
+            return;
+          }
+          final p = await pickDashValue(context, widget.hub, s.pageSlot(id, i), reset: true);
+          if (p != null) s.setPageSlot(id, i, p);
+        },
+        child: child,
+      );
+
+  /// หน้ารูปพื้นหลัง: ช่องมีระบบเลือกค่าของตัวเอง (ค่า + ข้อความ)
+  Future<void> _pickPicSlot(int i) async {
+    final s = widget.hub.settings;
+    final k = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF15171A),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Wrap(children: [
+            for (final e in PicDashCfg.keys.entries)
+              Padding(
+                padding: const EdgeInsets.all(4),
+                child: ChoiceChip(
+                  label: Text(e.value.$1),
+                  selected: s.picDash.slots[i].key == e.key,
+                  onSelected: (_) => Navigator.pop(ctx, e.key),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+    if (k == null) return;
+    final c = s.picDash;
+    c.slots[i].key = k;
+    c.slots[i].label = PicDashCfg.keys[k]!.$2;
+    s.picDash = c;
+  }
+
   Widget _pageFor(String id) {
     final hub = widget.hub;
-    Widget paint(CustomPainter Function(Frame f) mk) => LiveBuilder(
+    DashSlots.hub = hub;
+    Widget paint(CustomPainter Function(Frame f) mk) => _slotTap(
+        id,
+        LiveBuilder(
           key: ValueKey(id),
           hub: hub,
           builder: (_, f) =>
               CustomPaint(painter: mk(f), child: const SizedBox.expand()),
-        );
+        ));
     return switch (id) {
       'lapdash' => LapDashPage(key: ValueKey(id), hub: hub),
       'aimdark' => AimDarkPage(key: ValueKey(id), hub: hub),
@@ -424,8 +476,8 @@ class _DashShellState extends State<DashShell> {
       _ when id.startsWith('skin:') => SkinPage(key: ValueKey(id), id: id.substring(5), hub: hub),
       _ when id.startsWith('gif') =>
         GifPage(key: ValueKey(id), index: int.parse(id.substring(3)) - 1, hub: hub),
-      _ => LiveBuilder(
-          key: ValueKey(id), hub: hub, builder: (_, f) => PictureDash(f: f)),
+      _ => _slotTap('picture', LiveBuilder(
+          key: ValueKey(id), hub: hub, builder: (_, f) => PictureDash(f: f))),
     };
   }
 

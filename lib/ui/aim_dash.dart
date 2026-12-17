@@ -154,6 +154,10 @@ Widget _barSlot(BuildContext context, DataHub hub, Frame f, String key, List<Str
       final p = await pickDashValue(context, hub, id);
       if (p != null) hub.settings.setDashSlot(key, def, i, p);
     },
+    onLongPress: () async {
+      final p = await pickDashValue(context, hub, id);
+      if (p != null) hub.settings.setDashSlot(key, def, i, p);
+    },
     child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Text(txt,
@@ -185,6 +189,10 @@ class _Cell extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () async {
+        final p = await pickDashValue(context, hub, id);
+        if (p != null) hub.settings.setDashSlot(keyName, def, i, p);
+      },
+      onLongPress: () async {
         final p = await pickDashValue(context, hub, id);
         if (p != null) hub.settings.setDashSlot(keyName, def, i, p);
       },

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
 
 import '../data/hub.dart';
+import 'dash_slots.dart';
 import 'live.dart';
 import 'paint_utils.dart';
 
@@ -27,7 +28,10 @@ class RedStripePainter extends CustomPainter {
   final Frame f;
 
   @override
-  void paint(Canvas canvas, Size size) => drawStage(canvas, size, _draw);
+  void paint(Canvas canvas, Size size) {
+    DashSlots.begin('redstripe', size);
+    drawStage(canvas, size, _draw);
+  }
 
   void _draw(Canvas c) {
     final blink = _blink(f);
@@ -61,7 +65,9 @@ class RedStripePainter extends CustomPainter {
       final y = top + i * rh - 8;
       c.drawRect(Rect.fromLTWH(560, y + 4, sw, rh - 6),
           _fill(Color(i.isOdd ? 0x38000000 : 0x14000000)));
-      final r = rows[i];
+      final r0 = rows[i];
+      final o = DashSlots.v(f, i, Rect.fromLTWH(560, y + 4, kVW - 572, rh - 6), r0.$3, r0.$2, r0.$1);
+      final r = (o.value, o.unit, o.label, !o.over && r0.$4);
       drawText(c, r.$1, Offset(930, y + 60),
           size: 58,
           weight: FontWeight.w900,
@@ -167,12 +173,14 @@ class RedStripePainter extends CustomPainter {
         weight: FontWeight.w900,
         anchor: Alignment.center,
         color: f.atRedline && blink ? const Color(0xFFFFE14A) : Colors.white);
-    drawText(c, fmt(f.rpm), Offset(ctr.dx, ctr.dy + 12),
-        size: 86, weight: FontWeight.w900, italic: true, anchor: Alignment.center);
+    final rv = DashSlots.v(f, 10, Rect.fromLTWH(ctr.dx - 120, ctr.dy - 32, 240, 88), 'RPM', '', fmt(f.rpm));
+    drawText(c, rv.value, Offset(ctr.dx, ctr.dy + 12),
+        size: rv.over ? 70 : 86, weight: FontWeight.w900, italic: true, anchor: Alignment.center);
     c.drawRect(Rect.fromLTWH(ctr.dx - 100, ctr.dy + 58, 200, 4), _fill(Colors.white));
-    drawText(c, fmt(f.speed), Offset(ctr.dx, ctr.dy + 92),
+    final sv = DashSlots.v(f, 11, Rect.fromLTWH(ctr.dx - 100, ctr.dy + 64, 200, 74), 'KMH', '', fmt(f.speed));
+    drawText(c, sv.value, Offset(ctr.dx, ctr.dy + 92),
         size: 50, weight: FontWeight.w900, anchor: Alignment.center);
-    drawText(c, 'KMH', Offset(ctr.dx, ctr.dy + 124),
+    drawText(c, sv.labelUnit, Offset(ctr.dx, ctr.dy + 124),
         size: 20, weight: FontWeight.w800, anchor: Alignment.center);
     c.restore();
 
@@ -214,7 +222,10 @@ class EcuPainter extends CustomPainter {
   static const _y = Color(0xFFF5C518);
 
   @override
-  void paint(Canvas canvas, Size size) => drawStage(canvas, size, _draw);
+  void paint(Canvas canvas, Size size) {
+    DashSlots.begin('ecu', size);
+    drawStage(canvas, size, _draw);
+  }
 
   void _lab(Canvas c, String s, Offset at, Alignment a) =>
       drawText(c, s, at, size: 20, weight: FontWeight.w700, color: _y, anchor: a);
@@ -229,11 +240,13 @@ class EcuPainter extends CustomPainter {
   void _draw(Canvas c) {
     final blink = _blink(f);
     final max = f.maxRpm.toDouble();
-    drawText(c, fmt(f.rpm), const Offset(20, 24),
+    final rv = DashSlots.v(f, 10, const Rect.fromLTWH(10, 16, 330, 84), 'RPM', '', fmt(f.rpm),
+        color: f.atRedline && blink ? kRed : Colors.white);
+    drawText(c, rv.value, const Offset(20, 24),
         size: 72,
         weight: FontWeight.w900,
-        color: f.atRedline && blink ? kRed : Colors.white);
-    drawText(c, 'RPM', const Offset(250, 74),
+        color: rv.color);
+    drawText(c, rv.labelUnit, const Offset(250, 74),
         size: 24, weight: FontWeight.w700, anchor: Alignment.bottomLeft);
 
     const bx = 20.0, bw = 960.0, by = 104.0, bh = 30.0;
@@ -261,20 +274,23 @@ class EcuPainter extends CustomPainter {
           color: k * 1000 >= f.redline ? kRed : const Color(0xFFDDDDDD));
     }
 
-    _lab(c, 'TRIP km', const Offset(250, 170), Alignment.topRight);
-    drawText(c, fmt(f.trip, 1), const Offset(250, 196),
+    final tr0 = DashSlots.v(f, 11, const Rect.fromLTWH(20, 164, 236, 70), 'TRIP', 'km', fmt(f.trip, 1));
+    _lab(c, tr0.labelUnit, const Offset(250, 170), Alignment.topRight);
+    drawText(c, tr0.value, const Offset(250, 196),
         size: 30, weight: FontWeight.w800, anchor: Alignment.topRight);
-    _lab(c, 'FUEL %', const Offset(250, 240), Alignment.topRight);
-    drawText(c, fmt(f.fuel), const Offset(250, 266),
+    final fu0 = DashSlots.v(f, 12, const Rect.fromLTWH(20, 234, 236, 70), 'FUEL', '%', fmt(f.fuel));
+    _lab(c, fu0.labelUnit, const Offset(250, 240), Alignment.topRight);
+    drawText(c, fu0.value, const Offset(250, 266),
         size: 30, weight: FontWeight.w800, anchor: Alignment.topRight);
 
     _lab(c, 'GEAR', const Offset(430, 170), Alignment.topCenter);
     drawText(c, f.gear, const Offset(430, 268),
         size: 140, weight: FontWeight.w900, anchor: Alignment.center);
-    _lab(c, 'SPEED', const Offset(920, 170), Alignment.topRight);
-    drawText(c, fmt(f.speed), const Offset(920, 268),
-        size: 140, weight: FontWeight.w900, anchor: Alignment.centerRight);
-    drawText(c, 'km/h', const Offset(975, 320),
+    final sp0 = DashSlots.v(f, 13, const Rect.fromLTWH(560, 164, 420, 166), 'SPEED', 'km/h', fmt(f.speed));
+    _lab(c, sp0.label, const Offset(920, 170), Alignment.topRight);
+    drawText(c, sp0.value, const Offset(920, 268),
+        size: sp0.over ? 110 : 140, weight: FontWeight.w900, anchor: Alignment.centerRight);
+    drawText(c, sp0.unit, const Offset(975, 320),
         size: 20, color: const Color(0xFFCCCCCC), anchor: Alignment.bottomRight);
 
     final cols = <(String, String, bool)>[
@@ -286,12 +302,14 @@ class EcuPainter extends CustomPainter {
     ];
     for (var i = 0; i < cols.length; i++) {
       final x = 100.0 + i * 200;
-      _lab(c, cols[i].$1, Offset(x, 342), Alignment.topCenter);
-      drawText(c, cols[i].$2, Offset(x, 368),
+      final o = DashSlots.v(f, i, Rect.fromLTWH(x - 98, 336, 196, 76), cols[i].$1, '', cols[i].$2);
+      final col = (o.labelUnit, o.value, !o.over && cols[i].$3);
+      _lab(c, col.$1, Offset(x, 342), Alignment.topCenter);
+      drawText(c, col.$2, Offset(x, 368),
           size: i == 2 ? 40 : 34,
           weight: FontWeight.w900,
           anchor: Alignment.topCenter,
-          color: cols[i].$3
+          color: col.$3
               ? (blink ? kRed : const Color(0xFFFF8A3A))
               : Colors.white);
     }
@@ -320,7 +338,10 @@ class CenterTachPainter extends CustomPainter {
   static const _yl = Color(0xFFF2E04A);
 
   @override
-  void paint(Canvas canvas, Size size) => drawStage(canvas, size, _draw);
+  void paint(Canvas canvas, Size size) {
+    DashSlots.begin('center', size);
+    drawStage(canvas, size, _draw);
+  }
 
   void _strip(Canvas c, double x, double y, double h, double frac) {
     const n = 10;
@@ -333,12 +354,14 @@ class CenterTachPainter extends CustomPainter {
   }
 
   void _cells(Canvas c, double x, bool right,
-      List<(String, String, double, bool)> list, bool blink) {
+      List<(String, String, double, bool)> list, bool blink, int base) {
     const w = 255.0, h = 100.0;
     for (var i = 0; i < list.length; i++) {
       final y = 14.0 + i * 110;
-      final it = list[i];
       final r = Rect.fromLTWH(x, y, w, h);
+      final i0 = list[i];
+      final o = DashSlots.v(f, base + i, r, i0.$1, '', i0.$2, frac: i0.$3);
+      final it = (o.labelUnit, o.value, o.frac ?? 0, !o.over && i0.$4);
       c.drawRect(
           r,
           Paint()
@@ -391,13 +414,13 @@ class CenterTachPainter extends CustomPainter {
       ('BOOST', fmt(f.boost, 1), ((f.boost ?? -1) + 1) / 3, false),
       ('THROTTLE POSITION', fmt(f.tps), (f.tps ?? 0) / 100, false),
       ('FUEL LEVEL', fmt(f.fuel), (f.fuel ?? 0) / 100, false),
-    ], blink);
+    ], blink, 0);
     _cells(c, kVW - 271, true, [
       ('COOLANT TEMP', fmt(f.ect), ((f.ect ?? 40) - 40) / 80, f.ectHot),
       ('INTAKE AIR TEMP', fmt(f.iat), (f.iat ?? 0) / 80, false),
       ('BATTERY', fmt(f.volt, 1), ((f.volt ?? 10) - 10) / 6, false),
       ('ENGINE LOAD', fmt(f.load), (f.load ?? 0) / 100, false),
-    ], blink);
+    ], blink, 4);
 
     const ctr = Offset(500, 232);
     const rad = 220.0;
@@ -442,8 +465,10 @@ class CenterTachPainter extends CustomPainter {
         anchor: Alignment.center);
 
     _box(c, ctr.dx + 14, ctr.dy + 18, 58, 78, f.gear, 'GEAR');
-    _box(c, ctr.dx + 78, ctr.dy + 18, 110, 78, fmt(f.speed), 'SPEED KPH');
-    _box(c, ctr.dx + 14, ctr.dy + 102, 174, 58, fmt(f.rpm), 'RPM');
+    final sv = DashSlots.v(f, 10, Rect.fromLTWH(ctr.dx + 78, ctr.dy + 18, 110, 78), 'SPEED KPH', '', fmt(f.speed));
+    _box(c, ctr.dx + 78, ctr.dy + 18, 110, 78, sv.value, sv.labelUnit);
+    final rv = DashSlots.v(f, 11, Rect.fromLTWH(ctr.dx + 14, ctr.dy + 102, 174, 58), 'RPM', '', fmt(f.rpm));
+    _box(c, ctr.dx + 14, ctr.dy + 102, 174, 58, rv.value, rv.labelUnit);
 
     final pa = ang(f.rpm);
     c.drawLine(
