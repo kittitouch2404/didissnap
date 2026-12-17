@@ -1823,14 +1823,8 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                     borderRadius: BorderRadius.circular(16),
                     onTap: onTap,
                     onLongPress: onLong,
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      SizedBox(width: 30, height: 30, child: FittedBox(child: icon)), // ไอคอนทุกปุ่มขนาดเท่ากัน
-                      const SizedBox(height: 4),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(11.5, c: hi ? const Color(0xFFFFB27A) : _mute)),
-                      ),
-                    ]),
+                    // ไม่มีชื่อใต้ไอคอน · ไอคอนทุกปุ่มขนาดเท่ากัน (ชื่อยังอ่านได้ด้วยโปรแกรมอ่านจอ)
+                    child: Semantics(label: label, child: Center(child: SizedBox(width: 40, height: 40, child: FittedBox(child: icon)))),
                   ),
                 ),
               ),
@@ -1878,7 +1872,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: SizedBox(
-              height: 48,
+              height: 76,
               width: 76,
               child: Material(
                 type: MaterialType.transparency,
@@ -1887,7 +1881,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                   onTap: () => _railAdd(),
                   child: DecoratedBox(
                     decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0x33FFFFFF))),
-                    child: const Center(child: Icon(Icons.add, color: _mute, size: 24)),
+                    child: const Center(child: Icon(Icons.add, color: _mute, size: 30)),
                   ),
                 ),
               ),
