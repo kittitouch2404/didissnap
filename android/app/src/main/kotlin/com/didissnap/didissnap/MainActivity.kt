@@ -176,6 +176,32 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     } catch (e: Exception) { result.success(false) }
                 }
+                // หน้าหลักตอนนี้คือแอปไหน (ไม่มีค่าเริ่มต้น = ระบบจะถามทุกครั้งที่กด Home / บิดกุญแจ)
+                "homeState" -> {
+                    var holder = ""
+                    try {
+                        val ri = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
+                        holder = ri?.activityInfo?.packageName ?: ""
+                    } catch (e: Exception) {}
+                    var role = false
+                    if (Build.VERSION.SDK_INT >= 29) try {
+                        val rm = getSystemService(android.app.role.RoleManager::class.java)
+                        role = rm.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) && rm.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)
+                    } catch (e: Exception) {}
+                    result.success(mapOf("default" to (holder == packageName || role), "holder" to holder, "role" to role, "sdk" to Build.VERSION.SDK_INT))
+                }
+                // ขอเป็นหน้าหลักถาวร: Android 10+ = กล่องยืนยันของระบบ (จำถาวร) · เก่ากว่า = หน้าตั้งค่าแอปหน้าหลัก
+                "requestHome" -> {
+                    var ok = false
+                    if (Build.VERSION.SDK_INT >= 29) try {
+                        val rm = getSystemService(android.app.role.RoleManager::class.java)
+                        if (rm.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) && !rm.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) {
+                            startActivityForResult(rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME), 4242); ok = true
+                        }
+                    } catch (e: Exception) {}
+                    if (!ok) try { startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); ok = true } catch (e: Exception) {}
+                    result.success(ok)
+                }
                 "homeSettings" -> {
                     val i = Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     try { startActivity(i); result.success(true) } catch (e: Exception) {

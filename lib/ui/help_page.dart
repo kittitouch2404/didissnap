@@ -670,6 +670,7 @@ class HelpPage extends StatelessWidget {
                 'Value tiles: long-press = choose a value · add / remove (up to 6)',
                 'Split screen button: dashboard beside another app',
                 'Boot logo / key-on sound play only when the car starts · if Android closes the home screen and reopens it, it goes straight to the home screen',
+                'Android keeps asking "which app as home"? Tap the orange "Set as permanent home" chip at the top (shows only when not set) → confirm · on the system chooser always pick "Always"',
               ]
             : [
                 'ไอคอนรูปภาพ (มุมขวาบน) = ตั้งค่าหน้าหลัก: ธีม · พื้นหลัง · ฟอนต์ DESIGN BY · เกจเข็ม · สัญลักษณ์ค่า · พื้นหลังในกรอบ',
@@ -678,6 +679,7 @@ class HelpPage extends StatelessWidget {
                 'ช่องค่า: กดค้าง = เลือกค่า · เพิ่ม / ลบ (สูงสุด 6 ช่อง)',
                 'ปุ่ม แบ่งจอ: หน้าปัดคู่กับแอปอื่น',
                 'โลโก้ / เสียงบิดกุญแจ เล่นเฉพาะตอนสตาร์ทรถ · ถ้า Android ปิดหน้าหลักแล้วเปิดใหม่ = เข้าหน้าหลักทันที',
+                'ระบบถาม "ใช้แอปไหนเป็นหน้าหลัก" บ่อย: แตะป้ายส้ม "ตั้งเป็นหน้าหลักถาวร" ด้านบน (ขึ้นเฉพาะตอนยังไม่ได้ตั้ง) → ยืนยัน · ถ้าเจอหน้าเลือกของระบบ ให้กด "ทุกครั้ง / Always" ไม่ใช่ "ครั้งเดียว"',
               ],
       ),
       (

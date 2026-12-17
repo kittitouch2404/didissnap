@@ -9,6 +9,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/scheduler.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../data/app_log.dart';
 import '../data/hub.dart';
 import '../data/native.dart';
 import '../data/services.dart' show kGMetrics, metricOn, gInfo, gVal, gDec, GMetric;
@@ -242,6 +243,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     AppCatalog.apps().then((_) {
       if (mounted) setState(() {});
     });
+    _checkHome(log: true);
     // ค่ารถ + นาฬิกา: วาดใหม่ 10 ครั้ง/วินาที
     _tick = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (mounted) setState(() {});
@@ -263,6 +265,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     }
     // กลับมาหน้าหลัก: อาจเพิ่ง ลง / ลบ แอป
     if (st == AppLifecycleState.resumed) {
+      _checkHome();
       _hintFrom = DateTime.now();
       _sweepFrom = DateTime.now();
       _pollNp();
@@ -900,6 +903,25 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
             const SizedBox(width: 14),
             Text(langEn.value ? '${_wdEn[now.weekday - 1]} ${now.day} ${_moEn[now.month - 1]}' : '${_wd[now.weekday - 1]} ${now.day} ${_mo[now.month - 1]}', style: _t(17, c: _mute)),
             const Spacer(),
+            if (_notHome) ...[
+              Material(
+                color: const Color(0xFF3A2206),
+                shape: const StadiumBorder(side: BorderSide(color: Color(0xFFFF9A4D))),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: _askHome,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.home_outlined, color: Color(0xFFFF9A4D), size: 20),
+                      const SizedBox(width: 8),
+                      Text('ตั้งเป็นหน้าหลักถาวร', style: _t(15, c: const Color(0xFFFFB27A))),
+                    ]),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             IconButton(
               tooltip: tr('ตั้งค่า Launcher'),
               onPressed: _launcherSettings,
@@ -1301,6 +1323,26 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     final b = _val(s.lnBigM);
     return lnGauge(s.lnGauge, g.$1, g.$2.isEmpty ? g.$3 : g.$2, _sweep(f), rf, g.$5, g.$6, red,
         center: b.$1, centerUnit: b.$2.isEmpty ? b.$3 : b.$2);
+  }
+
+  // ---- เป็นหน้าหลักถาวรหรือยัง (ไม่ใช่ = ระบบถาม "ใช้แอปไหนเป็นหน้าหลัก" ทุกครั้งที่บิดกุญแจ/กด Home)
+  bool _notHome = false;
+  Future<void> _checkHome({bool log = false}) async {
+    try {
+      final m = await Native.m.invokeMethod<Map<Object?, Object?>>('homeState');
+      if (m == null || !mounted) return;
+      final def = m['default'] == true;
+      if (log || def == _notHome) AppLog.i('หน้าหลักเริ่มต้น: ${def ? 'Didi Launcher' : 'ยังไม่ได้ตั้ง (${m['holder']})'} · role=${m['role']} · API ${m['sdk']}');
+      if (def == _notHome) setState(() => _notHome = !def);
+    } catch (_) {}
+  }
+
+  Future<void> _askHome() async {
+    try {
+      await Native.m.invokeMethod<bool>('requestHome');
+    } catch (_) {}
+    await Future<void>.delayed(const Duration(seconds: 2));
+    await _checkHome();
   }
 
   // ---- แผนที่เล็ก (ช่องล่างซ้าย Showcase)
@@ -2303,7 +2345,7 @@ class _AppsPageState extends State<AppsPage> {
               if (!widget.pick) ...[
                 const SizedBox(width: 12),
                 TextButton.icon(
-                  onPressed: () => Native.m.invokeMethod<bool>('homeSettings').then((_) {}, onError: (_) {}),
+                  onPressed: () => Native.m.invokeMethod<bool>('requestHome').then((_) {}, onError: (_) {}),
                   icon: const Icon(Icons.home_outlined, color: _acc),
                   label: Text('ตั้งเป็นหน้าหลัก', style: _t(16, c: _acc)),
                 ),

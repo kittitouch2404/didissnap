@@ -1878,6 +1878,7 @@ const Map<String, String> _en = {
   'Lap log composition · เทียบรอบจาก log (ระยะทาง / Gap / sector / แผนที่)': 'Lap log composition · compare laps from logs (distance / gap / sectors / map)',
   'เทียบรอบ': 'Compare laps',
   'ดีเลย์': 'delay',
+  'ตั้งเป็นหน้าหลักถาวร': 'Set as permanent home',
   'ขนาดที่พอดีช่อง: 300×200 px (3:2)': 'Size that fits: 300×200 px (3:2)',
   'ขนาดที่พอดีช่อง: 724×396 px (ประมาณ 11:6)': 'Size that fits: 724×396 px (about 11:6)',
   'ขนาดที่พอดีช่อง: 440×296 px (3:2)': 'Size that fits: 440×296 px (3:2)',
