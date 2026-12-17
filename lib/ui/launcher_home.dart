@@ -17,6 +17,7 @@ import '../data/services.dart' show kGMetrics, metricOn, gInfo, gVal, gDec, GMet
 import '../i18n.dart';
 import '../settings.dart';
 import 'cached_gif.dart';
+import 'gallery_picker.dart';
 import 'ln_fx.dart';
 import 'ln_tilepics.dart';
 import 'ln_minimap.dart';
@@ -487,7 +488,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
               Wrap(spacing: 8, runSpacing: 6, children: [
                 OutlinedButton.icon(
                   onPressed: () async {
-                    final n = await TilePics.add(s);
+                    final n = await TilePics.add(s, context);
                     if (n > 0) s.lnPicOn = true;
                     set(() {});
                     if (mounted) setState(() {});
@@ -2851,8 +2852,8 @@ class LnGifCard extends StatefulWidget {
   }
 
   /// เลือกหลายไฟล์ แล้วก๊อปเก็บในแอป → จำนวนที่เพิ่ม
-  static Future<int> add(AppSettings s, {int k = 0}) async {
-    final picked = await Native.pickFiles(mime: 'image/*');
+  static Future<int> add(AppSettings s, BuildContext context, {int k = 0}) async {
+    final picked = await pickImagesSmart(context);
     if (picked.isEmpty) return 0;
     final dir = await _dir();
     final list = s.lnGifsK(k);
@@ -2907,7 +2908,7 @@ class LnGifCard extends StatefulWidget {
                     const Spacer(),
                     TextButton.icon(
                       onPressed: () async {
-                        await add(s, k: k);
+                        await add(s, context, k: k);
                         set(() {});
                       },
                       icon: const Icon(Icons.add_photo_alternate_outlined, color: _acc),

@@ -1,9 +1,10 @@
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../data/native.dart';
 import '../settings.dart';
+import 'gallery_picker.dart';
 
 /// Didi Launcher · คลังรูปในช่องค่า: นำเข้าหลายไฟล์ครั้งเดียว (ก๊อปเก็บในแอป · เรียงตามชื่อไฟล์)
 class TilePics {
@@ -16,8 +17,8 @@ class TilePics {
   static String _name(String p) => p.split(RegExp(r'[\\/]')).last.toLowerCase();
 
   /// เลือกหลายไฟล์ → เพิ่มต่อท้ายคลัง · คืนจำนวนที่เพิ่ม
-  static Future<int> add(AppSettings s) async {
-    final picked = await Native.pickFiles(mime: 'image/*');
+  static Future<int> add(AppSettings s, BuildContext context) async {
+    final picked = await pickImagesSmart(context);
     if (picked.isEmpty) return 0;
     picked.sort((a, b) => _name(a).compareTo(_name(b)));
     final dir = await _dir();

@@ -71,6 +71,56 @@ class MainActivity : FlutterActivity() {
                 }
                 "uptime" -> result.success(android.os.SystemClock.elapsedRealtime())
                 "pickInfo" -> result.success(PickerActivity.lastInfo)
+                // ---- แกลเลอรีในแอป: สิทธิ์อ่านรูป · รายการรูป (MediaStore) · ภาพย่อ · ก๊อปไฟล์ที่เลือก
+                "reqImages" -> {
+                    val perm = if (Build.VERSION.SDK_INT >= 33) "android.permission.READ_MEDIA_IMAGES" else Manifest.permission.READ_EXTERNAL_STORAGE
+                    if (checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED) result.success(true)
+                    else { pendingImg?.success(false); pendingImg = result; requestPermissions(arrayOf(perm), REQ_IMG) }
+                }
+                "listImages" -> io.execute {
+                    val out = ArrayList<Map<String, Any>>()
+                    try {
+                        val col = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                        val proj = arrayOf(android.provider.MediaStore.Images.Media._ID, android.provider.MediaStore.Images.Media.DISPLAY_NAME,
+                            android.provider.MediaStore.Images.Media.BUCKET_DISPLAY_NAME, android.provider.MediaStore.Images.Media.MIME_TYPE)
+                        contentResolver.query(col, proj, null, null, android.provider.MediaStore.Images.Media.DATE_MODIFIED + " DESC")?.use { c ->
+                            while (c.moveToNext() && out.size < 3000) {
+                                val id = c.getLong(0)
+                                out.add(mapOf("uri" to android.content.ContentUris.withAppendedId(col, id).toString(),
+                                    "name" to (c.getString(1) ?: ""), "bucket" to (c.getString(2) ?: ""), "mime" to (c.getString(3) ?: "")))
+                            }
+                        }
+                    } catch (e: Exception) {}
+                    mainHandler.post { result.success(out) }
+                }
+                "imgThumb" -> {
+                    val u = android.net.Uri.parse(call.argument<String>("uri") ?: "")
+                    io.execute {
+                        val bytes = try {
+                            val bm = if (Build.VERSION.SDK_INT >= 29) contentResolver.loadThumbnail(u, android.util.Size(200, 200), null)
+                            else contentResolver.openInputStream(u)!!.use { s ->
+                                android.graphics.BitmapFactory.decodeStream(s, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 })
+                            }
+                            val o = java.io.ByteArrayOutputStream()
+                            bm?.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, o)
+                            o.toByteArray()
+                        } catch (e: Exception) { null }
+                        mainHandler.post { result.success(bytes) }
+                    }
+                }
+                "copyUris" -> {
+                    val uris = call.argument<List<String>>("uris") ?: emptyList()
+                    io.execute {
+                        val paths = uris.mapIndexedNotNull { i, s ->
+                            try {
+                                val f = java.io.File(cacheDir, "picked_${System.currentTimeMillis()}_$i")
+                                contentResolver.openInputStream(android.net.Uri.parse(s))!!.use { inp -> f.outputStream().use { inp.copyTo(it) } }
+                                f.absolutePath
+                            } catch (e: Exception) { null }
+                        }
+                        mainHandler.post { result.success(paths) }
+                    }
+                }
                 // ทางเลี้ยวถัดไปจาก Google Maps (อ่านจากแจ้งเตือนนำทาง · ต้องเปิดสิทธิ์เข้าถึงการแจ้งเตือน)
                 "navInfo" -> {
                     val cn = android.content.ComponentName(this, MediaListener::class.java)
@@ -697,6 +747,8 @@ class MainActivity : FlutterActivity() {
     /** เลือกไฟล์เสียงเอง: ก๊อปไว้ในโฟลเดอร์แอป (ไฟล์ต้นฉบับย้าย/ลบได้) */
     @Deprecated("Deprecated in Java")
     /** เปิดตัวเลือกไฟล์ผ่าน PickerActivity (ดูเหตุผลในไฟล์นั้น) */
+    private var pendingImg: MethodChannel.Result? = null
+
     private fun openPicker(req: Int, mime: String, multi: Boolean = false) {
         pickHost = java.lang.ref.WeakReference(this)
         startActivity(Intent(this, PickerActivity::class.java).putExtra("req", req).putExtra("mime", mime).putExtra("multi", multi))
@@ -859,6 +911,10 @@ class MainActivity : FlutterActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_BLEAUTO) AutoStart.syncService(this)
+        if (requestCode == REQ_IMG) {
+            pendingImg?.success(grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED)
+            pendingImg = null
+        }
         if (requestCode == REQ_BT) {
             val ok = grantResults.isNotEmpty() &&
                 grantResults.all { it == PackageManager.PERMISSION_GRANTED }
@@ -1110,6 +1166,7 @@ class MainActivity : FlutterActivity() {
         private const val REQ_FILE = 4715
         private const val REQ_GPS = 4716
         private const val REQ_BLEAUTO = 4717
+        private const val REQ_IMG = 4718
     }
 
     // ---------------- แผนที่แบ่งจอ

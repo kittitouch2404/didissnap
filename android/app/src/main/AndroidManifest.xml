@@ -28,6 +28,9 @@
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" android:maxSdkVersion="30" />
     <!-- Android 9 ลงไป: บันทึกไฟล์ลงโฟลเดอร์ Download -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <!-- เลือกรูปในแอปเอง (จอรถบางรุ่นตัวเลือกไฟล์ของระบบใช้ไม่ได้) -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
     <application
         android:label="OBD2_Didissnap"
