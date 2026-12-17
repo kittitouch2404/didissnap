@@ -11,19 +11,46 @@ import android.os.Bundle
  * แล้วก๊อปไฟล์ที่เลือกไว้ใน cache ก่อนปิด ส่ง path กลับไปที่ MainActivity
  */
 class PickerActivity : Activity() {
+    companion object {
+        /** ผลการเปิดตัวเลือกไฟล์ครั้งล่าสุด (แอปเอาไปลง log ตอนเลือกไม่ได้) */
+        @JvmStatic var lastInfo = ""
+    }
     private var req = 0
+    private var t0 = 0L
+    private var triedGet = false
+
+    private fun open(action: String, code: Int) {
+        startActivityForResult(Intent(action).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = intent.getStringExtra("mime") ?: "*/*"
+            if (intent.getBooleanExtra("multi", false)) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }, code)
+        t0 = System.currentTimeMillis()
+    }
+
+    /** จอรถบางรุ่นปิดตัวเลือกไฟล์ของระบบ (DocumentsUI) ไว้ → ลองเปิดแบบ "เลือกเนื้อหา" (แกลเลอรี/ตัวจัดการไฟล์) แทน */
+    private fun tryGetContent(why: String): Boolean {
+        if (triedGet) return false
+        triedGet = true
+        return try {
+            open(Intent.ACTION_GET_CONTENT, 2)
+            lastInfo = "$why → GET_CONTENT"
+            true
+        } catch (e: Exception) {
+            lastInfo = "$why → GET_CONTENT failed: ${e.javaClass.simpleName}"
+            false
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         req = intent.getIntExtra("req", 0)
         if (savedInstanceState != null) return
+        lastInfo = "OPEN_DOCUMENT"
         try {
-            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                type = intent.getStringExtra("mime") ?: "*/*"
-                if (intent.getBooleanExtra("multi", false)) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-            }, 1)
+            open(Intent.ACTION_OPEN_DOCUMENT, 1)
         } catch (e: Exception) {
+            if (tryGetContent("OPEN_DOCUMENT failed: ${e.javaClass.simpleName}")) return
             MainActivity.deliverPick(req, null, null)
             finish()
         }
@@ -31,6 +58,11 @@ class PickerActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        val ms = System.currentTimeMillis() - t0
+        // ยกเลิกทันที (< 1.5 วิ ผู้ใช้ยังไม่ทันเลือก) = ตัวเลือกไฟล์ของจอใช้ไม่ได้ → ลองอีกแบบ
+        if (resultCode != RESULT_OK && requestCode == 1 && ms < 1500 && tryGetContent("OPEN_DOCUMENT cancelled in ${ms}ms (code $resultCode)")) return
+        if (resultCode != RESULT_OK) lastInfo += " · cancelled after ${ms}ms (code $resultCode)" else lastInfo += " · ok"
+
         // เลือกหลายไฟล์: ก๊อปทุกไฟล์ ส่ง path กลับเป็นบรรทัดละไฟล์
         val clip = data?.clipData
         if (resultCode == RESULT_OK && intent.getBooleanExtra("multi", false) && (clip != null || data?.data != null)) {

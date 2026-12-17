@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'app_log.dart';
+
 /// คอม (Windows): ไม่มีโค้ด Kotlin → ใช้ตัวเลือกไฟล์ของ Windows แทน
 bool get _desk => Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
@@ -241,7 +243,11 @@ class Native {
     }
     try {
       final r = await m.invokeMethod<String>('pickFile', {'mime': mime, 'multi': true});
-      return r == null ? const [] : r.split('\n').where((e) => e.isNotEmpty).toList();
+      final l = r == null ? const <String>[] : r.split('\n').where((e) => e.isNotEmpty).toList();
+      // เลือกไม่ได้ → ลง log ว่าตัวเลือกไฟล์ของจอตอบอะไรกลับมา
+      final info = await m.invokeMethod<String>('pickInfo').catchError((_) => '');
+      AppLog.i('เลือกไฟล์ ($mime): ${l.length} ไฟล์ · $info');
+      return l;
     } catch (_) {
       return const [];
     }

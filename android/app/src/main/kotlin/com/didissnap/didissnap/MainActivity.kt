@@ -70,6 +70,7 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "uptime" -> result.success(android.os.SystemClock.elapsedRealtime())
+                "pickInfo" -> result.success(PickerActivity.lastInfo)
                 // ทางเลี้ยวถัดไปจาก Google Maps (อ่านจากแจ้งเตือนนำทาง · ต้องเปิดสิทธิ์เข้าถึงการแจ้งเตือน)
                 "navInfo" -> {
                     val cn = android.content.ComponentName(this, MediaListener::class.java)
