@@ -669,6 +669,7 @@ class HelpPage extends StatelessWidget {
                 'Gauge card: tap = full-screen dashboard · long-press = gauge style / gauge value / big number',
                 'Value tiles: long-press = choose a value · add / remove (up to 6)',
                 'Split screen button: dashboard beside another app',
+                'Effects (picture icon → Gauge effects / Value tile effects): shift-light ring · needle sweep · needle glow trail · 10 s peak marker · red pulsing frame at redline · gear number · warning colors · 30 s sparkline · rolling digits · color band + WARM UP · min/max · tap a tile to flip to a big chart',
                 'Boot logo / key-on sound play only when the car starts · if Android closes the home screen and reopens it, it goes straight to the home screen',
                 'Android keeps asking "which app as home"? Tap the orange "Set as permanent home" chip at the top (shows only when not set) → confirm · on the system chooser always pick "Always"',
               ]
@@ -678,6 +679,7 @@ class HelpPage extends StatelessWidget {
                 'ช่องเกจ: แตะ = หน้าปัดเต็มจอ · กดค้าง = แบบเกจ / ค่าในเกจ / ตัวเลขใหญ่',
                 'ช่องค่า: กดค้าง = เลือกค่า · เพิ่ม / ลบ (สูงสุด 6 ช่อง)',
                 'ปุ่ม แบ่งจอ: หน้าปัดคู่กับแอปอื่น',
+                'ลูกเล่น (ไอคอนรูปภาพ → ลูกเล่นเกจ / ลูกเล่นช่องค่า): ไฟเปลี่ยนเกียร์รอบวง · เข็มกวาด · หางเข็มเรืองแสง · ขีดค่าสูงสุดค้าง 10 วิ · ขอบเต้นแดงตอนชนเรดไลน์ · เลขเกียร์ · เตือนด้วยสี · กราฟจาง ๆ 30 วิ · ตัวเลขหมุน · แถบสี + WARM UP · ต่ำสุด/สูงสุด · แตะช่องพลิกเป็นกราฟใหญ่',
                 'โลโก้ / เสียงบิดกุญแจ เล่นเฉพาะตอนสตาร์ทรถ · ถ้า Android ปิดหน้าหลักแล้วเปิดใหม่ = เข้าหน้าหลักทันที',
                 'ระบบถาม "ใช้แอปไหนเป็นหน้าหลัก" บ่อย: แตะป้ายส้ม "ตั้งเป็นหน้าหลักถาวร" ด้านบน (ขึ้นเฉพาะตอนยังไม่ได้ตั้ง) → ยืนยัน · ถ้าเจอหน้าเลือกของระบบ ให้กด "ทุกครั้ง / Always" ไม่ใช่ "ครั้งเดียว"',
               ],

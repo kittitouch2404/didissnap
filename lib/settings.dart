@@ -879,6 +879,31 @@ class AppSettings extends ChangeNotifier {
   set lnGifSec(int v) => _setI('lnGifSec', v);
   /// สไตล์แผง: 0 เรียบ · 1 กระจกฝ้า · 2 นูน-จม · 3 ขอบไฟนีออน
   int get lnFx => _i('lnFx', 0).clamp(0, 3);
+  // ---- Didi Launcher ลูกเล่นเกจ (ก1–ก6) / ช่องค่า (ค1–ค6)
+  bool get lnFxShift => _b('lnFxShift', true);
+  set lnFxShift(bool v) => _setB('lnFxShift', v);
+  bool get lnFxSweep => _b('lnFxSweep', true);
+  set lnFxSweep(bool v) => _setB('lnFxSweep', v);
+  bool get lnFxTrail => _b('lnFxTrail', true);
+  set lnFxTrail(bool v) => _setB('lnFxTrail', v);
+  bool get lnFxPeak => _b('lnFxPeak', true);
+  set lnFxPeak(bool v) => _setB('lnFxPeak', v);
+  bool get lnFxPulse => _b('lnFxPulse', true);
+  set lnFxPulse(bool v) => _setB('lnFxPulse', v);
+  bool get lnFxGear => _b('lnFxGear', false);
+  set lnFxGear(bool v) => _setB('lnFxGear', v);
+  bool get lnFxWarn => _b('lnFxWarn', true);
+  set lnFxWarn(bool v) => _setB('lnFxWarn', v);
+  bool get lnFxSpark => _b('lnFxSpark', true);
+  set lnFxSpark(bool v) => _setB('lnFxSpark', v);
+  bool get lnFxRoll => _b('lnFxRoll', false);
+  set lnFxRoll(bool v) => _setB('lnFxRoll', v);
+  bool get lnFxBand => _b('lnFxBand', true);
+  set lnFxBand(bool v) => _setB('lnFxBand', v);
+  bool get lnFxMm => _b('lnFxMm', false);
+  set lnFxMm(bool v) => _setB('lnFxMm', v);
+  bool get lnFxFlip => _b('lnFxFlip', true);
+  set lnFxFlip(bool v) => _setB('lnFxFlip', v);
   bool get lnFps => _b('lnFps', false);
   /// ช่องขวาล่าง: 0 แอปใช้ประจำ · 1 ช่องเพลงเล็ก
   int get lnFavMode => _i('lnFavMode', 0).clamp(0, 1);

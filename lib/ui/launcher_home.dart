@@ -10,12 +10,14 @@ import 'package:flutter/scheduler.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../data/app_log.dart';
+import '../data/car_data.dart' show estimateGear;
 import '../data/hub.dart';
 import '../data/native.dart';
 import '../data/services.dart' show kGMetrics, metricOn, gInfo, gVal, gDec, GMetric;
 import '../i18n.dart';
 import '../settings.dart';
 import 'cached_gif.dart';
+import 'ln_fx.dart';
 import 'ln_minimap.dart';
 import 'map_tiles.dart' show MapStyle, TileCache;
 import 'gif_pages.dart' show purgeGifPageCache;
@@ -249,6 +251,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
       if (mounted) setState(() {});
       _pushMini();
       if (++_tickN % 10 == 0 && (s.lnFavMode == 1 || s.lnCard == 0)) _pollNp();
+      if (_tickN % 3 == 0 && (s.lnFxSpark || s.lnFxMm || s.lnFxFlip)) _sampleTiles();
     });
     _pollNp();
   }
@@ -422,6 +425,50 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                   if (mounted) setState(() {});
                 },
               ),
+              const SizedBox(height: 10),
+              Text('ลูกเล่นเกจ', style: _t(18, w: FontWeight.w500)),
+              for (final (t, sub, get, put) in <(String, String, bool Function(), void Function(bool))>[
+                ('ไฟเปลี่ยนเกียร์รอบวงเกจ', 'เขียว → เหลือง → แดง · ถึงเรดไลน์ทั้งวงกะพริบ (เกจวงกลม)', () => s.lnFxShift, (v) => s.lnFxShift = v),
+                ('เข็มกวาดตอนบิดกุญแจ', 'ขึ้นสุดแล้วกลับลงตอนเปิด/กลับมาหน้าหลัก', () => s.lnFxSweep, (v) => s.lnFxSweep = v),
+                ('หางเข็มเรืองแสง', 'แสงจาง ๆ ตามหลังเข็มตอนรอบเปลี่ยนเร็ว (เกจเข็ม)', () => s.lnFxTrail, (v) => s.lnFxTrail = v),
+                ('ขีดค่าสูงสุดค้าง 10 วิ', 'ขีดเหลืองที่ค่าสูงสุดล่าสุด แล้วค่อย ๆ ลดลง', () => s.lnFxPeak, (v) => s.lnFxPeak = v),
+                ('ขอบกรอบเต้นแดงตอนชนเรดไลน์', '', () => s.lnFxPulse, (v) => s.lnFxPulse = v),
+                ('เลขเกียร์', 'คำนวณจากความเร็ว/รอบ (ตั้งอัตราทดที่ หน้าปัด → เกียร์)', () => s.lnFxGear, (v) => s.lnFxGear = v),
+              ])
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  activeThumbColor: _acc,
+                  title: Text(t, style: _t(16)),
+                  subtitle: sub.isEmpty ? null : Text(sub, style: _t(13, c: _mute)),
+                  value: get(),
+                  onChanged: (v) {
+                    put(v);
+                    set(() {});
+                    if (mounted) setState(() {});
+                  },
+                ),
+              const SizedBox(height: 10),
+              Text('ลูกเล่นช่องค่า', style: _t(18, w: FontWeight.w500)),
+              for (final (t, sub, get, put) in <(String, String, bool Function(), void Function(bool))>[
+                ('เตือนด้วยสี', 'เกินเกณฑ์ = กรอบส้ม · อันตราย = แดงกะพริบ', () => s.lnFxWarn, (v) => s.lnFxWarn = v),
+                ('เส้นกราฟจาง ๆ หลังตัวเลข', 'ย้อนหลัง 30 วิ', () => s.lnFxSpark, (v) => s.lnFxSpark = v),
+                ('ตัวเลขหมุนแบบมาตรวัด', '', () => s.lnFxRoll, (v) => s.lnFxRoll = v),
+                ('แถบสีตามช่วงค่า + WARM UP', 'น้ำ/น้ำมันต่ำกว่า 70°C = ฟ้า + ป้าย WARM UP', () => s.lnFxBand, (v) => s.lnFxBand = v),
+                ('ค่าต่ำสุด/สูงสุด', 'มุมขวาบนของช่อง · กดค้างช่อง = รีเซ็ต (Showcase)', () => s.lnFxMm, (v) => s.lnFxMm = v),
+                ('แตะช่องแล้วพลิกเป็นกราฟใหญ่', 'แตะอีกครั้ง = พลิกกลับ', () => s.lnFxFlip, (v) => s.lnFxFlip = v),
+              ])
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  activeThumbColor: _acc,
+                  title: Text(t, style: _t(16)),
+                  subtitle: sub.isEmpty ? null : Text(sub, style: _t(13, c: _mute)),
+                  value: get(),
+                  onChanged: (v) {
+                    put(v);
+                    set(() {});
+                    if (mounted) setState(() {});
+                  },
+                ),
               const SizedBox(height: 14),
               Text('พื้นหลังในกรอบ', style: _t(18, w: FontWeight.w500)),
               const SizedBox(height: 6),
@@ -1030,7 +1077,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     return GestureDetector(
       onTap: _openDash,
       onLongPress: _gaugeMenu,
-      child: _framed(
+      child: _pulse(_framed(
         'dash',
         night
             ? BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0x22FFFFFF)))
@@ -1045,7 +1092,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
               child: Text('$_lnFpsNow fps', style: _t(14, c: _lnFpsNow >= 50 ? const Color(0xFF3DDC84) : _lnFpsNow >= 30 ? const Color(0xFFFFC53D) : const Color(0xFFFF4D4D))),
             ),
         ]),
-      ),
+      )),
     );
   }
 
@@ -1107,6 +1154,24 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   }
 
   /// ช่องค่าแบบมีสัญลักษณ์ (+ แถบระดับ)
+  // ---- ลูกเล่นช่องค่า: ประวัติ 30 วิ (ทุก 0.3 วิ) · ค่าต่ำ/สูงสุด · ช่องที่พลิกอยู่
+  final _hist = <String, List<double>>{};
+  final _mm = <String, (double, double)>{};
+  final _flip = <String>{};
+
+  void _sampleTiles() {
+    if (widget.hub.state != LinkState.connected) return;
+    for (final name in s.lnTiles.toSet()) {
+      final v = _val(name).$4;
+      if (v == null || !v.isFinite) continue;
+      final h = _hist.putIfAbsent(name, () => <double>[]);
+      h.add(v);
+      if (h.length > 100) h.removeAt(0);
+      final m = _mm[name];
+      _mm[name] = m == null ? (v, v) : (math.min(m.$1, v), math.max(m.$2, v));
+    }
+  }
+
   Widget _vtile(int i, {double h = 96, bool bar = true, double vs = 28, bool line = false, VoidCallback? onLong}) {
     final name = s.lnTiles[i];
     final v = _val(name);
@@ -1114,7 +1179,75 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     final fr = v.$4 == null ? 0.0 : ((v.$4! - v.$5) / span).clamp(0.0, 1.0);
     final warn = lnSymWarn(name, v.$4);
     final kind = lnSymKind(name, v.$2);
+    final key = '$i:$name';
+    final flipped = s.lnFxFlip && _flip.contains(key);
+    final hist = _hist[name] ?? const <double>[];
+    final mm = _mm[name];
+    // ค4: น้ำ/น้ำมันยังเย็น (< 70°C) = ฟ้า + WARM UP
+    final cold = s.lnFxBand && (kind == 'coolant' || kind == 'oilt') && v.$4 != null && v.$4! < 70;
+    final barCol = cold ? const Color(0xFF2A9DFF) : (kind == null ? _acc : lnSymColor(kind, warn));
+    final valStyle = _t(vs, w: FontWeight.w500, h: 1.05, c: warn == 2 ? const Color(0xFFFF5A5A) : _ink);
+    final blink = (DateTime.now().millisecondsSinceEpoch ~/ 300).isEven;
+    final front = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        if (s.lnIcons && kind != null) ...[lnSym(name, v.$4, 22, unit: v.$2, glow: !line), const SizedBox(width: 6)],
+        Expanded(child: Text(v.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(13, c: _mute))),
+        if (cold)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(color: const Color(0xFF1E5BD8), borderRadius: BorderRadius.circular(6)),
+            child: Text('WARM UP', style: _t(9.5, w: FontWeight.w700)),
+          )
+        else if (s.lnFxMm && mm != null)
+          Text('↓${_fmt(mm.$1, 0)} ↑${_fmt(mm.$2, 0)}', style: _t(10.5, c: _mute)),
+      ]),
+      const Spacer(),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: s.lnFxRoll
+            ? Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                LnRollText(v.$1, valStyle),
+                if (v.$2.isNotEmpty) Text(' ${v.$2}', style: _t(14, c: _mute)),
+              ])
+            : RichText(
+                text: TextSpan(children: [
+                TextSpan(text: v.$1, style: valStyle),
+                if (v.$2.isNotEmpty) TextSpan(text: ' ${v.$2}', style: _t(14, c: _mute)),
+              ])),
+      ),
+      if (bar) ...[
+        const SizedBox(height: 6),
+        Container(
+          height: 4,
+          decoration: BoxDecoration(color: const Color(0x22FFFFFF), borderRadius: BorderRadius.circular(2)),
+          alignment: Alignment.centerLeft,
+          child: FractionallySizedBox(
+            widthFactor: fr,
+            child: Container(decoration: BoxDecoration(color: barCol, borderRadius: BorderRadius.circular(2))),
+          ),
+        ),
+      ],
+    ]);
+    // ค6: ด้านหลัง = กราฟ 30 วิ + ต่ำ/สูงสุด
+    final back = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(child: Text('${v.$3} · 30 วิ', maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(12, c: _mute))),
+        if (mm != null) Text('↓${_fmt(mm.$1, 1)} ↑${_fmt(mm.$2, 1)}', style: _t(10.5, c: _mute)),
+      ]),
+      const SizedBox(height: 4),
+      Expanded(child: CustomPaint(painter: LnSparkPainter(hist, const Color(0xFFFFB27A), big: true, lo: v.$5, hi: v.$6), size: Size.infinite)),
+    ]);
+    // ค1: กรอบเรืองส้ม / แดงกะพริบเมื่อค่าเกินเกณฑ์
+    final warnDeco = !s.lnFxWarn || warn == 0 || line
+        ? null
+        : BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: warn == 2 ? (blink ? const Color(0xFFFF2A2A) : const Color(0x66FF2A2A)) : const Color(0xFFFFB000), width: 2),
+            boxShadow: [BoxShadow(color: (warn == 2 ? const Color(0xFFFF2A2A) : const Color(0xFFFFB000)).withValues(alpha: warn == 2 && !blink ? 0.15 : 0.45), blurRadius: 14)],
+          );
     return GestureDetector(
+      onTap: s.lnFxFlip ? () => setState(() => _flip.contains(key) ? _flip.remove(key) : _flip.add(key)) : null,
       onLongPress: onLong ??
           () async {
             final m = await _pickMetric(name, '${tr('ช่องที่')} ${i + 1}');
@@ -1122,35 +1255,29 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
           },
       child: Container(
         height: h,
+        clipBehavior: line ? Clip.none : Clip.antiAlias,
         padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
         decoration: line ? const BoxDecoration(border: Border(top: BorderSide(color: Color(0x33FFFFFF)))) : _plate(),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            if (s.lnIcons && kind != null) ...[lnSym(name, v.$4, 22, unit: v.$2, glow: !line), const SizedBox(width: 6)],
-            Expanded(child: Text(v.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(13, c: _mute))),
-          ]),
-          const Spacer(),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: RichText(
-                text: TextSpan(children: [
-              TextSpan(text: v.$1, style: _t(vs, w: FontWeight.w500, h: 1.05, c: warn == 2 ? const Color(0xFFFF5A5A) : _ink)),
-              if (v.$2.isNotEmpty) TextSpan(text: ' ${v.$2}', style: _t(14, c: _mute)),
-            ])),
-          ),
-          if (bar) ...[
-            const SizedBox(height: 6),
-            Container(
-              height: 4,
-              decoration: BoxDecoration(color: const Color(0x22FFFFFF), borderRadius: BorderRadius.circular(2)),
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
-                widthFactor: fr,
-                child: Container(decoration: BoxDecoration(color: kind == null ? _acc : lnSymColor(kind, warn), borderRadius: BorderRadius.circular(2))),
-              ),
+        foregroundDecoration: warnDeco,
+        child: Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
+          // ค2: เส้นกราฟจาง ๆ หลังตัวเลข
+          if (s.lnFxSpark && !flipped && hist.length > 2)
+            Positioned(
+              left: -12,
+              right: -10,
+              bottom: bar ? 10 : -8,
+              height: 34,
+              child: IgnorePointer(child: CustomPaint(painter: LnSparkPainter(hist, cold ? const Color(0xFF2A9DFF) : barCol, lo: v.$5, hi: v.$6))),
             ),
-          ],
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 320),
+            transitionBuilder: (w, a) => AnimatedBuilder(
+              animation: a,
+              builder: (_, c) => Transform(alignment: Alignment.center, transform: Matrix4.identity()..rotateY((1 - a.value) * math.pi / 2), child: c),
+              child: w,
+            ),
+            child: KeyedSubtree(key: ValueKey(flipped), child: flipped ? back : front),
+          ),
         ]),
       ),
     );
@@ -1311,6 +1438,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   // กวาดเข็มตอนเปิด/กลับมาหน้าหลัก: 0 → สุด → ค่าจริง (1.8 วินาที)
   DateTime _sweepFrom = DateTime.now();
   double _sweep(double f) {
+    if (!s.lnFxSweep) return f;
     final t = DateTime.now().difference(_sweepFrom).inMilliseconds / 1000.0;
     if (t >= 1.8) return f;
     if (t < 0.9) return math.sin(t / 0.9 * math.pi / 2);
@@ -1318,11 +1446,76 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     return 1 - k + f * k;
   }
 
+  // ---- ลูกเล่นเกจ: ค่าสูงสุดค้าง 10 วิ · หางเข็ม (ตำแหน่งย้อนหลังสั้น ๆ)
+  double _pkF = 0;
+  DateTime _pkAt = DateTime.fromMillisecondsSinceEpoch(0);
+  final _trail = <double>[];
+
+  String get _gearTxt {
+    final d = widget.hub.data;
+    if (widget.hub.state != LinkState.connected) return '–';
+    final gr = estimateGear(d.rpm, d.speed, s.gearRatios, type: s.gearType);
+    return gr.isEmpty ? 'N' : gr;
+  }
+
   Widget _gauge((String, String, String, double?, double, double) g, double red) {
     final (f, rf, _) = _gaugePos(g);
     final b = _val(s.lnBigM);
-    return lnGauge(s.lnGauge, g.$1, g.$2.isEmpty ? g.$3 : g.$2, _sweep(f), rf, g.$5, g.$6, red,
-        center: b.$1, centerUnit: b.$2.isEmpty ? b.$3 : b.$2);
+    final ff = _sweep(f);
+    final now = DateTime.now();
+    // ค่าสูงสุดค้าง: ใหม่สูงกว่า = จำ · เกิน 10 วิ = ค่อย ๆ ลดตามค่าจริง
+    if (ff >= _pkF) {
+      _pkF = ff;
+      _pkAt = now;
+    } else if (now.difference(_pkAt).inMilliseconds > 10000) {
+      _pkF = math.max(ff, _pkF - 0.01);
+    }
+    _trail.add(ff);
+    if (_trail.length > 4) _trail.removeAt(0);
+    final round = lnGaugeGeom(s.lnGauge, const Size(10, 10)) != null;
+    // เกียร์: เกจเข็มแบบ 4–11 โชว์ตรงกลาง (แทนตัวเลขใหญ่) · แบบอื่นเป็นป้ายมุมซ้ายบน
+    final gearMid = s.lnFxGear && s.lnGauge >= 4;
+    final base = lnGauge(s.lnGauge, g.$1, g.$2.isEmpty ? g.$3 : g.$2, ff, rf, g.$5, g.$6, red,
+        center: gearMid ? _gearTxt : b.$1, centerUnit: gearMid ? 'GEAR' : (b.$2.isEmpty ? b.$3 : b.$2));
+    if (!s.lnFxShift && !s.lnFxPeak && !s.lnFxTrail && !(s.lnFxGear && !gearMid)) return base;
+    final pkAge = now.difference(_pkAt).inMilliseconds;
+    final pkVal = g.$5 + (g.$6 - g.$5) * _pkF;
+    return Stack(fit: StackFit.expand, children: [
+      base,
+      IgnorePointer(
+        child: CustomPaint(
+          painter: LnGaugeFxPainter(
+            style: s.lnGauge,
+            f: ff,
+            rf: rf,
+            shift: s.lnFxShift,
+            peak: _pkF,
+            peakAlpha: !s.lnFxPeak || _pkF - ff < 0.02 ? 0 : (1 - pkAge / 12000).clamp(0.35, 1.0),
+            trailLo: s.lnFxTrail ? _trail.reduce(math.min) : 0,
+            trailHi: s.lnFxTrail ? _trail.reduce(math.max) : 0,
+            peakText: round ? '' : _fmt(pkVal, 0),
+            gear: s.lnFxGear && !gearMid ? _gearTxt : '',
+            blink: (now.millisecondsSinceEpoch ~/ 110).isEven,
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  /// ขอบกรอบเกจเต้นแดงตอนชนเรดไลน์
+  Widget _pulse(Widget child, {double r = 20}) {
+    if (!s.lnFxPulse) return child;
+    final on = _lnRpmF >= (_lnRedF <= 0 ? 1.0 : _lnRedF) && widget.hub.state == LinkState.connected && (DateTime.now().millisecondsSinceEpoch ~/ 160).isEven;
+    return Container(
+      foregroundDecoration: on
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(r),
+              border: Border.all(color: const Color(0xFFFF2A2A), width: 3),
+              boxShadow: const [BoxShadow(color: Color(0x88FF2A2A), blurRadius: 24, spreadRadius: 2)],
+            )
+          : null,
+      child: child,
+    );
   }
 
   // ---- เป็นหน้าหลักถาวรหรือยัง (ไม่ใช่ = ระบบถาม "ใช้แอปไหนเป็นหน้าหลัก" ทุกครั้งที่บิดกุญแจ/กด Home)
@@ -1702,7 +1895,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         child: GestureDetector(
           onTap: _openDash,
           onLongPress: _gaugeMenu,
-          child: _framed(
+          child: _pulse(_framed(
             'dash',
             lnDeco(live: true),
             const EdgeInsets.all(26),
@@ -1723,7 +1916,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
               if (s.lnFps)
                 Positioned(right: 0, top: 0, child: Text('$_lnFpsNow fps', style: _t(13, c: _lnFpsNow >= 50 ? const Color(0xFF3DDC84) : const Color(0xFFFFC53D)))),
             ]),
-          ),
+          )),
         ),
       ),
       const SizedBox(height: 16),
@@ -1795,10 +1988,15 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
           ListTile(leading: const Icon(Icons.swap_horiz, color: _ink), title: Text('เปลี่ยนค่า', style: _t(17)), onTap: () => Navigator.pop(ctx, 'chg')),
           if (s.lnScN > 1)
             ListTile(leading: const Icon(Icons.remove_circle_outline, color: _ink), title: Text('เอาออก', style: _t(17)), onTap: () => Navigator.pop(ctx, 'del')),
+          ListTile(leading: const Icon(Icons.restart_alt, color: _ink), title: Text('รีเซ็ตต่ำสุด/สูงสุด + กราฟ', style: _t(17)), onTap: () => Navigator.pop(ctx, 'rst')),
         ]),
       ),
     );
     if (v == 'del') s.removeLnScTile(i);
+    if (v == 'rst') {
+      _mm.remove(s.lnTiles[i]);
+      _hist.remove(s.lnTiles[i]);
+    }
     if (v == 'chg') {
       final m = await _pickMetric(s.lnTiles[i], '${tr('ช่องที่')} ${i + 1}');
       if (m != null) s.setLnTile(i, m);
