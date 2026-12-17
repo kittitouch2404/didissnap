@@ -257,7 +257,7 @@ struct __attribute__((packed)) DidiNowAuthSt {
 //  C3 ส่งค่ารถกลับไปที่ ip:พอร์ต ที่จอส่งมา · จอต้องส่งอะไรสักอย่างทุก ~1.5 วิ (ไม่งั้น C3 ลืมใน 6 วิ) · จับคู่เหมือน BLE
 #define DN_UDP_C3 35100
 #define DN_UDP_APP 35101
-enum : uint8_t { DN_WIFI_GET = 0, DN_WIFI_SET = 1, DN_WIFI_OFF = 2 };
+enum : uint8_t { DN_WIFI_GET = 0, DN_WIFI_SET = 1, DN_WIFI_OFF = 2, DN_WIFI_AP = 3 };   // AP = Superlink ปล่อย WiFi เอง (ssid/pass ที่ส่งมา · รหัส ≥ 8 ตัว)
 struct __attribute__((packed)) DidiNowWifi {    // จอ -> C3 (ต้องจับคู่แล้ว)
   uint32_t magic;
   uint8_t type;       // DN_WIFI
@@ -269,7 +269,7 @@ struct __attribute__((packed)) DidiNowWifi {    // จอ -> C3 (ต้องจ
 struct __attribute__((packed)) DidiNowWifiSt {  // C3 -> จอ: สถานะ WiFi
   uint32_t magic;
   uint8_t type;       // DN_WIFIST
-  uint8_t state;      // 0 ปิด/ยังไม่ตั้ง · 1 กำลังต่อ · 2 ต่อแล้ว
+  uint8_t state;      // 0 ปิด/ยังไม่ตั้ง · 1 กำลังต่อ · 2 ต่อแล้ว · 3 ปล่อย WiFi เอง (ip = 192.168.4.1 · rssi = จำนวนเครื่องที่ต่อ WiFi นี้)
   int8_t rssi;
   uint8_t clients;    // จอที่ต่อทาง WiFi อยู่
   uint8_t ip[4];

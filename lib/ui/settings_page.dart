@@ -3349,6 +3349,7 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
         final st = !w.have
             ? (w.connected ? 'Superlink ไม่ตอบเรื่อง WiFi (เฟิร์มแวร์เก่า — อัปเดต Superlink)' : 'ยังไม่ได้ต่อ Superlink')
             : switch (w.state) {
+                3 => 'Superlink ปล่อย WiFi "${w.ssid}" อยู่ · ${w.ip} · เครื่องที่ต่อ WiFi ${w.rssi} · จอทาง WiFi ${w.clients} จอ',
                 2 => 'Superlink ต่อ WiFi "${w.ssid}" แล้ว · ${w.ip} · สัญญาณ ${w.rssi} dBm · จอทาง WiFi ${w.clients} จอ',
                 1 => 'Superlink กำลังต่อ WiFi "${w.ssid}"... (เปิดฮอตสปอตมือถือหรือยัง?)',
                 _ => 'Superlink ยังไม่ได้ตั้ง WiFi',
@@ -3424,8 +3425,25 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
           ],
           ListTile(
             dense: true,
-            leading: Icon(Icons.wifi, color: w.state == 2 ? kGreen : (w.state == 1 ? kAmber : kGrey)),
+            leading: Icon(w.state == 3 ? Icons.wifi_tethering : Icons.wifi, color: w.state >= 2 ? kGreen : (w.state == 1 ? kAmber : kGrey)),
             title: Text(st),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, icon: Icon(Icons.wifi), label: Text('ต่อฮอตสปอตมือถือ')),
+                  ButtonSegment(value: true, icon: Icon(Icons.wifi_tethering), label: Text('Superlink ปล่อย WiFi เอง')),
+                ],
+                selected: {s.c3WifiAp},
+                onSelectionChanged: (v) => setState(() {
+                  s.c3WifiAp = v.first;
+                  if (s.c3WifiAp && _ssid.text.trim().isEmpty) _ssid.text = 'Superlink';
+                }),
+              ),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
@@ -3434,7 +3452,7 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
                 width: 220,
                 child: TextField(
                   controller: _ssid,
-                  decoration: InputDecoration(labelText: tr('ชื่อฮอตสปอต (WiFi)'), isDense: true),
+                  decoration: InputDecoration(labelText: tr(s.c3WifiAp ? 'ชื่อ WiFi ของ Superlink' : 'ชื่อฮอตสปอต (WiFi)'), isDense: true),
                 ),
               ),
               SizedBox(
@@ -3443,7 +3461,7 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
                   controller: _pass,
                   obscureText: !_show,
                   decoration: InputDecoration(
-                    labelText: tr('รหัส WiFi'),
+                    labelText: tr(s.c3WifiAp ? 'ตั้งรหัส WiFi (อย่างน้อย 8 ตัว)' : 'รหัส WiFi'),
                     isDense: true,
                     suffixIcon: IconButton(
                       icon: Icon(_show ? Icons.visibility_off : Icons.visibility),
@@ -3463,9 +3481,21 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
                           _snack(context, 'ใส่ชื่อฮอตสปอตก่อน');
                           return;
                         }
+                        if (s.c3WifiAp && _pass.text.length < 8) {
+                          _snack(context, 'รหัส WiFi ต้องมีอย่างน้อย 8 ตัว');
+                          return;
+                        }
                         s.c3WifiSsid = ssid;
-                        final ok = await w.set(ssid, _pass.text);
-                        if (context.mounted) _snack(context, ok ? 'ส่งแล้ว — Superlink กำลังต่อ "$ssid"' : 'ส่งไม่ได้ (ยังไม่ได้ต่อ Superlink)');
+                        final ok = s.c3WifiAp ? await w.setAp(ssid, _pass.text) : await w.set(ssid, _pass.text);
+                        if (context.mounted) {
+                          _snack(
+                              context,
+                              !ok
+                                  ? 'ส่งไม่ได้ (ยังไม่ได้ต่อ Superlink)'
+                                  : s.c3WifiAp
+                                      ? 'ส่งแล้ว — Superlink ปล่อย WiFi "$ssid" (ให้จอ/คอมต่อ WiFi นี้)'
+                                      : 'ส่งแล้ว — Superlink กำลังต่อ "$ssid"');
+                        }
                       },
               ),
               if (w.have && w.state != 0)
@@ -3475,6 +3505,14 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
                 ),
             ]),
           ),
+          if (s.c3WifiAp)
+            const _Hint('Superlink ปล่อย WiFi เอง (ไม่ต้องใช้ฮอตสปอตมือถือ):\n'
+                '1) ต่อ Superlink ทาง Bluetooth (มือถือหรือจอ) → ตั้งชื่อ + รหัส WiFi (อย่างน้อย 8 ตัว) → ส่งให้ Superlink\n'
+                '2) จอรถ / คอม: ต่อ WiFi ชื่อนั้น · ระบบอาจถาม "WiFi นี้ไม่มีเน็ต" → เลือกใช้ต่อ / เชื่อมต่อค้างไว้\n'
+                '3) แหล่งข้อมูล ESP32-Superlink BLE → ช่องทาง WiFi · ครั้งแรกถอดเสียบ Superlink ให้รอจับคู่ (2 นาที)\n'
+                'ข้อเสีย: ระหว่างต่อ WiFi ของ Superlink จอ/คอมจะไม่มีเน็ตจาก WiFi (แผนที่/เพลงออนไลน์ใช้ไม่ได้ ถ้าไม่มีซิม)\n'
+                'Superlink อยู่ที่ 192.168.4.1 · ต่อพร้อมกันได้ 4 เครื่อง · อัปเดตเฟิร์มแวร์ต้องใช้ทาง Bluetooth')
+          else
           const _Hint('สำหรับจอรถที่หา Superlink ทาง Bluetooth ไม่เจอ (จอจีนหลายรุ่นไม่มี BLE ให้แอป):\n'
               '1) มือถือ: เปิดแอปนี้ ต่อ Superlink ทาง Bluetooth → ใส่ชื่อ/รหัสฮอตสปอตของมือถือ → ส่งให้ Superlink\n'
               '2) เปิดฮอตสปอตมือถือ · ให้จอรถต่อฮอตสปอตนั้น (จอได้เน็ตจากมือถือด้วย)\n'

@@ -1,4 +1,4 @@
-// c3wifi.h — C3 ต่อฮอตสปอตมือถือ แล้วส่งค่ารถให้จอแอนดรอยด์ทาง WiFi (UDP) พร้อมกับ BLE
+// c3wifi.h — C3 ต่อฮอตสปอตมือถือ หรือปล่อย WiFi ของตัวเอง (AP) แล้วส่งค่ารถให้จอแอนดรอยด์/คอมทาง WiFi (UDP) พร้อมกับ BLE
 //  ใช้กับจอรถที่ไม่มี Bluetooth BLE ให้แอป (จอจีนหลายรุ่น) · จอ S3 / CYD ยังใช้ BLE ตามเดิม
 //  ตั้งชื่อ/รหัส WiFi จากแอปในมือถือ (ทาง BLE) — C3 จำไว้ในตัว
 #pragma once
@@ -15,6 +15,7 @@ static Preferences wp;
 static WiFiUDP udp;
 static String ssid, pass;
 static bool started = false, udpOn = false;
+static bool apMode = false;   // true = ปล่อย WiFi เอง (จอ/คอมต่อ WiFi ของ Superlink ตรง ไม่ต้องมีฮอตสปอต)
 static uint32_t lastBeacon = 0, lastSt = 0, lastTry = 0;
 static uint8_t lastState = 255;
 static char mac[18] = "";
@@ -30,6 +31,15 @@ static void sendUdp(uint32_t ip, uint16_t port, const uint8_t* d, int n) {
 
 static void connect() {
   if (!ssid.length()) return;
+  if (apMode) {
+    WiFi.mode(WIFI_AP);
+    // ช่อง 6 · ไม่ซ่อนชื่อ · ต่อพร้อมกันได้ 4 เครื่อง · รหัส WPA2 (≥ 8 ตัว ตรวจตอนตั้ง)
+    bool ok = WiFi.softAP(ssid.c_str(), pass.length() >= 8 ? pass.c_str() : nullptr, 6, 0, 4);
+    started = true;
+    lastTry = millis();
+    Serial.printf("[wifi] AP '%s' %s · %s\n", ssid.c_str(), ok ? "up" : "FAILED", WiFi.softAPIP().toString().c_str());
+    return;
+  }
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(true);            // ต้องเปิด modem sleep เมื่อใช้คู่กับ BLE
   WiFi.setAutoReconnect(true);
@@ -43,6 +53,7 @@ inline void begin() {
   wp.begin("c3wifi", false);
   ssid = wp.getString("ssid", "");
   pass = wp.getString("pass", "");
+  apMode = wp.getBool("ap", false);
   strlcpy(mac, c3ble::macStr, sizeof(mac));
   c3ble::udpSend = sendUdp;
   connect();
@@ -50,6 +61,7 @@ inline void begin() {
 
 inline uint8_t state() {
   if (!started || !ssid.length()) return 0;
+  if (apMode) return 3;
   return WiFi.status() == WL_CONNECTED ? 2 : 1;
 }
 
@@ -57,9 +69,10 @@ static void sendStatus() {
   DidiNowWifiSt m = {};
   m.magic = DIDINOW_MAGIC; m.type = DN_WIFIST;
   m.state = state();
-  m.rssi = m.state == 2 ? (int8_t)WiFi.RSSI() : 0;
+  m.rssi = m.state == 2 ? (int8_t)WiFi.RSSI() : m.state == 3 ? (int8_t)WiFi.softAPgetStationNum() : 0;
   m.clients = (uint8_t)c3ble::udpClients();
   if (m.state == 2) { IPAddress ip = WiFi.localIP(); for (int i = 0; i < 4; i++) m.ip[i] = ip[i]; }
+  if (m.state == 3) { IPAddress ip = WiFi.softAPIP(); for (int i = 0; i < 4; i++) m.ip[i] = ip[i]; }
   strlcpy(m.ssid, ssid.c_str(), sizeof(m.ssid));
   c3ble::send(&m, sizeof(m));
 }
@@ -78,16 +91,22 @@ static void doCommand() {
   pendOn = false;
   w.ssid[32] = 0; w.pass[64] = 0;
   if (w.op == DN_WIFI_GET) { lastState = 255; return; }
-  if (w.op == DN_WIFI_SET) {
+  if (w.op == DN_WIFI_SET || w.op == DN_WIFI_AP) {
+    if (w.op == DN_WIFI_AP && (strlen(w.pass) < 8 || !strlen(w.ssid))) return;   // AP ต้องมีชื่อ + รหัส ≥ 8 ตัว
     ssid = w.ssid; pass = w.pass;
+    apMode = w.op == DN_WIFI_AP;
     wp.putString("ssid", ssid);
     wp.putString("pass", pass);
-    WiFi.disconnect(true);
+    wp.putBool("ap", apMode);
     udp.stop(); udpOn = false;
+    WiFi.softAPdisconnect(true);
+    WiFi.disconnect(true);
     connect();
   } else if (w.op == DN_WIFI_OFF) {
     ssid = ""; pass = "";
-    wp.remove("ssid"); wp.remove("pass");
+    apMode = false;
+    wp.remove("ssid"); wp.remove("pass"); wp.remove("ap");
+    WiFi.softAPdisconnect(true);
     WiFi.disconnect(true);
     WiFi.mode(WIFI_OFF);
     udp.stop(); udpOn = false; started = false;
@@ -101,7 +120,11 @@ inline void tick() {
   if (pendOn) doCommand();
   uint32_t now = millis();
   if (pause) {
-    if (started && !paused) { paused = true; udp.stop(); udpOn = false; WiFi.disconnect(false); Serial.println("[wifi] paused (OTA)"); }
+    if (started && !paused) {
+      paused = true; udp.stop(); udpOn = false;
+      if (apMode) WiFi.softAPdisconnect(true); else WiFi.disconnect(false);
+      Serial.println("[wifi] paused (OTA)");
+    }
     return;
   }
   if (paused) { paused = false; connect(); }
@@ -109,15 +132,15 @@ inline void tick() {
     if (now - lastSt > 5000) { lastSt = now; sendStatus(); }
     return;
   }
-  bool up = WiFi.status() == WL_CONNECTED;
+  bool up = apMode || WiFi.status() == WL_CONNECTED;
   if (up && !udpOn) {
     udpOn = udp.begin(DN_UDP_C3);
-    Serial.printf("[wifi] connected %s · UDP %s\n", WiFi.localIP().toString().c_str(), udpOn ? "ok" : "FAILED");
+    Serial.printf("[wifi] %s %s · UDP %s\n", apMode ? "AP" : "connected", (apMode ? WiFi.softAPIP() : WiFi.localIP()).toString().c_str(), udpOn ? "ok" : "FAILED");
   } else if (!up && udpOn) {
     udp.stop(); udpOn = false;
     Serial.println("[wifi] lost");
   }
-  if (!up && now - lastTry > 5000) { lastTry = now; WiFi.reconnect(); }
+  if (!apMode && !up && now - lastTry > 5000) { lastTry = now; WiFi.reconnect(); }
   uint8_t st = state();
   if (st != lastState || now - lastSt > 5000) { lastState = st; lastSt = now; sendStatus(); }
   if (!udpOn) return;
@@ -139,7 +162,7 @@ inline void tick() {
     strlcpy(b.mac, mac, sizeof(b.mac));
     strlcpy(b.name, c3ble::devName, sizeof(b.name));
     sendUdp((uint32_t)IPAddress(255, 255, 255, 255), DN_UDP_APP, (const uint8_t*)&b, sizeof(b));
-    IPAddress bc = WiFi.broadcastIP();
+    IPAddress bc = apMode ? WiFi.softAPBroadcastIP() : WiFi.broadcastIP();
     if (bc != IPAddress(255, 255, 255, 255)) sendUdp((uint32_t)bc, DN_UDP_APP, (const uint8_t*)&b, sizeof(b));
   }
 }

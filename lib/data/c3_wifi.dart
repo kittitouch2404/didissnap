@@ -8,7 +8,7 @@ class C3Wifi extends ChangeNotifier {
   Future<bool> Function(Uint8List)? sender;
   bool viaWifi = false; // แอปนี้ต่อ C3 ทาง WiFi อยู่
   bool have = false;
-  int state = 0; // 0 ปิด · 1 กำลังต่อ · 2 ต่อแล้ว
+  int state = 0; // 0 ปิด · 1 กำลังต่อ · 2 ต่อแล้ว · 3 ปล่อย WiFi เอง (rssi = จำนวนเครื่องที่ต่อ)
   int rssi = 0, clients = 0;
   String ip = '', ssid = '';
 
@@ -20,7 +20,7 @@ class C3Wifi extends ChangeNotifier {
     state = e[5];
     rssi = ByteData.sublistView(e).getInt8(6);
     clients = e[7];
-    ip = state == 2 ? '${e[8]}.${e[9]}.${e[10]}.${e[11]}' : '';
+    ip = state >= 2 ? '${e[8]}.${e[9]}.${e[10]}.${e[11]}' : '';
     final b = <int>[];
     for (var i = 12; i < 45 && e[i] != 0; i++) {
       b.add(e[i]);
@@ -46,5 +46,7 @@ class C3Wifi extends ChangeNotifier {
 
   Future<bool> query() async => await sender?.call(_pkt(0, '', '')) ?? false;
   Future<bool> set(String ssid, String pass) async => await sender?.call(_pkt(1, ssid, pass)) ?? false;
+  /// Superlink ปล่อย WiFi เอง (รหัส ≥ 8 ตัว)
+  Future<bool> setAp(String ssid, String pass) async => await sender?.call(_pkt(3, ssid, pass)) ?? false;
   Future<bool> off() async => await sender?.call(_pkt(2, '', '')) ?? false;
 }

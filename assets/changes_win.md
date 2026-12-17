@@ -5,7 +5,9 @@
 - Didislivelog_T: หน้าใหม่ "สแกนกล่อง Toyota" (ไอคอนแว่นขยาย) — หากล่อง 7E0–7E7 · VIN / Calibration ID · ค่ามาตรฐานของแต่ละกล่อง → Custom PID · สแกนค่าเฉพาะยี่ห้อ Mode 21 / 22 + เฝ้าดูไบต์ → ตั้งเป็น Custom PID (อ่านอย่างเดียว)
 - Didislivelog_T: ตัดคำ/เมนูของ Honda ออกทั้งหมด (แว่นขยายสแกนค่า Honda · ชุดกราฟ L/K-Series · ปุ่มเปิดไฟล์ = CSV · CVT TEMP · รุ่นรถ Honda ในไดโน่ · คำอธิบาย DTC ของ Honda · คู่มือ)
 - รายการไฟล์ log (Timeplot / XY / ตารางน้ำมัน-ไฟ): คลิกขวาที่ไฟล์ → เปลี่ยนชื่อไฟล์ · ย้ายไปโฟลเดอร์รถอื่น (หรือสร้างโฟลเดอร์ใหม่)
+- Superlink ปล่อย WiFi เองได้ (คอมต่อ WiFi ของ Superlink ตรง ไม่ต้องมีฮอตสปอต) · ต้องอัปเดตเฟิร์มแวร์ Superlink
 ### EN
+- Superlink can run its own WiFi (PC joins Superlink's WiFi directly, no hotspot) · needs Superlink firmware update
 - Smoother Live data: numbers 25×/s (was 15) · graph 20 points/s (was 10) · bottom-right shows how many readings/s come from the car
 - Didislivelog_T: Toyota scan → "Try sample values" for Toyota petrol engines (VVT-i 2144 / knock 21B2 · community values, unverified) → Use = Custom PID
 - Didislivelog_T: Toyota scan → part 3 "Record from Techstream (J2534 Logger)" — Techstream uses the logger instead of the real cable; open the log, see moving bytes, tap = Custom PID (pass-through only)

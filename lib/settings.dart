@@ -795,6 +795,9 @@ class AppSettings extends ChangeNotifier {
   }
   String get c3WifiSsid => _s('c3WifiSsid', '');
   set c3WifiSsid(String v) => _p.setString('c3WifiSsid', v);
+  /// WiFi ของ Superlink: false = ต่อฮอตสปอตมือถือ · true = Superlink ปล่อย WiFi เอง
+  bool get c3WifiAp => _b('c3WifiAp', false);
+  set c3WifiAp(bool v) => _setB('c3WifiAp', v);
 
   String get c3Token => _s('c3Token', '');
   set c3Token(String v) => _p.setString('c3Token', v);
