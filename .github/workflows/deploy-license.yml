@@ -32,30 +32,30 @@ jobs:
           [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::ยังไม่ได้ตั้ง secret CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           [ -n "${{ secrets.LICENSE_ADMIN_TOKEN }}" ] || { echo "::error::ยังไม่ได้ตั้ง secret LICENSE_ADMIN_TOKEN"; exit 1; }
       - run: npm i -g wrangler@3 >/dev/null 2>&1
-      - name: D1 database
+      - name: KV namespace (ที่เก็บบัญชีลูกค้า)
         run: |
-          id=$(wrangler d1 list --json | jq -r '.[] | select(.name=="didis-license") | .uuid')
+          find_ns() { wrangler kv namespace list | jq -r '.[] | select(.title=="didis-license" or .title=="didis-license-didis-license") | .id' | head -1; }
+          id=$(find_ns)
           if [ -z "$id" ]; then
-            wrangler d1 create didis-license
-            id=$(wrangler d1 list --json | jq -r '.[] | select(.name=="didis-license") | .uuid')
+            wrangler kv namespace create didis-license
+            id=$(find_ns)
           fi
-          [ -n "$id" ] || { echo "::error::สร้าง D1 ไม่ได้"; exit 1; }
+          [ -n "$id" ] || { echo "::error::สร้าง KV ไม่ได้ (token ต้องมีสิทธิ์ Workers KV Storage Edit)"; exit 1; }
           cat > wrangler.toml <<TOML
           name = "didis-license"
           main = "worker.js"
           compatibility_date = "2024-09-23"
           workers_dev = true
 
-          [[d1_databases]]
-          binding = "DB"
-          database_name = "didis-license"
-          database_id = "$id"
+          [[kv_namespaces]]
+          binding = "KV"
+          id = "$id"
           TOML
           sed -i 's/^ *//' wrangler.toml
-          wrangler d1 execute didis-license --remote --file=schema.sql -y
       - name: Deploy
         run: |
           wrangler deploy 2>&1 | tee deploy.txt
+          if grep -qi "workers.dev subdomain" deploy.txt; then echo "::error::ต้องเปิด workers.dev ก่อน: Cloudflare → Workers & Pages → ตั้งชื่อ subdomain"; exit 1; fi
           url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.txt | head -1)
           echo "URL=$url" >> $GITHUB_ENV
       - name: Admin token

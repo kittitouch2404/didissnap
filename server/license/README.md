@@ -1,11 +1,11 @@
-# Didis license server (Cloudflare Workers + D1)
+# Didis license server (Cloudflare Workers + KV)
 
 ล็อกอิน ID / รหัสผ่าน → ผูกบัญชีกับเครื่อง (HWID) เครื่องเดียว → ส่งคีย์ที่เซ็นแล้ว (อายุ ≤ 30 วัน ใช้ออฟไลน์ได้)
 แอปต่ออายุคีย์เองเมื่อต่อเน็ต · แอดมินปลดเครื่อง / ระงับ / ตั้งรหัสใหม่ ได้จากในโปรแกรม Windows (โหมดเจ้าของ → บัญชีลูกค้า)
 
 ## ตั้งครั้งแรก
-1. สมัคร Cloudflare (ฟรี) → My Profile → API Tokens → Create Token → template **Edit Cloudflare Workers**
-   แล้วเพิ่มสิทธิ์ **Account · D1 · Edit** → สร้าง → ได้ token
+1. สมัคร Cloudflare (ฟรี) → Account API Tokens → Create Token → template **Edit Cloudflare Workers** → สร้าง → ได้ token
+   (ต้องมี Workers Scripts + Workers KV Storage แบบ Write — template นี้มีครบแล้ว)
 2. Account ID: หน้า Workers & Pages ด้านขวา
 3. GitHub repo → Settings → Secrets and variables → Actions → New repository secret:
    - `CLOUDFLARE_API_TOKEN` = token จากข้อ 1

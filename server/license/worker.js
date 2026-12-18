@@ -1,11 +1,11 @@
-// Didis license server — Cloudflare Worker + D1
+// Didis license server — Cloudflare Worker + Workers KV
 //  ล็อกอิน ID / รหัสผ่าน → ผูกบัญชีกับเครื่อง (HWID) ครั้งแรก → ส่งคีย์ที่เซ็นแล้ว (รูปแบบ D1 เดิมของแอป)
 //  คีย์อายุไม่เกิน 30 วัน (ใช้ออฟไลน์ได้) · แอปต่ออายุเองด้วย token ของเครื่อง · แอดมินปลดเครื่อง / ระงับได้
 //
 //  Secrets (ตั้งใน Cloudflare, ไม่อยู่ในโค้ด):
 //    LICENSE_SEED  = กุญแจลับ Ed25519 (32 ไบต์ hex) — เซ็นคีย์
 //    ADMIN_TOKEN   = รหัสแอดมิน (ยาว ๆ สุ่ม) — ใช้กับ /v1/admin/*
-//  Binding: DB = D1 database
+//  Binding: KV = Workers KV namespace  (acc:<id> = บัญชี JSON · ev:<id>:<ts> = ประวัติ เก็บ 180 วัน)
 
 const EPOCH = Date.UTC(2020, 0, 1);
 const GRACE_DAYS = 30; // ใช้ออฟไลน์ได้กี่วันต่อคีย์หนึ่งใบ
@@ -67,9 +67,32 @@ function keyExp(acc) {
   return acc.exp_days > 0 ? Math.min(acc.exp_days, g) : g;
 }
 
+// ---------- ที่เก็บ (KV) ----------
+const ACC_DEFAULT = { hw: '', hw2: '', feat: 1, exp_days: 0, disabled: 0, note: '', token_hash: '', fails: 0, lock_until: 0, created: 0, last_seen: 0, last_ver: '' };
+async function getAcc(env, id) {
+  const v = await env.KV.get('acc:' + id, 'json');
+  return v ? { ...ACC_DEFAULT, ...v, id } : null;
+}
+async function putAcc(env, acc) {
+  await env.KV.put('acc:' + acc.id, JSON.stringify(acc));
+}
+async function listKeys(env, prefix, max = 1000) {
+  const out = [];
+  let cursor;
+  do {
+    const r = await env.KV.list({ prefix, cursor, limit: 1000 });
+    out.push(...r.keys);
+    cursor = r.list_complete ? undefined : r.cursor;
+  } while (cursor && out.length < max);
+  return out;
+}
+
 async function logEv(env, id, act, hw, ip, info = '') {
   try {
-    await env.DB.prepare('INSERT INTO events (ts,id,act,hw,ip,info) VALUES (?,?,?,?,?,?)').bind(Date.now(), id, act, hw || '', ip || '', info).run();
+    const ts = Date.now();
+    // คีย์เรียงย้อนเวลา (ใหม่ก่อน) · หมดอายุเอง 180 วัน
+    const rev = String(9999999999999 - ts).padStart(13, '0');
+    await env.KV.put(`ev:${id}:${rev}`, '', { expirationTtl: 180 * 86400, metadata: { ts, act, hw: hw || '', ip: ip || '', info } });
   } catch (_) {}
 }
 
@@ -93,8 +116,8 @@ async function grant(env, acc, hw, hw2, ver, ip, act) {
   const token = randHex(32);
   const exp = keyExp(acc);
   const key = await issue(env, acc.hw, exp, acc.feat);
-  await env.DB.prepare('UPDATE accounts SET hw=?, hw2=?, token_hash=?, fails=0, lock_until=0, last_seen=?, last_ver=? WHERE id=?')
-    .bind(acc.hw, acc.hw2, await sha256(token), Date.now(), String(ver || '').slice(0, 32), acc.id).run();
+  Object.assign(acc, { token_hash: await sha256(token), fails: 0, lock_until: 0, last_seen: Date.now(), last_ver: String(ver || '').slice(0, 32) });
+  await putAcc(env, acc);
   await logEv(env, acc.id, act, hw, ip);
   return json({ ok: true, key, token, exp_days: exp, acc_exp_days: acc.exp_days, feat: acc.feat | 1 });
 }
@@ -103,7 +126,7 @@ async function login(env, b, ip) {
   const id = cleanId(b.id), pass = String(b.pass || ''), hw = cleanHw(b.hw), hw2 = cleanHw(b.hw2);
   if (!id || !pass) return err('ใส่ ID และรหัสผ่าน');
   if (hw.length !== 12) return err('อ่านรหัสเครื่องไม่ได้');
-  const acc = await env.DB.prepare('SELECT * FROM accounts WHERE id=?').bind(id).first();
+  const acc = await getAcc(env, id);
   if (!acc) {
     await pbkdf2(pass, '00'); // ใช้เวลาเท่ากัน ไม่บอกใบ้ว่ามี ID นี้ไหม
     return err('ID หรือรหัสผ่านไม่ถูกต้อง', 401, 'bad_login');
@@ -111,7 +134,9 @@ async function login(env, b, ip) {
   if (acc.lock_until > Date.now()) return err('ใส่รหัสผิดหลายครั้ง ลองใหม่ใน 15 นาที', 429, 'locked');
   if (!sameStr(await pbkdf2(pass, acc.salt), acc.hash)) {
     const f = acc.fails + 1;
-    await env.DB.prepare('UPDATE accounts SET fails=?, lock_until=? WHERE id=?').bind(f >= MAX_FAILS ? 0 : f, f >= MAX_FAILS ? Date.now() + LOCK_MS : 0, id).run();
+    acc.fails = f >= MAX_FAILS ? 0 : f;
+    acc.lock_until = f >= MAX_FAILS ? Date.now() + LOCK_MS : 0;
+    await putAcc(env, acc);
     await logEv(env, id, 'bad_pass', hw, ip);
     return err('ID หรือรหัสผ่านไม่ถูกต้อง', 401, 'bad_login');
   }
@@ -120,7 +145,7 @@ async function login(env, b, ip) {
 
 async function renew(env, b, ip) {
   const id = cleanId(b.id), token = String(b.token || ''), hw = cleanHw(b.hw), hw2 = cleanHw(b.hw2);
-  const acc = id ? await env.DB.prepare('SELECT * FROM accounts WHERE id=?').bind(id).first() : null;
+  const acc = id ? await getAcc(env, id) : null;
   if (!acc || !token || !acc.token_hash || !sameStr(await sha256(token), acc.token_hash)) {
     return err('ต้องล็อกอินใหม่', 401, 'relogin');
   }
@@ -129,14 +154,18 @@ async function renew(env, b, ip) {
 
 // ---------- แอดมิน ----------
 async function admin(env, path, b) {
-  const db = env.DB;
   if (path === 'list') {
-    const r = await db.prepare('SELECT id,hw,hw2,feat,exp_days,disabled,note,created,last_seen,last_ver,lock_until FROM accounts ORDER BY created DESC').all();
-    return json({ ok: true, today: today(), accounts: r.results });
+    const keys = await listKeys(env, 'acc:');
+    const accs = (await Promise.all(keys.map((k) => getAcc(env, k.name.slice(4))))).filter(Boolean);
+    accs.sort((a, b) => b.created - a.created);
+    const pub = accs.map(({ salt, hash, token_hash, ...rest }) => rest);
+    return json({ ok: true, today: today(), accounts: pub });
   }
   if (path === 'events') {
-    const r = await db.prepare('SELECT * FROM events WHERE (?1 = \'\' OR id = ?1) ORDER BY ts DESC LIMIT 200').bind(cleanId(b.id)).all();
-    return json({ ok: true, events: r.results });
+    const qid = cleanId(b.id);
+    const keys = await listKeys(env, qid ? `ev:${qid}:` : 'ev:', 200);
+    const ev = keys.map((k) => ({ id: k.name.split(':')[1], ...(k.metadata || {}) })).sort((a, b) => b.ts - a.ts).slice(0, 200);
+    return json({ ok: true, events: ev });
   }
   const id = cleanId(b.id);
   if (!id) return err('ไม่มี ID');
@@ -144,17 +173,13 @@ async function admin(env, path, b) {
     if (!/^[a-z0-9._@-]{3,64}$/.test(id)) return err('ID ใช้ได้ a-z 0-9 . _ - @ ยาว 3-64 ตัว');
     const pass = String(b.pass || '');
     if (pass.length < 8) return err('รหัสผ่านอย่างน้อย 8 ตัว');
+    if (await getAcc(env, id)) return err('มี ID นี้แล้ว');
     const salt = randHex(16);
-    try {
-      await db.prepare('INSERT INTO accounts (id,salt,hash,feat,exp_days,note,created) VALUES (?,?,?,?,?,?,?)')
-        .bind(id, salt, await pbkdf2(pass, salt), (b.feat | 0) | 1, Math.max(0, b.exp_days | 0), String(b.note || '').slice(0, 200), Date.now()).run();
-    } catch (_) {
-      return err('มี ID นี้แล้ว');
-    }
+    await putAcc(env, { ...ACC_DEFAULT, id, salt, hash: await pbkdf2(pass, salt), feat: (b.feat | 0) | 1, exp_days: Math.max(0, b.exp_days | 0), note: String(b.note || '').slice(0, 200), created: Date.now() });
     await logEv(env, id, 'created', '', '');
     return json({ ok: true });
   }
-  const acc = await db.prepare('SELECT * FROM accounts WHERE id=?').bind(id).first();
+  const acc = await getAcc(env, id);
   if (!acc) return err('ไม่พบ ID นี้', 404);
   if (path === 'update') {
     if (b.pass !== undefined) {
@@ -174,13 +199,13 @@ async function admin(env, path, b) {
       acc.token_hash = '';
     }
     if (b.unlock) acc.lock_until = 0;
-    await db.prepare('UPDATE accounts SET salt=?,hash=?,feat=?,exp_days=?,disabled=?,note=?,hw=?,hw2=?,token_hash=?,lock_until=?,fails=0 WHERE id=?')
-      .bind(acc.salt, acc.hash, acc.feat, acc.exp_days, acc.disabled, acc.note, acc.hw, acc.hw2, acc.token_hash, acc.lock_until, id).run();
+    acc.fails = 0;
+    await putAcc(env, acc);
     await logEv(env, id, b.unbind ? 'unbind' : 'update', '', '');
     return json({ ok: true });
   }
   if (path === 'delete') {
-    await db.prepare('DELETE FROM accounts WHERE id=?').bind(id).run();
+    await env.KV.delete('acc:' + id);
     await logEv(env, id, 'deleted', '', '');
     return json({ ok: true });
   }
