@@ -46,6 +46,22 @@ jobs:
         id: ver
         run: echo "fw=$(grep -oP '#define FW_VER "\Kc3 [^"]+' esp32/didi_c3_gateway/didi_c3_gateway.ino)" >> "$GITHUB_OUTPUT"
 
+      - name: Publish test build (release superlink-test, not used by the app's update)
+        # branch ทดสอบ (superlink-*) → ปล่อยแยกไว้ที่ release superlink-test (แอปไม่ดึงจากตรงนี้) ให้โหลดไปลองเองได้ไม่ต้องล็อกอิน
+        if: ${{ startsWith(github.ref_name, 'superlink-') }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: superlink-test
+          name: Superlink test build (not for OTA channel)
+          body: |
+            Test build from branch ${{ github.ref_name }} (${{ github.sha }})
+            Flash with the app: Settings > Connection > Update firmware > choose .bin file
+          prerelease: true
+          make_latest: false
+          files: |
+            didi_c3_gateway.bin
+            didi_c3_gateway_full_usb.bin
+
       - name: Publish (release c3-latest)
         # branch ทดสอบ (superlink-*) = บิลด์อย่างเดียว ไม่ขึ้นช่องอัปเดตของแอป · โหลดไฟล์จาก Artifacts ของ Actions แทน
         if: ${{ !startsWith(github.ref_name, 'superlink-') }}
@@ -97,6 +113,22 @@ jobs:
       - name: Firmware version
         id: ver
         run: echo "fw=$(grep -oP '#define FW_VER "\Ksl [^"]+' esp32/didi_c3_gateway/didi_c3_gateway.ino)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish test build (release superlink-test, not used by the app's update)
+        # branch ทดสอบ (superlink-*) → ปล่อยแยกไว้ที่ release superlink-test (แอปไม่ดึงจากตรงนี้) ให้โหลดไปลองเองได้ไม่ต้องล็อกอิน
+        if: ${{ startsWith(github.ref_name, 'superlink-') }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: superlink-test
+          name: Superlink test build (not for OTA channel)
+          body: |
+            Test build from branch ${{ github.ref_name }} (${{ github.sha }})
+            Flash with the app: Settings > Connection > Update firmware > choose .bin file
+          prerelease: true
+          make_latest: false
+          files: |
+            didi_sl_esp32.bin
+            didi_sl_esp32_full_usb.bin
 
       - name: Publish (release sl-latest)
         # branch ทดสอบ (superlink-*) = บิลด์อย่างเดียว ไม่ขึ้นช่องอัปเดตของแอป · โหลดไฟล์จาก Artifacts ของ Actions แทน
