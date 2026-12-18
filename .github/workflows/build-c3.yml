@@ -47,6 +47,8 @@ jobs:
         run: echo "fw=$(grep -oP '#define FW_VER "\Kc3 [^"]+' esp32/didi_c3_gateway/didi_c3_gateway.ino)" >> "$GITHUB_OUTPUT"
 
       - name: Publish (release c3-latest)
+        # branch ทดสอบ (superlink-*) = บิลด์อย่างเดียว ไม่ขึ้นช่องอัปเดตของแอป · โหลดไฟล์จาก Artifacts ของ Actions แทน
+        if: ${{ !startsWith(github.ref_name, 'superlink-') }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: c3-latest
@@ -97,6 +99,8 @@ jobs:
         run: echo "fw=$(grep -oP '#define FW_VER "\Ksl [^"]+' esp32/didi_c3_gateway/didi_c3_gateway.ino)" >> "$GITHUB_OUTPUT"
 
       - name: Publish (release sl-latest)
+        # branch ทดสอบ (superlink-*) = บิลด์อย่างเดียว ไม่ขึ้นช่องอัปเดตของแอป · โหลดไฟล์จาก Artifacts ของ Actions แทน
+        if: ${{ !startsWith(github.ref_name, 'superlink-') }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: sl-latest

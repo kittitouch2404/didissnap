@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.20"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.20b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.20"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.20b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -201,7 +201,8 @@ static int fails = 0;
 
 // ---------------------------------------------------------------- ส่งคำถาม OBD ผ่านโปรโตคอลที่ต่อได้
 static int ask(const uint8_t* req, int rl, uint8_t* resp, int maxLen, uint32_t tmo = 0, bool multi = false, int expect = 0) {
-  if (dnIsCan(proto)) return canobd::request(req, rl, resp, maxLen, tmo ? tmo : 120);
+  // CAN: มาตรฐาน ISO 15765-4 ให้ ECU ตอบภายใน 50 ms → รอ 80 ms พอ (เดิม 120) · PID ที่ไม่ตอบจะเสียเวลาน้อยลง
+  if (dnIsCan(proto)) return canobd::request(req, rl, resp, maxLen, tmo ? tmo : 80);
   if (dnIsK(proto)) return kline::request(req, rl, resp, maxLen, tmo ? tmo : 150, multi, expect);
   return -1;
 }
@@ -497,6 +498,14 @@ static uint8_t blkN = 0, scN = 0, scI = 0;
 static uint16_t blkHdr = 0, scHdr = 0, blkGap = 100;
 static uint32_t blkSeen = 0;
 static volatile bool scOn = false;
+static volatile bool blkReset = false;   // รายการก้อนเปลี่ยน → ล้างตัวนับไม่ตอบ
+static uint8_t blkBad[DN_NBLK];          // ก้อนนี้ไม่ได้คำตอบติดกันกี่ครั้ง
+static uint32_t blkNext[DN_NBLK];        // ถามก้อนนี้ได้อีกเมื่อไหร่ (ไม่ตอบ = เว้นห่างขึ้นเรื่อย ๆ สูงสุด 10 วิ)
+// เวลารอคำตอบก้อน Honda (22 DID) — "รอสักครู่" (7F..78) ยังต่อเวลาได้เหมือนเดิม
+#define BLK_TMO 100
+// งานเสริม (ก้อน Honda / Custom PID / สแกน) 1 ครั้ง → ต้องถามค่าหลัก (รอบ/ความเร็ว/TPS) อย่างน้อยเท่านี้ก่อนทำงานเสริมครั้งต่อไป
+//  กันจอหน่วงตอนสแกน: เดิมสแกนถามติดกันทั้งชุด ค่าหลักหยุดนิ่งจนสแกนเสร็จ
+#define FAST_PER_EXTRA 2
 // ---- Custom PID ที่ C3 ถามเอง (ตั้งจากแอป จำไว้ในตัว)
 static DidiNowCustSet cust[DN_NCUST] = {};
 static volatile float custV[DN_NCUST];
@@ -650,7 +659,10 @@ static void gotCmd(const uint8_t* d, int n) {
       for (int i = 0; i < k; i++) scDid[i] = b->did[i];
       scN = k; scI = 0; scHdr = b->hdr; scOn = k > 0;
     } else {
-      for (int i = 0; i < k; i++) blkDid[i] = b->did[i];
+      // แอปส่งรายการเดิมซ้ำเป็นระยะ (บอกว่ายังอยู่) → ล้างตัวนับ "ไม่ตอบ" เฉพาะตอนรายการเปลี่ยนจริง
+      bool chg = k != blkN || b->hdr != blkHdr;
+      for (int i = 0; i < k; i++) { chg |= blkDid[i] != b->did[i]; blkDid[i] = b->did[i]; }
+      if (chg) blkReset = true;
       blkN = k; blkHdr = b->hdr; blkGap = b->gap10 * 10; blkSeen = millis();
     }
     portEXIT_CRITICAL(&blkMux);
@@ -781,7 +793,7 @@ static void sendDtc(uint8_t cmd, uint16_t id, bool ok, char codes[16][6], int n)
 static uint32_t hdrOf(uint16_t h) { return (h & 0xFF00) == 0xF000 ? (0x18DA00F1UL | ((uint32_t)(h & 0xFF) << 8)) : h; }
 // ถาม Custom PID ช่องถัดไปที่ถึงคิว แล้วคิดสูตร
 // ช่องที่ไม่มีใครตอบ / ตอบปฏิเสธ (7F) → เว้นระยะถามนานขึ้นเรื่อย ๆ (สูงสุด 10 วิ) ไม่ให้ค่าหลัก (รอบ/ความเร็ว) ช้าลง
-static void pollCust() {
+static bool pollCust() {   // คืน true = รอบนี้ถามรถไปแล้ว
   static int ci = 0;
   uint32_t now = millis();
   for (int g = 0; g < DN_NCUST; g++) {
@@ -817,24 +829,27 @@ static void pollCust() {
     }
     custRaw[i] = r;
     custRawNew |= 1 << i;
-    return;
+    return true;
   }
+  return false;
 }
 
 // Custom PID: ถามรถด้วยคำสั่ง/ID ที่จอขอมา แล้วตอบคำตอบดิบกลับไป
 // ถามก้อนข้อมูล 1 ก้อน (22 + DID) แล้วส่งคำตอบดิบให้แอป
-static void askBlk(uint16_t hdr, uint16_t did, uint8_t scan) {
+// คืน true = ได้ข้อมูลจริง (62 ..) · false = ไม่ตอบ / ปฏิเสธ (7F) / รถ K-Line
+static bool askBlk(uint16_t hdr, uint16_t did, uint8_t scan) {
   DidiNowBlk m = {};
   m.magic = DIDINOW_MAGIC; m.type = DN_BLK; m.scan = scan; m.did = did;
   if (dnIsCan(proto)) {
     uint8_t q[3] = {0x22, (uint8_t)(did >> 8), (uint8_t)(did & 0xFF)};
     uint32_t to = hdr ? hdrOf(hdr) : canobd::defTx();
-    int r = canobd::requestTo(to, q, 3, m.data, sizeof(m.data), 120);
+    int r = canobd::requestTo(to, q, 3, m.data, sizeof(m.data), BLK_TMO);
     m.n = r < 0 ? -1 : (int8_t)min<int>(r, sizeof(m.data));
   } else {
     m.n = -2;
   }
   tx(&m, sizeof(m));
+  return m.n > 0 && m.data[0] == 0x62;
 }
 // สแกนก่อน (ถามติดกันจนครบชุด) · ไม่งั้นถามวนตามรายการ เว้นระยะตามที่แอปตั้ง · คืน true = ใช้รอบนี้ถามไปแล้ว
 static bool pollBlk() {
@@ -856,24 +871,30 @@ static bool pollBlk() {
   }
   static uint32_t lastAsk = 0;
   static uint8_t bi = 0;
-  static bool prevBlk = false;
+  if (blkReset) { blkReset = false; memset(blkBad, 0, sizeof(blkBad)); memset(blkNext, 0, sizeof(blkNext)); }
   if (!blkN) return false;
   if (millis() - blkSeen > 45000) { blkN = 0; return false; }   // แอปไม่อยู่แล้ว → หยุด ค่าหลักกลับมาเร็วเท่าเดิม
-  // ถี่สุด (gap 0): ก้อน Honda สลับกับคำถาม OBD 1:1 — ก้อนไวที่สุดโดยรอบ/ความเร็วจาก OBD ยังมาต่อเนื่อง
-  if (blkGap == 0) {
-    prevBlk = !prevBlk;
-    if (!prevBlk) return false;
-  } else if (millis() - lastAsk < blkGap) {
-    return false;
-  }
-  lastAsk = millis();
-  uint16_t d, h;
+  // ถี่สุด (gap 0): ถามได้ทุกครั้งที่ถึงคิวงานเสริม (สลับกับค่าหลักตาม FAST_PER_EXTRA ใน obdTask)
+  if (blkGap && millis() - lastAsk < blkGap) return false;
+  // หาก้อนถัดไปที่ถึงเวลาถาม (ก้อนที่ไม่ตอบ = เว้นห่างขึ้นเรื่อย ๆ ไม่ให้ทุกรอบเสียเวลารอจน timeout)
+  uint32_t now = millis();
+  int n, idx = -1;
+  uint16_t d = 0, h;
   portENTER_CRITICAL(&blkMux);
-  if (!blkN) { portEXIT_CRITICAL(&blkMux); return false; }
-  d = blkDid[bi % blkN]; h = blkHdr;
+  n = blkN; h = blkHdr;
+  for (int g = 0; g < n; g++) {
+    int i = (bi + g) % n;
+    if ((int32_t)(now - blkNext[i]) >= 0) { idx = i; d = blkDid[i]; break; }
+  }
   portEXIT_CRITICAL(&blkMux);
-  bi++;
-  askBlk(h, d, 0);
+  if (idx < 0) return false;                           // ทุกก้อนยังพักอยู่ → ไปถามค่าหลักแทน
+  bi = idx + 1;
+  lastAsk = now;
+  if (askBlk(h, d, 0)) { blkBad[idx] = 0; blkNext[idx] = 0; }
+  else {
+    if (blkBad[idx] < 20) blkBad[idx]++;
+    blkNext[idx] = millis() + (blkBad[idx] < 2 ? 0 : min<uint32_t>(10000, 600UL * blkBad[idx] * blkBad[idx]));
+  }
   return true;
 }
 static void handleRaw() {
@@ -1420,9 +1441,19 @@ static void obdTask(void*) {
       if (fails >= 8) lostCheck();
       continue;
     }
-    if (pollBlk()) continue;                            // ก้อนข้อมูล Honda (ตั้งจากแอป)
-    static uint32_t lastCust = 0;
-    if (millis() - lastCust > 400) { lastCust = millis(); pollCust(); }   // Custom PID ~2-3 ครั้ง/วินาที รวมทุกช่อง
+    // งานเสริม (Custom PID / ก้อน Honda / สแกน) ทำได้ทีละ 1 คำถาม แล้วต้องถามค่าหลักอีก FAST_PER_EXTRA ครั้งก่อน
+    //  → รอบ/ความเร็ว/TPS ขยับต่อเนื่องเสมอ แม้กำลังสแกนหรือมีช่องที่รถไม่ตอบ
+    static uint8_t owe = 0;
+    if (!owe) {
+      static uint32_t lastCust = 0;
+      if (millis() - lastCust > 400) {                  // Custom PID ~2-3 ครั้ง/วินาที รวมทุกช่อง (ถึงคิวก่อนก้อน Honda)
+        lastCust = millis();
+        if (pollCust()) { owe = FAST_PER_EXTRA; continue; }
+      }
+      if (pollBlk()) { owe = FAST_PER_EXTRA; continue; }   // ก้อนข้อมูล Honda / สแกน (ตั้งจากแอป)
+    } else {
+      owe--;
+    }
     // ชุดเร็ว 9 คำถาม: รอบ เร็ว รอบ TPS รอบ TPS โหลด รอบ เร็ว
     //  ครบ 2 ชุด แทรก 1 คำถาม: AFR สลับกับค่าช้า (น้ำ อากาศ แบต ฯลฯ วนทีละตัว) · รถไม่มี AFR = ค่าช้าทุกครั้ง
     static const uint8_t FAST[9] = {0x0C, 0x0D, 0x0C, 0x11, 0x0C, 0x11, 0x04, 0x0C, 0x0D};
