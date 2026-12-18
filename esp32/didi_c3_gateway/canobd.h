@@ -114,7 +114,13 @@ inline int request(const uint8_t* req, int rl, uint8_t* resp, int maxLen, uint32
     if (pci == 0) {                                   // เฟรมเดียวจบ
       int len = m.data[0] & 15;
       if (len < 1 || len > 7) continue;
-      if (m.data[1] == 0x7F) continue;                // ปฏิเสธ (ECU อื่น/ไม่รองรับ) — รอคำตอบอื่นต่อ
+      if (m.data[1] == 0x7F) {                        // ปฏิเสธ
+        if (len >= 3 && m.data[2] == req[0]) {
+          if (m.data[3] == 0x78) { t0 = millis(); continue; }          // "รอสักครู่" → รอต่อ
+          if (physical && m.identifier == ecuRx) return -1;            // กล่องที่ถามตรงบอกว่าไม่รองรับ → เลิกรอเลย (ไม่เสียเวลาจน timeout)
+        }
+        continue;                                     // ถามทุกกล่อง: กล่องอื่นปฏิเสธ — รอคำตอบอื่นต่อ
+      }
       if (m.data[1] != (uint8_t)(req[0] + 0x40)) continue;
       if (rl >= 2 && req[0] == 0x01 && m.data[2] != req[1]) continue;
       len = min(len, maxLen);
