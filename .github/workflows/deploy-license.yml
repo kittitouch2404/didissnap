@@ -54,6 +54,7 @@ jobs:
           sed -i 's/^ *//' wrangler.toml
       - name: Deploy
         run: |
+          set -o pipefail
           wrangler deploy 2>&1 | tee deploy.txt
           if grep -qi "workers.dev subdomain" deploy.txt; then echo "::error::ต้องเปิด workers.dev ก่อน: Cloudflare → Workers & Pages → ตั้งชื่อ subdomain"; exit 1; fi
           url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.txt | head -1)
