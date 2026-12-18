@@ -6,6 +6,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../data/app_log.dart';
+
 /// GIF ที่ถอดครั้งเดียวแล้วจำทุกเฟรมไว้ในแรม (ไม่ถอดซ้ำทุกรอบแบบ Image ปกติของ Flutter)
 ///  · แคชกลางทั้งแอป: สลับภาพไปมา/ออกหน้าแล้วกลับมา ไม่ต้องโหลดใหม่
 ///  · GIF ใหญ่: ย่อความละเอียดลงให้ไม่เกินงบต่อไฟล์ · ยาวเกิน = ข้ามเฟรมเท่า ๆ กัน
@@ -45,9 +47,21 @@ class GifFrames {
 }
 
 final Map<String, GifFrames> _cache = {};
-const _kTotal = 56 << 20; // งบรวมทุกไฟล์ (จอรถแรมน้อย)
-const _kPerGif = 28 << 20; // งบต่อไฟล์
+const _kTotal = 56 << 20; // งบรวมทุกไฟล์ (จอรถแรมน้อย) — นับตัวที่โชว์อยู่ด้วย
+const _kPerGif = 24 << 20; // งบต่อไฟล์ (การ์ดใหญ่)
+const _kPerSmall = 5 << 20; // งบต่อไฟล์ของรูปเล็ก (ช่องค่า / ไอคอน ≤ 256 px) — ช่องเล็กข้ามเฟรม/ย่อแทบดูไม่ออก
+const _kMinGif = 2 << 20; // งบขั้นต่ำเมื่องบรวมเต็มแล้ว (ยังขยับได้ แต่เฟรมน้อย/ภาพเล็กลง)
 const _kMaxFrames = 180;
+const _kMaxFramesSmall = 90;
+
+/// แรมที่ GIF ทุกไฟล์ในแคชใช้อยู่ตอนนี้ (ไบต์)
+int cachedGifBytes() {
+  var t = 0;
+  for (final g in _cache.values) {
+    t += g.bytes;
+  }
+  return t;
+}
 
 void _trim() {
   var total = 0;
@@ -86,22 +100,34 @@ GifFrames loadGifFrames(String path, int maxW) {
   _cache[key] = g;
   () async {
     try {
-      final bytes = await File(path).readAsBytes();
-      final buf = await ui.ImmutableBuffer.fromUint8List(bytes);
+      if (!await File(path).exists()) throw 'ไม่พบไฟล์';
+      // อ่านฝั่ง native (ไม่ก๊อปทั้งไฟล์เข้าแรม Dart) · หัวไฟล์อ่านครั้งเดียว
+      final buf = await ui.ImmutableBuffer.fromFilePath(path);
       final desc = await ui.ImageDescriptor.encoded(buf);
-      final w = desc.width, h = desc.height;
-      desc.dispose();
-      buf.dispose();
-      var sc = math.min(1.0, maxW / math.max(1, w));
-      final probe = await ui.instantiateImageCodec(bytes, targetWidth: 8, targetHeight: 8);
-      final n = probe.frameCount;
-      probe.dispose();
-      final keep = math.min(n, _kMaxFrames);
-      final need = keep * (w * sc) * (h * sc) * 4;
-      if (need > _kPerGif) sc *= math.sqrt(_kPerGif / need);
-      final tw = math.max(16, (w * sc).round()), th = math.max(16, (h * sc).round());
-      final per = tw * th * 4;
-      final codec = await ui.instantiateImageCodec(bytes, targetWidth: tw, targetHeight: th);
+      final ui.Codec codec;
+      final int per, keep, n, tw, th;
+      try {
+        final w = desc.width, h = desc.height;
+        var sc = math.min(1.0, maxW / math.max(1, w));
+        final probe = await desc.instantiateCodec(targetWidth: 8, targetHeight: 8);
+        n = probe.frameCount;
+        probe.dispose();
+        final small = maxW <= 256;
+        keep = math.min(n, small ? _kMaxFramesSmall : _kMaxFrames);
+        // งบไฟล์นี้: ไม่เกินงบต่อไฟล์ และไม่เกินที่งบรวมเหลือ (นับ GIF ที่โชว์อยู่ทั้งหมด) — กันแรมเต็มจนระบบปิดแอป
+        _trim();
+        final used = cachedGifBytes() - g.bytes;
+        final budget = math.max(_kMinGif, math.min(small ? _kPerSmall : _kPerGif, _kTotal - used));
+        final need = keep * (w * sc) * (h * sc) * 4;
+        if (need > budget) sc *= math.sqrt(budget / need);
+        tw = math.max(16, (w * sc).round());
+        th = math.max(16, (h * sc).round());
+        per = tw * th * 4;
+        codec = await desc.instantiateCodec(targetWidth: tw, targetHeight: th);
+      } finally {
+        desc.dispose();
+        buf.dispose();
+      }
       final step = n / math.max(1, keep);
       var pick = 0.0;
       var acc = 0;
@@ -128,7 +154,13 @@ GifFrames loadGifFrames(String path, int maxW) {
         if (i % 3 == 2) await Future<void>.delayed(Duration.zero); // ให้จอได้วาดระหว่างถอด
       }
       codec.dispose();
-    } catch (_) {}
+      if (!g.disposed) {
+        AppLog.i('GIF ${path.split('/').last}: ${g.frames.length}/$n เฟรม ${tw}x$th ${(g.bytes / 1048576).toStringAsFixed(1)}MB '
+            '· GIF รวม ${(cachedGifBytes() / 1048576).toStringAsFixed(0)}MB ใน ${_cache.length} ไฟล์');
+      }
+    } catch (e) {
+      AppLog.e('GIF โหลดไม่ได้ ${path.split('/').last}', e);
+    }
     g.done = true;
     g._notify();
     _trim();

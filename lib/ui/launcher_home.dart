@@ -254,8 +254,27 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
       _pushMini();
       if (++_tickN % 10 == 0 && (s.lnFavMode == 1 || s.lnCard == 0)) _pollNp();
       if (_tickN % 3 == 0 && (s.lnFxSpark || s.lnFxMm || s.lnFxFlip)) _sampleTiles();
+      if (_tickN % 3000 == 0) _logMem(); // ทุก 5 นาที: แรมว่าง + แรม GIF (ดูย้อนหลังใน log ว่าแรมค่อย ๆ หมดไหม)
     });
     _pollNp();
+  }
+
+  void _logMem([String why = '']) {
+    Native.m.invokeMethod<Map<Object?, Object?>>('memInfo').then((m) {
+      if (m == null) return;
+      AppLog.i('แรม$why: ว่าง ${m['avail']}/${m['total']}MB · ต่ำ=${m['low']} · GIF ${(cachedGifBytes() / 1048576).toStringAsFixed(0)}MB '
+          '· รูป ${(PaintingBinding.instance.imageCache.currentSizeBytes / 1048576).toStringAsFixed(0)}MB');
+    }, onError: (_) {});
+  }
+
+  /// Android แจ้งว่าแรมใกล้หมด: คืนแรมที่ไม่ได้โชว์อยู่ทันที (ก่อนโดนระบบปิดแอป)
+  @override
+  void didHaveMemoryPressure() {
+    purgeCachedGifs();
+    purgeGifPageCache();
+    TileCache.i.trimMem();
+    PaintingBinding.instance.imageCache.clear();
+    _logMem(' ใกล้เต็ม (คืนแรมแล้ว)');
   }
 
   @override
