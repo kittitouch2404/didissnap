@@ -232,6 +232,60 @@ class _LiveDataPageState extends State<LiveDataPage> {
   }
 
   /// คอม: ลากช่องด้วยเมาส์ไปวางบนช่องอื่น = ย้ายตำแหน่ง (ลากไปข้างหน้า = วางหลังช่องนั้น · ลากถอยหลัง = วางหน้าช่องนั้น)
+  /// เมนูกดค้างของช่องเล็ก / แถวรายการ — ใช้เมนูเดียวกับช่องใหญ่ตามโหมดสไตล์ที่ตั้งไว้
+  void _tileMenuAt(AppSettings s, String n, int i, Offset pos) {
+    if (s.tileStyleOn) {
+      tileMenu(context, pos, s, kGMetrics[i].name, _name(i), () => _pick(i),
+          onRemove: () => s.setLive(n, pin: false), onChange: () => _change(n, pos), onRename: () => _rename(n, i));
+    } else {
+      _plainMenu(n, i, pos);
+    }
+  }
+
+  /// ช่องเล็กมีชื่อกำกับ (row=false) หรือแถวรายการ ชื่อซ้าย ค่าขวา (row=true)
+  Widget _compactTile(AppSettings s, int i, double w, {required bool row}) {
+    final c = _tc(i, s);
+    final num = TextStyle(fontSize: row ? 20 : 22, fontWeight: FontWeight.w800, fontFamily: Ui.numFont ?? 'monospace', color: c, height: 1.05);
+    final unit = Text(_unit(i), maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontSize: 11, color: Ui.text3));
+    if (row) {
+      return Container(
+        width: w,
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(color: Ui.tile, border: Border(left: BorderSide(color: c, width: 3))),
+        child: Row(children: [
+          Expanded(
+            child: Text(_name(i), maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12.5, color: Ui.text2, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 6),
+          FittedBox(child: Text(_f(_v(i), i), style: num)),
+          const SizedBox(width: 4),
+          SizedBox(width: 34, child: unit),
+        ]),
+      );
+    }
+    return Container(
+      width: w,
+      height: 56,
+      padding: const EdgeInsets.fromLTRB(7, 4, 7, 3),
+      decoration: BoxDecoration(color: Ui.tile, border: Border(top: BorderSide(color: c, width: 2))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(_name(i), maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11.5, color: Ui.text2, fontWeight: FontWeight.w700)),
+        Expanded(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(
+              child: Align(alignment: Alignment.bottomLeft, child: FittedBox(child: Text(_f(_v(i), i), style: num))),
+            ),
+            const SizedBox(width: 3),
+            Padding(padding: const EdgeInsets.only(bottom: 2), child: unit),
+          ]),
+        ),
+      ]),
+    );
+  }
+
   Widget _dnd(AppSettings s, String n, double w, Widget tile) {
     if (!kDesktop) return tile;
     return DragTarget<String>(
@@ -610,7 +664,10 @@ class _LiveDataPageState extends State<LiveDataPage> {
                   const PopupMenuItem(value: 2, child: Text('คืนค่าเป็นสีขาวทั้งหมด')),
                   const PopupMenuDivider(),
                   CheckedPopupMenuItem(value: 10, checked: s.tileStyleOn, child: const Text('ใช้สไตล์ช่องแบบใหม่ (คลิกขวาที่ช่อง = เลือกแบบ)')),
-                  const PopupMenuItem(enabled: false, height: 26, child: Text('ขนาดตัวเลข', style: TextStyle(fontSize: 12))),
+                  const PopupMenuItem(enabled: false, height: 26, child: Text('ขนาดช่อง', style: TextStyle(fontSize: 12))),
+                  for (final (k, t) in const [(0, 'ใหญ่ (เดิม)'), (1, 'กลาง · เห็น min/max'), (2, 'เล็ก มีชื่อกำกับ'), (3, 'แถวรายการ ชื่อซ้าย ค่าขวา')])
+                    CheckedPopupMenuItem(value: 40 + k, checked: s.liveTileSize == k, child: Text(t)),
+                  const PopupMenuItem(enabled: false, height: 26, child: Text('ขนาดตัวเลข (ช่องใหญ่)', style: TextStyle(fontSize: 12))),
                   for (final (k, t) in const [(0, 'เล็ก'), (1, 'ปกติ'), (2, 'ใหญ่')])
                     CheckedPopupMenuItem(value: 20 + k, checked: s.tileNumSize == k, child: Text(t)),
                   const PopupMenuItem(enabled: false, height: 26, child: Text('ฟอนต์ตัวเลข', style: TextStyle(fontSize: 12))),
@@ -622,6 +679,7 @@ class _LiveDataPageState extends State<LiveDataPage> {
                   if (v == 10) s.tileStyleOn = !s.tileStyleOn;
                   if (v >= 20 && v < 23) s.tileNumSize = v - 20;
                   if (v >= 30 && v < 33) s.tileNumFont = v - 30;
+                  if (v >= 40 && v < 44) s.liveTileSize = v - 40;
                 },
               ),
               TextButton.icon(
@@ -633,12 +691,22 @@ class _LiveDataPageState extends State<LiveDataPage> {
             const SizedBox(height: 6),
             if (pins.isNotEmpty)
               LayoutBuilder(builder: (context, box) {
-                final cols = math.max(1, (box.maxWidth / (narrow ? 200 : 260)).floor());
-                final w = (box.maxWidth - (cols - 1) * 8) / cols;
-                return Wrap(spacing: 8, runSpacing: 8, children: [
+                // ขนาดช่อง: ใหญ่ (เดิม) / กลาง / เล็กมีชื่อ / แถวรายการ — ให้จอโทรศัพท์เห็นได้หลายค่าในจอเดียว
+                final ts = s.liveTileSize.clamp(0, 3);
+                final minW = [narrow ? 200.0 : 260.0, narrow ? 150.0 : 190.0, narrow ? 112.0 : 140.0, narrow ? 190.0 : 240.0][ts];
+                final gap = ts >= 2 ? 4.0 : 8.0;
+                final cols = math.max(1, ((box.maxWidth + gap) / (minW + gap)).floor());
+                final w = (box.maxWidth - (cols - 1) * gap) / cols;
+                return Wrap(spacing: gap, runSpacing: gap, children: [
                   for (final n in pins)
                     if (kGMetrics.indexWhere((m) => m.name == n) case final i when i >= 0)
-                      _dnd(s, n, w, s.tileStyleOn
+                      _dnd(s, n, w, ts >= 2
+                        ? GestureDetector(
+                          onSecondaryTapDown: (d) => _tileMenuAt(s, n, i, d.globalPosition),
+                          onLongPressStart: (d) => _tileMenuAt(s, n, i, d.globalPosition),
+                          child: _compactTile(s, i, w, row: ts == 3),
+                        )
+                        : s.tileStyleOn
                         ? GestureDetector(
                           onSecondaryTapDown: (d) => tileMenu(context, d.globalPosition, s, kGMetrics[i].name, _name(i), () => _pick(i),
                               onRemove: () => s.setLive(n, pin: false), onChange: () => _change(n, d.globalPosition), onRename: () => _rename(n, i)),
@@ -655,8 +723,9 @@ class _LiveDataPageState extends State<LiveDataPage> {
                             lo: gInfo(kGMetrics[i], s).$3,
                             hi: gInfo(kGMetrics[i], s).$4,
                             minMax: '▼ ${_f(_st[i]?.lo, i)}  ▲ ${_f(_st[i]?.hi, i)}',
-                            history: widget.hub.history.v[i],
+                            history: ts == 1 ? null : widget.hub.history.v[i],
                             width: w,
+                            height: ts == 1 ? 92 : 140,
                           ),
                         )
                       : GestureDetector(
@@ -664,8 +733,8 @@ class _LiveDataPageState extends State<LiveDataPage> {
                         onLongPressStart: (d) => _plainMenu(n, i, d.globalPosition),
                         child: Container(
                         width: w,
-                        height: 140,
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+                        height: ts == 1 ? 92 : 140,
+                        padding: ts == 1 ? const EdgeInsets.fromLTRB(8, 6, 8, 4) : const EdgeInsets.fromLTRB(12, 10, 12, 8),
                         decoration: BoxDecoration(
                           color: Ui.tile,
                           border: Border(left: BorderSide(color: _tc(i, s), width: 4)),
@@ -683,8 +752,10 @@ class _LiveDataPageState extends State<LiveDataPage> {
                           Row(children: [
                             Text(_unit(i), style: TextStyle(fontSize: 12, color: Ui.text3)),
                             const Spacer(),
-                            Text('▼ ${_f(_st[i]?.lo, i)}  ▲ ${_f(_st[i]?.hi, i)}',
-                                style: TextStyle(fontSize: 11.5, color: Ui.text3)),
+                            Flexible(
+                              child: Text('▼ ${_f(_st[i]?.lo, i)}  ▲ ${_f(_st[i]?.hi, i)}',
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: Ui.text3)),
+                            ),
                           ]),
                         ]),
                       ),

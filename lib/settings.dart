@@ -415,6 +415,9 @@ class AppSettings extends ChangeNotifier {
   bool get tileStyleOn => _b('tileStyleOn', false);
   set tileStyleOn(bool v) => _setB('tileStyleOn', v);
   /// ขนาดตัวเลข 0 เล็ก · 1 ปกติ · 2 ใหญ่ · ฟอนต์ 0 หนา · 1 ตัวเลขดิจิทัล (monospace) · 2 บาง
+  /// ขนาดช่อง Live Data: 0 ใหญ่ (เดิม) · 1 กลาง · 2 เล็กมีชื่อ · 3 แถวรายการ
+  int get liveTileSize => _i('liveTileSize', 0);
+  set liveTileSize(int v) => _setI('liveTileSize', v);
   int get tileNumSize => _i('tileNumSize', 1);
   set tileNumSize(int v) => _setI('tileNumSize', v);
   int get tileNumFont => _i('tileNumFont', 1);
