@@ -287,8 +287,20 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     super.dispose();
   }
 
-  void _openDash([String? id]) => Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => DashShell(settings: s, hub: widget.hub, initialId: id)));
+  /// เปิดหน้าปัดเต็ม: คืนแรม GIF / รูปของหน้าหลักก่อน (หน้าปัด GIF ใหญ่ + รูปหน้าหลักค้างในแรมพร้อมกัน = จอรถค้าง)
+  ///  กลับมาแล้วทิ้ง GIF ของหน้าปัดที่ไม่ใช้แล้วด้วย
+  void _openDash([String? id]) {
+    cachedGifHold = true;
+    purgeCachedGifs(all: true);
+    PaintingBinding.instance.imageCache.clear();
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => DashShell(settings: s, hub: widget.hub, initialId: id)))
+        .then((_) {
+      cachedGifHold = false;
+      purgeGifPageCache();
+      if (mounted) setState(() {});
+    });
+  }
 
   /// ปุ่ม Lap → หน้าจับเวลารอบ (สนาม GPS) ตรง ๆ · ปิดหน้า Record ไว้ = เปิดหน้าจับเวลาแยก
   void _openLap() {

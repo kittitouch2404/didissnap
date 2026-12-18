@@ -11,6 +11,8 @@ import '../data/hub.dart';
 import '../settings.dart';
 import 'live.dart';
 import '../data/native.dart';
+import '../data/app_log.dart';
+import '../platform_info.dart';
 
 /// กว้าง/สูง ต่ำกว่านี้ = จอแคบ (แบ่งจอกับแผนที่) → ใช้หน้าแนวตั้ง
 const double gifNarrowRatio = 1.25;
@@ -171,9 +173,12 @@ class _Gif {
 
 /// แคช GIF แบบเก็บเฟรม (เรียงตามใช้ล่าสุด) · เกินงบแรม = ทิ้งตัวที่ไม่มีหน้าไหนใช้
 final Map<String, _Gif> _gifCache = {};
-const _kGifCacheBytes = 128 << 20; // 128 MB
+// จอรถ (Didi Launcher) แรมน้อย + หน้าหลักยังถือรูปอยู่ข้างใต้ → งบเล็กกว่ามาก (GIF ใหญ่เคยทำแรมเต็ม จอค้างทั้งจอ)
+const int _kGifCacheBytes = kLauncher ? 40 << 20 : 128 << 20;
 const _kGifKeepFrames = 240; // เก็บในแรมได้ถึงเท่านี้เฟรม (ยาวกว่า = ข้ามเฟรมเท่า ๆ กัน)
-const _kGifMaxBytes = 64 << 20; // ภาพรวมทุกเฟรม (หลังย่อแล้ว) เกินนี้ = สตรีม (ถอดล่วงหน้า 3 เฟรม)
+const int _kGifMaxBytes = kLauncher ? 28 << 20 : 64 << 20; // ภาพรวมทุกเฟรม (หลังย่อแล้ว) เกินนี้ = สตรีม (ถอดล่วงหน้า 3 เฟรม)
+const int _kGifMaxSide = kLauncher ? 960 : 4096; // จอรถ: ถอดภาพไม่เกินด้านยาวนี้ (พอสำหรับจอ 1280×720 แทบไม่ต่าง)
+const double _kGifMinScale = kLauncher ? 0.5 : 0.55; // ย่อเพิ่มได้ต่ำสุดเท่านี้ก่อนเปลี่ยนเป็นสตรีม
 const _kGifScrubFrames = 90; // โหมดลากตามรอบ: เก็บไม่เกินนี้ (ข้ามเฟรมเท่า ๆ กัน)
 
 void _gifTrim() {
@@ -202,21 +207,35 @@ void purgeGifPageCache() {
 Future<_Gif?> _loadGif(String path, double availW, double availH, bool scrub, void Function(_Gif) onFirst) async {
   final file = File(path);
   if (!await file.exists()) return null;
-  final bytes = await file.readAsBytes();
-  // ขนาดภาพจากหัวไฟล์ (ไม่ต้องถอดเฟรม)
-  final buf = await ui.ImmutableBuffer.fromUint8List(bytes);
-  final desc = await ui.ImageDescriptor.encoded(buf);
+  final t0 = DateTime.now();
+  final fileMb = (await file.length()) / 1048576;
+  // อ่านไฟล์ฝั่ง native (ไม่ก๊อปทั้งไฟล์เข้าแรม Dart) · หัวไฟล์อ่านครั้งเดียว ใช้ทั้งดูขนาด / นับเฟรม / ถอดภาพ
+  final buf = await ui.ImmutableBuffer.fromFilePath(path);
+  final ui.ImageDescriptor desc;
+  try {
+    desc = await ui.ImageDescriptor.encoded(buf);
+  } catch (e) {
+    buf.dispose();
+    AppLog.e('GIF เปิดไม่ได้ ${path.split('/').last}', e);
+    return null;
+  }
+  void done0() {
+    desc.dispose();
+    buf.dispose();
+  }
   final w = desc.width, h = desc.height;
-  desc.dispose();
-  buf.dispose();
-  if (w <= 0 || h <= 0) return null;
-  // ย่อให้พอดีช่องที่โชว์จริง (ไม่ขยาย)
-  final sc = math.min(1.0, math.min(availW / w, availH / h));
+  if (w <= 0 || h <= 0) {
+    done0();
+    return null;
+  }
+  // ย่อให้พอดีช่องที่โชว์จริง (ไม่ขยาย) · จอรถจำกัดด้านยาวด้วย
+  final sc = math.min(1.0, math.min(math.min(availW / w, availH / h), _kGifMaxSide / math.max(w, h)));
   final tw = math.max(16, (w * sc).round());
   final th = math.max(16, (h * sc).round());
   final key = '$path|$tw|${scrub ? 's' : 'p'}';
   final hit = _gifCache.remove(key);
   if (hit != null && !hit.disposed) {
+    done0();
     _gifCache[key] = hit; // ย้ายไปท้าย = ใช้ล่าสุด
     hit.users++;
     if (hit.frames.isNotEmpty) onFirst(hit);
@@ -225,13 +244,13 @@ Future<_Gif?> _loadGif(String path, double availW, double availH, bool scrub, vo
   // GIF ยาว: ย่อความละเอียดลง (ไม่ต่ำกว่า 55%) ให้เก็บทุกเฟรมในแรมได้ → เล่นลื่น ไม่ต้องถอดระหว่างเล่น
   var tw2 = tw, th2 = th;
   if (!scrub) {
-    final probe = await ui.instantiateImageCodec(bytes, targetWidth: 16, targetHeight: 16);
+    final probe = await desc.instantiateCodec(targetWidth: 16, targetHeight: 16);
     final n0 = probe.frameCount;
     probe.dispose();
     final keep0 = math.min(n0, _kGifKeepFrames);
     if (n0 > 1 && keep0 * tw * th * 4 > _kGifMaxBytes) {
       final f = math.sqrt(_kGifMaxBytes / (keep0 * tw * th * 4));
-      if (f >= 0.55) {
+      if (f >= _kGifMinScale) {
         tw2 = math.max(16, (tw * f).floor());
         th2 = math.max(16, (th * f).floor());
       }
@@ -241,17 +260,26 @@ Future<_Gif?> _loadGif(String path, double availW, double availH, bool scrub, vo
   if (key2 != key) {
     final hit2 = _gifCache.remove(key2);
     if (hit2 != null && !hit2.disposed) {
+      done0();
       _gifCache[key2] = hit2;
       hit2.users++;
       if (hit2.frames.isNotEmpty) onFirst(hit2);
       return hit2;
     }
   }
-  final codec = await ui.instantiateImageCodec(bytes, targetWidth: tw2, targetHeight: th2);
+  final ui.Codec codec;
+  try {
+    codec = await desc.instantiateCodec(targetWidth: tw2, targetHeight: th2);
+  } finally {
+    done0();
+  }
   final n = codec.frameCount;
   final per = tw2 * th2 * 4;
   final g = _Gif(key2)..users = 1;
-  if (!scrub && n > 1 && math.min(n, _kGifKeepFrames) * per > _kGifMaxBytes) {
+  final isStream = !scrub && n > 1 && math.min(n, _kGifKeepFrames) * per > _kGifMaxBytes;
+  AppLog.i('GIF ${path.split('/').last} ${fileMb.toStringAsFixed(1)}MB ${w}x$h $n เฟรม → ${tw2}x$th2 '
+      '${isStream ? 'สตรีม' : 'เก็บ ${math.min(n, scrub ? _kGifScrubFrames : _kGifKeepFrames)} เฟรม (~${(math.min(n, scrub ? _kGifScrubFrames : _kGifKeepFrames) * per) >> 20}MB)'}');
+  if (isStream) {
     // GIF ยาว: สตรีม (ไม่เข้าแคช)
     g.codec = codec;
     final fr = await codec.getNextFrame();
@@ -288,10 +316,16 @@ Future<_Gif?> _loadGif(String path, double availW, double availH, bool scrub, vo
       if (g.ms.isNotEmpty) g.ms[g.ms.length - 1] += accMs;
       accMs = 0;
     }
-    if (i % 4 == 3) await Future<void>.delayed(Duration.zero); // ให้จอได้วาดระหว่างถอด
+    // ให้จอได้วาด / เก็บขยะระหว่างถอด (จอรถเว้นทุกเฟรม ไม่ให้ CPU เต็มจนจอค้าง)
+    if (kLauncher) {
+      await Future<void>.delayed(const Duration(milliseconds: 6));
+    } else if (i % 4 == 3) {
+      await Future<void>.delayed(Duration.zero);
+    }
   }
   codec.dispose();
   g.done = true;
+  AppLog.i('GIF ถอดเสร็จ ${g.frames.length} เฟรม ใน ${DateTime.now().difference(t0).inMilliseconds} ms');
   _gifTrim();
   return g;
 }
@@ -763,7 +797,7 @@ class _GifDashPainter extends CustomPainter {
     final src = Rect.fromLTWH((iw - cw) / 2 * (1 + ox), (ih - ch) / 2 * (1 + oy), cw, ch);
     cv.save();
     cv.clipRRect(RRect.fromRectAndRadius(r, const Radius.circular(10)));
-    cv.drawImageRect(i, src, r, Paint()..filterQuality = FilterQuality.medium);
+    cv.drawImageRect(i, src, r, Paint()..filterQuality = kLauncher ? FilterQuality.low : FilterQuality.medium);
     cv.restore();
   }
 

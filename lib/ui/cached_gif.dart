@@ -64,6 +64,9 @@ void _trim() {
 }
 
 /// ทิ้ง GIF ในแคช (คืนแรม) · all = ทิ้งตัวที่โชว์อยู่ด้วย (แอปไปอยู่เบื้องหลัง → กลับมาโหลดใหม่เอง)
+/// true = หน้าหลักถูกบังอยู่ (เปิดหน้าปัดเต็ม) → GIF ที่ถูกคืนแรมไม่ต้องโหลดใหม่จนกว่าจะกลับมา
+bool cachedGifHold = false;
+
 void purgeCachedGifs({bool all = false}) {
   for (final k in _cache.keys.toList()) {
     if (!all && _cache[k]!.users > 0) continue;
@@ -161,6 +164,10 @@ class _CachedGifState extends State<CachedGif> with SingleTickerProviderStateMix
 
   void _open() {
     if (_g != null) _g!.users--;
+    if (cachedGifHold) {
+      _g = null;
+      return;
+    }
     final g = loadGifFrames(widget.path, widget.maxW);
     g.users++;
     _g = g;
@@ -224,9 +231,15 @@ class _CachedGifState extends State<CachedGif> with SingleTickerProviderStateMix
     if (_g != null && _g!.disposed) {
       // ถูกคืนแรมไปตอนแอปอยู่เบื้องหลัง → โหลดใหม่ (ระหว่างนั้นไม่วาดภาพเก่าที่ทิ้งแล้ว)
       _g = null;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _open();
-      });
+      _t.stop();
+    }
+    if (_g == null) {
+      // หน้าหลักถูกบังอยู่: ยังไม่โหลด (ไม่แย่งแรมกับหน้าปัด) · กลับมาแล้ว build ใหม่จะโหลดเอง
+      if (!cachedGifHold) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _g == null && !cachedGifHold) _open();
+        });
+      }
       return const SizedBox.expand();
     }
     final g = _g;
