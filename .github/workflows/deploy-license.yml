@@ -1,0 +1,87 @@
+name: Deploy license server
+
+# กดรันเองเท่านั้น (Actions → Deploy license server → Run workflow)
+# ต้องตั้ง GitHub secrets ก่อน: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, LICENSE_ADMIN_TOKEN
+on:
+  workflow_dispatch:
+    inputs:
+      rotate_key:
+        description: 'สร้างกุญแจเซ็นคีย์ใหม่ (คีย์เก่าที่ออกไปแล้วยังใช้ได้จนหมดอายุ แต่ต้อง build Windows ใหม่ด้วย public key ใหม่)'
+        type: boolean
+        default: false
+
+concurrency: deploy-license
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server/license
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check secrets
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::ยังไม่ได้ตั้ง secret CLOUDFLARE_API_TOKEN"; exit 1; }
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::ยังไม่ได้ตั้ง secret CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          [ -n "${{ secrets.LICENSE_ADMIN_TOKEN }}" ] || { echo "::error::ยังไม่ได้ตั้ง secret LICENSE_ADMIN_TOKEN"; exit 1; }
+      - run: npm i -g wrangler@3 >/dev/null 2>&1
+      - name: D1 database
+        run: |
+          id=$(wrangler d1 list --json | jq -r '.[] | select(.name=="didis-license") | .uuid')
+          if [ -z "$id" ]; then
+            wrangler d1 create didis-license
+            id=$(wrangler d1 list --json | jq -r '.[] | select(.name=="didis-license") | .uuid')
+          fi
+          [ -n "$id" ] || { echo "::error::สร้าง D1 ไม่ได้"; exit 1; }
+          cat > wrangler.toml <<TOML
+          name = "didis-license"
+          main = "worker.js"
+          compatibility_date = "2024-09-23"
+          workers_dev = true
+
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "didis-license"
+          database_id = "$id"
+          TOML
+          sed -i 's/^ *//' wrangler.toml
+          wrangler d1 execute didis-license --remote --file=schema.sql -y
+      - name: Deploy
+        run: |
+          wrangler deploy 2>&1 | tee deploy.txt
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.txt | head -1)
+          echo "URL=$url" >> $GITHUB_ENV
+      - name: Admin token
+        run: printf '%s' "${{ secrets.LICENSE_ADMIN_TOKEN }}" | wrangler secret put ADMIN_TOKEN
+      - name: Signing key (สร้างครั้งแรก / หมุนกุญแจ) — กุญแจลับไม่ถูกพิมพ์ออกมา
+        run: |
+          has=$(wrangler secret list | jq -r '.[] | select(.name=="LICENSE_SEED") | .name')
+          if [ -z "$has" ] || [ "${{ inputs.rotate_key }}" = "true" ]; then
+            seed=$(openssl rand -hex 32)
+            echo "::add-mask::$seed"
+            printf '%s' "$seed" | wrangler secret put LICENSE_SEED
+            pub=$(SEED="$seed" node -e '
+              const c=require("crypto");
+              const k=c.createPrivateKey({key:Buffer.concat([Buffer.from("302e020100300506032b657004220420","hex"),Buffer.from(process.env.SEED,"hex")]),format:"der",type:"pkcs8"});
+              const j=c.createPublicKey(k).export({format:"jwk"});
+              console.log(Buffer.from(j.x,"base64url").toString("hex"));')
+            unset seed
+            echo "NEW_PUB=$pub" >> $GITHUB_ENV
+          fi
+      - name: Summary
+        run: |
+          sleep 5
+          curl -fsS "$URL/v1/ping" || true
+          {
+            echo "### License server"
+            echo "URL: \`$URL\`"
+            if [ -n "$NEW_PUB" ]; then echo; echo "**Public key ใหม่** (ใส่ใน kServerPubHex แล้ว build Windows ใหม่): \`$NEW_PUB\`"; fi
+          } >> $GITHUB_STEP_SUMMARY
+          echo "URL=$URL"; echo "NEW_PUB=$NEW_PUB"

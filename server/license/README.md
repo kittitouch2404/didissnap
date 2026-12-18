@@ -1,0 +1,24 @@
+# Didis license server (Cloudflare Workers + D1)
+
+ล็อกอิน ID / รหัสผ่าน → ผูกบัญชีกับเครื่อง (HWID) เครื่องเดียว → ส่งคีย์ที่เซ็นแล้ว (อายุ ≤ 30 วัน ใช้ออฟไลน์ได้)
+แอปต่ออายุคีย์เองเมื่อต่อเน็ต · แอดมินปลดเครื่อง / ระงับ / ตั้งรหัสใหม่ ได้จากในโปรแกรม Windows (โหมดเจ้าของ → บัญชีลูกค้า)
+
+## ตั้งครั้งแรก
+1. สมัคร Cloudflare (ฟรี) → My Profile → API Tokens → Create Token → template **Edit Cloudflare Workers**
+   แล้วเพิ่มสิทธิ์ **Account · D1 · Edit** → สร้าง → ได้ token
+2. Account ID: หน้า Workers & Pages ด้านขวา
+3. GitHub repo → Settings → Secrets and variables → Actions → New repository secret:
+   - `CLOUDFLARE_API_TOKEN` = token จากข้อ 1
+   - `CLOUDFLARE_ACCOUNT_ID` = จากข้อ 2
+   - `LICENSE_ADMIN_TOKEN` = รหัสแอดมิน ตั้งเองยาว ๆ (≥ 16 ตัว) จดเก็บไว้ ใช้ตอนเปิดหน้า "บัญชีลูกค้า"
+4. Actions → **Deploy license server** → Run workflow
+5. หน้า Summary ของรอบนั้นจะมี **URL** และ **Public key** → ใส่ใน `lib/data/license.dart`
+   (`kLicenseServer`, `kServerPubHex`) แล้ว build Windows
+
+ห้ามใส่ token / รหัสแอดมิน ลงในโค้ด แชท หรือไฟล์ใน repo — ใส่ใน GitHub secrets เท่านั้น
+กุญแจลับที่ใช้เซ็นคีย์ถูกสร้างในเครื่อง GitHub Actions แล้วส่งเข้า Cloudflare ตรง ๆ ไม่มีใครเห็น
+
+## API
+- `POST /v1/login` `{id, pass, hw, hw2, ver}` → `{key, token, exp_days}`
+- `POST /v1/renew` `{id, token, hw, hw2, ver}`
+- `POST /v1/admin/{list|create|update|delete|events}` (header `Authorization: Bearer <ADMIN_TOKEN>`)

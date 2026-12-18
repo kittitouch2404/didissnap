@@ -21,6 +21,13 @@ import 'win_machine.dart';
 ///  อยากได้คู่กุญแจที่ไม่มีใครเคยเห็นกุญแจลับ: ใช้ "โหมดเจ้าของ" สร้าง master key ใหม่ แล้วเอา public key ที่ได้มาใส่ตรงนี้ build ใหม่
 const String kLicensePubHex = '4a72e210d073db38e621dff0eebac1fd65de88a785630f1dc6a809b585a90234';
 
+/// กุญแจสาธารณะของเซิร์ฟเวอร์สิทธิ์ (Cloudflare) — คีย์ที่ได้จากการล็อกอินเซ็นด้วยกุญแจนี้
+///  ได้มาจาก Actions → Deploy license server (หน้า Summary) · '' = ยังไม่ได้ตั้งเซิร์ฟเวอร์
+const String kServerPubHex = '';
+
+/// ที่อยู่เซิร์ฟเวอร์สิทธิ์ · '' = ยังไม่มี (หน้าเปิดใช้งานจะมีแค่ช่องวางคีย์)
+const String kLicenseServer = '';
+
 const String _midSalt = 'didissnap-mcid-v1:';
 final DateTime _epoch = DateTime.utc(2020, 1, 1);
 
@@ -60,6 +67,14 @@ class License {
     return h.take(6).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   }
 
+  /// ลายนิ้วมือเครื่องตัวที่ 2 (จาก UUID เมนบอร์ด) 16 hex · '' ถ้าอ่านไม่ได้ — ส่งให้เซิร์ฟเวอร์ตอนล็อกอินเท่านั้น
+  static String hw2() {
+    final b = winBiosUuid();
+    if (b.length < 8) return '';
+    final h = sha256.convert(utf8.encode('didis-hw2-v1:$b')).bytes;
+    return h.take(8).map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  }
+
   /// รหัสเครื่องแบบโชว์ให้ลูกค้า: DL-XXXX-XXXX-XXXX
   static String displayId() {
     final m = mid12();
@@ -97,8 +112,10 @@ class License {
       return LicenseInfo(false, reason: 'คีย์เสียหาย (อ่านไม่ออก)');
     }
     try {
-      final pub = ed.PublicKey(_hex(kLicensePubHex));
-      if (!ed.verify(pub, payload, sig)) {
+      // ยอมรับคีย์ที่เซ็นโดยเจ้าของ (โหมดเจ้าของ) หรือโดยเซิร์ฟเวอร์ (ล็อกอิน)
+      var ok = ed.verify(ed.PublicKey(_hex(kLicensePubHex)), payload, sig);
+      if (!ok && kServerPubHex.length == 64) ok = ed.verify(ed.PublicKey(_hex(kServerPubHex)), payload, sig);
+      if (!ok) {
         return LicenseInfo(false, reason: 'คีย์ไม่ถูกต้อง (ลายเซ็นไม่ตรง)');
       }
     } catch (_) {

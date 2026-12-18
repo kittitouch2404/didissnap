@@ -14,13 +14,19 @@ const int _hklm = 0x80000002;
 const int _rrfRegSz = 0x00000002; // RRF_RT_REG_SZ
 
 /// MachineGuid ของเครื่องนี้ (เช่น "4d2b...") — '' ถ้าอ่านไม่ได้ / ไม่ใช่ Windows
-String winMachineGuid() {
+String winMachineGuid() => _regSz(r'SOFTWARE\Microsoft\Cryptography', 'MachineGuid');
+
+/// UUID ของเมนบอร์ด (SMBIOS) จาก HKLM\SYSTEM\HardwareConfig\LastConfig — '' ถ้าอ่านไม่ได้
+///  ใช้เป็นลายนิ้วมือเครื่องตัวที่ 2 (ก๊อป MachineGuid ไปเครื่องอื่นแล้วยังไม่ตรง)
+String winBiosUuid() => _regSz(r'SYSTEM\HardwareConfig', 'LastConfig').replaceAll(RegExp(r'[{}\s]'), '').toLowerCase();
+
+String _regSz(String subKey, String valueName) {
   if (!Platform.isWindows) return '';
   try {
     final adv = DynamicLibrary.open('advapi32.dll');
     final regGet = adv.lookupFunction<_RegGetC, _RegGetD>('RegGetValueW');
-    final sub = r'SOFTWARE\Microsoft\Cryptography'.toNativeUtf16();
-    final name = 'MachineGuid'.toNativeUtf16();
+    final sub = subKey.toNativeUtf16();
+    final name = valueName.toNativeUtf16();
     final cap = 256;
     final buf = calloc<Uint16>(cap);
     final len = calloc<Uint32>()..value = cap * 2; // ไบต์

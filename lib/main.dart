@@ -30,6 +30,7 @@ import 'ui/gallery_picker.dart' show appNav, galleryHook;
 import 'ui/gif_pages.dart' show purgeGifPageCache;
 import 'ui/license_page.dart';
 import 'data/license.dart';
+import 'data/license_server.dart';
 import 'platform_info.dart';
 
 /// Didi Launcher: หน้าปัดย่อสำหรับแบ่งจอ (MiniDashActivity เรียก)
@@ -199,6 +200,8 @@ class _DashAppState extends State<DashApp> {
       if (kLicenseOn && !License.verify(widget.settings.licenseKey).valid) {
         return ActivationPage(settings: widget.settings, next: _home);
       }
+      // บัญชีล็อกอิน: ต่ออายุคีย์เบื้องหลังเมื่อเหลือน้อย (เน็ตไม่มี = ใช้คีย์เดิมต่อ)
+      if (kLicenseOn) unawaited(LicenseServer.renewIfNeeded(widget.settings));
       return _home();
     }
     if (!widget.settings.unlocked) {

@@ -5,6 +5,10 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../data/license.dart';
+import '../data/license_server.dart';
+import 'license_admin.dart';
+
+export 'license_admin.dart' show showLicenseAdmin;
 import '../i18n.dart';
 import '../settings.dart';
 
@@ -22,16 +26,48 @@ class ActivationPage extends StatefulWidget {
 
 class _LicensePageState extends State<ActivationPage> {
   final _key = TextEditingController();
+  final _id = TextEditingController();
+  final _pass = TextEditingController();
+  bool _busy = false;
+  bool _showPass = false;
+  bool _keyMode = false; // มีคีย์จากผู้ขาย (ไม่ล็อกอิน)
   String _msg = '';
+
+  Future<void> _login() async {
+    if (_busy) return;
+    if (_id.text.trim().isEmpty || _pass.text.isEmpty) {
+      setState(() => _msg = 'ใส่ ID และรหัสผ่าน');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _msg = '';
+    });
+    final r = await LicenseServer.login(widget.settings, _id.text, _pass.text);
+    if (!mounted) return;
+    if (r.ok) {
+      _pass.clear();
+      widget.settings.unlocked = true;
+      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => widget.next()));
+    } else {
+      setState(() {
+        _busy = false;
+        _msg = r.msg;
+      });
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _key.text = widget.settings.licenseKey;
+    _id.text = widget.settings.licAcct;
   }
 
   @override
   void dispose() {
+    _id.dispose();
+    _pass.dispose();
     _key.dispose();
     super.dispose();
   }
@@ -54,6 +90,12 @@ class _LicensePageState extends State<ActivationPage> {
       backgroundColor: const Color(0xFF070707),
       floatingActionButtonLocation: FloatingActionButtonLocation.endTop,
       floatingActionButton: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (License.isOwnerMachine && LicenseServer.available)
+          TextButton.icon(
+            onPressed: () => showLicenseAdmin(context, widget.settings),
+            icon: const Icon(Icons.manage_accounts, color: _acc),
+            label: Text('บัญชีลูกค้า', style: const TextStyle(color: _acc, fontSize: 16)),
+          ),
         if (License.isOwnerMachine)
           TextButton.icon(
             onPressed: () => showKeygen(context),
@@ -72,7 +114,16 @@ class _LicensePageState extends State<ActivationPage> {
       body: Center(
         child: SizedBox(
           width: 560,
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: LicenseServer.available && !_keyMode ? _loginPanel() : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (LicenseServer.available)
+              TextButton.icon(
+                onPressed: () => setState(() {
+                  _keyMode = false;
+                  _msg = '';
+                }),
+                icon: const Icon(Icons.arrow_back, color: Colors.white70),
+                label: const Text('กลับไปล็อกอิน', style: TextStyle(color: Colors.white70)),
+              ),
             const Icon(Icons.verified_user_outlined, size: 56, color: _acc),
             const SizedBox(height: 12),
             const Text('ยืนยันสิทธิ์ใช้งาน', style: TextStyle(fontSize: 38, fontWeight: FontWeight.w900, letterSpacing: 1)),
@@ -130,6 +181,68 @@ class _LicensePageState extends State<ActivationPage> {
           ]),
         ),
       ),
+    );
+  }
+
+  /// หน้าล็อกอิน: ID / รหัสผ่าน → เซิร์ฟเวอร์ผูกบัญชีกับเครื่องนี้
+  Widget _loginPanel() {
+    InputDecoration deco(String hint, {Widget? suffix}) => InputDecoration(
+          filled: true,
+          fillColor: const Color(0xFF141414),
+          hintText: hint,
+          suffixIcon: suffix,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+        );
+    return AutofillGroup(
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.account_circle_outlined, size: 56, color: _acc),
+        const SizedBox(height: 12),
+        const Text('เข้าสู่ระบบ', style: TextStyle(fontSize: 38, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        const Text('ใช้ ID และรหัสผ่านที่ได้จากผู้ขาย · บัญชีจะผูกกับเครื่องนี้เครื่องเดียว', style: TextStyle(fontSize: 17, color: Colors.white70)),
+        const SizedBox(height: 22),
+        TextField(
+          controller: _id,
+          autofillHints: const [AutofillHints.username],
+          style: const TextStyle(fontSize: 18),
+          decoration: deco('ID'),
+          textInputAction: TextInputAction.next,
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _pass,
+          obscureText: !_showPass,
+          autofillHints: const [AutofillHints.password],
+          style: const TextStyle(fontSize: 18),
+          decoration: deco('รหัสผ่าน',
+              suffix: IconButton(
+                icon: Icon(_showPass ? Icons.visibility_off : Icons.visibility, color: Colors.white54),
+                onPressed: () => setState(() => _showPass = !_showPass),
+              )),
+          onSubmitted: (_) => _login(),
+        ),
+        const SizedBox(height: 14),
+        Row(children: [
+          Text('รหัสเครื่อง ${License.displayId()}', style: const TextStyle(fontSize: 13, color: Colors.white38)),
+          const Spacer(),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: _acc, padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16)),
+            onPressed: _busy ? null : _login,
+            child: _busy
+                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.black))
+                : const Text('เข้าสู่ระบบ', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.black)),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        if (_msg.isNotEmpty) Text(_msg, style: const TextStyle(fontSize: 16, color: Color(0xFFFF4A55))),
+        const SizedBox(height: 6),
+        TextButton(
+          onPressed: () => setState(() {
+            _keyMode = true;
+            _msg = '';
+          }),
+          child: const Text('มีคีย์จากผู้ขายแล้ว (ไม่ต้องล็อกอิน)', style: TextStyle(color: Colors.white54)),
+        ),
+      ]),
     );
   }
 }
@@ -271,6 +384,34 @@ Future<void> showLicenseManage(BuildContext context, AppSettings settings) async
               const SizedBox(width: 8),
               Text(r.valid ? 'เปิดใช้งานแล้ว · $exp' : r.reason, style: const TextStyle(fontSize: 16)),
             ]),
+            if (settings.licAcct.isNotEmpty && settings.licToken.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(children: [
+                const Icon(Icons.account_circle_outlined, size: 18, color: Colors.white54),
+                const SizedBox(width: 6),
+                Expanded(child: Text('บัญชี ${settings.licAcct} · คีย์ต่ออายุเองเมื่อต่อเน็ต (ใช้ออฟไลน์ได้ ≤ 30 วัน)', style: const TextStyle(fontSize: 13, color: Colors.white70))),
+                TextButton(
+                  onPressed: () async {
+                    final ok = await showDialog<bool>(
+                      context: ctx,
+                      builder: (c) => AlertDialog(
+                        title: const Text('ออกจากระบบ?'),
+                        content: const Text('เปิดโปรแกรมครั้งหน้าต้องล็อกอินใหม่ · บัญชียังผูกกับเครื่องนี้อยู่ (ย้ายเครื่องต้องให้ผู้ขายปลด)'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('ยกเลิก')),
+                          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('ออกจากระบบ')),
+                        ],
+                      ),
+                    );
+                    if (ok == true) {
+                      LicenseServer.logout(settings);
+                      set(() {});
+                    }
+                  },
+                  child: const Text('ออกจากระบบ'),
+                ),
+              ]),
+            ],
             const SizedBox(height: 12),
             const Text('รหัสเครื่อง', style: TextStyle(color: Colors.white54)),
             Row(children: [
@@ -294,6 +435,8 @@ Future<void> showLicenseManage(BuildContext context, AppSettings settings) async
             Row(children: [
               if (License.isOwnerMachine)
                 TextButton.icon(onPressed: () => showKeygen(ctx), icon: const Icon(Icons.vpn_key), label: const Text('สร้างคีย์')),
+              if (License.isOwnerMachine && LicenseServer.available)
+                TextButton.icon(onPressed: () => showLicenseAdmin(ctx, settings), icon: const Icon(Icons.manage_accounts), label: const Text('บัญชีลูกค้า')),
               const Spacer(),
               FilledButton(
                 onPressed: () {

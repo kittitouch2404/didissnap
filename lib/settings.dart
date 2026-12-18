@@ -1481,6 +1481,15 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// บัญชีสิทธิ์ใช้งาน (Windows): ID ที่ล็อกอิน + token ของเครื่องไว้ต่ออายุคีย์ (ไม่เก็บรหัสผ่าน) — ไม่ถูกสำรอง
+  String get licAcct => _s('licAcct', '');
+  set licAcct(String v) => _p.setString('licAcct', v.trim().toLowerCase());
+  String get licToken => _s('licToken', '');
+  set licToken(String v) => _p.setString('licToken', v);
+  /// รหัสแอดมินเซิร์ฟเวอร์สิทธิ์ (เก็บเฉพาะเครื่องเจ้าของ ถ้าเลือกจำไว้) — ไม่ถูกสำรอง
+  String get licAdmin => _s('licAdmin', '');
+  set licAdmin(String v) => _p.setString('licAdmin', v.trim());
+
   /// token GitHub (อ่านอย่างเดียว) สำหรับเช็ก/โหลดอัปเดตจาก repo ส่วนตัว — ไม่ถูกสำรองลงไฟล์
   String get ghToken => _s('ghToken', '');
   set ghToken(String v) {
@@ -1829,7 +1838,7 @@ class AppSettings extends ChangeNotifier {
   set graphSec(int v) => _setI('graphSec', v);
 
   // ---------- โปรไฟล์รถ + สำรองค่าตั้ง ----------
-  static const _noCopy = {'profNames', 'profCur', 'lastProfileSwitch', 'ghToken', 'unlocked', 'licenseKey'};
+  static const _noCopy = {'profNames', 'profCur', 'lastProfileSwitch', 'ghToken', 'unlocked', 'licenseKey', 'licAcct', 'licToken', 'licAdmin'};
   bool _isProfKey(String k) => k.startsWith('prof_') || _noCopy.contains(k);
 
   /// ค่าตั้งทั้งหมดเป็น JSON (ไม่รวมโปรไฟล์อื่น)
