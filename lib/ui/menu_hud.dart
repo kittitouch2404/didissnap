@@ -298,7 +298,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
           if (!kDesktop) ('ส่ง log ไปคอม', () => showExportLogs(context)),
           if ((kLivelog || kLauncher) && !kToyota) ('สแกนค่า Honda', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HondaScanPage(hub: hub)))),
           ('โค้ดเครื่องยนต์', () => _open('โค้ดเครื่องยนต์ (DTC)', () => DtcTab(hub: hub))),
-          if (!kDesktop && !kLivelog) ('จอ ESP32', () => _open('จอ ESP32', () => Esp32Tab(settings: s, hub: hub))),
+          if (kLauncher) ('จอ ESP32', () => _open('จอ ESP32', () => Esp32Tab(settings: s, hub: hub))),
           if (kDesktop && kLicenseOn) ('สิทธิ์ใช้งาน / คีย์', () => showLicenseManage(context, s)),
           ('คู่มือ', () => Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) => Theme(data: _menuTheme(Color(s.menuColor)), child: const HelpPage())))),
@@ -327,7 +327,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () => SvcTap.tap(context, hub),   // แตะ 7 ครั้ง = โหมดเซอร์วิส
-                        child: Text(kToyota ? 'DIDISLIVELOG_T OBD2 · $kVersion' : kDesktop || kLivelog ? 'DIDISLIVELOG OBD2 · $kVersion' : 'DIDISSNAP · OBD2 GAUGE · $kVersion',
+                        child: Text(kToyota ? 'DIDISLIVELOG_T OBD2 · $kVersion' : kDesktop || kLivelog ? 'DIDISLIVELOG OBD2 · $kVersion' : 'DIDISDASHBOARD · OBD2 GAUGE · $kVersion',
                             style: const TextStyle(fontSize: 13, color: Color(0xFF8A8A8A), letterSpacing: 1)),
                       ),
                     ]),

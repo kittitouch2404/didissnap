@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart' hide Text;
+import '../platform_info.dart';
 import '../i18n.dart';
 
 import '../data/car_data.dart';
@@ -43,8 +44,10 @@ class _PerfPageState extends State<PerfPage> {
   Widget build(BuildContext context) {
     final lap = widget.hub.lap;
     return Stack(children: [
-      Positioned.fill(child: lap.lapMode ? LapView(hub: widget.hub) : _drag(context)),
+      // Didisdashboard (โทรศัพท์): มีแค่จับเวลาออกตัว (จับเวลารอบสนามอยู่ใน Didislivelog / Didi Launcher)
+      Positioned.fill(child: lap.lapMode && !kPhone ? LapView(hub: widget.hub) : _drag(context)),
       // สลับโหมด: ออกตัว | สนาม GPS
+      if (!kPhone)
       Positioned(
         top: 4,
         left: 0,

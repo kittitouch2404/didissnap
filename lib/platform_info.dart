@@ -18,7 +18,11 @@ const bool kLauncher = bool.fromEnvironment('LAUNCHER');
 const bool kToyota = bool.fromEnvironment('TOYOTA');
 
 /// ชื่อแอป (แสดงในแอป)
-const String kAppName = kToyota ? 'Didislivelog_T' : kLivelog ? 'Didislivelog' : kLauncher ? 'Didi Launcher' : 'OBD2_Didissnap';
+/// Didisdashboard: แอปแอนดรอยด์หลัก (เดิม Didissnap · package เดิม อัปเดตต่อได้) สำหรับโทรศัพท์ —
+///  ตัดจับเวลารอบสนาม / จอแข่ง และเมนูจอ ESP32 (ของพวกนั้นอยู่ Didislivelog / Didi Launcher / Windows)
+final bool kPhone = !kDesktop && !kLivelog && !kLauncher;
+
+const String kAppName = kToyota ? 'Didislivelog_T' : kLivelog ? 'Didislivelog' : kLauncher ? 'Didi Launcher' : 'Didisdashboard';
 
 const String kDlFolder = kToyota ? 'Didislivelog_T' : kLivelog ? 'Didislivelog' : kLauncher ? 'DidiLauncher' : 'Didissnap';
 

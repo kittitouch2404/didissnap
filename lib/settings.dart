@@ -1253,6 +1253,7 @@ class AppSettings extends ChangeNotifier {
       if (kLivelog && (kLivelogNoPages.contains(p.$1) || p.$1.startsWith('gif'))) continue;
       if (kLauncher && kLauncherNoPages.contains(p.$1)) continue;
       if (!kLivelog && (p.$1 == 'aimdark' || p.$1 == 'aimlight')) continue; // 2 หน้านี้มีเฉพาะ Didislivelog
+      if (kPhone && p.$1 == 'lapdash') continue; // Didisdashboard (โทรศัพท์): ไม่มีจอแข่งจับเวลารอบ
       if (p.$1.startsWith('gif')) {
         if (done) continue;
         done = true;

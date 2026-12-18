@@ -631,15 +631,15 @@ class HelpPage extends StatelessWidget {
       ),
       (
         Icons.timer_outlined,
-        en ? 'Record page: launch timing / GPS lap timer' : 'หน้า Record: จับเวลาออกตัว / จับเวลารอบสนาม',
+        en ? (kPhone ? 'Record page: launch timing' : 'Record page: launch timing / GPS lap timer') : (kPhone ? 'หน้า Record: จับเวลาออกตัว' : 'หน้า Record: จับเวลาออกตัว / จับเวลารอบสนาม'),
         en
             ? [
-                'Switch at the top: Launch (0-100 km/h, 1/4 mile) | GPS track (lap timing)',
+                kPhone ? 'Launch timing: 0-100 km/h, 1/4 mile (GPS lap timing is in Didislivelog / Didi Launcher)' : 'Switch at the top: Launch (0-100 km/h, 1/4 mile) | GPS track (lap timing)',
                 'Turn the Record page on: MENU → Dashboard → Pages shown · needs GPS permission',
                 'Didi Launcher: the Lap button on the left bar opens the GPS lap timer directly',
               ]
             : [
-                'สลับด้านบน: ออกตัว (0-100 km/h, 1/4 ไมล์) | สนาม GPS (จับเวลารอบ)',
+                kPhone ? 'จับเวลาออกตัว 0-100 km/h, 1/4 ไมล์ (จับเวลารอบสนาม GPS อยู่ใน Didislivelog / Didi Launcher)' : 'สลับด้านบน: ออกตัว (0-100 km/h, 1/4 ไมล์) | สนาม GPS (จับเวลารอบ)',
                 'เปิดหน้า Record: MENU → หน้าปัด → หน้าที่แสดง · ต้องอนุญาต GPS',
                 'Didi Launcher: ปุ่ม Lap ที่แถบซ้าย = เปิดหน้าจับเวลารอบ (สนาม GPS) ทันที',
               ],
@@ -654,7 +654,7 @@ class HelpPage extends StatelessWidget {
             en
                 ? 'Honda scan: reads Honda-only values (knock, injector ms, VTEC …) · red "Stop scan" button while scanning'
                 : 'สแกนค่า Honda: อ่านค่าเฉพาะ Honda (knock, หัวฉีด ms, VTEC …) · ระหว่างสแกนมีปุ่มแดง "หยุดสแกน"',
-          if (!kLivelog) en ? 'ESP32 screen: send values / pictures to the CYD screen' : 'จอ ESP32: ส่งค่า / รูปให้จอ CYD',
+          if (kLauncher) en ? 'ESP32 screen: send values / pictures to the CYD screen' : 'จอ ESP32: ส่งค่า / รูปให้จอ CYD',
           en ? 'Send log to PC: share the logs for help' : 'ส่ง log ไปคอม: ส่งไฟล์ log ให้ช่วยดู',
         ],
       ),
@@ -752,8 +752,9 @@ class HelpPage extends StatelessWidget {
     final all0 = kDesktop
         ? secs0
         : [
-            // Didislivelog ไม่มีเมนูโลโก้ → ตัดบรรทัดเรื่องโลโก้ออก
+            // Didislivelog ไม่มีเมนูโลโก้ → ตัดบรรทัดเรื่องโลโก้ออก · Didisdashboard (โทรศัพท์) ไม่มีจอแข่ง/จับเวลารอบ/จอ ESP32
             for (final (ic, ti, ls) in secs0)
+              if (!(kPhone && ic == Icons.sports_score))
               kLivelog && ic == Icons.power_settings_new
                   ? (ic, en ? 'Auto start' : 'เปิดเอง', [for (final l in ls) if (!RegExp('โลโก้|logo|คลิป|clip').hasMatch(l)) l])
                   : (ic, ti, ls),
