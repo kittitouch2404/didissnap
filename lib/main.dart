@@ -182,6 +182,7 @@ class _DashAppState extends State<DashApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: appNav,
+      navigatorObservers: [if (kLauncher) lnNavObs],
       title: kAppName,
       debugShowCheckedModeBanner: false,
       // คอม: ลากด้วยเมาส์เลื่อนหน้าปัด / รายการได้เหมือนปัดนิ้ว

@@ -228,7 +228,56 @@ class LauncherHome extends StatefulWidget {
   State<LauncherHome> createState() => _LauncherHomeState();
 }
 
+/// หน้าหลักถูกบังด้วยหน้าเต็มจอหน้าอื่นอยู่ไหม (หน้าปัด / เมนู / จับเวลา ...) — ป๊อปอัป / แผ่นล่าง ไม่นับ
+///  ถูกบัง = คืนแรมรูป / GIF ของหน้าหลัก · กลับมา = โหลดใหม่ (สลับกันใช้แรม)
+final lnCovered = ValueNotifier<bool>(false);
+final lnNavObs = _LnNavObs();
+
+class _LnNavObs extends NavigatorObserver {
+  final _pages = <Route<dynamic>>[];
+  void _upd() => lnCovered.value = _pages.length > 1; // หน้าแรก = หน้าหลัก
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PageRoute) _pages.add(route);
+    _upd();
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _pages.remove(route);
+    _upd();
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _pages.remove(route);
+    _upd();
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (oldRoute != null) _pages.remove(oldRoute);
+    if (newRoute is PageRoute) _pages.add(newRoute);
+    _upd();
+  }
+}
+
 class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver {
+  void _coveredChanged() {
+    if (lnCovered.value) {
+      // มีหน้าอื่นเต็มจอทับ: คืนแรมรูปของหน้าหลักทันที
+      cachedGifHold = true;
+      purgeCachedGifs(all: true);
+      TileCache.i.trimMem();
+      PaintingBinding.instance.imageCache.clear();
+      AppLog.i('หน้าหลักถูกบัง → คืนแรมรูป / GIF');
+    } else {
+      cachedGifHold = false;
+      purgeGifPageCache(); // GIF ของหน้าปัดที่ปิดไปแล้ว
+      if (mounted) setState(() {});
+    }
+  }
+
   Timer? _tick;
   int _tickN = 0;
   // คำอธิบายวิธีใช้: โชว์ 30 วินาทีหลังเปิด/กลับมาหน้าหลัก แล้วจางหาย
@@ -244,6 +293,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    lnCovered.addListener(_coveredChanged);
     AppCatalog.apps().then((_) {
       if (mounted) setState(() {});
     });
@@ -254,7 +304,13 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
       _pushMini();
       if (++_tickN % 10 == 0 && (s.lnFavMode == 1 || s.lnCard == 0)) _pollNp();
       if (_tickN % 3 == 0 && (s.lnFxSpark || s.lnFxMm || s.lnFxFlip)) _sampleTiles();
-      if (_tickN % 3000 == 0) _logMem(); // ทุก 5 นาที: แรมว่าง + แรม GIF (ดูย้อนหลังใน log ว่าแรมค่อย ๆ หมดไหม)
+      if (_tickN % 3000 == 0) _logMem();
+      // ทุก 2 นาที: คืนแรมรูป / GIF ที่ไม่ได้โชว์อยู่ (ตัวที่โชว์อยู่ไม่ถูกแตะ)
+      if (_tickN % 1200 == 600) {
+        purgeCachedGifs();
+        purgeGifPageCache();
+        PaintingBinding.instance.imageCache.clear();
+      } // ทุก 5 นาที: แรมว่าง + แรม GIF (ดูย้อนหลังใน log ว่าแรมค่อย ๆ หมดไหม)
     });
     _pollNp();
   }
@@ -303,22 +359,15 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   void dispose() {
     _tick?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    lnCovered.removeListener(_coveredChanged);
     super.dispose();
   }
 
   /// เปิดหน้าปัดเต็ม: คืนแรม GIF / รูปของหน้าหลักก่อน (หน้าปัด GIF ใหญ่ + รูปหน้าหลักค้างในแรมพร้อมกัน = จอรถค้าง)
   ///  กลับมาแล้วทิ้ง GIF ของหน้าปัดที่ไม่ใช้แล้วด้วย
+  ///  (คืน / ดึงแรมทำที่ lnCovered — ใช้กับทุกหน้าเต็มจอ ไม่ใช่แค่หน้าปัด)
   void _openDash([String? id]) {
-    cachedGifHold = true;
-    purgeCachedGifs(all: true);
-    PaintingBinding.instance.imageCache.clear();
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => DashShell(settings: s, hub: widget.hub, initialId: id)))
-        .then((_) {
-      cachedGifHold = false;
-      purgeGifPageCache();
-      if (mounted) setState(() {});
-    });
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DashShell(settings: s, hub: widget.hub, initialId: id)));
   }
 
   /// ปุ่ม Lap → หน้าจับเวลารอบ (สนาม GPS) ตรง ๆ · ปิดหน้า Record ไว้ = เปิดหน้าจับเวลาแยก
