@@ -394,6 +394,7 @@ class LapTimer extends ChangeNotifier {
     final sp = (e['spd'] as num?)?.toDouble() ?? -1;
     final br = (e['brg'] as num?)?.toDouble() ?? -1;
     _fixTimes.add(now.millisecondsSinceEpoch);
+    if (_fixTimes.length > 64) _fixTimes.removeRange(0, _fixTimes.length - 64); // ไม่ได้เปิดหน้าที่อ่านค่านี้ = ไม่ถูกตัดทิ้ง → โตไปเรื่อย ๆ
     _wallOff = now.millisecondsSinceEpoch - t;
     lastFix = now;
     lat = la;

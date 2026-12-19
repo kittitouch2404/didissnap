@@ -79,6 +79,10 @@ Future<void> main() async {
     }
     AppLog.i('เปิดแอป $kVersion (build $kBuild)');
     if (kLauncher) {
+      // จอรถแรมน้อย: จำกัดแคชรูปของ Flutter (ค่าเริ่ม 100 MB / 1000 รูป)
+      PaintingBinding.instance.imageCache
+        ..maximumSizeBytes = 40 << 20
+        ..maximumSize = 300;
       Native.m.invokeMethod<Map<Object?, Object?>>('memInfo').then((m) {
         if (m == null) return;
         AppLog.i('แรม: ทั้งหมด ${m['total']}MB · ว่าง ${m['avail']}MB · ต่ำ=${m['low']} · ต่อแอป ${m['limit']}/${m['large']}MB · Android API ${m['sdk']}');
