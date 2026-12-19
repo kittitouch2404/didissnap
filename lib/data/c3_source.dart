@@ -35,6 +35,8 @@ class C3Source implements CarSource {
   Timer? _authT;
   DateTime _connAt = DateTime.fromMillisecondsSinceEpoch(0), _anyRx = DateTime.fromMillisecondsSinceEpoch(0);
   bool _kicked = false;
+  bool _dropPending = false; // หลุดกลางทาง → กำลังจะต่อใหม่แบบเริ่มจากศูนย์
+  DateTime _staleKick = DateTime.fromMillisecondsSinceEpoch(0);
   bool _authed = false;
   int _link = 1, _proto0 = 0, _rate = 0;
   String _info = '';
@@ -112,7 +114,10 @@ class C3Source implements CarSource {
         _hub?.c3pair.sender = null;
         _hub?.c3wifi.sender = null;
         _hub?.c3pair.linkChanged();
-        if (_bleState == 'connected') _hub?.c3ota.onLink(false);
+        if (_bleState == 'connected') {
+          _hub?.c3ota.onLink(false);
+          _fullReconnect('BLE หลุด ($e)');
+        }
       }
       _bleState = e;
       _status();
@@ -305,10 +310,31 @@ class C3Source implements CarSource {
     if (d.oil != null) put(0x5C, [b(d.oil! + 40)]);
   }
 
+  /// หลุดกลางทาง: ต่อใหม่แบบเริ่มจากศูนย์ (เหมือนกดยกเลิกแล้วเชื่อมต่อใหม่)
+  ///  — ต่อกลับเองแบบเดิมสถานะค้างจากรอบก่อน → ค่าเพี้ยน / ค้างไม่ขยับ
+  void _fullReconnect(String why) {
+    final hub = _hub;
+    if (hub == null || !_running || _dropPending || hub.c3ota.running) return;
+    if (DateTime.now().difference(hub.c3pair.deniedAt).inSeconds < 20) return; // ตัดเองเพราะจับคู่กับคันอื่น
+    _dropPending = true;
+    AppLog.i('Superlink: $why -> ต่อใหม่ทั้งหมด');
+    Timer(const Duration(milliseconds: 1200), () {
+      if (_running) hub.restart();
+    });
+  }
+
   void _status() {
     final hub = _hub;
     if (hub == null || !_running) return;
     final fresh = DateTime.now().difference(_last).inMilliseconds < 1500;
+    // ต่ออยู่ ยืนยันแล้ว เคยได้ค่ารถในรอบนี้ แต่ค่ารถหยุดมาเกิน 8 วิ (ค่าค้าง) → ต่อใหม่ทั้งหมด (ไม่เกินทุก 30 วิ)
+    final now = DateTime.now();
+    if (_bleState == 'connected' && _authed && _last.isAfter(_connAt) && !hub.c3ota.running && !hub.dynoActive &&
+        now.difference(_last).inSeconds >= 8 && now.difference(_staleKick).inSeconds >= 30) {
+      _staleKick = now;
+      _fullReconnect('ค่ารถหยุดมา 8 วิ ทั้งที่ยังต่ออยู่');
+      return;
+    }
     // ต่อติดแต่ไม่มีอะไรส่งมาเลยเกิน 10 วิ (ลิงก์ค้างตอนเปิดเครื่อง) → ต่อใหม่เอง ไม่ต้องกดเอง
     if (_bleState == 'connected' && !_kicked && !hub.c3ota.running) {
       final since = _anyRx.isAfter(_connAt) ? _anyRx : _connAt;
