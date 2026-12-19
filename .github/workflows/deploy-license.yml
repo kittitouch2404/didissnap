@@ -46,13 +46,6 @@ jobs:
             echo "probe $ep: $(echo "$r" | jq -c '{success, errors: [.errors[]? | "\(.code) \(.message)"]}')"
           done
       - run: npm i -g wrangler@4 >/dev/null 2>&1
-      - name: Probe deploy (ชั่วคราว)
-        run: |
-          mkdir -p /tmp/p && cd /tmp/p
-          printf 'export default { fetch() { return new Response("probe ok") } };\n' > w.js
-          printf 'name = "didis-license"\nmain = "w.js"\ncompatibility_date = "2024-09-23"\nworkers_dev = true\n' > wrangler.toml
-          wrangler deploy 2>&1 | tail -25 || true
-          wrangler whoami 2>&1 | tail -15 || true
       - name: KV namespace (ที่เก็บบัญชีลูกค้า)
         run: |
           find_ns() { wrangler kv namespace list | jq -r '.[] | select(.title=="didis-license" or .title=="didis-license-didis-license") | .id' | head -1; }
