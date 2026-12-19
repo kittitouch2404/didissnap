@@ -28,6 +28,9 @@ jobs:
           node-version: 22
       - name: Check secrets
         run: |
+          # Account ID: รับได้ทั้งเลข 32 ตัว หรือวางลิงก์ dash.cloudflare.com/<id>/... มาทั้งเส้น
+          aid=$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | grep -oiE '[0-9a-f]{32}' | head -1)
+          [ -n "$aid" ] && echo "CLOUDFLARE_ACCOUNT_ID=$aid" >> $GITHUB_ENV
           [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::ยังไม่ได้ตั้ง secret CLOUDFLARE_API_TOKEN"; exit 1; }
           [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::ยังไม่ได้ตั้ง secret CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           [ -n "${{ secrets.LICENSE_ADMIN_TOKEN }}" ] || { echo "::error::ยังไม่ได้ตั้ง secret LICENSE_ADMIN_TOKEN"; exit 1; }
