@@ -435,8 +435,29 @@ Future<void> showLicenseManage(BuildContext context, AppSettings settings) async
             Row(children: [
               if (License.isOwnerMachine)
                 TextButton.icon(onPressed: () => showKeygen(ctx), icon: const Icon(Icons.vpn_key), label: const Text('สร้างคีย์')),
-              if (License.isOwnerMachine && LicenseServer.available)
-                TextButton.icon(onPressed: () => showLicenseAdmin(ctx, settings), icon: const Icon(Icons.manage_accounts), label: const Text('บัญชีลูกค้า')),
+              if (LicenseServer.available) ...[
+                TextButton.icon(
+                  onPressed: () => Navigator.of(ctx).push(MaterialPageRoute<void>(
+                    builder: (_) => ActivationPage(
+                      settings: settings,
+                      next: () => Scaffold(
+                        body: Center(
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.check_circle, size: 64, color: Color(0xFF3DDC84)),
+                            const SizedBox(height: 12),
+                            Text('ล็อกอินสำเร็จ · บัญชี ${settings.licAcct}', style: const TextStyle(fontSize: 22)),
+                            const SizedBox(height: 16),
+                            FilledButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('กลับ')),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  )).then((_) => set(() {})),
+                  icon: const Icon(Icons.login),
+                  label: const Text('ล็อกอินบัญชี'),
+                ),
+                TextButton.icon(onPressed: () => showLicenseAdmin(ctx, settings), icon: const Icon(Icons.manage_accounts), label: const Text('บัญชีลูกค้า (แอดมิน)')),
+              ],
               const Spacer(),
               FilledButton(
                 onPressed: () {

@@ -1,4 +1,5 @@
 ## 1.2.48
+- สิทธิ์ใช้งานแบบบัญชี: เมนู → สิทธิ์ใช้งาน / บัญชี → ล็อกอิน ID / รหัสผ่าน (ผูกกับเครื่องนี้เครื่องเดียว · ใช้ออฟไลน์ได้ 30 วัน ต่ออายุเองเมื่อต่อเน็ต) · บัญชีลูกค้า (แอดมิน): สร้าง / ปลดเครื่อง / ระงับ / ตั้งรหัสใหม่ / ดูประวัติ — ยังไม่บังคับใช้
 - Live data ลื่นขึ้น: ตัวเลขอัปเดต 25 ครั้ง/วิ (เดิม 15) · กราฟ 20 จุด/วิ (เดิม 10) · มุมขวาล่างโชว์ว่าได้ค่าจากรถกี่ครั้ง/วิ
 - Didislivelog_T: สแกนกล่อง Toyota → ปุ่ม "ลองค่าตัวอย่าง" สำหรับ Toyota เบนซิน (VVT-i 2144 / น็อค 21B2 · ค่าจากฟอรัม ยังไม่ยืนยัน) ได้ค่า → กด ใช้ = Custom PID
 - Didislivelog_T: สแกนกล่อง Toyota → ข้อ 3 "บันทึกจาก Techstream (J2534 Logger)" — ให้ Techstream ใช้ตัวบันทึกแทนสายจริง แล้วเปิดไฟล์บันทึก ดูไบต์ที่ขยับ แตะ = ตั้งเป็น Custom PID (ส่งผ่านอย่างเดียว)
@@ -7,6 +8,7 @@
 - รายการไฟล์ log (Timeplot / XY / ตารางน้ำมัน-ไฟ): คลิกขวาที่ไฟล์ → เปลี่ยนชื่อไฟล์ · ย้ายไปโฟลเดอร์รถอื่น (หรือสร้างโฟลเดอร์ใหม่)
 - Superlink ปล่อย WiFi เองได้ (คอมต่อ WiFi ของ Superlink ตรง ไม่ต้องมีฮอตสปอต) · ต้องอัปเดตเฟิร์มแวร์ Superlink
 ### EN
+- Account licensing: Menu → License / account → sign in with ID / password (bound to this PC · works offline 30 days, renews when online) · Customer accounts (admin): create / unbind PC / suspend / reset password / history — not enforced yet
 - Superlink can run its own WiFi (PC joins Superlink's WiFi directly, no hotspot) · needs Superlink firmware update
 - Smoother Live data: numbers 25×/s (was 15) · graph 20 points/s (was 10) · bottom-right shows how many readings/s come from the car
 - Didislivelog_T: Toyota scan → "Try sample values" for Toyota petrol engines (VVT-i 2144 / knock 21B2 · community values, unverified) → Use = Custom PID
