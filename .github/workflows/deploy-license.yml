@@ -45,7 +45,7 @@ jobs:
             r=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/$ep")
             echo "probe $ep: $(echo "$r" | jq -c '{success, errors: [.errors[]? | "\(.code) \(.message)"]}')"
           done
-      - run: npm i -g wrangler@3 >/dev/null 2>&1
+      - run: npm i -g wrangler@4 >/dev/null 2>&1
       - name: Probe deploy (ชั่วคราว)
         run: |
           mkdir -p /tmp/p && cd /tmp/p
