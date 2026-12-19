@@ -34,17 +34,24 @@ jobs:
           [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::ยังไม่ได้ตั้ง secret CLOUDFLARE_API_TOKEN"; exit 1; }
           [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::ยังไม่ได้ตั้ง secret CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           [ -n "${{ secrets.LICENSE_ADMIN_TOKEN }}" ] || { echo "::error::ยังไม่ได้ตั้ง secret LICENSE_ADMIN_TOKEN"; exit 1; }
-      - name: Verify Cloudflare token
+      - name: Verify Cloudflare token + หา Account ID จาก token
         run: |
-          a=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify")
           u=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/user/tokens/verify")
-          echo "account-token verify: $(echo "$a" | jq -c '{success, status: .result.status, errors: [.errors[]?.message]}')"
-          echo "user-token verify:    $(echo "$u" | jq -c '{success, status: .result.status, errors: [.errors[]?.message]}')"
-          echo "token length: ${#CLOUDFLARE_API_TOKEN}"
-          echo "accounts visible: $(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts" | jq -c '{success, n: (.result|length), ids: [.result[]?.id[0:6]], errors: [.errors[]?.message]}')"
-          echo "token policies: $(echo "$u" | jq -c '.result.id' ) $(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/user/tokens/$(echo "$u" | jq -r '.result.id')" | jq -c '{success, pol: [.result.policies[]? | {r: (.resources|keys|map(.[0:40])), p: [.permission_groups[]?.name]}], errors: [.errors[]?.message]}')"
-          for ep in storage/kv/namespaces workers/scripts workers/subdomain d1/database; do
-            r=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/$ep")
+          a=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify")
+          echo "token: user=$(echo "$u" | jq -r '.success') account=$(echo "$a" | jq -r '.success')"
+          ids=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts" | jq -r '.result[]?.id')
+          n=$(printf '%s\n' "$ids" | grep -c . || true)
+          if printf '%s\n' "$ids" | grep -qx "$CLOUDFLARE_ACCOUNT_ID"; then
+            echo "Account ID ตรงกับ token"
+          elif [ "$n" = "1" ]; then
+            echo "Account ID ใน secret ไม่ตรง → ใช้บัญชีเดียวที่ token เห็น"
+            echo "CLOUDFLARE_ACCOUNT_ID=$ids" >> $GITHUB_ENV
+          else
+            echo "::warning::token เห็น $n บัญชี และไม่มีตัวไหนตรงกับ secret"
+          fi
+          for ep in storage/kv/namespaces workers/scripts workers/subdomain; do
+            aid=$( [ "$n" = "1" ] && echo "$ids" || echo "$CLOUDFLARE_ACCOUNT_ID")
+            r=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$aid/$ep")
             echo "probe $ep: $(echo "$r" | jq -c '{success, errors: [.errors[]? | "\(.code) \(.message)"]}')"
           done
       - run: npm i -g wrangler@4 >/dev/null 2>&1
