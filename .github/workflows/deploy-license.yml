@@ -41,6 +41,10 @@ jobs:
           echo "account-token verify: $(echo "$a" | jq -c '{success, status: .result.status, errors: [.errors[]?.message]}')"
           echo "user-token verify:    $(echo "$u" | jq -c '{success, status: .result.status, errors: [.errors[]?.message]}')"
           echo "token length: ${#CLOUDFLARE_API_TOKEN}"
+          for ep in storage/kv/namespaces workers/scripts workers/subdomain d1/database; do
+            r=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/$ep")
+            echo "probe $ep: $(echo "$r" | jq -c '{success, errors: [.errors[]? | "\(.code) \(.message)"]}')"
+          done
       - run: npm i -g wrangler@3 >/dev/null 2>&1
       - name: KV namespace (ที่เก็บบัญชีลูกค้า)
         run: |
