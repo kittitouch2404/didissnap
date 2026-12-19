@@ -23,10 +23,10 @@ const String kLicensePubHex = '4a72e210d073db38e621dff0eebac1fd65de88a785630f1dc
 
 /// กุญแจสาธารณะของเซิร์ฟเวอร์สิทธิ์ (Cloudflare) — คีย์ที่ได้จากการล็อกอินเซ็นด้วยกุญแจนี้
 ///  ได้มาจาก Actions → Deploy license server (หน้า Summary) · '' = ยังไม่ได้ตั้งเซิร์ฟเวอร์
-const String kServerPubHex = '';
+const String kServerPubHex = '1d6e9e6c10b45c6873d3d50c6253fbca36fa64a665546cca47da7ceb26fee9bb';
 
 /// ที่อยู่เซิร์ฟเวอร์สิทธิ์ · '' = ยังไม่มี (หน้าเปิดใช้งานจะมีแค่ช่องวางคีย์)
-const String kLicenseServer = '';
+const String kLicenseServer = 'https://didis-license.kittitouchqwer.workers.dev';
 
 const String _midSalt = 'didissnap-mcid-v1:';
 final DateTime _epoch = DateTime.utc(2020, 1, 1);
