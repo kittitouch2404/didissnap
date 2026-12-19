@@ -299,7 +299,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
           if ((kLivelog || kLauncher) && !kToyota) ('สแกนค่า Honda', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HondaScanPage(hub: hub)))),
           ('โค้ดเครื่องยนต์', () => _open('โค้ดเครื่องยนต์ (DTC)', () => DtcTab(hub: hub))),
           if (kLauncher) ('จอ ESP32', () => _open('จอ ESP32', () => Esp32Tab(settings: s, hub: hub))),
-          if (kDesktop && (kLicenseOn || kLicenseServer.isNotEmpty)) ('สิทธิ์ใช้งาน / บัญชี', () => showLicenseManage(context, s)),
+          if (kDesktop && kLicenseOn) ('สิทธิ์ใช้งาน / บัญชี', () => showLicenseManage(context, s)),
           ('คู่มือ', () => Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) => Theme(data: _menuTheme(Color(s.menuColor)), child: const HelpPage())))),
         ];
