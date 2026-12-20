@@ -844,7 +844,9 @@ class MainActivity : FlutterActivity() {
         // ซ้อน 2 หน้า = มีแอป (Flutter) 2 ชุดในแรมพร้อมกัน → แรมเต็ม · ปิดหน้าเก่าทิ้ง ใช้หน้าใหม่หน้าเดียว
         val old = current?.get()
         if (old != null && old !== this && !old.isFinishing && !old.isDestroyed) {
-            BleAutoStart.log(this, "ปิดหน้าเก่าที่ซ้อนอยู่ (คืนแรม)")
+            // จดว่าใครเปิดซ้ำ + เปิดแบบไหน (ไว้หาทางให้ใช้หน้าเดิมแทนการสร้างใหม่)
+            val ref = try { referrer?.host ?: "" } catch (_: Exception) { "" }
+            BleAutoStart.log(this, "ปิดหน้าเก่าที่ซ้อนอยู่ (คืนแรม) · ผู้เรียก=$ref · ${intent?.action ?: ""} ${intent?.categories?.joinToString(",") ?: ""} flags=0x${Integer.toHexString(intent?.flags ?: 0)} · task เก่า=${old.taskId} ใหม่=$taskId")
             try { old.finish() } catch (_: Exception) {}
         }
         current = java.lang.ref.WeakReference(this)
