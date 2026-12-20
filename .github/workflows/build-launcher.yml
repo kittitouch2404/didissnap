@@ -42,6 +42,10 @@ jobs:
           s = open(p).read()
           anchor = '<category android:name="android.intent.category.LAUNCHER"/>\n            </intent-filter>'
           assert anchor in s, 'launcher intent-filter not found'
+          # ตัววาดภาพแบบเก่า (Skia) แทน Impeller — จอติดรถ Android 9 ชิปกราฟิกเก่า วาดภาพค้างได้ (โค้ดทำงาน แต่ภาพนิ่ง)
+          app_tag = '<application'
+          i = s.index(app_tag); j = s.index('>', i)
+          s = s[:j+1] + '\n        <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false" />' + s[j+1:]
           # หน้าหลักไม่อยู่ในรายการแอปล่าสุด (Recents) — กด "ล้างทั้งหมด" แล้วจะไม่ถูกปิดไปด้วย (แบบ launcher ทั่วไป)
           ma = 'android:name=".MainActivity"'
           assert ma in s, 'MainActivity not found'
