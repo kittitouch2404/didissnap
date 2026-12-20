@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/scheduler.dart';
 import 'i18n.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -99,6 +100,10 @@ Future<void> main() async {
   }, (err, st) => AppLog.e('Uncaught', err, st));
 }
 
+// ตัวจับ "วาดภาพค้าง" (ดู wdPing)
+bool _wdAsked = false;
+int _wdAskAt = 0, _wdFrameAt = 0;
+
 class DashApp extends StatefulWidget {
   const DashApp({super.key, required this.settings, required this.hub});
   final AppSettings settings;
@@ -137,7 +142,19 @@ class _DashAppState extends State<DashApp> {
     Native.syncAutoStart();   // เปิด service เบื้องหลัง (ถ้าเปิดส่งค่าให้จอ CYD หรือเปิดแอปอัตโนมัติไว้)
     // เสียงบิดกุญแจ: แอปเปิดอยู่แล้วตอนรถติด / แอปถูกเปิดเองเพราะรถติด
     Native.m.setMethodCallHandler((call) async {
-      if (call.method == 'wdPing') return true; // ตัวจับจอค้างฝั่ง Android ถามว่ายังตอบไหม
+      // ตัวจับจอค้างฝั่ง Android ถามทุก 2 วิ: ตอบ = โค้ดยังทำงาน · ค่าที่ตอบ = กี่ ms แล้วที่ไม่ได้วาดภาพขึ้นจอ
+      //  (สั่งวาด 1 เฟรมทุกครั้งที่ถาม — วาดไม่ออกนาน ๆ = ส่วนวาดภาพค้าง ทั้งที่โค้ดยังทำงาน)
+      if (call.method == 'wdPing') {
+        final now = DateTime.now().millisecondsSinceEpoch;
+        if (!_wdAsked) _wdFrameAt = now;
+        // ตั้งแต่ครั้งที่ถามก่อน ยังไม่มีเฟรมออกเลย = นับเวลาจากเฟรมสุดท้ายที่วาดได้
+        final stall = _wdAsked && _wdFrameAt < _wdAskAt ? now - _wdFrameAt : 0;
+        _wdAsked = true;
+        _wdAskAt = now;
+        SchedulerBinding.instance.addPostFrameCallback((_) => _wdFrameAt = DateTime.now().millisecondsSinceEpoch);
+        SchedulerBinding.instance.scheduleFrame();
+        return stall;
+      }
       if (call.method == 'carWake') unawaited(KeySound.play(widget.settings));
       if (call.method == 'screenProgress' && call.arguments is int) ScreenSend.progress.value = call.arguments as int;
       if (call.method == 'split') _split(call.arguments == true);

@@ -1166,6 +1166,7 @@ class MainActivity : FlutterActivity() {
     //  ค้างเกิน 6-8 วิ = จดลงบันทึกเหตุการณ์ (เก็บข้ามการเปิดแอปใหม่ ดูได้ในหน้า "เปิดอัตโนมัติ")
     @Volatile private var mainBeat = 0L
     @Volatile private var dartBeat = 0L
+    @Volatile private var drawStall = 0L // ms ที่ส่วนวาดภาพไม่ออกเฟรม (Flutter ตอบมา)
     private var wd: Thread? = null
 
     private fun memNote(): String = try {
@@ -1182,6 +1183,7 @@ class MainActivity : FlutterActivity() {
         wd = Thread {
             var mainHung = false
             var dartHung = false
+            var drawHung = false
             var hungAt = 0L
             while (!Thread.currentThread().isInterrupted) {
                 try { Thread.sleep(2000) } catch (_: InterruptedException) { break }
@@ -1189,7 +1191,10 @@ class MainActivity : FlutterActivity() {
                     mainBeat = android.os.SystemClock.uptimeMillis()
                     try {
                         chan?.invokeMethod("wdPing", null, object : MethodChannel.Result {
-                            override fun success(result: Any?) { dartBeat = android.os.SystemClock.uptimeMillis() }
+                            override fun success(result: Any?) {
+                                dartBeat = android.os.SystemClock.uptimeMillis()
+                                drawStall = (result as? Number)?.toLong() ?: 0L
+                            }
                             override fun error(code: String, msg: String?, details: Any?) { dartBeat = android.os.SystemClock.uptimeMillis() }
                             override fun notImplemented() { dartBeat = android.os.SystemClock.uptimeMillis() }
                         })
@@ -1212,6 +1217,15 @@ class MainActivity : FlutterActivity() {
                 } else if (d < 4000 && dartHung) {
                     dartHung = false
                     BleAutoStart.log(app, "หน้าจอแอปหายค้าง (ค้างไป ${(n - hungAt) / 1000} วิ)")
+                }
+                // โค้ดยังตอบ แต่วาดภาพไม่ออก (จอนิ่ง กดไม่ติด)
+                val ds = drawStall
+                if (!mainHung && !dartHung && AutoStart.inFront && ds > 6000 && !drawHung) {
+                    drawHung = true
+                    BleAutoStart.log(app, "⚠ จอไม่วาดภาพใหม่ ${ds / 1000} วิ (โค้ดยังทำงาน · ส่วนวาดภาพค้าง) · ${memNote()}")
+                } else if (drawHung && ds < 3000) {
+                    drawHung = false
+                    BleAutoStart.log(app, "จอกลับมาวาดภาพแล้ว")
                 }
             }
         }.apply { isDaemon = true; name = "didi-watchdog"; start() }
