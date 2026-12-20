@@ -217,9 +217,15 @@ static bool pidOn(uint8_t p) {
 }
 // ค่าหลัก (น้ำ อากาศเข้า แบต): ถามเองแม้รายการบอกว่าไม่มี (รถใหม่หลายกล่อง รายการอาจมาจากกล่องเกียร์)
 //  ไม่ตอบ 3 ครั้งติด = เลิกถามจนกว่าจะต่อรถใหม่
-static uint8_t coreMiss[3] = {0, 0, 0};
-static int coreIdx(uint8_t p) { return p == 0x05 ? 0 : p == 0x0F ? 1 : p == 0x42 ? 2 : -1; }
+//  Honda รุ่นใหม่ (CAN 29 บิต เช่น Civic 1.5T, City 1.0T): ไม่มี 05/0F แต่มี 67 (น้ำ) / 68 (อากาศเข้า) แบบมาตรฐานใหม่
+//   → ถาม 67/68 เมื่อ 05/0F ไม่ตอบ (และถามแม้รายการบอกว่าไม่มี — บางคันตอบทั้งที่ไม่ได้ประกาศ)
+static uint8_t coreMiss[5] = {0, 0, 0, 0, 0};
+static int coreIdx(uint8_t p) { return p == 0x05 ? 0 : p == 0x0F ? 1 : p == 0x42 ? 2 : p == 0x67 ? 3 : p == 0x68 ? 4 : -1; }
 static bool slowOn(uint8_t p) {
+  if (p == 0x67 && pidOn(0x05) && coreMiss[0] == 0) return false;   // มีค่าน้ำแบบเดิมแล้ว
+  if (p == 0x68 && pidOn(0x0F) && coreMiss[1] == 0) return false;
+  if (p == 0x67 && !pidOn(0x67) && coreMiss[0] < 3) return false;   // รอให้ 05 ไม่ตอบก่อน
+  if (p == 0x68 && !pidOn(0x68) && coreMiss[1] < 3) return false;
   if (pidOn(p)) return true;
   int i = coreIdx(p);
   return i >= 0 && coreMiss[i] < 3;
@@ -250,11 +256,13 @@ static bool readMasks() {
 // จำนวนไบต์ข้อมูลของแต่ละ PID (ให้ K-line รู้ว่าคำตอบจบเมื่อไหร่)
 static int pidBytes(uint8_t p) {
   if (p == 0x0C || p == 0x10 || p == 0x42 || p == 0x44 || p == 0x14) return 2;
+  if (p == 0x67) return 3;
+  if (p == 0x68) return 7;
   if ((p >= 0x24 && p <= 0x2B) || (p >= 0x34 && p <= 0x3B)) return 4;
   return 1;
 }
 static bool pid(uint8_t p) {
-  uint8_t q[2] = {0x01, p}, r[8];
+  uint8_t q[2] = {0x01, p}, r[12];
   int n = ask(q, 2, r, sizeof(r), 0, false, 2 + pidBytes(p));
   int ci = coreIdx(p);
   if (n < 3 || r[0] != 0x41 || r[1] != p) {
@@ -280,6 +288,10 @@ static bool pid(uint8_t p) {
     case 0x14: R.afr = b[0] / 200.f; break;
     case 0x0E: R.timing = b[0] / 2.f - 64; break;
     case 0x5C: R.oil = b[0] - 40.f; break;
+    // 67: A = บอกว่ามีเซ็นเซอร์ไหน (บิต0 = ตัวที่1) · B = น้ำตัวที่1 · C = ตัวที่2 (ค่า -40)
+    case 0x67: if (m >= 2 && (b[0] & 1)) R.ect = b[1] - 40.f; else if (m >= 3 && (b[0] & 2)) R.ect = b[2] - 40.f; break;
+    // 68: A = บิตเซ็นเซอร์ · B = อากาศเข้าแถว1 ตัวที่1 · C = ตัวที่2 (เทอร์โบ: ตัวที่2 = หลังอินเตอร์ = ค่าที่ใช้ดู)
+    case 0x68: if (m >= 3 && (b[0] & 2)) R.iat = b[2] - 40.f; else if (m >= 2 && (b[0] & 1)) R.iat = b[1] - 40.f; break;
     default:
       if (((p >= 0x24 && p <= 0x2B) || (p >= 0x34 && p <= 0x3B) || p == 0x44) && m >= 2)
         R.afr = ((b[0] << 8) | b[1]) * 2.f / 65536.f * STOICH;
@@ -1393,7 +1405,7 @@ static void sendLinkX(uint32_t now) {
 }
 
 static void obdTask(void*) {
-  static const uint8_t SLOW[] = {0x05, 0x0F, 0x0B, 0x10, 0x2F, 0x06, 0x42, 0x0E, 0x5C};   // ค่าช้า (ความเร็ว/โหลดย้ายไปชุดเร็วแล้ว)
+  static const uint8_t SLOW[] = {0x05, 0x0F, 0x0B, 0x10, 0x2F, 0x06, 0x42, 0x0E, 0x5C, 0x67, 0x68};   // ค่าช้า (ความเร็ว/โหลดย้ายไปชุดเร็วแล้ว)
   int slow = 0;
   uint32_t step = 0;
   for (;;) {

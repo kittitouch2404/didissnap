@@ -585,7 +585,8 @@ class ElmSource implements CarSource {
 
     // ---- วนอ่านค่า: รอบ+ความเร็วทุกรอบ, ค่าอื่นสลับกันทีละตัว ----
     final d = hub.data;
-    const slowAll = ['05', '0F', 'RV', '04', '11', '0B', '10', '2F', '34', '06', '5C', '0E'];   // 5C = น้ำมันเครื่อง, 0E = องศาจุดระเบิด   // 34 = AFR (lambda), 06 = fuel trim (ส่งให้จอ CYD)
+    // 67/68 = น้ำ / อากาศเข้า แบบมาตรฐานใหม่ (Honda CAN 29 บิต เช่น Civic 1.5T, City 1.0T ไม่มี 05/0F)
+    const slowAll = ['05', '0F', '67', '68', 'RV', '04', '11', '0B', '10', '2F', '34', '06', '5C', '0E'];   // 5C = น้ำมันเครื่อง, 0E = องศาจุดระเบิด   // 34 = AFR (lambda), 06 = fuel trim (ส่งให้จอ CYD)
     // ค่าที่มากับคำสั่งหลายค่าแล้ว ไม่ต้องอ่านแยก
     final inMulti = _multi == null
         ? const <String>{}
@@ -925,6 +926,22 @@ class ElmSource implements CarSource {
         d.speed = a * _hub!.settings.speedCal;   // ชดเชยให้ตรงความเร็วจริง
       case '05':
         d.ect = a - 40.0;
+      case '67':   // A = บิตเซ็นเซอร์ · B = น้ำตัวที่ 1 · C = ตัวที่ 2
+        if (b.length >= 2 && (a & 1) == 1) {
+          d.ect = b[1] - 40.0;
+        } else if (b.length >= 3 && (a & 2) == 2) {
+          d.ect = b[2] - 40.0;
+        } else {
+          return false;
+        }
+      case '68':   // A = บิตเซ็นเซอร์ · B = อากาศเข้าตัวที่ 1 · C = ตัวที่ 2 (เทอร์โบ: หลังอินเตอร์)
+        if (b.length >= 3 && (a & 2) == 2) {
+          d.iat = b[2] - 40.0;
+        } else if (b.length >= 2 && (a & 1) == 1) {
+          d.iat = b[1] - 40.0;
+        } else {
+          return false;
+        }
       case '0F':
         d.iat = a - 40.0;
       case '04':
