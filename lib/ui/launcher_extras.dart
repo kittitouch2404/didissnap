@@ -189,7 +189,7 @@ class LnSymPainter extends CustomPainter {
       }
     }
 
-    if (glow) draw(Paint()
+    if (glow && !gfxLite.value) draw(Paint()
       ..color = color.withValues(alpha: 0.75)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
     draw(Paint()..color = color);

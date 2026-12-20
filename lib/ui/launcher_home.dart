@@ -321,7 +321,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   void _logMem([String why = '']) {
     Native.m.invokeMethod<Map<Object?, Object?>>('memInfo').then((m) {
       if (m == null) return;
-      AppLog.i('แรม$why: ว่าง ${m['avail']}/${m['total']}MB · ต่ำ=${m['low']} · แอปใช้ ${m['app']}MB (Java ${m['java']}/${m['limit']}MB) · GIF ${(cachedGifBytes() / 1048576).toStringAsFixed(0)}MB '
+      AppLog.i('แรม$why: ว่าง ${m['avail']}/${m['total']}MB · ต่ำ=${m['low']} · แอปใช้ ${m['app']}MB (กราฟิก ${m['gfx']} · native ${m['nat']} · Java ${m['java']}/${m['limit']}MB) · GIF ${(cachedGifBytes() / 1048576).toStringAsFixed(0)}MB '
           '· รูป ${(PaintingBinding.instance.imageCache.currentSizeBytes / 1048576).toStringAsFixed(0)}MB');
     }, onError: (_) {});
   }
@@ -3277,6 +3277,9 @@ class _FrameTickState extends State<_FrameTick> with SingleTickerProviderStateMi
   }
 
   void _tick(Duration e) {
+    // จอรถ: วาดหน้าปัดไม่เกิน 30 ภาพ/วิ (โหมดประหยัดกราฟิก 15) — เดิมวาดทุกเฟรมจอ 60 ภาพ/วิ ตลอดเวลา
+    final minUs = gfxLite.value ? 66000 : 33000;
+    if (_last != Duration.zero && (e - _last).inMicroseconds < minUs) return;
     final dt = ((e - _last).inMicroseconds / 1e6).clamp(0.0, 0.1);
     _last = e;
     _fpsN++;
@@ -3516,9 +3519,12 @@ class LnDialPainter extends CustomPainter {
   // ---------------- แบบ A–D (8 Crimson Fill · 9 Night Blue · 10 Carbon Sport · 11 Halo Ring) · ออกแบบที่ 680×680
   static const _a0 = 135.0, _sw = 270.0;
   static const _num = 'RussoOne';
-  static Paint _glow(Color c, double sigma) => Paint()
-    ..color = c
-    ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma);
+  // โหมดประหยัดกราฟิก: ไม่วาดแสงเรือง (เบลอทุกเฟรม = หนักสำหรับจอรถ)
+  static Paint _glow(Color c, double sigma) => gfxLite.value
+      ? (Paint()..color = const Color(0x00000000))
+      : (Paint()
+        ..color = c
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma));
 
   void _disk(Canvas cv, double r, Color c) => cv.drawCircle(Offset.zero, r, Paint()..color = c);
   void _diskG(Canvas cv, double r, Gradient g) => cv.drawCircle(Offset.zero, r, Paint()..shader = g.createShader(Rect.fromCircle(center: Offset.zero, radius: r)));

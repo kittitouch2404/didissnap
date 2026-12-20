@@ -163,15 +163,18 @@ class MainActivity : FlutterActivity() {
                         }
                     } catch (e: Exception) {}
                     // แรมที่แอปเราใช้จริง (PSS รวม Flutter / รูป / native) + ส่วน Java heap
-                    var appMb = -1L; var javaMb = -1L
+                    var appMb = -1L; var javaMb = -1L; var gfxMb = -1L; var natMb = -1L
                     try {
                         val d = android.os.Debug.MemoryInfo(); android.os.Debug.getMemoryInfo(d)
                         appMb = d.totalPss / 1024L
+                        // แยกส่วน: กราฟิก (ภาพในชิปกราฟิก/บัฟเฟอร์จอ) · native (Flutter/Dart/ถอดรูป)
+                        gfxMb = (d.getMemoryStat("summary.graphics")?.toLongOrNull() ?: -1024L) / 1024L
+                        natMb = (d.getMemoryStat("summary.native-heap")?.toLongOrNull() ?: -1024L) / 1024L
                         val rt = Runtime.getRuntime(); javaMb = (rt.totalMemory() - rt.freeMemory()) / 1048576
                     } catch (_: Exception) {}
                     result.success(mapOf("total" to mi.totalMem / 1048576, "avail" to mi.availMem / 1048576, "low" to mi.lowMemory,
                         "limit" to am.memoryClass, "large" to am.largeMemoryClass, "exit" to exit, "sdk" to Build.VERSION.SDK_INT,
-                        "app" to appMb, "java" to javaMb))
+                        "app" to appMb, "java" to javaMb, "gfx" to gfxMb, "nat" to natMb))
                 }
                 "launchApp" -> {
                     val pkg = call.argument<String>("pkg") ?: ""
@@ -1234,8 +1237,21 @@ class MainActivity : FlutterActivity() {
             var drawHung = false
             var hungAt = 0L
             var tick = 0
+            var loopAt = android.os.SystemClock.elapsedRealtime()
+            val pm = app.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
             while (!Thread.currentThread().isInterrupted) {
                 try { Thread.sleep(2000) } catch (_: InterruptedException) { break }
+                // เครื่องหลับ / จอดับ (ดับรถจอดไว้): ไม่นับเป็นค้าง — เดิมจอดทิ้งไว้หลายชั่วโมงแล้วนับว่า "ค้าง 6501 วิ" แล้วรีสตาร์ทแอป
+                val er = android.os.SystemClock.elapsedRealtime()
+                val slept = er - loopAt > 10000
+                loopAt = er
+                if (slept || !pm.isInteractive) {
+                    mainBeat = android.os.SystemClock.uptimeMillis(); dartBeat = mainBeat
+                    drawStall = 0L
+                    if (drawHung || dartHung || mainHung) BleAutoStart.log(app, "จอดับ/เครื่องหลับ → ไม่นับเป็นค้าง")
+                    drawHung = false; dartHung = false; mainHung = false
+                    continue
+                }
                 // จด "ยังอยู่" ทุก ~10 วิ (ถ้าแอปหายไปเอง รอบหน้าจะรู้ว่าหายตอนไหน หน้าไหน)
                 if (++tick % 5 == 0) {
                     val fm = try {

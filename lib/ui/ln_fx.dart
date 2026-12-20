@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'gfx.dart';
+
 /// Didi Launcher · ลูกเล่นเกจ / ช่องค่า (วาดทับเกจทุกแบบ ไม่ต้องแก้ทีละแบบ)
 
 /// รูปทรงของเกจแต่ละแบบ: จุดกลาง · รัศมีวงไฟ · มุมเริ่ม/กวาด (องศา) · มีเข็มไหม
@@ -68,7 +70,7 @@ class LnGaugeFxPainter extends CustomPainter {
                       ? const Color(0xFFFFB000)
                       : const Color(0xFF2BD96B);
           final a = ang(t0) + 0.018, b = ang(t1) - 0.018;
-          if (lit || flash) {
+          if ((lit || flash) && !gfxLite.value) {
             cv.drawArc(rect, a, b - a, false, Paint()
               ..color = col.withValues(alpha: 0.55)
               ..style = PaintingStyle.stroke
@@ -85,7 +87,7 @@ class LnGaugeFxPainter extends CustomPainter {
       if (peakAlpha > 0 && peak > 0.02) {
         final a = ang(peak), o = Offset(math.cos(a), math.sin(a));
         final col = const Color(0xFFFFD23A).withValues(alpha: peakAlpha);
-        cv.drawLine(g.c + o * (g.r * 0.80), g.c + o * (g.r + side * 0.012), Paint()
+        if (!gfxLite.value) cv.drawLine(g.c + o * (g.r * 0.80), g.c + o * (g.r + side * 0.012), Paint()
           ..color = col.withValues(alpha: peakAlpha * 0.6)
           ..strokeWidth = side * 0.022
           ..strokeCap = StrokeCap.round
