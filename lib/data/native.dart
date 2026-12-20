@@ -73,7 +73,7 @@ class Native {
 
   /// บอกฝั่ง Android ว่าตอนนี้เปิดหน้าไหน (ตัวจับจอค้างจดลง log ว่าค้างที่หน้าไหน)
   static void setCurPage(String id) {
-    if (kDesktop) return;
+    if (!Platform.isAndroid) return;
     try {
       m.invokeMethod('curPage', id).catchError((_) => null);
     } catch (_) {}
