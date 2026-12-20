@@ -85,7 +85,7 @@ Future<void> main() async {
         ..maximumSize = 300;
       Native.m.invokeMethod<Map<Object?, Object?>>('memInfo').then((m) {
         if (m == null) return;
-        AppLog.i('แรม: ทั้งหมด ${m['total']}MB · ว่าง ${m['avail']}MB · ต่ำ=${m['low']} · ต่อแอป ${m['limit']}/${m['large']}MB · Android API ${m['sdk']}');
+        AppLog.i('แรม: ทั้งหมด ${m['total']}MB · ว่าง ${m['avail']}MB · ต่ำ=${m['low']} · แอปใช้ ${m['app']}MB · Java ต่อแอป ${m['limit']}/${m['large']}MB · Android API ${m['sdk']}');
         final ex = '${m['exit'] ?? ''}';
         if (ex.isNotEmpty) AppLog.i('ปิดครั้งก่อนเพราะ: $ex');
       }, onError: (_) {});

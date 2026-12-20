@@ -150,8 +150,16 @@ class MainActivity : FlutterActivity() {
                             exit += "$r imp=${e.importance} pss=${e.pss / 1024}MB rss=${e.rss / 1024}MB ${java.text.SimpleDateFormat("HH:mm:ss").format(java.util.Date(e.timestamp))} ${e.description ?: ""}; "
                         }
                     } catch (e: Exception) {}
+                    // แรมที่แอปเราใช้จริง (PSS รวม Flutter / รูป / native) + ส่วน Java heap
+                    var appMb = -1L; var javaMb = -1L
+                    try {
+                        val d = android.os.Debug.MemoryInfo(); android.os.Debug.getMemoryInfo(d)
+                        appMb = d.totalPss / 1024L
+                        val rt = Runtime.getRuntime(); javaMb = (rt.totalMemory() - rt.freeMemory()) / 1048576
+                    } catch (_: Exception) {}
                     result.success(mapOf("total" to mi.totalMem / 1048576, "avail" to mi.availMem / 1048576, "low" to mi.lowMemory,
-                        "limit" to am.memoryClass, "large" to am.largeMemoryClass, "exit" to exit, "sdk" to Build.VERSION.SDK_INT))
+                        "limit" to am.memoryClass, "large" to am.largeMemoryClass, "exit" to exit, "sdk" to Build.VERSION.SDK_INT,
+                        "app" to appMb, "java" to javaMb))
                 }
                 "launchApp" -> {
                     val pkg = call.argument<String>("pkg") ?: ""

@@ -304,7 +304,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
       _pushMini();
       if (++_tickN % 10 == 0 && (s.lnFavMode == 1 || s.lnCard == 0)) _pollNp();
       if (_tickN % 3 == 0 && (s.lnFxSpark || s.lnFxMm || s.lnFxFlip)) _sampleTiles();
-      if (_tickN % 3000 == 0) _logMem();
+      if (_tickN % 1200 == 0) _logMem();
       // ทุก 2 นาที: คืนแรมรูป / GIF ที่ไม่ได้โชว์อยู่ (ตัวที่โชว์อยู่ไม่ถูกแตะ)
       if (_tickN % 1200 == 600) {
         purgeCachedGifs();
@@ -318,7 +318,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   void _logMem([String why = '']) {
     Native.m.invokeMethod<Map<Object?, Object?>>('memInfo').then((m) {
       if (m == null) return;
-      AppLog.i('แรม$why: ว่าง ${m['avail']}/${m['total']}MB · ต่ำ=${m['low']} · GIF ${(cachedGifBytes() / 1048576).toStringAsFixed(0)}MB '
+      AppLog.i('แรม$why: ว่าง ${m['avail']}/${m['total']}MB · ต่ำ=${m['low']} · แอปใช้ ${m['app']}MB (Java ${m['java']}/${m['limit']}MB) · GIF ${(cachedGifBytes() / 1048576).toStringAsFixed(0)}MB '
           '· รูป ${(PaintingBinding.instance.imageCache.currentSizeBytes / 1048576).toStringAsFixed(0)}MB');
     }, onError: (_) {});
   }

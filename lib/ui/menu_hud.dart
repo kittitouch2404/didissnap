@@ -327,7 +327,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () => SvcTap.tap(context, hub),   // แตะ 7 ครั้ง = โหมดเซอร์วิส
-                        child: Text(kToyota ? 'DIDISLIVELOG_T OBD2 · $kVersion' : kDesktop || kLivelog ? 'DIDISLIVELOG OBD2 · $kVersion' : 'DIDISDASHBOARD · OBD2 GAUGE · $kVersion',
+                        child: Text(kToyota ? 'DIDISLIVELOG_T OBD2 · $kVersion' : kDesktop || kLivelog ? 'DIDISLIVELOG OBD2 · $kVersion' : '${kAppName.toUpperCase()} · OBD2 GAUGE · $kVersion',
                             style: const TextStyle(fontSize: 13, color: Color(0xFF8A8A8A), letterSpacing: 1)),
                       ),
                     ]),
