@@ -122,6 +122,7 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 // ทางเลี้ยวถัดไปจาก Google Maps (อ่านจากแจ้งเตือนนำทาง · ต้องเปิดสิทธิ์เข้าถึงการแจ้งเตือน)
+                "curPage" -> { curPage = call.arguments as? String ?: ""; result.success(null) }
                 "navInfo" -> {
                     val cn = android.content.ComponentName(this, MediaListener::class.java)
                     val on = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(cn.flattenToString()) == true
@@ -1166,14 +1167,15 @@ class MainActivity : FlutterActivity() {
     //  ค้างเกิน 6-8 วิ = จดลงบันทึกเหตุการณ์ (เก็บข้ามการเปิดแอปใหม่ ดูได้ในหน้า "เปิดอัตโนมัติ")
     @Volatile private var mainBeat = 0L
     @Volatile private var dartBeat = 0L
-    @Volatile private var drawStall = 0L // ms ที่ส่วนวาดภาพไม่ออกเฟรม (Flutter ตอบมา)
+    @Volatile private var drawStall = 0L
+    @Volatile private var curPage = "home" // ms ที่ส่วนวาดภาพไม่ออกเฟรม (Flutter ตอบมา)
     private var wd: Thread? = null
 
     private fun memNote(): String = try {
         val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
         val mi = android.app.ActivityManager.MemoryInfo(); am.getMemoryInfo(mi)
         val d = android.os.Debug.MemoryInfo(); android.os.Debug.getMemoryInfo(d)
-        "แรมว่าง ${mi.availMem / 1048576}MB · แอปใช้ ${d.totalPss / 1024}MB"
+        "หน้า ${if (curPage.isEmpty()) "-" else curPage} · แรมว่าง ${mi.availMem / 1048576}MB · แอปใช้ ${d.totalPss / 1024}MB"
     } catch (_: Exception) { "" }
 
     private fun startWatchdog() {

@@ -71,6 +71,14 @@ class Native {
     }
   }
 
+  /// บอกฝั่ง Android ว่าตอนนี้เปิดหน้าไหน (ตัวจับจอค้างจดลง log ว่าค้างที่หน้าไหน)
+  static void setCurPage(String id) {
+    if (kDesktop) return;
+    try {
+      m.invokeMethod('curPage', id).catchError((_) => null);
+    } catch (_) {}
+  }
+
   /// ให้ฝั่ง Android เริ่ม/หยุด service และอัปเดตการแสดงบนหน้าล็อก
   static Future<void> syncAutoStart() => _call('syncAutoStart');
 

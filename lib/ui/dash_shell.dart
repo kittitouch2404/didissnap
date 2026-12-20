@@ -75,6 +75,7 @@ class _DashShellState extends State<DashShell> {
     final p = want >= 0 ? want : widget.settings.startPage;
     _page = (p < 0 || p >= _ids.length) ? 0 : p;
     _pc = PageController(initialPage: _page);
+    Native.setCurPage(_ids.isEmpty ? '' : _ids[_page]);
     widget.settings.addListener(_onSettings);
     _lapOn = widget.hub.lap.active;
     widget.hub.lap.addListener(_onLap);
@@ -379,6 +380,7 @@ class _DashShellState extends State<DashShell> {
 
   @override
   void dispose() {
+    Native.setCurPage(kLauncher ? 'home' : '');
     if (kDesktop) HardwareKeyboard.instance.removeHandler(_key);
     _autoT?.cancel();
     widget.settings.removeListener(_onSettings);
@@ -490,6 +492,7 @@ class _DashShellState extends State<DashShell> {
             controller: _pc,
             onPageChanged: (i) {
               setState(() => _page = i);
+              Native.setCurPage(_ids[i]);
               widget.settings.startPage = i;
               _updateMode();
             },

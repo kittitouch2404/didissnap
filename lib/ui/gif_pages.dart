@@ -176,8 +176,12 @@ final Map<String, _Gif> _gifCache = {};
 // จอรถ (Didi Launcher) แรมน้อย + หน้าหลักยังถือรูปอยู่ข้างใต้ → งบเล็กกว่ามาก (GIF ใหญ่เคยทำแรมเต็ม จอค้างทั้งจอ)
 const int _kGifCacheBytes = kLauncher ? 40 << 20 : 128 << 20;
 const _kGifKeepFrames = 240; // เก็บในแรมได้ถึงเท่านี้เฟรม (ยาวกว่า = ข้ามเฟรมเท่า ๆ กัน)
-const int _kGifMaxBytes = kLauncher ? 28 << 20 : 64 << 20; // ภาพรวมทุกเฟรม (หลังย่อแล้ว) เกินนี้ = สตรีม (ถอดล่วงหน้า 3 เฟรม)
-const int _kGifMaxSide = kLauncher ? 960 : 4096; // จอรถ: ถอดภาพไม่เกินด้านยาวนี้ (พอสำหรับจอ 1280×720 แทบไม่ต่าง)
+const int _kGifMaxBytes = kLauncher ? 20 << 20 : 64 << 20; // ภาพรวมทุกเฟรม (หลังย่อแล้ว) เกินนี้ = สตรีม (ถอดล่วงหน้า 3 เฟรม)
+// จอรถ: ภาพพื้นหลังเต็มจอถอดแค่ 640 px (ขยายขึ้นจอ) — ทุกเฟรมใหม่ต้องส่งเข้าชิปกราฟิก ภาพเล็ก = ส่งน้อยลง 2-4 เท่า
+//  (หน้า GIF พื้นหลังเต็มจอเคยทำให้ส่วนแสดงผลของจอรถค้าง)
+const int _kGifMaxSide = kLauncher ? 640 : 4096;
+// จอรถ: เปลี่ยนเฟรม GIF ไม่เกิน ~15 ครั้ง/วิ (เดิมเร่งตามรอบได้ถึง 2-3 เท่าของไฟล์)
+const int _kGifMinStepMs = kLauncher ? 66 : 0; // จอรถ: ถอดภาพไม่เกินด้านยาวนี้ (พอสำหรับจอ 1280×720 แทบไม่ต่าง)
 const double _kGifMinScale = kLauncher ? 0.5 : 0.55; // ย่อเพิ่มได้ต่ำสุดเท่านี้ก่อนเปลี่ยนเป็นสตรีม
 const _kGifScrubFrames = 90; // โหมดลากตามรอบ: เก็บไม่เกินนี้ (ข้ามเฟรมเท่า ๆ กัน)
 
@@ -350,6 +354,7 @@ class _GifPageState extends State<GifPage> {
   // สถานะเล่นภาพ
   int _idx = 0;
   double _acc = 0;
+  int _stepAt = 0;
   double _lastT = -1;
 
   // สุ่มสี 2 โทน (สุ่มครั้งเดียวต่อการเปิดแอป/เปิดหน้า)
@@ -472,6 +477,11 @@ class _GifPageState extends State<GifPage> {
       rate = 0.6 + 1.8 * r;
     }
     _acc += dtMs * rate;
+    if (_kGifMinStepMs > 0) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (now - _stepAt < _kGifMinStepMs) return;
+      _stepAt = now;
+    }
     if (g.stream) {
       // สตรีม: ถึงเวลาเฟรมถัดไป → ขอถอดเฟรมใหม่ (เฟรมเดียวในแรม)
       if (_acc >= g.curMs && g.next()) {
@@ -480,12 +490,22 @@ class _GifPageState extends State<GifPage> {
       return;
     }
     var guard = 0;
-    while (_acc >= g.ms[_idx] && guard < n) {
+    final maxSteps = _kGifMinStepMs > 0 ? 1 : n; // จอรถ: ทีละเฟรม (ข้ามเฟรมแทนการเร่ง)
+    if (_kGifMinStepMs > 0 && _acc > g.ms[_idx] * 4) _acc = g.ms[_idx].toDouble() * 4;
+    while (_acc >= g.ms[_idx] && guard < maxSteps) {
       _acc -= g.ms[_idx];
       _idx = (_idx + 1) % n;
       guard++;
     }
     if (guard >= n) _acc = 0;
+    if (_kGifMinStepMs > 0 && guard > 0) {
+      // ข้ามเฟรมให้ทันเวลาจริง แต่เปลี่ยนภาพครั้งเดียว
+      while (_acc >= g.ms[_idx] && guard < n) {
+        _acc -= g.ms[_idx];
+        _idx = (_idx + 1) % n;
+        guard++;
+      }
+    }
   }
 
   void _trackPeaks(Frame f, GifCfg c) {

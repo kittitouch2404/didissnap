@@ -89,6 +89,8 @@ Future<void> main() async {
       PaintingBinding.instance.imageCache
         ..maximumSizeBytes = 40 << 20
         ..maximumSize = 300;
+      // แคชภาพในชิปกราฟิก (Skia) ใหญ่ขึ้น: เฟรม GIF ที่ส่งเข้าชิปแล้วไม่ต้องส่งซ้ำทุกรอบ (ลดงานส่วนแสดงผลของจอรถ)
+      SystemChannels.skia.invokeMethod<void>('Skia.setResourceCacheMaxBytes', 96 << 20).catchError((_) {});
       Native.m.invokeMethod<Map<Object?, Object?>>('memInfo').then((m) {
         if (m == null) return;
         AppLog.i('แรม: ทั้งหมด ${m['total']}MB · ว่าง ${m['avail']}MB · ต่ำ=${m['low']} · แอปใช้ ${m['app']}MB · Java ต่อแอป ${m['limit']}/${m['large']}MB · Android API ${m['sdk']}');
