@@ -1,4 +1,6 @@
 ## 1.2.48
+- ค่าน้ำ / อากาศเข้า: รองรับ PID 67/68 แบบมาตรฐานใหม่ (Honda ไม่ใช่ไฮบริดตั้งแต่ราวปี 2018 เช่น City 1.0 Turbo, Civic 1.5T, HR-V — ไม่มี PID 05/0F) · Superlink ต้องอัปเดตเฟิร์มแวร์ 2026.12.20b
+- อัปเดตเฟิร์มแวร์ Superlink: แก้ timeout กลางทาง (พักจังหวะตอน Superlink ส่งสถานะ + ลองใหม่เองสูงสุด 3 รอบ)
 - Superlink หลุดแล้วต่อกลับเอง ค่าเพี้ยน/ค้าง — ต่อใหม่แบบเริ่มจากศูนย์อัตโนมัติ · ค่ารถหยุดเกิน 8 วิทั้งที่ยังต่ออยู่ = ต่อใหม่เอง
 - Live data ลื่นขึ้น: ตัวเลขอัปเดต 25 ครั้ง/วิ (เดิม 15) · กราฟ 20 จุด/วิ (เดิม 10) · มุมขวาล่างโชว์ว่าได้ค่าจากรถกี่ครั้ง/วิ
 - Didislivelog_T: สแกนกล่อง Toyota → ปุ่ม "ลองค่าตัวอย่าง" สำหรับ Toyota เบนซิน (VVT-i 2144 / น็อค 21B2 · ค่าจากฟอรัม ยังไม่ยืนยัน) ได้ค่า → กด ใช้ = Custom PID
@@ -8,6 +10,8 @@
 - รายการไฟล์ log (Timeplot / XY / ตารางน้ำมัน-ไฟ): คลิกขวาที่ไฟล์ → เปลี่ยนชื่อไฟล์ · ย้ายไปโฟลเดอร์รถอื่น (หรือสร้างโฟลเดอร์ใหม่)
 - Superlink ปล่อย WiFi เองได้ (คอมต่อ WiFi ของ Superlink ตรง ไม่ต้องมีฮอตสปอต) · ต้องอัปเดตเฟิร์มแวร์ Superlink
 ### EN
+- Coolant / intake air: support new-standard PID 67/68 (non-hybrid Hondas from ~2018 such as City 1.0 Turbo, Civic 1.5T, HR-V have no PID 05/0F) · needs Superlink firmware 2026.12.20b
+- Superlink firmware update: fixed mid-way timeout (pause while Superlink sends status + auto-retry up to 3 times)
 - Superlink dropped and auto-reconnected with wrong/frozen values — now reconnects from scratch · values stalled 8 s while connected = auto reconnect
 - Superlink can run its own WiFi (PC joins Superlink's WiFi directly, no hotspot) · needs Superlink firmware update
 - Smoother Live data: numbers 25×/s (was 15) · graph 20 points/s (was 10) · bottom-right shows how many readings/s come from the car
