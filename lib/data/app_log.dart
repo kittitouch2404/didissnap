@@ -45,10 +45,15 @@ class AppLog {
     _mem.add(line);
     if (_mem.length > 400) _mem.removeRange(0, _mem.length - 400);
     _pending.add(line);
-    _flushT ??= Timer(const Duration(seconds: 2), _flush);
+    if (lv == 'E') {
+      _flush(); // error เขียนลงไฟล์ทันที (เผื่อแอปค้าง / ถูกปิดตามมา)
+    } else {
+      _flushT ??= Timer(const Duration(seconds: 2), _flush);
+    }
   }
 
   static void _flush() {
+    _flushT?.cancel();
     _flushT = null;
     final f = _f;
     if (f == null || _pending.isEmpty) return;

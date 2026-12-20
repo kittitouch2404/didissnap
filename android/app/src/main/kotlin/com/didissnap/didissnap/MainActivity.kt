@@ -858,6 +858,7 @@ class MainActivity : FlutterActivity() {
             try { old.finish() } catch (_: Exception) {}
         }
         current = java.lang.ref.WeakReference(this)
+        startWatchdog()
         applyLockScreen()
         AutoStart.syncService(this)
     }
@@ -1160,7 +1161,64 @@ class MainActivity : FlutterActivity() {
         if (inMulti()) BleAutoStart.log(this, if (hasFocus) "แบ่งจอ: แตะฝั่งแอปนี้" else "แบ่งจอ: แตะอีกฝั่ง")
     }
 
+    // ---------------- ตัวจับจอค้าง ----------------
+    //  เธรดแยก เช็กทุก 2 วิ: ระบบแอป (Android) ยังตอบไหม · หน้าจอแอป (Flutter) ยังตอบไหม
+    //  ค้างเกิน 6-8 วิ = จดลงบันทึกเหตุการณ์ (เก็บข้ามการเปิดแอปใหม่ ดูได้ในหน้า "เปิดอัตโนมัติ")
+    @Volatile private var mainBeat = 0L
+    @Volatile private var dartBeat = 0L
+    private var wd: Thread? = null
+
+    private fun memNote(): String = try {
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val mi = android.app.ActivityManager.MemoryInfo(); am.getMemoryInfo(mi)
+        val d = android.os.Debug.MemoryInfo(); android.os.Debug.getMemoryInfo(d)
+        "แรมว่าง ${mi.availMem / 1048576}MB · แอปใช้ ${d.totalPss / 1024}MB"
+    } catch (_: Exception) { "" }
+
+    private fun startWatchdog() {
+        if (wd != null) return
+        val app = applicationContext
+        mainBeat = android.os.SystemClock.uptimeMillis(); dartBeat = mainBeat
+        wd = Thread {
+            var mainHung = false
+            var dartHung = false
+            var hungAt = 0L
+            while (!Thread.currentThread().isInterrupted) {
+                try { Thread.sleep(2000) } catch (_: InterruptedException) { break }
+                mainHandler.post {
+                    mainBeat = android.os.SystemClock.uptimeMillis()
+                    try {
+                        chan?.invokeMethod("wdPing", null, object : MethodChannel.Result {
+                            override fun success(result: Any?) { dartBeat = android.os.SystemClock.uptimeMillis() }
+                            override fun error(code: String, msg: String?, details: Any?) { dartBeat = android.os.SystemClock.uptimeMillis() }
+                            override fun notImplemented() { dartBeat = android.os.SystemClock.uptimeMillis() }
+                        })
+                    } catch (_: Exception) { dartBeat = android.os.SystemClock.uptimeMillis() }
+                }
+                val n = android.os.SystemClock.uptimeMillis()
+                val m = n - mainBeat
+                val d = n - dartBeat
+                if (m > 6000 && !mainHung) {
+                    mainHung = true; hungAt = n - m
+                    val st = try { Looper.getMainLooper().thread.stackTrace.take(5).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}" } } catch (_: Exception) { "" }
+                    BleAutoStart.log(app, "⚠ ระบบแอปค้าง ${m / 1000} วิ · ${memNote()} · $st")
+                } else if (m < 3000 && mainHung) {
+                    mainHung = false
+                    BleAutoStart.log(app, "ระบบแอปหายค้าง (ค้างไป ${(n - hungAt) / 1000} วิ)")
+                }
+                if (!mainHung && d > 8000 && !dartHung) {
+                    dartHung = true; hungAt = n - d
+                    BleAutoStart.log(app, "⚠ หน้าจอแอปค้าง (ไม่ตอบ ${d / 1000} วิ) · ${if (AutoStart.inFront) "อยู่หน้าจอ" else "อยู่เบื้องหลัง"} · ${memNote()}")
+                } else if (d < 4000 && dartHung) {
+                    dartHung = false
+                    BleAutoStart.log(app, "หน้าจอแอปหายค้าง (ค้างไป ${(n - hungAt) / 1000} วิ)")
+                }
+            }
+        }.apply { isDaemon = true; name = "didi-watchdog"; start() }
+    }
+
     override fun onDestroy() {
+        wd?.interrupt(); wd = null
         live--
         BleAutoStart.log(this, "แอปถูกปิด (onDestroy)" + (if (isFinishing) " · ปิดเอง" else " · ระบบปิด/สร้างใหม่"))
         closeSocket()

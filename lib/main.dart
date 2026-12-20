@@ -132,6 +132,7 @@ class _DashAppState extends State<DashApp> {
     Native.syncAutoStart();   // เปิด service เบื้องหลัง (ถ้าเปิดส่งค่าให้จอ CYD หรือเปิดแอปอัตโนมัติไว้)
     // เสียงบิดกุญแจ: แอปเปิดอยู่แล้วตอนรถติด / แอปถูกเปิดเองเพราะรถติด
     Native.m.setMethodCallHandler((call) async {
+      if (call.method == 'wdPing') return true; // ตัวจับจอค้างฝั่ง Android ถามว่ายังตอบไหม
       if (call.method == 'carWake') unawaited(KeySound.play(widget.settings));
       if (call.method == 'screenProgress' && call.arguments is int) ScreenSend.progress.value = call.arguments as int;
       if (call.method == 'split') _split(call.arguments == true);
