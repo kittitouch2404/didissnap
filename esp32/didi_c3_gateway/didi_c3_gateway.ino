@@ -214,10 +214,20 @@ static bool pidOn(uint8_t p) {
   if (p < 1 || p > 0x60) return false;
   return (pidMask[(p - 1) / 32] >> (31 - (p - 1) % 32)) & 1;
 }
+// ค่าหลัก (น้ำ อากาศเข้า แบต): ถามเองแม้รายการบอกว่าไม่มี (รถใหม่หลายกล่อง รายการอาจมาจากกล่องเกียร์)
+//  ไม่ตอบ 3 ครั้งติด = เลิกถามจนกว่าจะต่อรถใหม่
+static uint8_t coreMiss[3] = {0, 0, 0};
+static int coreIdx(uint8_t p) { return p == 0x05 ? 0 : p == 0x0F ? 1 : p == 0x42 ? 2 : -1; }
+static bool slowOn(uint8_t p) {
+  if (pidOn(p)) return true;
+  int i = coreIdx(p);
+  return i >= 0 && coreMiss[i] < 3;
+}
 // ชุดเร็ว: ถ้าอ่านรายการ PID ไม่ได้ (mask ว่าง) ก็ถามไปเลย
 static bool fastOn(uint8_t p) { return pidOn(p) || !pidMask[0]; }
 static bool readMasks() {
   memset(pidMask, 0, sizeof(pidMask));
+  memset(coreMiss, 0, sizeof(coreMiss));
   for (int g = 0; g < 3; g++) {
     if (g && !(pidMask[g - 1] & 1)) break;
     uint8_t q[2] = {0x01, (uint8_t)(g * 0x20)}, r[8];
@@ -245,7 +255,13 @@ static int pidBytes(uint8_t p) {
 static bool pid(uint8_t p) {
   uint8_t q[2] = {0x01, p}, r[8];
   int n = ask(q, 2, r, sizeof(r), 0, false, 2 + pidBytes(p));
-  if (n < 3) { fails++; return false; }
+  int ci = coreIdx(p);
+  if (n < 3 || r[0] != 0x41 || r[1] != p) {
+    fails++;
+    if (ci >= 0 && !pidOn(p) && coreMiss[ci] < 255) coreMiss[ci]++;
+    return false;
+  }
+  if (ci >= 0) coreMiss[ci] = 0;
   const uint8_t* b = r + 2;
   int m = n - 2;
   switch (p) {
@@ -346,6 +362,11 @@ static void pickEcu() {
     Serial.println("[obd] direct ECU request no reply -> broadcast 7DF");
   }
   readMasks();   // PID ที่รองรับ: ของกล่องเครื่องจริง
+  if (!canobd::physical) {
+    // ถามทุกกล่อง (7DF): รายการที่ได้อาจเป็นของกล่องเกียร์ที่ตอบเร็วกว่า → รวมรายการของทุกกล่องที่เจอ
+    for (int i = 0; i < n; i++) pidMask[0] |= mk[i];
+    Serial.printf("[obd] broadcast: merged PIDs %08X from %d modules\n", (unsigned)pidMask[0], n);
+  }
 #endif
 }
 static bool tryCan(uint32_t br, uint8_t p, uint8_t pExt) {
@@ -1415,7 +1436,7 @@ static void obdTask(void*) {
         for (int g = 0; g < (int)sizeof(SLOW); g++) {   // ข้าม PID ที่รถไม่รองรับ
           uint8_t p = SLOW[slow];
           slow = (slow + 1) % sizeof(SLOW);
-          if (pidOn(p)) { pid(p); asked = true; break; }
+          if (slowOn(p)) { pid(p); asked = true; break; }
         }
         if (!asked) pid(afrPid ? afrPid : 0x0C);
       }
