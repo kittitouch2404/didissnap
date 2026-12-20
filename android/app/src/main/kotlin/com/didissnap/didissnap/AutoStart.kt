@@ -134,13 +134,26 @@ class AccReceiver : BroadcastReceiver() {
 }
 
 class BtReceiver : BroadcastReceiver() {
+    companion object {
+        @JvmStatic var lastKick = 0L
+        @JvmStatic var skipped = 0
+    }
+
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action != BluetoothDevice.ACTION_ACL_CONNECTED) return
         if (AutoStart.prefBool(ctx, "autoBle")) {
             // อุปกรณ์ Bluetooth ใดก็ได้ต่อกับจอ (เช่น มือถือ) = ปลุกแอปกลับมาสแกนหา Superlink ต่อ
             val n = try { @Suppress("DEPRECATION") (intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE))?.name } catch (e: SecurityException) { null }
-            BleAutoStart.log(ctx, "Bluetooth ต่อกับ ${n ?: "อุปกรณ์"} → เริ่มสแกนต่อ")
-            AutoStart.syncService(ctx)
+            // มือถือบางเครื่องต่อ-หลุดกับจอซ้ำทุก ~30 วิ → ไม่ต้องปลุกซ้ำถ้า service สแกนอยู่แล้ว
+            //  (เดิมปลุก + จด log ทุกครั้ง = งานเปล่า ๆ ทุก 30 วิ)
+            val now = System.currentTimeMillis()
+            if (!BleAutoStart.svcAlive || now - lastKick > 10 * 60_000L) {
+                lastKick = now
+                BleAutoStart.log(ctx, "Bluetooth ต่อกับ ${n ?: "อุปกรณ์"} → เริ่มสแกนต่อ" + (if (BleAutoStart.svcAlive) "" else " (service ไม่ทำงาน → ปลุก)"))
+                AutoStart.syncService(ctx)
+            } else {
+                skipped++
+            }
         }
         if (!AutoStart.prefBool(ctx, "autoBt")) return
         val want = AutoStart.prefString(ctx, "autoBtAddress")
