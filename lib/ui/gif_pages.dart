@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../data/gif_cfg.dart';
 import '../data/hub.dart';
 import '../settings.dart';
+import 'gfx.dart';
 import 'live.dart';
 import '../data/native.dart';
 import '../data/app_log.dart';
@@ -451,6 +452,7 @@ class _GifPageState extends State<GifPage> {
 
   /// เลือกเฟรมที่จะแสดงตามโหมด
   void _advance(Frame f, GifCfg c) {
+    if (gfxLite.value) return;   // โหมดประหยัดกราฟิก: หยุดที่เฟรมปัจจุบัน
     final g = _gif;
     if (g == null || g.count == 0) return;
     final n = g.count;

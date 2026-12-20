@@ -17,6 +17,7 @@ import 'data/native.dart';
 import 'settings.dart';
 import 'data/updater.dart';
 import 'ui/mini_dash.dart';
+import 'ui/gfx.dart';
 import 'ui/boot_logo.dart';
 import 'ui/lock_page.dart';
 import 'ui/custom_logo.dart';
@@ -85,6 +86,8 @@ Future<void> main() async {
       AppLog.i('Telemetry: ปิดไว้ก่อน (เปิดแอปใหม่) · จะใช้กดเปิดในเมนู Telemetry');
     }
     if (kLauncher) {
+      gfxLite.value = settings.gfxLite;
+      if (settings.gfxLite) AppLog.i('โหมดประหยัดกราฟิก: เปิด (GIF หยุด · พื้นหลังสีเรียบ)');
       // จอรถแรมน้อย: จำกัดแคชรูปของ Flutter (ค่าเริ่ม 100 MB / 1000 รูป)
       PaintingBinding.instance.imageCache
         ..maximumSizeBytes = 40 << 20

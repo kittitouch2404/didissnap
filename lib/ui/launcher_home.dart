@@ -17,6 +17,7 @@ import '../data/services.dart' show kGMetrics, metricOn, gInfo, gVal, gDec, GMet
 import '../i18n.dart';
 import '../settings.dart';
 import 'cached_gif.dart';
+import 'gfx.dart';
 import 'gallery_picker.dart';
 import 'ln_fx.dart';
 import 'ln_tilepics.dart';
@@ -443,8 +444,14 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         builder: (ctx) => _MetricPicker(hub: widget.hub, cur: cur, title: title),
       );
 
+  bool _texMode = false; // โหมดวาดภาพสำรอง (TextureView) — เก็บฝั่ง Android อ่านตอนเปิดแอป
+
   /// ตั้งค่า Launcher: พื้นหลัง
   Future<void> _launcherSettings() async {
+    try {
+      _texMode = await Native.m.invokeMethod<bool>('texMode') ?? false;
+    } catch (_) {}
+    if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: _panel,
@@ -454,6 +461,36 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('จอค้าง / กราฟิก', style: _t(18, w: FontWeight.w500)),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeThumbColor: _acc,
+                title: Text('โหมดประหยัดกราฟิก', style: _t(16)),
+                subtitle: Text('หยุดภาพเคลื่อนไหว (GIF) ทุกหน้า · พื้นหลังเป็นสีเรียบ — เปิดไว้ถ้าจอค้างบ่อย', style: _t(13, c: _mute)),
+                value: s.gfxLite,
+                onChanged: (v) {
+                  s.gfxLite = v;
+                  gfxLite.value = v;
+                  AppLog.i('โหมดประหยัดกราฟิก: ${v ? 'เปิด' : 'ปิด'}');
+                  set(() {});
+                  if (mounted) setState(() {});
+                },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeThumbColor: _acc,
+                title: Text('โหมดวาดภาพสำรอง', style: _t(16)),
+                subtitle: Text('ส่งภาพขึ้นจออีกวิธี (จอบางรุ่นค้างน้อยลง ใช้ชิปกราฟิกมากขึ้นเล็กน้อย) · มีผลหลังเปิดแอปใหม่', style: _t(13, c: _mute)),
+                value: _texMode,
+                onChanged: (v) async {
+                  final r = await Native.m.invokeMethod<bool>('texMode', v).catchError((_) => null);
+                  _texMode = r ?? v;
+                  AppLog.i('โหมดวาดภาพสำรอง: ${_texMode ? 'เปิด' : 'ปิด'} (มีผลหลังเปิดแอปใหม่)');
+                  set(() {});
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('มีผลหลังปิดแล้วเปิดแอปใหม่')));
+                },
+              ),
+              const Divider(height: 20),
               Text('ธีมหน้าปัด', style: _t(18, w: FontWeight.w500)),
               const SizedBox(height: 10),
               Wrap(spacing: 10, runSpacing: 8, children: [
@@ -2834,8 +2871,16 @@ class LnBackground extends StatelessWidget {
   final int dim;
   final bool preview;
 
+  // วาดแยกชั้น (RepaintBoundary): ตัวเลข/เข็มขยับ พื้นหลังไม่ต้องวาดใหม่ · โหมดประหยัดกราฟิก = สีเรียบ
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: ValueListenableBuilder<bool>(
+          valueListenable: gfxLite,
+          builder: (ctx, lite, _) => lite && !preview && style >= 2 ? const ColoredBox(color: Color(0xFF05070C)) : _bg(ctx),
+        ),
+      );
+
+  Widget _bg(BuildContext context) {
     switch (style) {
       case 1:
         return const DecoratedBox(
@@ -2855,10 +2900,8 @@ class LnBackground extends StatelessWidget {
         final f = File(path);
         if (path.isEmpty || !f.existsSync()) return const ColoredBox(color: Colors.black);
         return Stack(fit: StackFit.expand, children: [
-          ImageFiltered(
-            imageFilter: ui.ImageFilter.blur(sigmaX: preview ? 2 : 8, sigmaY: preview ? 2 : 8, tileMode: TileMode.clamp),
-            child: Image.file(f, fit: BoxFit.cover, cacheWidth: preview ? 320 : 1280, gaplessPlayback: true),
-          ),
+          // เบลอครั้งเดียวที่ครึ่งความละเอียด (ความเบลอเท่าเดิม) แล้วแสดงเป็นภาพนิ่ง
+          BlurredFileImage(path: path, w: preview ? 320 : 640, sigma: preview ? 2 : 4),
           ColoredBox(color: Colors.black.withValues(alpha: dim / 100)),
         ]);
       default:

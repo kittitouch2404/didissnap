@@ -21,6 +21,7 @@ import android.os.Handler
 import android.os.Looper
 import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.RenderMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
@@ -34,6 +35,10 @@ import java.util.concurrent.Executors
  *  - ผูกการเชื่อมต่อเข้ากับ WiFi (สำหรับ ESP32 / ELM327 WiFi ที่ไม่มีเน็ต)
  */
 class MainActivity : FlutterActivity() {
+    // โหมดวาดภาพสำรอง: ส่งภาพผ่าน TextureView แทน SurfaceView (จอรถบางรุ่น ส่วนแสดงผลค้างกับแบบปกติ)
+    override fun getRenderMode(): RenderMode =
+        if (getSharedPreferences("didi_wd", Context.MODE_PRIVATE).getBoolean("texture", false)) RenderMode.texture else RenderMode.surface
+
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private val mainHandler = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
@@ -123,6 +128,12 @@ class MainActivity : FlutterActivity() {
                 }
                 // ทางเลี้ยวถัดไปจาก Google Maps (อ่านจากแจ้งเตือนนำทาง · ต้องเปิดสิทธิ์เข้าถึงการแจ้งเตือน)
                 "curPage" -> { curPage = call.arguments as? String ?: ""; result.success(null) }
+                "texMode" -> {   // โหมดวาดภาพสำรอง (TextureView) · ใส่ true/false = ตั้ง · ไม่ใส่ = อ่าน · มีผลตอนเปิดแอปใหม่
+                    val p = getSharedPreferences("didi_wd", Context.MODE_PRIVATE)
+                    val v = call.arguments as? Boolean
+                    if (v != null) p.edit().putBoolean("texture", v).apply()
+                    result.success(p.getBoolean("texture", false))
+                }
                 "navInfo" -> {
                     val cn = android.content.ComponentName(this, MediaListener::class.java)
                     val on = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(cn.flattenToString()) == true
@@ -862,6 +873,7 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashNote.onStart(this)
+        if (renderMode == RenderMode.texture) BleAutoStart.log(this, "โหมดวาดภาพสำรอง (TextureView)")
         live++
         BleAutoStart.log(this, "เปิดแอป (${intent?.getStringExtra("autoStartReason") ?: "กดเปิดเอง / ระบบเปิด"})" + (if (BleAutoStart.svcAlive) "" else " · แอปเพิ่งเริ่มใหม่ทั้งหมด (โดนปิดไปก่อน)") + (if (inMulti()) " · อยู่ในแบ่งจอ" else "") + (if (live > 1) " · ⚠ ซ้อน $live หน้า" else ""))
         // ซ้อน 2 หน้า = มีแอป (Flutter) 2 ชุดในแรมพร้อมกัน → แรมเต็ม · ปิดหน้าเก่าทิ้ง ใช้หน้าใหม่หน้าเดียว

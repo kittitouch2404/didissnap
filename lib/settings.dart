@@ -1654,6 +1654,9 @@ class AppSettings extends ChangeNotifier {
 
   // ---------- ส่งค่าสดไปพิท (Telemetry ผ่าน MQTT) ----------
   //  รถ (แอปแอนดรอยด์) ส่ง · โปรแกรม Windows ที่พิทรับ · ใช้รหัสรถเดียวกัน
+  /// โหมดประหยัดกราฟิก (Didi Launcher): หยุด GIF ทุกที่ · พื้นหลังสีเรียบ
+  bool get gfxLite => _b('gfxLite', false);
+  set gfxLite(bool v) => _setB('gfxLite', v);
   bool get teleOn => _b('teleOn', false);
   set teleOn(bool v) => _setB('teleOn', v);
   /// ค่าเริ่มต้น = EMQX Cloud Serverless ของทีม Didissnap (ต้องใส่ชื่อผู้ใช้/รหัสผ่านเองเสมอ)

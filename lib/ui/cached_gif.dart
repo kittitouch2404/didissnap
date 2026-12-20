@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../data/app_log.dart';
+import '../platform_info.dart';
+import 'gfx.dart';
 
 /// GIF ที่ถอดครั้งเดียวแล้วจำทุกเฟรมไว้ในแรม (ไม่ถอดซ้ำทุกรอบแบบ Image ปกติของ Flutter)
 ///  · แคชกลางทั้งแอป: สลับภาพไปมา/ออกหน้าแล้วกลับมา ไม่ต้องโหลดใหม่
@@ -171,11 +173,11 @@ GifFrames loadGifFrames(String path, int maxW) {
 /// แสดง GIF จากแคช (ถอดครั้งเดียว เล่นวนจากแรม)
 class CachedGif extends StatefulWidget {
   const CachedGif({super.key, required this.path, this.maxW = 800, this.fit = BoxFit.cover, this.filter = FilterQuality.low,
-      this.holdable = true, this.minStepMs = 0});
+      this.holdable = true, this.minStepMs = kLauncher ? 66 : 0});
   final FilterQuality filter;
   /// false = ไม่หยุดตอนหน้าหลักถูกบัง (ใช้ในหน้าปัดที่เปิดทับหน้าหลัก)
   final bool holdable;
-  /// เปลี่ยนเฟรมห่างกันอย่างน้อยเท่านี้ (ms) · 0 = ตามไฟล์
+  /// เปลี่ยนเฟรมห่างกันอย่างน้อยเท่านี้ (ms) · 0 = ตามไฟล์ · จอรถ: ~15 ครั้ง/วิ
   final int minStepMs;
   final String path;
   final int maxW;
@@ -228,6 +230,10 @@ class _CachedGifState extends State<CachedGif> with SingleTickerProviderStateMix
       return;
     }
     if (g == null || g.frames.length < 2) {
+      _last = now;
+      return;
+    }
+    if (gfxLite.value) {   // โหมดประหยัดกราฟิก: หยุดที่เฟรมปัจจุบัน
       _last = now;
       return;
     }

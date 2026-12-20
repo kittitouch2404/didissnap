@@ -3,9 +3,10 @@
 // ======================================================================
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' hide Text;
+
+import 'gfx.dart';
 
 // ---------------------------------------------------------------- path จากสตริงแบบ SVG
 /// รองรับคำสั่ง M L H V Q C A Z (ตัวใหญ่/เล็ก) · พิกัดในกรอบ 100×100
@@ -219,6 +220,15 @@ class LnFrameBg extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: ValueListenableBuilder<bool>(
+        valueListenable: gfxLite,
+        builder: (ctx, lite, _) => lite && !preview ? const SizedBox.shrink() : _bg(),
+      ),
+    );
+  }
+
+  Widget _bg() {
     switch (style) {
       case 1:
         return CustomPaint(painter: _WeavePainter(preview ? 4 : 8));
@@ -230,10 +240,7 @@ class LnFrameBg extends StatelessWidget {
         final f = File(path);
         if (path.isEmpty || !f.existsSync()) return const ColoredBox(color: Color(0xFF0B0D11));
         return Stack(fit: StackFit.expand, children: [
-          ImageFiltered(
-            imageFilter: ui.ImageFilter.blur(sigmaX: preview ? 1.5 : 6, sigmaY: preview ? 1.5 : 6, tileMode: TileMode.clamp),
-            child: Image.file(f, fit: BoxFit.cover, cacheWidth: preview ? 240 : 900, gaplessPlayback: true),
-          ),
+          BlurredFileImage(path: path, w: preview ? 240 : 450, sigma: preview ? 1.5 : 3),
           ColoredBox(color: Colors.black.withValues(alpha: dim / 100)),
         ]);
       default:
