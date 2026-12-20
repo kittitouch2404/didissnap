@@ -237,7 +237,9 @@ class DataHub extends ChangeNotifier {
 
   void setLink(CarSource from, LinkState s, String msg) {
     if (_disposed || !identical(from, _src)) return;
-    if (s != state || msg != message) AppLog.i('การเชื่อมต่อ: ${s.name} · $msg');
+    // ไม่จดทุกครั้งที่แค่ตัวเลข "x/s" เปลี่ยน (เดิมจดทุกวินาที → log เกือบทั้งไฟล์เป็นบรรทัดนี้)
+    String strip(String m) => m.replaceAll(RegExp(r' · \d+/s\b'), '');
+    if (s != state || strip(msg) != strip(message)) AppLog.i('การเชื่อมต่อ: ${s.name} · $msg');
     if (s == LinkState.connected && state != LinkState.connected) {
       linkConnects++;
       connectedAt = DateTime.now();
