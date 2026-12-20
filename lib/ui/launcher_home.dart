@@ -300,7 +300,9 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     _checkHome(log: true);
     // ค่ารถ + นาฬิกา: วาดใหม่ 10 ครั้ง/วินาที
     _tick = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      if (mounted) setState(() {});
+      // วาดหน้าหลักใหม่เฉพาะตอนเห็นอยู่ — ถูกหน้าอื่นบัง (เมนู / หน้าปัด) หรือแอปอยู่เบื้องหลัง = ไม่ต้องวาด
+      //  (เดิมวาดหน้าหลักซ่อนอยู่ 10 ครั้ง/วิ ซ้อนกับหน้าที่เปิดอยู่ → เครื่องช้า / กดไม่ติด)
+      if (mounted && !lnCovered.value && _fg) setState(() {});
       _pushMini();
       if (++_tickN % 10 == 0 && (s.lnFavMode == 1 || s.lnCard == 0)) _pollNp();
       if (_tickN % 3 == 0 && (s.lnFxSpark || s.lnFxMm || s.lnFxFlip)) _sampleTiles();
@@ -333,8 +335,11 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     _logMem(' ใกล้เต็ม (คืนแรมแล้ว)');
   }
 
+  bool _fg = true; // แอปอยู่หน้าจอ
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState st) {
+    _fg = st == AppLifecycleState.resumed || st == AppLifecycleState.inactive;
     // ไปอยู่เบื้องหลัง (เปิดแอปอื่น): คืนแรมภาพ/GIF/แผนที่ ให้ระบบไม่ปิดหน้าหลักทิ้ง (กลับมาแล้วต้องเปิดใหม่ทั้งหมด)
     if (st == AppLifecycleState.paused || st == AppLifecycleState.hidden) {
       purgeCachedGifs(all: true);

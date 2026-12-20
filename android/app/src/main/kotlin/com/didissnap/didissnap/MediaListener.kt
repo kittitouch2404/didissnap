@@ -28,6 +28,8 @@ class MediaListener : NotificationListenerService() {
         fun clear() { navTitle = ""; navText = ""; navSub = ""; navIcon = null; navAt = 0L; navKey = "" }
     }
 
+    private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     override fun onListenerConnected() {
         // เปิดแอปมาตอนกำลังนำทางอยู่แล้ว
         try { activeNotifications?.forEach { onNotificationPosted(it) } } catch (e: Exception) {}
@@ -45,11 +47,14 @@ class MediaListener : NotificationListenerService() {
         navTitle = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
         navText = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: ""
         navSub = ex.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString() ?: ""
-        navIcon = try {
-            val d: Drawable? = n.getLargeIcon()?.loadDrawable(this)
-            d?.let { png(it) }
-        } catch (e: Exception) { null }
         navAt = System.currentTimeMillis()
+        // แปลงไอคอนลูกศรเป็นรูป: ทำในเธรดแยก (เดิมทำบนเธรดหลักทุกครั้งที่ Maps อัปเดต → แตะจอไม่ติด)
+        val icon = try { n.getLargeIcon() } catch (e: Exception) { null }
+        if (icon == null) { navIcon = null; return }
+        val ctx = applicationContext
+        io.execute {
+            navIcon = try { icon.loadDrawable(ctx)?.let { png(it) } } catch (e: Exception) { null }
+        }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
@@ -57,12 +62,11 @@ class MediaListener : NotificationListenerService() {
     }
 
     private fun png(d: Drawable): ByteArray? {
-        val w = d.intrinsicWidth.coerceIn(1, 256)
-        val h = d.intrinsicHeight.coerceIn(1, 256)
-        val bm = if (d is BitmapDrawable && d.bitmap != null) d.bitmap else {
-            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val c = Canvas(b); d.setBounds(0, 0, w, h); d.draw(c); b
-        }
+        // ย่อให้เล็ก (โชว์แค่ 40 px) — รูปใหญ่ + PNG = ช้า
+        val w = d.intrinsicWidth.coerceIn(1, 96)
+        val h = d.intrinsicHeight.coerceIn(1, 96)
+        val bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bm); d.setBounds(0, 0, w, h); d.draw(c)
         val o = java.io.ByteArrayOutputStream()
         bm.compress(Bitmap.CompressFormat.PNG, 100, o)
         return o.toByteArray()
