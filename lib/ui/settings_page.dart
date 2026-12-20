@@ -3696,7 +3696,14 @@ class _C3OtaSection extends StatelessWidget {
         ],
       ),
     );
-    if (go == true) await ota.run(f);
+    if (go != true) return;
+    // timeout กลางทาง (เฟิร์มแวร์เก่าใน Superlink นับเวลาผิด) → ลองใหม่เองสูงสุด 3 รอบ
+    for (var t = 1; t <= 3; t++) {
+      await ota.run(f);
+      if (ota.ok || ota.cancelled || !ota.msg.contains('timeout') || t == 3) break;
+      AppLog.i('Superlink OTA: timeout กลางทาง → ลองใหม่ (${t + 1}/3)');
+      await Future<void>.delayed(const Duration(seconds: 3));
+    }
   }
 
   @override

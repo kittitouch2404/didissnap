@@ -126,6 +126,8 @@ class C3Ota extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get cancelled => _cancel;
+
   Future<void> run(Uint8List f) async {
     if (running) return;
     running = true;
@@ -189,6 +191,9 @@ class C3Ota extends ChangeNotifier {
           }
         }
         off += n;
+        // ก้อนที่ข้ามขอบ 16 KB: Superlink จะส่งสถานะกลับ → พักให้ส่งเสร็จก่อนค่อยส่งก้อนถัดไป
+        //  (เฟิร์มแวร์ก่อน 2026.12.20b: ไฟล์เข้ามาระหว่างนั้น → นับเวลาผิด → ยกเลิกเอง "timeout" กลางทาง)
+        if ((off & 0x3FFF) < n) await Future<void>.delayed(const Duration(milliseconds: 150));
         final ms = sw.elapsedMilliseconds;
         if (ms - lastUi > 250) {
           lastUi = ms;

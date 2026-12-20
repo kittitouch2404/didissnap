@@ -873,7 +873,7 @@ static bool pollBlk() {
   static uint8_t bi = 0;
   if (blkReset) { blkReset = false; memset(blkBad, 0, sizeof(blkBad)); memset(blkNext, 0, sizeof(blkNext)); }
   if (!blkN) return false;
-  if (millis() - blkSeen > 45000) { blkN = 0; return false; }   // แอปไม่อยู่แล้ว → หยุด ค่าหลักกลับมาเร็วเท่าเดิม
+  if ((int32_t)(millis() - blkSeen) > 45000) { blkN = 0; return false; }   // แอปไม่อยู่แล้ว → หยุด ค่าหลักกลับมาเร็วเท่าเดิม
   // ถี่สุด (gap 0): ถามได้ทุกครั้งที่ถึงคิวงานเสริม (สลับกับค่าหลักตาม FAST_PER_EXTRA ใน obdTask)
   if (blkGap && millis() - lastAsk < blkGap) return false;
   // หาก้อนถัดไปที่ถึงเวลาถาม (ก้อนที่ไม่ตอบ = เว้นห่างขึ้นเรื่อย ๆ ไม่ให้ทุกรอบเสียเวลารอจน timeout)
@@ -1586,7 +1586,9 @@ void loop() {
   if (rebootAt && (int32_t)(millis() - rebootAt) >= 0) { Serial.println("[cmd] reboot (from app)"); delay(50); ESP.restart(); }
   if (otaOn) {
     lastCar = now;
-    if (now - otaLast > 45000) otaFail("timeout");
+    // ใช้เวลาปัจจุบัน + ลบแบบมีเครื่องหมาย: แพ็กเก็ตไฟล์เข้ามาระหว่างรอบ loop (otaLast ใหม่กว่า now)
+    //  เดิม now - otaLast ติดลบ → กลายเป็นเลขใหญ่มาก → ยกเลิกเอง "timeout" กลางทาง ทั้งที่ไฟล์ยังมาอยู่
+    if ((int32_t)(millis() - otaLast) > 45000) otaFail("timeout");
     digitalWrite(PIN_LED, (now / 80) & 1);
     delay(2);
     return;

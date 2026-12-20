@@ -295,7 +295,7 @@ inline void tick() {
       sendTo(c, (const uint8_t*)&m, sizeof(m));
     }
     // จอทาง WiFi: เงียบเกิน 6 วิ (แอปส่ง ping ทุก 1.5 วิ) = ไปแล้ว
-    if ((c.kind == K_UDP || c.kind == K_USB) && now - c.lastRx > 6000) {
+    if ((c.kind == K_UDP || c.kind == K_USB) && (int32_t)(now - c.lastRx) > 6000) {
       if (c.kind == K_USB && c.auth) Serial.println("[usb] PC gone");
       c.used = false;
       continue;
