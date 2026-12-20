@@ -1192,6 +1192,26 @@ class MainActivity : FlutterActivity() {
         "หน้า ${if (curPage.isEmpty()) "-" else curPage} · แรมว่าง ${mi.availMem / 1048576}MB · แอปใช้ ${d.totalPss / 1024}MB"
     } catch (_: Exception) { "" }
 
+    /** เริ่มแอปใหม่ทั้งตัว (ปิด process แล้วให้ระบบเปิดหน้าแอปใหม่ใน ~1 วิ) · ไม่เกิน 1 ครั้งต่อ 2 นาที กันวนซ้ำ */
+    private fun selfRestart(app: Context, stuckMs: Long) {
+        val p = app.getSharedPreferences("didi_wd", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - p.getLong("restartAt", 0L) < 120_000L) return
+        p.edit().putLong("restartAt", now).commit()
+        BleAutoStart.logNow(app, "⚠ ค้างนาน ${stuckMs / 1000} วิ · ${memNote()} → เริ่มแอปใหม่อัตโนมัติ")
+        CrashNote.clean(app, "เริ่มใหม่อัตโนมัติหลังค้าง")
+        try {
+            val i = Intent(app, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                .putExtra("autoStartReason", "เริ่มใหม่อัตโนมัติหลังจอค้าง")
+            val fl = android.app.PendingIntent.FLAG_CANCEL_CURRENT or (if (Build.VERSION.SDK_INT >= 23) android.app.PendingIntent.FLAG_IMMUTABLE else 0)
+            val pi = android.app.PendingIntent.getActivity(app, 7311, i, fl)
+            val am = app.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+            am.set(android.app.AlarmManager.RTC, now + 800L, pi)
+        } catch (_: Exception) {}
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
+
     private fun startWatchdog() {
         if (wd != null) return
         val app = applicationContext
@@ -1253,6 +1273,14 @@ class MainActivity : FlutterActivity() {
                     drawHung = false
                     BleAutoStart.log(app, "จอกลับมาวาดภาพแล้ว")
                 }
+                // ค้างนานเกิน 15 วิ (เดิมต้องปัดแอปทิ้งเองถึงจะกลับมา) → เริ่มแอปใหม่อัตโนมัติ · เฉพาะ Didi Launcher
+                val stuck = when {
+                    mainHung -> m
+                    dartHung -> d
+                    drawHung -> ds
+                    else -> 0L
+                }
+                if (stuck > 15000 && AutoStart.inFront && app.packageName.endsWith(".launcher")) selfRestart(app, stuck)
             }
         }.apply { isDaemon = true; name = "didi-watchdog"; start() }
     }
