@@ -78,6 +78,11 @@ Future<void> main() async {
       if (gSkipBoot) AppLog.i('หน้าหลักถูกเปิดใหม่ระหว่างใช้งาน · ข้ามโลโก้/เสียง');
     }
     AppLog.i('เปิดแอป $kVersion (build $kBuild)');
+    // Telemetry (ส่งค่าสดขึ้นเน็ต) ปิดทุกครั้งที่เปิดแอป — จะใช้ค่อยกดเปิดเอง (กินเครื่องตอนเน็ตช้า / ไม่มีเน็ต)
+    if (settings.teleOn) {
+      settings.teleOn = false;
+      AppLog.i('Telemetry: ปิดไว้ก่อน (เปิดแอปใหม่) · จะใช้กดเปิดในเมนู Telemetry');
+    }
     if (kLauncher) {
       // จอรถแรมน้อย: จำกัดแคชรูปของ Flutter (ค่าเริ่ม 100 MB / 1000 รูป)
       PaintingBinding.instance.imageCache

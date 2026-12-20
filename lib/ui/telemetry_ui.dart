@@ -47,7 +47,7 @@ Future<void> showTeleSettings(BuildContext context, DataHub hub) {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('ส่งค่าสดไปพิท'),
-                  subtitle: const Text('ต้องมีเน็ตในรถ (ซิมในวิทยุ หรือฮอตสปอตมือถือ)'),
+                  subtitle: const Text('ต้องมีเน็ตในรถ (ซิมในวิทยุ หรือฮอตสปอตมือถือ) · ปิดเองทุกครั้งที่เปิดแอปใหม่ จะใช้ค่อยกดเปิด'),
                   value: s.teleOn,
                   onChanged: (v) => s.teleOn = v,
                 ),

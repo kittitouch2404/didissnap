@@ -2455,6 +2455,7 @@ const Map<String, String> _en = {
   'Telemetry · ส่งค่าสดไปพิท': 'Telemetry · send live data to the pit',
   'ส่งค่าสดไปพิท': 'Send live data to the pit',
   'ต้องมีเน็ตในรถ (ซิมในวิทยุ หรือฮอตสปอตมือถือ)': 'Needs internet in the car (SIM in the head unit or a phone hotspot)',
+  'ต้องมีเน็ตในรถ (ซิมในวิทยุ หรือฮอตสปอตมือถือ) · ปิดเองทุกครั้งที่เปิดแอปใหม่ จะใช้ค่อยกดเปิด': 'Needs internet in the car (SIM in the head unit or a phone hotspot) · turns off every time the app starts; switch on when needed',
   'ที่อยู่ broker (MQTT)': 'Broker address (MQTT)',
   'ชื่อผู้ใช้': 'Username',
   'รหัสผ่าน': 'Password',
