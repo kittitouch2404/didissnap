@@ -841,6 +841,13 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         live++
         BleAutoStart.log(this, "เปิดแอป (${intent?.getStringExtra("autoStartReason") ?: "กดเปิดเอง / ระบบเปิด"})" + (if (BleAutoStart.svcAlive) "" else " · แอปเพิ่งเริ่มใหม่ทั้งหมด (โดนปิดไปก่อน)") + (if (inMulti()) " · อยู่ในแบ่งจอ" else "") + (if (live > 1) " · ⚠ ซ้อน $live หน้า" else ""))
+        // ซ้อน 2 หน้า = มีแอป (Flutter) 2 ชุดในแรมพร้อมกัน → แรมเต็ม · ปิดหน้าเก่าทิ้ง ใช้หน้าใหม่หน้าเดียว
+        val old = current?.get()
+        if (old != null && old !== this && !old.isFinishing && !old.isDestroyed) {
+            BleAutoStart.log(this, "ปิดหน้าเก่าที่ซ้อนอยู่ (คืนแรม)")
+            try { old.finish() } catch (_: Exception) {}
+        }
+        current = java.lang.ref.WeakReference(this)
         applyLockScreen()
         AutoStart.syncService(this)
     }
@@ -1152,6 +1159,8 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
+        /** หน้าแอปล่าสุด (ไว้ปิดหน้าเก่าที่ซ้อน) */
+        private var current: java.lang.ref.WeakReference<MainActivity>? = null
         private var pickHost: java.lang.ref.WeakReference<MainActivity>? = null
         /** PickerActivity ส่งผลกลับ (เรียกบน UI thread) */
         @JvmStatic fun deliverPick(req: Int, path: String?, type: String?) {
