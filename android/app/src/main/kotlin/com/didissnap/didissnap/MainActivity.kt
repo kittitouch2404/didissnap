@@ -848,6 +848,7 @@ class MainActivity : FlutterActivity() {
     // ---------------- เปิดอัตโนมัติ / หน้าล็อก ----------------
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashNote.onStart(this)
         live++
         BleAutoStart.log(this, "เปิดแอป (${intent?.getStringExtra("autoStartReason") ?: "กดเปิดเอง / ระบบเปิด"})" + (if (BleAutoStart.svcAlive) "" else " · แอปเพิ่งเริ่มใหม่ทั้งหมด (โดนปิดไปก่อน)") + (if (inMulti()) " · อยู่ในแบ่งจอ" else "") + (if (live > 1) " · ⚠ ซ้อน $live หน้า" else ""))
         // ซ้อน 2 หน้า = มีแอป (Flutter) 2 ชุดในแรมพร้อมกัน → แรมเต็ม · ปิดหน้าเก่าทิ้ง ใช้หน้าใหม่หน้าเดียว
@@ -1187,8 +1188,18 @@ class MainActivity : FlutterActivity() {
             var dartHung = false
             var drawHung = false
             var hungAt = 0L
+            var tick = 0
             while (!Thread.currentThread().isInterrupted) {
                 try { Thread.sleep(2000) } catch (_: InterruptedException) { break }
+                // จด "ยังอยู่" ทุก ~10 วิ (ถ้าแอปหายไปเอง รอบหน้าจะรู้ว่าหายตอนไหน หน้าไหน)
+                if (++tick % 5 == 0) {
+                    val fm = try {
+                        val am = app.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                        val mi = android.app.ActivityManager.MemoryInfo(); am.getMemoryInfo(mi)
+                        "แรมว่าง ${mi.availMem / 1048576}MB · ${if (AutoStart.inFront) "อยู่หน้าจอ" else "อยู่เบื้องหลัง"}"
+                    } catch (_: Exception) { "" }
+                    CrashNote.beat(app, curPage, fm)
+                }
                 mainHandler.post {
                     mainBeat = android.os.SystemClock.uptimeMillis()
                     try {
@@ -1237,6 +1248,7 @@ class MainActivity : FlutterActivity() {
         wd?.interrupt(); wd = null
         live--
         BleAutoStart.log(this, "แอปถูกปิด (onDestroy)" + (if (isFinishing) " · ปิดเอง" else " · ระบบปิด/สร้างใหม่"))
+        if (live <= 0) CrashNote.clean(this, if (isFinishing) "ปิดเอง" else "ระบบปิด")
         closeSocket()
         io.shutdownNow()
         super.onDestroy()

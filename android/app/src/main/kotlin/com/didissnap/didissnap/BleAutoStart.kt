@@ -169,6 +169,17 @@ object BleAutoStart {
         } catch (e: Exception) {}
     }
 
+    /** เขียนลงเครื่องทันที (ใช้ตอนแอปกำลังจะตาย — apply() อาจเขียนไม่ทัน) */
+    @Synchronized
+    fun logNow(ctx: Context, msg: String) {
+        try {
+            val p = ctx.applicationContext.getSharedPreferences(P, Context.MODE_PRIVATE)
+            val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+            val old = (p.getString("log", "") ?: "").split('\n').filter { it.isNotEmpty() }
+            p.edit().putString("log", (listOf("$t $msg") + old).take(150).joinToString("\n")).commit()
+        } catch (e: Exception) {}
+    }
+
     fun logText(ctx: Context): String = ctx.getSharedPreferences(P, Context.MODE_PRIVATE).getString("log", "") ?: ""
 
     private fun note(ctx: Context, why: String) {
