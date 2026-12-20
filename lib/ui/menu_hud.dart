@@ -478,7 +478,15 @@ class _HudMenuPageState extends State<HudMenuPage> {
                     String two(int x) => x.toString().padLeft(2, '0');
                     final name = 'didissnap_log_${n.year}${two(n.month)}${two(n.day)}_${two(n.hour)}${two(n.minute)}.txt';
                     final f = File('${d.path}/$name');
-                    await f.writeAsString('$head\n${AppLog.all()}');
+                    // บันทึกเหตุการณ์ฝั่ง Android (หน้าเปิดอัตโนมัติ: จอค้าง / แอปถูกปิด / เปิดซ้ำ) ใส่หัวไฟล์ด้วย
+                    var ev = '';
+                    if (!kDesktop) {
+                      final st = await Native.bleAutoStatus();
+                      ev = '${st['log'] ?? ''}';
+                    }
+                    await f.writeAsString('$head\n'
+                        '${ev.isEmpty ? '' : '=== บันทึกเหตุการณ์ (ล่าสุดอยู่บน) ===\n$ev\n${'-' * 40}\n'}'
+                        '${AppLog.all()}');
                     final ok = await Native.saveToDownloads(f.path, name, 'text/plain');
                     if (ctx.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
