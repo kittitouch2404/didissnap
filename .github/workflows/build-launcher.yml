@@ -42,6 +42,10 @@ jobs:
           s = open(p).read()
           anchor = '<category android:name="android.intent.category.LAUNCHER"/>\n            </intent-filter>'
           assert anchor in s, 'launcher intent-filter not found'
+          # หน้าหลักไม่อยู่ในรายการแอปล่าสุด (Recents) — กด "ล้างทั้งหมด" แล้วจะไม่ถูกปิดไปด้วย (แบบ launcher ทั่วไป)
+          ma = 'android:name=".MainActivity"'
+          assert ma in s, 'MainActivity not found'
+          s = s.replace(ma, ma + '\n            android:excludeFromRecents="true"', 1)
           # ปุ่ม Home → HomeActivity (ตัวกลาง) → หน้าหลักเดิม · ไม่ผูก HOME กับ MainActivity ตรง ๆ (จอบางรุ่นสร้างหน้าใหม่ทุกครั้ง)
           assert '<!-- HOME_FILTER -->' in s, 'home placeholder not found'
           s = s.replace('<!-- HOME_FILTER -->', '<intent-filter>\n                <action android:name="android.intent.action.MAIN"/>\n                <category android:name="android.intent.category.HOME"/>\n                <category android:name="android.intent.category.DEFAULT"/>\n            </intent-filter>', 1)
