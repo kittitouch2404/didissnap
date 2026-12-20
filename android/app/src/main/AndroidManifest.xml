@@ -55,6 +55,16 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Didi Launcher: ทางเข้าปุ่ม Home (ส่งต่อไปหน้าหลักเดิม ไม่สร้างหน้าใหม่) · ตัว HOME filter ใส่ตอน build launcher -->
+        <activity
+            android:name=".HomeActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <!-- HOME_FILTER -->
+        </activity>
         <!-- Didi Launcher: หน้าปัดย่อสำหรับแบ่งจอ (หน้าต่างแยก ย่อลงช่องแบ่งจอได้ · หน้าหลักทำไม่ได้) -->
         <activity
             android:name=".MiniDashActivity"

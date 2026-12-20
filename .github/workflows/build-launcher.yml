@@ -42,7 +42,9 @@ jobs:
           s = open(p).read()
           anchor = '<category android:name="android.intent.category.LAUNCHER"/>\n            </intent-filter>'
           assert anchor in s, 'launcher intent-filter not found'
-          s = s.replace(anchor, anchor + '\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN"/>\n                <category android:name="android.intent.category.HOME"/>\n                <category android:name="android.intent.category.DEFAULT"/>\n            </intent-filter>', 1)
+          # ปุ่ม Home → HomeActivity (ตัวกลาง) → หน้าหลักเดิม · ไม่ผูก HOME กับ MainActivity ตรง ๆ (จอบางรุ่นสร้างหน้าใหม่ทุกครั้ง)
+          assert '<!-- HOME_FILTER -->' in s, 'home placeholder not found'
+          s = s.replace('<!-- HOME_FILTER -->', '<intent-filter>\n                <action android:name="android.intent.action.MAIN"/>\n                <category android:name="android.intent.category.HOME"/>\n                <category android:name="android.intent.category.DEFAULT"/>\n            </intent-filter>', 1)
           # หน้าปัดย่อ: มีไอคอนในรายการแอป (จอเลือกแอปตอนแบ่งจอได้)
           # อ่านชื่อเพลงที่กำลังเล่น (สิทธิ์เข้าถึงการแจ้งเตือน) — เฉพาะ Didi Launcher
           s = s.replace('<!-- MEDIA_LISTENER -->', '<service android:name=".MediaListener" android:label="Didi Launcher" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"><intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter></service>', 1)
