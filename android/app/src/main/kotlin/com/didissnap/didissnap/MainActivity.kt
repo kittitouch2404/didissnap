@@ -657,6 +657,19 @@ class MainActivity : FlutterActivity() {
     private var gpsSink: EventChannel.EventSink? = null
     private var gpsListener: android.location.LocationListener? = null
 
+    /**
+     * Android 9 (จอรถ): onProviderEnabled/Disabled/onStatusChanged ยังไม่มีค่าเริ่มต้น
+     * ถ้าเขียนแบบ lambda สั้น ๆ พอ GPS ปิด/เปิด (เช่น ตอนสตาร์ทรถ) ระบบเรียกเมธอดที่ไม่มี → แอปพังทันที (AbstractMethodError)
+     * → เขียนครบทุกเมธอด
+     */
+    private fun locListener(cb: (android.location.Location) -> Unit) = object : android.location.LocationListener {
+        override fun onLocationChanged(location: android.location.Location) { cb(location) }
+        override fun onProviderEnabled(provider: String) {}
+        override fun onProviderDisabled(provider: String) {}
+        @Deprecated("Android 9 ยังเรียกเมธอดนี้")
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+    }
+
     @SuppressLint("MissingPermission")
     private fun startGps() {
         if (gpsListener != null) return
@@ -665,7 +678,7 @@ class MainActivity : FlutterActivity() {
             return
         }
         val lm = getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
-        val l = android.location.LocationListener { loc ->
+        val l = locListener { loc ->
             val acc = if (Build.VERSION.SDK_INT >= 26 && loc.hasSpeedAccuracy()) loc.speedAccuracyMetersPerSecond.toDouble() else -1.0
             gpsSink?.success(mapOf(
                 "spd" to (if (loc.hasSpeed()) loc.speed.toDouble() else -1.0),
@@ -693,7 +706,7 @@ class MainActivity : FlutterActivity() {
             return
         }
         val lm = getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
-        val l = android.location.LocationListener { loc ->
+        val l = locListener { loc ->
             gpsFastSink?.success(mapOf(
                 "lat" to loc.latitude,
                 "lon" to loc.longitude,

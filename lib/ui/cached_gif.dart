@@ -170,8 +170,13 @@ GifFrames loadGifFrames(String path, int maxW) {
 
 /// แสดง GIF จากแคช (ถอดครั้งเดียว เล่นวนจากแรม)
 class CachedGif extends StatefulWidget {
-  const CachedGif({super.key, required this.path, this.maxW = 800, this.fit = BoxFit.cover, this.filter = FilterQuality.low});
+  const CachedGif({super.key, required this.path, this.maxW = 800, this.fit = BoxFit.cover, this.filter = FilterQuality.low,
+      this.holdable = true, this.minStepMs = 0});
   final FilterQuality filter;
+  /// false = ไม่หยุดตอนหน้าหลักถูกบัง (ใช้ในหน้าปัดที่เปิดทับหน้าหลัก)
+  final bool holdable;
+  /// เปลี่ยนเฟรมห่างกันอย่างน้อยเท่านี้ (ms) · 0 = ตามไฟล์
+  final int minStepMs;
   final String path;
   final int maxW;
   final BoxFit fit;
@@ -186,6 +191,7 @@ class _CachedGifState extends State<CachedGif> with SingleTickerProviderStateMix
   Duration _last = Duration.zero;
   int _idx = 0;
   int _acc = 0;
+  Duration _moveAt = Duration.zero;
 
   @override
   void initState() {
@@ -196,7 +202,7 @@ class _CachedGifState extends State<CachedGif> with SingleTickerProviderStateMix
 
   void _open() {
     if (_g != null) _g!.users--;
-    if (cachedGifHold) {
+    if (cachedGifHold && widget.holdable) {
       _g = null;
       return;
     }
@@ -228,6 +234,9 @@ class _CachedGifState extends State<CachedGif> with SingleTickerProviderStateMix
     final dt = _last == Duration.zero ? 0 : (now - _last).inMilliseconds;
     _last = now;
     _acc += dt;
+    if (widget.minStepMs > 0) {
+      if ((now - _moveAt).inMilliseconds < widget.minStepMs) return;
+    }
     final n = g.frames.length;
     var i = _idx.clamp(0, n - 1);
     var moved = false;
@@ -241,7 +250,10 @@ class _CachedGifState extends State<CachedGif> with SingleTickerProviderStateMix
       guard++;
     }
     if (guard >= n) _acc = 0;
-    if (moved) setState(() => _idx = i);
+    if (moved) {
+      _moveAt = now;
+      setState(() => _idx = i);
+    }
   }
 
   @override
@@ -267,9 +279,10 @@ class _CachedGifState extends State<CachedGif> with SingleTickerProviderStateMix
     }
     if (_g == null) {
       // หน้าหลักถูกบังอยู่: ยังไม่โหลด (ไม่แย่งแรมกับหน้าปัด) · กลับมาแล้ว build ใหม่จะโหลดเอง
-      if (!cachedGifHold) {
+      final hold = cachedGifHold && widget.holdable;
+      if (!hold) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _g == null && !cachedGifHold) _open();
+          if (mounted && _g == null && !(cachedGifHold && widget.holdable)) _open();
         });
       }
       return const SizedBox.expand();

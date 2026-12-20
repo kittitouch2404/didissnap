@@ -4,6 +4,8 @@ import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
 
 import '../data/pic_dash_cfg.dart';
+import '../platform_info.dart';
+import 'cached_gif.dart';
 import 'dash_slots.dart';
 import 'live.dart';
 import 'paint_utils.dart';
@@ -29,11 +31,15 @@ class PictureDash extends StatelessWidget {
           ),
         ),
       );
+    } else if (kLauncher && path.toLowerCase().endsWith('.gif')) {
+      // จอรถ: GIF พื้นหลังเต็มจอ ถอดครั้งเดียวที่ 640 px เก็บไว้วนเล่น (เดิมถอดเต็มขนาดใหม่ทุกรอบ → ส่วนวาดภาพค้าง/แอปหลุด)
+      bg = CachedGif(key: ValueKey(path), path: path, maxW: 640, holdable: false, minStepMs: 66);
     } else {
       bg = Image.file(
         File(path),
         fit: BoxFit.cover,
         gaplessPlayback: true,
+        cacheWidth: kLauncher ? 1280 : null, // จอรถ: ไม่ถอดรูปใหญ่เกินจอ
         errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black),
       );
     }
