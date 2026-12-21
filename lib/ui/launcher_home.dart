@@ -28,6 +28,7 @@ import 'dash_shell.dart';
 import 'perf_page.dart';
 import 'live.dart' show Smooth;
 import 'launcher_extras.dart';
+import 'marquee_text.dart';
 
 // Didi Launcher: หน้าหลัก (Home) ของจอแอนดรอยด์ในรถ
 //  ออกแบบที่ 1280×720 แล้วย่อ/ขยายให้พอดีจอ · หน้าปัดย่อ (เกจเลือกได้ 4 แบบ) + เพลง + แอปใช้ประจำ + ปุ่มลัด
@@ -1838,12 +1839,12 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     }
   }
 
-  /// ช่องเพลงเล็ก (แทนแอปใช้ประจำ): ชื่อเพลง + กลับ · เล่น · ถัดไป
+  /// ช่องเพลงเล็ก (แทนแอปใช้ประจำ): ชื่อเพลงเต็มแถว (ยาวเกิน = เลื่อนให้เห็นครบ) · ปุ่มกลับ · เล่น · ถัดไป อยู่แถวล่าง
   Widget _miniMusic() {
     final playing = _np['playing'] == true;
-    Widget b(IconData ic, String key, {bool main = false}) => SizedBox(
-          width: main ? 60 : 50,
-          height: main ? 60 : 50,
+    Widget b(IconData ic, String key, {bool main = false, double sz = 50}) => SizedBox(
+          width: main ? sz + 10 : sz,
+          height: main ? sz + 10 : sz,
           child: Material(
             color: main ? _acc : Colors.transparent,
             shape: CircleBorder(side: main ? BorderSide.none : const BorderSide(color: Color(0xFF333944))),
@@ -1851,68 +1852,84 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
           ),
         );
     final title = _npTitle;
+    final icon = GestureDetector(
+      onTap: () => _launchOrPick(s.lnMusic, (p) => setState(() => s.lnMusic = p)),
+      onLongPress: () => _slotMenu(s.lnMusic, (p) => setState(() => s.lnMusic = p)),
+      child: AppCatalog.has(s.lnMusic)
+          ? AppIcon(s.lnMusic, size: 50, label: AppCatalog.labels[s.lnMusic]!)
+          : Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(border: Border.all(color: const Color(0xFF5A3510)), borderRadius: BorderRadius.circular(14)),
+              child: const Icon(Icons.library_music_outlined, color: Color(0xFFFF9A4D), size: 26),
+            ),
+    );
+    final info = !AppCatalog.has(s.lnMusic) && _npTitle.isEmpty
+        ? GestureDetector(
+            onTap: () => _launchOrPick('', (p) => setState(() => s.lnMusic = p)),
+            child: Text('แตะเพื่อเลือกแอปเพลง', maxLines: 2, style: _t(15, c: const Color(0xFFFFB27A))),
+          )
+        : !_npOk
+        ? GestureDetector(
+            onTap: () => Native.m.invokeMethod<bool>('mediaAccess').then((_) {}, onError: (_) {}),
+            child: Text('${AppCatalog.labels[s.lnMusic] ?? ''}\nแตะเพื่อเปิดสิทธิ์โชว์ชื่อเพลง', maxLines: 2, style: _t(14, c: const Color(0xFFFFB27A))),
+          )
+        : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            MarqueeText(title.isEmpty ? '—' : title, style: _t(19, w: FontWeight.w500)),
+            if (_npArtist.isNotEmpty) MarqueeText(_npArtist, style: _t(14, c: _mute)),
+          ]);
+    final header = Row(children: [
+      const Icon(Icons.music_note_rounded, color: _mute, size: 18),
+      const SizedBox(width: 6),
+      Text('เพลง', style: _t(15, c: _mute)),
+      const Spacer(),
+      InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => setState(() => s.lnFavMode = 0),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.apps_rounded, color: _mute, size: 20),
+            const SizedBox(width: 4),
+            Text('แอปใช้ประจำ', style: _t(13, c: _mute)),
+          ]),
+        ),
+      ),
+    ]);
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
       decoration: _box,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          const Icon(Icons.music_note_rounded, color: _mute, size: 18),
-          const SizedBox(width: 6),
-          Text('เพลง', style: _t(15, c: _mute)),
+      child: LayoutBuilder(builder: (context, box) {
+        // สูงพอ: ชื่อเพลงเต็มแถว แล้วปุ่มลงไปแถวล่าง · เตี้ย: แถวเดียวแบบเดิม (ชื่อเพลงยังเลื่อนได้)
+        final tall = box.maxHeight >= 150;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          header,
           const Spacer(),
-          InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () => setState(() => s.lnFavMode = 0),
-            child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.apps_rounded, color: _mute, size: 20),
-                const SizedBox(width: 4),
-                Text('แอปใช้ประจำ', style: _t(13, c: _mute)),
-              ]),
-            ),
-          ),
-        ]),
-        const Spacer(),
-        Row(children: [
-          GestureDetector(
-            onTap: () => _launchOrPick(s.lnMusic, (p) => setState(() => s.lnMusic = p)),
-            onLongPress: () => _slotMenu(s.lnMusic, (p) => setState(() => s.lnMusic = p)),
-            child: AppCatalog.has(s.lnMusic)
-                ? AppIcon(s.lnMusic, size: 50, label: AppCatalog.labels[s.lnMusic]!)
-                : Container(
-                    width: 50,
-                    height: 50,
-                    decoration: BoxDecoration(border: Border.all(color: const Color(0xFF5A3510)), borderRadius: BorderRadius.circular(14)),
-                    child: const Icon(Icons.library_music_outlined, color: Color(0xFFFF9A4D), size: 26),
-                  ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: !AppCatalog.has(s.lnMusic) && _npTitle.isEmpty
-                ? GestureDetector(
-                    onTap: () => _launchOrPick('', (p) => setState(() => s.lnMusic = p)),
-                    child: Text('แตะเพื่อเลือกแอปเพลง', maxLines: 2, style: _t(15, c: const Color(0xFFFFB27A))),
-                  )
-                : !_npOk
-                ? GestureDetector(
-                    onTap: () => Native.m.invokeMethod<bool>('mediaAccess').then((_) {}, onError: (_) {}),
-                    child: Text('${AppCatalog.labels[s.lnMusic] ?? ''}\nแตะเพื่อเปิดสิทธิ์โชว์ชื่อเพลง', maxLines: 2, style: _t(14, c: const Color(0xFFFFB27A))),
-                  )
-                : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(title.isEmpty ? '—' : title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(19, w: FontWeight.w500)),
-                    if (_npArtist.isNotEmpty) Text(_npArtist, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(14, c: _mute)),
-                  ]),
-          ),
-          const SizedBox(width: 10),
-          b(Icons.skip_previous_rounded, 'prev'),
-          const SizedBox(width: 8),
-          b(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, 'play', main: true),
-          const SizedBox(width: 8),
-          b(Icons.skip_next_rounded, 'next'),
-        ]),
-        const Spacer(),
-      ]),
+          if (tall) ...[
+            Row(children: [icon, const SizedBox(width: 12), Expanded(child: info)]),
+            const SizedBox(height: 8),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              b(Icons.skip_previous_rounded, 'prev', sz: 46),
+              const SizedBox(width: 18),
+              b(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, 'play', main: true, sz: 46),
+              const SizedBox(width: 18),
+              b(Icons.skip_next_rounded, 'next', sz: 46),
+            ]),
+          ] else
+            Row(children: [
+              icon,
+              const SizedBox(width: 12),
+              Expanded(child: info),
+              const SizedBox(width: 10),
+              b(Icons.skip_previous_rounded, 'prev'),
+              const SizedBox(width: 8),
+              b(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, 'play', main: true),
+              const SizedBox(width: 8),
+              b(Icons.skip_next_rounded, 'next'),
+            ]),
+          const Spacer(),
+        ]);
+      }),
     );
   }
 
@@ -1968,7 +1985,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(has ? AppCatalog.labels[pkg]! : 'เลือกแอปเพลง', maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(24, w: FontWeight.w500)),
                 if (_npOk && _npTitle.isNotEmpty)
-                  Text(_npArtist.isEmpty ? _npTitle : '$_npTitle · $_npArtist', maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(15, c: _ink))
+                  MarqueeText(_npArtist.isEmpty ? _npTitle : '$_npTitle · $_npArtist', style: _t(15, c: _ink))
                 else if (has)
                   _hint(Text('แตะเพื่อเปิด · กดค้างเพื่อเปลี่ยน', style: _t(15, c: _mute)))
                 else

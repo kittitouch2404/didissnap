@@ -92,7 +92,10 @@ jobs:
 
       # เวอร์ชัน 1.0.N (N = ลำดับ build ของ workflow นี้)
       - name: Version
-        run: echo "VER=1.0.${{ github.run_number }}" >> "$GITHUB_ENV"
+        # ครบ 50 ครั้งขึ้นเลขกลาง: 49 = 1.0.49 · 50 = 1.1.0 · 53 = 1.1.3 (ต้องตรงกับ verName ใน updater.dart)
+        run: |
+          N=${{ github.run_number }}
+          echo "VER=1.$((N / 50)).$((N % 50))" >> "$GITHUB_ENV"
 
       # คำอธิบาย release = ส่วนบนสุดของ changes_android.md
       - name: Release notes

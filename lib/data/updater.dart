@@ -36,7 +36,7 @@ String winVer(int b) {
 
 String verName(int b) => b <= 0
     ? '?'
-    : (kDesktop ? (kToyota ? 'Win 1.0.$b' : 'Win ${winVer(b)}') : (kLivelog || kLauncher ? 'v1.0.$b' : (b <= kVerBase ? 'build-$b' : 'v1.0.${b - kVerBase}')));
+    : (kDesktop ? (kToyota ? 'Win 1.0.$b' : 'Win ${winVer(b)}') : (kLauncher ? 'v1.${b ~/ 50}.${b % 50}' : kLivelog ? 'v1.0.$b' : (b <= kVerBase ? 'build-$b' : 'v1.0.${b - kVerBase}')));
 
 /// เวอร์ชันของแอปนี้
 String get kVersion => verName(kBuild);
