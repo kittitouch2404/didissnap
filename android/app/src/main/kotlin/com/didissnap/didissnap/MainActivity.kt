@@ -176,7 +176,7 @@ class MainActivity : FlutterActivity() {
                     } catch (_: Exception) {}
                     result.success(mapOf("total" to mi.totalMem / 1048576, "avail" to mi.availMem / 1048576, "low" to mi.lowMemory,
                         "limit" to am.memoryClass, "large" to am.largeMemoryClass, "exit" to exit, "sdk" to Build.VERSION.SDK_INT,
-                        "app" to appMb, "java" to javaMb, "gfx" to gfxMb, "nat" to natMb, "oth" to othMb))
+                        "app" to appMb, "java" to javaMb, "gfx" to gfxMb, "nat" to natMb, "oth" to othMb, "proc" to procDiag(true)))
                 }
                 "launchApp" -> {
                     val pkg = call.argument<String>("pkg") ?: ""
@@ -891,6 +891,7 @@ class MainActivity : FlutterActivity() {
         }
         current = java.lang.ref.WeakReference(this)
         startWatchdog()
+        resumeMusicAfterRestart()
         applyLockScreen()
         AutoStart.syncService(this)
     }
@@ -1209,13 +1210,64 @@ class MainActivity : FlutterActivity() {
         "หน้า ${if (curPage.isEmpty()) "-" else curPage} · แรมว่าง ${mi.availMem / 1048576}MB · แอปใช้ ${d.totalPss / 1024}MB"
     } catch (_: Exception) { "" }
 
+    /**
+     * จอรถค้างตรงเวลาทุกครั้ง (~10 นาที 20 วิ หลังเปิดแอป) ไม่ว่าแรมเท่าไร → สงสัยของบางอย่างนับสะสมจนชนเพดาน
+     * จดจำนวนไฟล์ที่เปิดค้าง (fd) / เธรด / ช่วงหน่วยความจำ (maps) + ชนิด fd ที่มากที่สุด ไว้ดูว่าอะไรโตจนชน
+     */
+    private fun procDiag(kinds: Boolean): String = try {
+        val fds = java.io.File("/proc/self/fd").listFiles()
+        val lim = try { java.io.File("/proc/self/limits").readLines().firstOrNull { it.startsWith("Max open files") }?.trim()?.split(Regex("\\s+"))?.getOrNull(3) ?: "?" } catch (_: Exception) { "?" }
+        val thr = java.io.File("/proc/self/task").list()?.size ?: -1
+        val maps = try { java.io.File("/proc/self/maps").bufferedReader().use { r -> r.lineSequence().count() } } catch (_: Exception) { -1 }
+        var s = "fd ${fds?.size ?: -1}/$lim · เธรด $thr · maps $maps"
+        if (kinds && fds != null) {
+            val k = HashMap<String, Int>()
+            for (f in fds) {
+                val l = try { android.system.Os.readlink(f.path) } catch (_: Exception) { "?" }
+                val key = when {
+                    l.startsWith("socket:") -> "socket"
+                    l.startsWith("pipe:") -> "pipe"
+                    l.startsWith("anon_inode:") -> l.removePrefix("anon_inode:").trim('[', ']')
+                    l.startsWith("/dev/") -> l.substringBefore(' ')
+                    l.startsWith("/data/") || l.startsWith("/storage/") -> "file"
+                    l.startsWith("/system/") || l.startsWith("/vendor/") || l.startsWith("/apex/") -> "sys"
+                    else -> l.substringBefore(':').take(24)
+                }
+                k[key] = (k[key] ?: 0) + 1
+            }
+            s += " (" + k.entries.sortedByDescending { it.value }.take(6).joinToString(" ") { "${it.key}=${it.value}" } + ")"
+        }
+        s
+    } catch (_: Exception) { "" }
+
+    /** ตอนค้าง: เธรดหลัก / เธรดวาดภาพของ Flutter (1.ui 1.raster 1.io) รออะไรอยู่ (สถานะ + จุดที่รอในระบบ) */
+    private fun taskDump(): String = try {
+        val me = android.os.Process.myPid().toString()
+        val out = ArrayList<String>()
+        java.io.File("/proc/self/task").listFiles()?.forEach { t ->
+            val comm = try { java.io.File(t, "comm").readText().trim() } catch (_: Exception) { "?" }
+            val st = try { java.io.File(t, "stat").readText().substringAfterLast(") ").substringBefore(' ') } catch (_: Exception) { "?" }
+            val wc = try { java.io.File(t, "wchan").readText().trim() } catch (_: Exception) { "" }
+            if (t.name == me || comm.startsWith("1.") || st == "D" || st == "R" || comm.contains("RenderThread") || comm.contains("hwui"))
+                out.add("$comm:$st${if (wc.isNotEmpty() && wc != "0") ":$wc" else ""}")
+        }
+        out.take(16).joinToString(" | ")
+    } catch (_: Exception) { "" }
+
     /** เริ่มแอปใหม่ทั้งตัว (ปิด process แล้วให้ระบบเปิดหน้าแอปใหม่ใน ~1 วิ) · ไม่เกิน 1 ครั้งต่อ 2 นาที กันวนซ้ำ */
     private fun selfRestart(app: Context, stuckMs: Long) {
         val p = app.getSharedPreferences("didi_wd", Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         if (now - p.getLong("restartAt", 0L) < 120_000L) return
         p.edit().putLong("restartAt", now).commit()
-        BleAutoStart.logNow(app, "⚠ ค้างนาน ${stuckMs / 1000} วิ · ${memNote()} → เริ่มแอปใหม่อัตโนมัติ")
+        // เพลงที่เล่นอยู่ก่อนเริ่มใหม่ → เปิดแอปกลับมาแล้วสั่งเล่นต่อ (ผู้ใช้เจอเพลงหยุดหลังแอปเริ่มใหม่)
+        val playing = try {
+            val msm = app.getSystemService(Context.MEDIA_SESSION_SERVICE) as android.media.session.MediaSessionManager
+            msm.getActiveSessions(android.content.ComponentName(app, MediaListener::class.java))
+                .firstOrNull { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING }?.packageName ?: ""
+        } catch (_: Exception) { "" }
+        p.edit().putString("resumePkg", playing).putLong("resumeAt", now).commit()
+        BleAutoStart.logNow(app, "⚠ ค้างนาน ${stuckMs / 1000} วิ · ${memNote()} · ${procDiag(true)} → เริ่มแอปใหม่อัตโนมัติ" + (if (playing.isNotEmpty()) " · เพลงเล่นอยู่ ($playing)" else " · ไม่มีเพลงเล่นอยู่"))
         CrashNote.clean(app, "เริ่มใหม่อัตโนมัติหลังค้าง")
         try {
             val i = Intent(app, MainActivity::class.java)
@@ -1227,6 +1279,32 @@ class MainActivity : FlutterActivity() {
             am.set(android.app.AlarmManager.RTC, now + 800L, pi)
         } catch (_: Exception) {}
         android.os.Process.killProcess(android.os.Process.myPid())
+    }
+
+    /** หลังเริ่มใหม่อัตโนมัติ: ถ้าก่อนค้างมีเพลงเล่นอยู่ แล้วตอนนี้หยุด → สั่งแอปนั้นเล่นต่อ (ลอง 3 วิ และ 7 วิ) */
+    private fun resumeMusicAfterRestart() {
+        val app = applicationContext
+        val p = app.getSharedPreferences("didi_wd", Context.MODE_PRIVATE)
+        val pkg = p.getString("resumePkg", "") ?: ""
+        val at = p.getLong("resumeAt", 0L)
+        if (at == 0L) return
+        p.edit().remove("resumePkg").remove("resumeAt").apply()
+        if (pkg.isEmpty() || System.currentTimeMillis() - at > 60_000L) return
+        for ((i, delay) in listOf(3000L, 7000L).withIndex()) mainHandler.postDelayed({
+            try {
+                val msm = app.getSystemService(Context.MEDIA_SESSION_SERVICE) as android.media.session.MediaSessionManager
+                val c = msm.getActiveSessions(android.content.ComponentName(app, MediaListener::class.java)).firstOrNull { it.packageName == pkg }
+                val st = c?.playbackState?.state
+                if (st == android.media.session.PlaybackState.STATE_PLAYING) {
+                    if (i == 0) BleAutoStart.log(app, "เพลงยังเล่นอยู่หลังเริ่มใหม่ ($pkg)")
+                    return@postDelayed
+                }
+                if (c != null) c.transportControls.play()
+                else for (a in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP))
+                    app.sendBroadcast(Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(pkg).putExtra(Intent.EXTRA_KEY_EVENT, android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_MEDIA_PLAY)))
+                BleAutoStart.log(app, "เพลงหยุดหลังเริ่มใหม่ (สถานะ ${st ?: "ไม่มี session"}) → สั่งเล่นต่อ ($pkg)")
+            } catch (e: Exception) { BleAutoStart.log(app, "สั่งเพลงเล่นต่อไม่ได้: ${e.javaClass.simpleName}") }
+        }, delay)
     }
 
     private fun startWatchdog() {
@@ -1282,14 +1360,14 @@ class MainActivity : FlutterActivity() {
                 if (m > 6000 && !mainHung) {
                     mainHung = true; hungAt = n - m
                     val st = try { Looper.getMainLooper().thread.stackTrace.take(5).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}" } } catch (_: Exception) { "" }
-                    BleAutoStart.log(app, "⚠ ระบบแอปค้าง ${m / 1000} วิ · ${memNote()} · $st")
+                    BleAutoStart.log(app, "⚠ ระบบแอปค้าง ${m / 1000} วิ · ${memNote()} · $st · ${procDiag(false)} · ${taskDump()}")
                 } else if (m < 3000 && mainHung) {
                     mainHung = false
                     BleAutoStart.log(app, "ระบบแอปหายค้าง (ค้างไป ${(n - hungAt) / 1000} วิ)")
                 }
                 if (!mainHung && d > 8000 && !dartHung) {
                     dartHung = true; hungAt = n - d
-                    BleAutoStart.log(app, "⚠ หน้าจอแอปค้าง (ไม่ตอบ ${d / 1000} วิ) · ${if (AutoStart.inFront) "อยู่หน้าจอ" else "อยู่เบื้องหลัง"} · ${memNote()}")
+                    BleAutoStart.log(app, "⚠ หน้าจอแอปค้าง (ไม่ตอบ ${d / 1000} วิ) · ${if (AutoStart.inFront) "อยู่หน้าจอ" else "อยู่เบื้องหลัง"} · ${memNote()} · ${procDiag(false)} · ${taskDump()}")
                 } else if (d < 4000 && dartHung) {
                     dartHung = false
                     BleAutoStart.log(app, "หน้าจอแอปหายค้าง (ค้างไป ${(n - hungAt) / 1000} วิ)")
@@ -1298,7 +1376,7 @@ class MainActivity : FlutterActivity() {
                 val ds = drawStall
                 if (!mainHung && !dartHung && AutoStart.inFront && ds > 6000 && !drawHung) {
                     drawHung = true
-                    BleAutoStart.log(app, "⚠ จอไม่วาดภาพใหม่ ${ds / 1000} วิ (โค้ดยังทำงาน · ส่วนวาดภาพค้าง) · ${memNote()}")
+                    BleAutoStart.log(app, "⚠ จอไม่วาดภาพใหม่ ${ds / 1000} วิ (โค้ดยังทำงาน · ส่วนวาดภาพค้าง) · ${memNote()} · ${procDiag(false)} · ${taskDump()}")
                 } else if (drawHung && ds < 3000) {
                     drawHung = false
                     BleAutoStart.log(app, "จอกลับมาวาดภาพแล้ว")
@@ -1310,7 +1388,7 @@ class MainActivity : FlutterActivity() {
                     drawHung -> ds
                     else -> 0L
                 }
-                if (stuck > 15000 && AutoStart.inFront && app.packageName.endsWith(".launcher")) selfRestart(app, stuck)
+                if (stuck > 10000 && AutoStart.inFront && app.packageName.endsWith(".launcher")) selfRestart(app, stuck)
             }
         }.apply { isDaemon = true; name = "didi-watchdog"; start() }
     }
