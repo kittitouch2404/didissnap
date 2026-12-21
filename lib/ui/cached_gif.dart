@@ -218,6 +218,7 @@ class _CachedGifState extends State<CachedGif> with SingleTickerProviderStateMix
       setState(() {});
       if (!_t.isActive) {
         _last = Duration.zero;
+        _moveAt = Duration.zero; // ตัวนับเวลาเริ่มนับ 0 ใหม่ทุกครั้งที่ start
         _t.start();
       }
     });
@@ -237,6 +238,10 @@ class _CachedGifState extends State<CachedGif> with SingleTickerProviderStateMix
       _last = now;
       return;
     }
+    // ตัวนับเวลาเริ่มใหม่ (หยุดแล้วเริ่มหลังกลับมาหน้าหลัก): เวลาที่จำไว้เก่ากว่า now
+    //  เดิมไม่รีเซ็ต → (now - _moveAt) ติดลบ → GIF ค้างนิ่งนานเท่าที่เคยเล่นมาก่อน
+    if (now < _moveAt) _moveAt = Duration.zero;
+    if (now < _last) _last = Duration.zero;
     final dt = _last == Duration.zero ? 0 : (now - _last).inMilliseconds;
     _last = now;
     _acc += dt;
