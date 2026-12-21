@@ -321,7 +321,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   void _logMem([String why = '']) {
     Native.m.invokeMethod<Map<Object?, Object?>>('memInfo').then((m) {
       if (m == null) return;
-      AppLog.i('แรม$why: ว่าง ${m['avail']}/${m['total']}MB · ต่ำ=${m['low']} · แอปใช้ ${m['app']}MB (กราฟิก ${m['gfx']} · native ${m['nat']} · Java ${m['java']}/${m['limit']}MB) · GIF ${(cachedGifBytes() / 1048576).toStringAsFixed(0)}MB '
+      AppLog.i('แรม$why: ว่าง ${m['avail']}/${m['total']}MB · ต่ำ=${m['low']} · แอปใช้ ${m['app']}MB (กราฟิก ${m['gfx']} · อื่นๆ ${m['oth']} · native ${m['nat']} · Java ${m['java']}/${m['limit']}MB · แสงเรือง ${glowOff ? 'ปิด' : 'เปิด'}) · GIF ${(cachedGifBytes() / 1048576).toStringAsFixed(0)}MB '
           '· รูป ${(PaintingBinding.instance.imageCache.currentSizeBytes / 1048576).toStringAsFixed(0)}MB');
     }, onError: (_) {});
   }
@@ -472,6 +472,20 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                   s.gfxLite = v;
                   gfxLite.value = v;
                   AppLog.i('โหมดประหยัดกราฟิก: ${v ? 'เปิด' : 'ปิด'}');
+                  set(() {});
+                  if (mounted) setState(() {});
+                },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeThumbColor: _acc,
+                title: Text('แสงเรืองบนหน้าปัด', style: _t(16)),
+                subtitle: Text('สวยขึ้น แต่ชิปกราฟิกต้องเบลอภาพใหม่ตลอด — จอรถบางรุ่นค้างหลังใช้ ~10 นาที (แนะนำปิด)', style: _t(13, c: _mute)),
+                value: s.lnGlow,
+                onChanged: (v) {
+                  s.lnGlow = v;
+                  gfxGlow.value = v;
+                  AppLog.i('แสงเรืองบนหน้าปัด: ${v ? 'เปิด' : 'ปิด'}');
                   set(() {});
                   if (mounted) setState(() {});
                 },
@@ -3520,7 +3534,7 @@ class LnDialPainter extends CustomPainter {
   static const _a0 = 135.0, _sw = 270.0;
   static const _num = 'RussoOne';
   // โหมดประหยัดกราฟิก: ไม่วาดแสงเรือง (เบลอทุกเฟรม = หนักสำหรับจอรถ)
-  static Paint _glow(Color c, double sigma) => gfxLite.value
+  static Paint _glow(Color c, double sigma) => glowOff
       ? (Paint()..color = const Color(0x00000000))
       : (Paint()
         ..color = c

@@ -1657,6 +1657,9 @@ class AppSettings extends ChangeNotifier {
   /// โหมดประหยัดกราฟิก (Didi Launcher): หยุด GIF ทุกที่ · พื้นหลังสีเรียบ
   bool get gfxLite => _b('gfxLite', false);
   set gfxLite(bool v) => _setB('gfxLite', v);
+  /// แสงเรืองแบบเบลอบนหน้าปัด Didi Launcher (ค่าเริ่ม ปิด — ทำให้จอรถค้าง)
+  bool get lnGlow => _b('lnGlow', false);
+  set lnGlow(bool v) => _setB('lnGlow', v);
   bool get teleOn => _b('teleOn', false);
   set teleOn(bool v) => _setB('teleOn', v);
   /// ค่าเริ่มต้น = EMQX Cloud Serverless ของทีม Didissnap (ต้องใส่ชื่อผู้ใช้/รหัสผ่านเองเสมอ)

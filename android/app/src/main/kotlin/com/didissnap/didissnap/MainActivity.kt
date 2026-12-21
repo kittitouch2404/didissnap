@@ -163,18 +163,20 @@ class MainActivity : FlutterActivity() {
                         }
                     } catch (e: Exception) {}
                     // แรมที่แอปเราใช้จริง (PSS รวม Flutter / รูป / native) + ส่วน Java heap
-                    var appMb = -1L; var javaMb = -1L; var gfxMb = -1L; var natMb = -1L
+                    var appMb = -1L; var javaMb = -1L; var gfxMb = -1L; var natMb = -1L; var othMb = -1L
                     try {
                         val d = android.os.Debug.MemoryInfo(); android.os.Debug.getMemoryInfo(d)
                         appMb = d.totalPss / 1024L
                         // แยกส่วน: กราฟิก (ภาพในชิปกราฟิก/บัฟเฟอร์จอ) · native (Flutter/Dart/ถอดรูป)
                         gfxMb = (d.getMemoryStat("summary.graphics")?.toLongOrNull() ?: -1024L) / 1024L
                         natMb = (d.getMemoryStat("summary.native-heap")?.toLongOrNull() ?: -1024L) / 1024L
+                        // จอรถ MTK: หน่วยความจำชิปกราฟิกไม่แยกให้ (กราฟิก = 0) → ไปโผล่ใน "อื่น ๆ" + "ระบบ"
+                        othMb = ((d.getMemoryStat("summary.private-other")?.toLongOrNull() ?: 0L) + (d.getMemoryStat("summary.system")?.toLongOrNull() ?: 0L)) / 1024L
                         val rt = Runtime.getRuntime(); javaMb = (rt.totalMemory() - rt.freeMemory()) / 1048576
                     } catch (_: Exception) {}
                     result.success(mapOf("total" to mi.totalMem / 1048576, "avail" to mi.availMem / 1048576, "low" to mi.lowMemory,
                         "limit" to am.memoryClass, "large" to am.largeMemoryClass, "exit" to exit, "sdk" to Build.VERSION.SDK_INT,
-                        "app" to appMb, "java" to javaMb, "gfx" to gfxMb, "nat" to natMb))
+                        "app" to appMb, "java" to javaMb, "gfx" to gfxMb, "nat" to natMb, "oth" to othMb))
                 }
                 "launchApp" -> {
                     val pkg = call.argument<String>("pkg") ?: ""
