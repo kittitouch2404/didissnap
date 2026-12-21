@@ -871,7 +871,14 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         BleAutoStart.log(this, "ถูกเรียกเปิดซ้ำ → ใช้หน้าเดิม (ไม่เริ่มใหม่)" + (if (inMulti()) " · อยู่ในแบ่งจอ" else ""))
-        intent.getStringExtra("autoStartReason")?.let { chan?.invokeMethod("carWake", it) }
+        val reason = intent.getStringExtra("autoStartReason")
+        reason?.let { chan?.invokeMethod("carWake", it) }
+        // กดปุ่มโฮมของจอ (ระบบส่ง HOME มาที่แอปเรา) → ปิดหน้าเกจ/หน้าที่เปิดซ้อนอยู่ กลับหน้าหลัก
+        //  (เปิดเองอัตโนมัติตอนรถติด/เจอ Superlink ไม่นับ — ให้อยู่หน้าเดิม)
+        if (reason == null && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            BleAutoStart.log(this, "กดปุ่มโฮม → กลับหน้าหลัก")
+            chan?.invokeMethod("homeKey", null)
+        }
     }
 
     // ---------------- เปิดอัตโนมัติ / หน้าล็อก ----------------
