@@ -397,11 +397,11 @@ class Telemetry extends ChangeNotifier {
         }
         last = f;
         frames.add(f);
-        if (frames.length > 6000) frames.removeRange(0, frames.length - 6000);
+        if (frames.length > 7000) frames.removeRange(0, frames.length - 6000);
         final g = f.gps;
         if (g != null) {
           trail.add(g);
-          if (trail.length > 20000) trail.removeRange(0, trail.length - 20000);
+          if (trail.length > 22000) trail.removeRange(0, trail.length - 20000);
         }
         _writeLog(f);
         notifyListeners();

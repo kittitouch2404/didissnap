@@ -173,9 +173,15 @@ class History {
       final x = gVal(kGMetrics[i], d, s); // กราฟ / min-max ในหน้า Live data = หน่วยที่โชว์
       final l = v[i];
       l.add(x ?? double.nan);
-      if (l.length > keep) l.removeRange(0, l.length - keep);
+      _trim(l);
     }
     n++;
+  }
+
+  /// เต็ม 10 นาทีแล้ว: เดิมตัดหัวทิ้งทีละจุด = เลื่อนค่าทั้งก้อน (24 ค่า × 12,000 จุด) ทุก 1/20 วิ
+  ///  → เครื่องช้า (จอรถ) ทำไม่ทัน จอค้างตรงนาทีที่ 10 ทุกครั้ง · ตอนนี้ปล่อยเกินได้อีก 1 นาที แล้วตัดทีเดียว
+  static void _trim(List<double> l) {
+    if (l.length > keep + 60 * hz) l.removeRange(0, l.length - keep);
   }
 
   /// ช่องว่าง 1 จุด (ตัด / ต่อใหม่) · เส้นกราฟจะไม่ลากเชื่อมข้ามช่วงที่ไม่ได้ต่อ
@@ -183,7 +189,7 @@ class History {
     if (v.isEmpty || v[0].isEmpty || v[0].last.isNaN) return;
     for (final l in v) {
       l.add(double.nan);
-      if (l.length > keep) l.removeRange(0, l.length - keep);
+      _trim(l);
     }
     n++;
   }
