@@ -92,6 +92,23 @@ final List<GMetric> kGMetrics = [
   // ---- กล่องแต่ง Link / MaxxECU / FuelTech (Superlink ฟังสตรีม) · ต่อท้ายเสมอ (ดัชนีเดิมไม่เลื่อน)
   for (final (k, n, u, lo, hi, dc) in kEcuX)
     GMetric(n, u, lo, hi, dc, (d, s) => d.lx(k)),
+  // ---- ค่าเทอร์โบ / DI มาตรฐาน (ถามเองในลูปหลัก) · ต่อท้ายเสมอ
+  for (final (n, u, lo, hi, dc) in kTurboStd)
+    GMetric(n, u, lo, hi, dc, (d, s) => d.tv(n)),
+];
+
+/// ค่าเทอร์โบ / DI มาตรฐาน: (ชื่อ, หน่วย, ต่ำ, สูง, ทศนิยม) — ชื่อตรงกับ CarData.applyTurbo
+const kTurboStd = [
+  ('BOOST CMD', 'bar', -1.0, 2.0, 2),
+  ('BOOST ACT', 'bar', -1.0, 2.0, 2),
+  ('WG CMD', '%', 0.0, 100.0, 0),
+  ('WG POS', '%', 0.0, 100.0, 0),
+  ('RAIL PRESS', 'MPa', 0.0, 25.0, 1),
+  ('RAIL ABS', 'MPa', 0.0, 25.0, 1),
+  ('TURBO IN', 'kPa', 0.0, 255.0, 0),
+  ('ETHANOL', '%', 0.0, 100.0, 0),
+  ('TQ DEMAND', '%', 0.0, 100.0, 0),
+  ('TQ ACTUAL', '%', 0.0, 100.0, 0),
 ];
 
 AppSettings? _metricSettings;
@@ -155,6 +172,7 @@ bool metricOn(GMetric m, AppSettings s) {
   if (m.custom != null) return s.customPid(m.custom!).valid;
   if (m.honda != null) return m.honda! < s.hondaSel.length && HondaDb.byKey.containsKey(s.hondaSel[m.honda!]);
   if (m.name == 'WB AFR') return CarData.wbSeen;
+  if (kTurboStd.any((t) => t.$1 == m.name)) return CarData.turboSeen.contains(m.name); // โชว์เมื่อรถตอบจริง
   final es = kEcuSlot[m.name];
   if (es != null) return CarData.linkSeen && CarData.linkxSeen[es]; // โชว์เฉพาะค่าที่กล่องส่งมาจริง (สแกนเอง)
   return true;

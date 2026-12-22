@@ -591,7 +591,15 @@ class ElmSource implements CarSource {
     final inMulti = _multi == null
         ? const <String>{}
         : {'11', '04', '0B', '34', '24'}.where((p) => _multi!.contains(p)).toSet();
-    final slow = slowAll.where((p) => !inMulti.contains(p)).toList();
+    // ค่าเทอร์โบ / ไดเร็กอินเจ็กชันมาตรฐาน (บูส PID 70, เวสต์เกต 72, รางหัวฉีด 23 ฯลฯ): ถามเองแบบค่าปกติ (เดิมต้องตั้ง Custom PID ซึ่งช้า)
+    //  รถบอกรายการ PID ได้ → ถามเฉพาะที่รองรับ · ไม่รู้ → ลองก่อน ไม่ตอบก็พักเอง (canTry)
+    final sp0 = hub.data.supportedPids;
+    bool tOk(String p) => _isCan && (sp0.isEmpty || sp0.contains(int.parse(p, radix: 16)));
+    final tOthers = ['72', '23'].where(tOk).toList();
+    final tFast = tOk('70') ? [for (final x in (tOthers.isEmpty ? [''] : tOthers)) ...['70', if (x.isNotEmpty) x]] : tOthers;
+    final tSlow = ['59', '6F', '52', '61', '62'].where(tOk).toList();
+    _tNative = {...tFast, ...tSlow};
+    final slow = [...slowAll.where((p) => !inMulti.contains(p)), ...tSlow];
     var cyc = 0;
     final miss = <String, int>{};
     // ค่าที่อ่านพลาดติดกัน 4 ครั้ง: เดิมทิ้งถาวร (ต้องเข้าหน้ารวม OBD2 ถึงจะกลับมา)
@@ -646,6 +654,11 @@ class ElmSource implements CarSource {
         } else {
           order = <String>['0C', fast[(cyc ~/ 2) % fast.length]];
         }
+        // ค่าเทอร์โบ: รอบเว้นรอบ (บูสบ่อยสุด)
+        if (tFast.isNotEmpty && cyc.isOdd) {
+          final p = tFast[(cyc ~/ 2) % tFast.length];
+          if (canTry(p)) order.add(p);
+        }
         // อุณหภูมิเกียร์ CVT (ทดลอง): ต้องเปลี่ยน header ไปกล่องเกียร์ จึงขอแค่ราว 1-2 วินาทีครั้ง (CAN เท่านั้น)
         final cs = hub.settings;
         if (cs.cvtTempOn && _isCan && cs.cvtReq.length >= 4 && cs.cvtHdr.length == 3 && ++ct >= 24) {
@@ -660,6 +673,7 @@ class ElmSource implements CarSource {
             final c = cs.customPid(idx);
             final h = CustomPid.cleanHex(c.hdr);
             if (!c.valid || (h.isNotEmpty && h != '7DF' && !_isCan)) continue;
+            if ((h.isEmpty || h == '7DF') && _tNative.any((p) => CustomPid.cleanHex(c.cmd) == '01$p')) continue; // ได้จากค่าปกติแล้ว
             order.add('C$idx');
             cpi = idx + 1;
             break;
@@ -926,7 +940,31 @@ class ElmSource implements CarSource {
     return out.isEmpty ? null : out;
   }
 
+  /// PID เทอร์โบที่ถามเองในลูปหลัก (ช่อง Custom ที่ตั้ง PID เดียวกันไว้ จะได้ค่าจากตรงนี้แทน ไม่ต้องถามซ้ำ)
+  Set<String> _tNative = const {};
+
+  /// ช่อง Custom ที่ตั้งเป็น PID เดียวกัน (header มาตรฐาน) → ใส่ค่าจากคำตอบนี้เลย
+  void _mirrorCustom(String p, List<int> b, CarData d) {
+    final s = _hub?.settings;
+    if (s == null) return;
+    for (var k = 0; k < 4; k++) {
+      final c = s.customPid(k);
+      final h = CustomPid.cleanHex(c.hdr);
+      if (!c.valid || (h.isNotEmpty && h != '7DF') || CustomPid.cleanHex(c.cmd) != '01$p') continue;
+      final v = evalFormula(c.formula, b);
+      if (v == null) continue;
+      d.cust[k] = v;
+      d.custAt[k] = DateTime.now();
+    }
+  }
+
   bool _apply(String p, List<int> b, CarData d) {
+    if (const {'70', '72', '23', '59', '6F', '52', '61', '62'}.contains(p)) {
+      final ok = d.applyTurbo(p, b);
+      if (ok) _mirrorCustom(p, b, d);
+      d.pidBytes[int.parse(p, radix: 16)] = b;
+      return ok;
+    }
     d.pidBytes[int.parse(p, radix: 16)] = b;
     final a = b[0];
     if ((p == '34' || p == '24') && b.length >= 2) {

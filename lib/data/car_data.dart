@@ -78,6 +78,53 @@ class CarData {
   double speedRaw = 0; // ความเร็วดิบจาก OBD (ก่อนชดเชย) ใช้เทียบกับ GPS
   double? oil; // อุณหภูมิน้ำมันเครื่อง °C (PID 5C บางรุ่นมี)
   double? timing; // องศาจุดระเบิด ° ก่อนศูนย์ตายบน (PID 0E)
+  /// ค่าเทอร์โบ / DI มาตรฐาน (PID 70/72/23/59/6F/52/61/62) · ชื่อ → (ค่า, เวลา) · โชว์ในรายการค่าเมื่อรถตอบจริง
+  final Map<String, (double, DateTime)> turbo = {};
+  static final Set<String> turboSeen = {};
+  double? tv(String n) {
+    final e = turbo[n];
+    return e == null || DateTime.now().difference(e.$2).inSeconds > 5 ? null : e.$1;
+  }
+
+  /// แยกคำตอบ PID เทอร์โบ (ไบต์หลัง 41 xx) · บิตแรกของ 70/72/6F = บอกว่ามีค่าไหน
+  bool applyTurbo(String p, List<int> b) {
+    final now = DateTime.now();
+    var any = false;
+    void put(String n, double v) {
+      if (!v.isFinite) return;
+      turbo[n] = (v, now);
+      turboSeen.add(n);
+      any = true;
+    }
+
+    int w(int i) => b[i] * 256 + b[i + 1];
+    switch (p) {
+      case '70':   // A = บิตที่มี · B,C = บูสสั่ง A · D,E = บูสจริง A (kPa abs ×0.03125)
+        if (b.length >= 5) {
+          if (b[0] & 1 == 1) put('BOOST CMD', (w(1) * 0.03125 - 101.3) / 100);
+          if (b[0] & 2 == 2) put('BOOST ACT', (w(3) * 0.03125 - 101.3) / 100);
+        }
+      case '72':   // A = บิตที่มี · B = เวสต์เกตสั่ง · C = ตำแหน่งจริง
+        if (b.length >= 3) {
+          if (b[0] & 1 == 1) put('WG CMD', b[1] * 100 / 255);
+          if (b[0] & 2 == 2) put('WG POS', b[2] * 100 / 255);
+        }
+      case '23':
+        if (b.length >= 2) put('RAIL PRESS', w(0) / 100);
+      case '59':
+        if (b.length >= 2) put('RAIL ABS', w(0) / 100);
+      case '6F':
+        if (b.length >= 2 && b[0] & 1 == 1) put('TURBO IN', b[1].toDouble());
+      case '52':
+        if (b.isNotEmpty) put('ETHANOL', b[0] * 100 / 255);
+      case '61':
+        if (b.isNotEmpty) put('TQ DEMAND', b[0] - 125.0);
+      case '62':
+        if (b.isNotEmpty) put('TQ ACTUAL', b[0] - 125.0);
+    }
+    return any;
+  }
+
   /// Wideband AFR ที่ต่อสายเข้า Superlink เอง (AEM 0-5V) · null = ไม่ได้ต่อ
   double? wbAfr;
   DateTime wbAt = DateTime(0);
