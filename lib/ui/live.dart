@@ -4,6 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../data/car_data.dart';
+import '../data/honda_db.dart' show HondaLive;
 import '../data/hub.dart';
 import '../settings.dart';
 
@@ -127,7 +128,7 @@ class _LiveValues {
       time: time,
       rpm: math.max(0.0, rpm.x),
       speed: math.max(0.0, speed.x),
-      gear: estimateGear(d.rpm, d.speed, s.gearRatios, type: s.gearType),
+      gear: estimateGear(HondaLive.gearRpm(d), d.speed, s.gearRatios, type: s.gearType),
       ect: d.ect == null ? null : ect.x,
       iat: d.iat == null ? null : iat.x,
       volt: d.volt == null ? null : volt.x,

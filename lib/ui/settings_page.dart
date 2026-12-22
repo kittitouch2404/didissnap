@@ -1150,7 +1150,7 @@ class _GearTabState extends State<GearTab> {
           title: Text(
               'ตอนนี้: ${fmt(d.rpm)} rpm · ${fmt(d.speed)} km/h · '
               'อัตรา ${ratio == null ? '--' : ratio.toStringAsFixed(2)} · '
-              'เกียร์ ${estimateGear(d.rpm, d.speed, gears, type: s.gearType)}',
+              'เกียร์ ${estimateGear(HondaLive.gearRpm(d), d.speed, gears, type: s.gearType)}',
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         ),
         if (s.gearType != 2)

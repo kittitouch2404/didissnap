@@ -185,6 +185,9 @@ const kHondaThai = <String, String>{
   'CMFIRE': 'Misfire',
   'MFCYL': 'สูบที่ Misfire',
   'DUTY': 'Injector Duty (คำนวณ)',
+  'DIFP1': 'แรงดันน้ำมัน DI ค่า 1 (ยังไม่ยืนยันว่าเป้าหมาย/จริง)',
+  'DIFP2': 'แรงดันน้ำมัน DI ค่า 2 (ยังไม่ยืนยันว่าเป้าหมาย/จริง)',
+  'NM': 'ความเร็วเพลาเกียร์ (NM)',
   'BOOST': 'บูส (MAP − BARO · คำนวณ)',
   'ECT2A': 'น้ำ ECT ตัวที่ 2',
   'SIAT': 'อากาศเข้า IAT ตัวที่ 2',
@@ -370,6 +373,9 @@ const kHondaRange = <String, (double, double)>{
   'VTCANGL': (0, 50),
   'VTCCMD': (0, 50),
   'BOOST': (-1, 2),
+  'DIFP1': (0, 25),
+  'DIFP2': (0, 25),
+  'EOPSPHY': (0, 700),
 };
 
 /// ชุดแนะนำสำหรับจูน (ถ้ารถไม่มีค่านั้นจะข้ามเอง)
@@ -387,6 +393,12 @@ const _kL = ['NE', 'MAP', 'IG', 'TOUT', 'CALC:DUTY', 'KNRTD', 'VTCANGL', 'VTCCMD
   'KLAFAVE', 'ECT', 'IAT', 'ABSTH', 'APP', 'VSP', 'NGP', 'VB', 'GAIR', 'AFM'];
 const _kTurbo = ['NE', 'MAP', 'CALC:BOOST', 'BARO', 'IG', 'TOUT', 'CALC:DUTY', 'KNRTD', 'KIGKREF', 'VTCANGL', 'VTCCMD', 'EXVTCABSAEA', 'EXVTCCMDEA',
   'LAMBDA_AFR', 'LAMBDA', 'CMDEQRAT', 'KLAF', 'KLAFAVE', 'ECT', 'IAT', 'SIAT', 'ABSTH', 'APP', 'VSP', 'VB'];
+// Civic FE 1.5T (log HDS จริง): VTC ไอดีแบบเดิมเป็น 0 → ใช้ VTCABSAENAN · ไม่ใส่ช่อง B1/B2 / แอลกอฮอล์ (ไม่ใช่ของรุ่นนี้)
+const _kFE = ['NE', 'MAP', 'CALC:BOOST', 'BARO', 'IG', 'KNRTD', 'LAMBDA_AFR', 'KLAF', 'KLAFAVE', 'TOUT', 'CALC:DUTY', 'GAIR', 'SIAT', 'IAT',
+  'ECT', 'EOPSPHY', 'DIFP1', 'DIFP2', 'VTCABSAENAN', 'EXVTCABSAEA', 'ABSTH', 'APP', 'IPBAT', 'VB'];
+// Civic FL5 2.0T (log HDS จริง): MAP ช่องปกติใช้ได้ · VTC / VTEC ใช้ได้ · NM = ความเร็วเพลาเกียร์ (ใช้คิดเกียร์ตอนเหยียบคลัตช์)
+const _kFL5 = ['NE', 'MAP', 'CALC:BOOST', 'BARO', 'IG', 'KNRTD', 'LAMBDA_AFR', 'KLAF', 'TOUT', 'CALC:DUTY', 'GAIR', 'SIAT', 'ECT',
+  'EOPSPHY', 'DIFP1', 'DIFP2', 'VTCANGL', 'VTCCMD', 'EXVTCABSAEA', 'VTS', 'NM', 'ABSTH', 'APP', 'VB'];
 const kHondaModelPreset = <String, List<String>>{
   'jazz_gk': _kL,
   'jazz_ge': _kL,
@@ -395,9 +407,9 @@ const kHondaModelPreset = <String, List<String>>{
   'civic_fd': _kK,
   'civic_fb': _kK,
   'civic_fc': _kTurbo,
-  'civic_fe': _kTurbo,
+  'civic_fe': _kFE,
   'civic_fk8': _kTurbo,
-  'civic_fl5': _kTurbo,
+  'civic_fl5': _kFL5,
   'crv_06': _kK,
   'crv_12': _kK,
   'crv_17': _kTurbo,
@@ -439,6 +451,15 @@ class HondaDb {
         sigs.add(h);
         byKey.putIfAbsent(h.key, () => h);
       }
+      // แรงดันน้ำมันไดเร็กอินเจ็กชัน (ก้อน 268E · ไม่มีในฐานข้อมูล HDS ชุดนี้) — ถอดจาก log HDS ของ Civic FE / FL5 จริง
+      //  ไบต์ 6-7 / 8-9 × 0.01 MPa (FE เดินเบา 3.6-5.8 · FL5 9.3-13.3) · ตำแหน่งตรงกับ OBDb · ค่าไหนคือเป้าหมาย/จริง ยังไม่ยืนยัน
+      final mpa = HConv(0, [0.01, 0], const [], const []);
+      for (final (sym, desc, o) in [('DIFP1', 'DI Fuel Pressure 1 (268E)', 6), ('DIFP2', 'DI Fuel Pressure 2 (268E)', 8)]) {
+        final h = HSig(0x268E, sym, desc, 'MPa', [(o, 255), (o + 1, 255)], mpa);
+        sigs.add(h);
+        byKey.putIfAbsent(h.key, () => h);
+      }
+      dids.putIfAbsent(0x268E, () => 54);
       // ค่าคำนวณ: Injector Duty = หัวฉีด ms × รอบ ÷ 1200
       final d = HSig(0x2610, 'DUTY', 'Injector Duty (TOUT × NE ÷ 1200)', '%', const [], null);
       byKey['CALC:DUTY'] = d;
@@ -675,6 +696,8 @@ class HondaLive {
         return k == null ? null : (k - 1) * 100;
       case 'TIMING':
         return sym('IG') ?? sym('IGENAN');
+      case 'MAINSHAFT':
+        return sym('NM');
     }
     return null;
   }
@@ -694,6 +717,13 @@ class HondaLive {
     if (hi != null && hi > 50) return hi * 0.133322; // mmHg → kPa
     final m = raw('2610:MAP');
     return m != null && m > 0 ? m : null;
+  }
+
+  /// รอบที่ใช้คิดเกียร์: ความเร็วเพลาเกียร์ (NM · เกียร์ธรรมดา Honda เช่น FL5) ถ้าเลือกไว้ ไม่งั้นรอบเครื่อง
+  ///  เหยียบคลัตช์ / ไหลรถ รอบเครื่องตกแต่เพลาเกียร์ยังหมุนตามล้อ → โชว์เกียร์ถูกตลอด
+  static double gearRpm(CarData cd) {
+    final nm = std('MAINSHAFT');
+    return nm != null && nm > 300 ? nm : cd.rpm;
   }
 
   /// ค่าล่าสุดของ key (ค่าที่ได้ภายใน 3 วิ)

@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../data/app_log.dart';
 import '../data/car_data.dart' show estimateGear;
+import '../data/honda_db.dart' show HondaLive;
 import '../data/hub.dart';
 import '../data/native.dart';
 import '../data/services.dart' show kGMetrics, metricOn, gInfo, gVal, gDec, GMetric;
@@ -1666,7 +1667,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   String get _gearTxt {
     final d = widget.hub.data;
     if (widget.hub.state != LinkState.connected) return '–';
-    final gr = estimateGear(d.rpm, d.speed, s.gearRatios, type: s.gearType);
+    final gr = estimateGear(HondaLive.gearRpm(d), d.speed, s.gearRatios, type: s.gearType);
     return gr.isEmpty ? 'N' : gr;
   }
 
