@@ -33,6 +33,8 @@ Size drawText(
   double letterSpacing = 0,
   bool italic = false,
   String? family,
+  Color? shadow,
+  Offset shadowOffset = const Offset(0, 3),
 }) {
   TextPainter mk(Paint? fg) => TextPainter(
         text: TextSpan(
@@ -47,6 +49,8 @@ Size drawText(
             fontFeatures: _tabular,
             color: fg == null ? color : null,
             foreground: fg,
+            // เงาตัวหนังสือแบบไม่เบลอ (วาดซ้ำเยื้องลง 1 ครั้ง · เบาเครื่อง)
+            shadows: shadow == null || fg != null ? null : [Shadow(color: shadow, offset: shadowOffset)],
           ),
         ),
         textDirection: TextDirection.ltr,

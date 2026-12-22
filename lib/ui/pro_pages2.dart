@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
@@ -331,11 +332,25 @@ class EcuPainter extends CustomPainter {
 
 // ======================================================================
 //  Center tach: เกจกลางจอ (เหลือง/แดง) + 4 ช่องซ้าย + 4 ช่องขวา
+//  แสงเงา: ช่องนูน · ขอบโลหะ · เงาเข็ม · กระจกสะท้อน (ไม่มีเบลอ = เบาเครื่อง)
+//  ส่วนที่ไม่ขยับ (พื้น ช่อง หน้าปัด ตัวเลข) วาดครั้งเดียวเก็บเป็นภาพ แล้วใช้ซ้ำทุกเฟรม
+//  ลูกเล่น: เปิดหน้าแล้วเข็มกวาดสุดแล้วกลับ · ขีดค้างรอบสูงสุด 3 วิ · โซนแดงสว่างขึ้นเมื่อใกล้รอบเปลี่ยนเกียร์
 // ======================================================================
 class CenterTachPainter extends CustomPainter {
   CenterTachPainter(this.f);
   final Frame f;
   static const _yl = Color(0xFFF2E04A);
+  static const _ctr = Offset(500, 232);
+  static const _rad = 220.0;
+  static const _a0 = math.pi / 2, _sweep = math.pi * 1.5;
+  static const _cw = 255.0, _ch = 100.0;
+
+  // ภาพส่วนที่ไม่ขยับ (สร้างใหม่เมื่อรอบสูงสุด/รอบตัดเปลี่ยน)
+  static ui.Picture? _bg, _glass;
+  static String _bgKey = '';
+  // เวลาจริง: ใช้จับ "เพิ่งเปิดหน้า" (ไม่ได้วาดนานกว่า 1.5 วิ) + ขีดค้างรอบสูงสุด
+  static final _clk = Stopwatch()..start();
+  static double _lastT = -10, _sweepT0 = -10, _peak = 0, _peakAt = 0;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -343,71 +358,241 @@ class CenterTachPainter extends CustomPainter {
     drawStage(canvas, size, _draw);
   }
 
-  void _strip(Canvas c, double x, double y, double h, double frac) {
-    const n = 10;
-    final on = (clampD(frac, 0, 1) * n).round();
-    for (var i = 0; i < n; i++) {
-      c.drawRect(
-          Rect.fromLTWH(x, y + h - 6 - (i + 1) * (h - 8) / n, 16, (h - 8) / n - 3),
-          _fill(i < on ? _yl : const Color(0xFF3A3A2A)));
-    }
+  double _ang(double v) => _a0 + _sweep * clampD(v / f.maxRpm, 0, 1);
+
+  static double _ease(double x) {
+    x = clampD(x, 0, 1);
+    return x * x * (3 - 2 * x);
   }
 
-  void _cells(Canvas c, double x, bool right,
-      List<(String, String, double, bool)> list, bool blink, int base) {
-    const w = 255.0, h = 100.0;
-    for (var i = 0; i < list.length; i++) {
-      final y = 14.0 + i * 110;
-      final r = Rect.fromLTWH(x, y, w, h);
-      final i0 = list[i];
-      final o = DashSlots.v(f, base + i, r, i0.$1, '', i0.$2, frac: i0.$3);
-      final it = (o.labelUnit, o.value, o.frac ?? 0, !o.over && i0.$4);
-      c.drawRect(
-          r,
-          Paint()
-            ..shader = LinearGradient(
-              colors: right
-                  ? const [Color(0xFF222222), Color(0xFF3A3A3A)]
-                  : const [Color(0xFF3A3A3A), Color(0xFF222222)],
-            ).createShader(r));
-      _strip(c, right ? x + w - 24 : x + 8, y, h, it.$3);
-      final tx = right ? x + w - 36 : x + 34;
-      drawText(c, it.$2, Offset(tx, y + 70),
-          size: 58,
-          weight: FontWeight.w900,
-          anchor: right ? Alignment.bottomRight : Alignment.bottomLeft,
-          color: it.$4 && blink ? kRed : _yl);
-      drawText(c, it.$1, Offset(tx, y + 84),
-          size: 13,
-          weight: FontWeight.w700,
-          color: const Color(0xFFBBBBBB),
-          anchor: right ? Alignment.topRight : Alignment.topLeft);
-    }
-  }
-
-  void _box(Canvas c, double x, double y, double w, double h, String v, String l) {
-    c.drawRect(Rect.fromLTWH(x, y, w, h), _fill(const Color(0xFFE6E6E6)));
-    c.drawRect(Rect.fromLTWH(x + 3, y + 3, w - 6, h - 6), _fill(const Color(0xFF1A1A1A)));
-    drawText(c, v, Offset(x + w / 2, y + h * 0.42),
-        size: h * 0.5, weight: FontWeight.w800, anchor: Alignment.center);
-    drawText(c, l, Offset(x + w / 2, y + h - 12),
-        size: 11,
-        weight: FontWeight.w700,
-        color: const Color(0xFFBBBBBB),
-        anchor: Alignment.center);
-  }
-
-  void _draw(Canvas c) {
-    final blink = _blink(f);
-    final max = f.maxRpm.toDouble();
-    c.drawRect(
-        const Rect.fromLTWH(0, 0, kVW, kVH),
+  // ---------- ส่วนนิ่ง ----------
+  void _cellBody(Canvas c, double x, double y, bool right) {
+    final r = RRect.fromRectAndRadius(Rect.fromLTWH(x, y, _cw, _ch), const Radius.circular(7));
+    c.drawRRect(r.shift(const Offset(0, 6)), _fill(const Color(0x99000000))); // เงาใต้ช่อง
+    c.drawRRect(
+        r,
         Paint()
           ..shader = const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF2A2A2A), Color(0xFF141414)],
-          ).createShader(const Rect.fromLTWH(0, 0, kVW, kVH)));
+            colors: [Color(0xFF474747), Color(0xFF2A2A2A), Color(0xFF1A1A1A)],
+            stops: [0, 0.45, 1],
+          ).createShader(r.outerRect));
+    c.drawRRect(r, _stroke(const Color(0xFF0A0A0A), 1.5));
+    c.drawLine(Offset(x + 7, y + 1.5), Offset(x + _cw - 7, y + 1.5), _stroke(const Color(0x38FFFFFF), 1.5)); // ขอบบนสะท้อนแสง
+    // ร่องแถบขีด
+    final sx = right ? x + _cw - 28 : x + 4;
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(sx, y + 6, 24, _ch - 12), const Radius.circular(3)), _fill(const Color(0xFF0E0E0E)));
+  }
+
+  void _boxFrame(Canvas c, double x, double y, double w, double h) {
+    final o = RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), const Radius.circular(6));
+    c.drawRRect(o.shift(const Offset(0, 4)), _fill(const Color(0x99000000)));
+    c.drawRRect(
+        o,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFF4F4F4), Color(0xFF9A9A9A)],
+          ).createShader(o.outerRect));
+    final i = RRect.fromRectAndRadius(Rect.fromLTWH(x + 3, y + 3, w - 6, h - 6), const Radius.circular(4));
+    c.drawRRect(
+        i,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF050505), Color(0xFF242424)],
+          ).createShader(i.outerRect));
+  }
+
+  ui.Picture _makeBg() {
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec);
+    const all = Rect.fromLTWH(0, 0, kVW, kVH);
+    c.drawRect(
+        all,
+        Paint()
+          ..shader = const RadialGradient(
+            center: Alignment(0, -0.2),
+            radius: 0.9,
+            colors: [Color(0xFF333333), Color(0xFF101010)],
+          ).createShader(all));
+    for (var i = 0; i < 4; i++) {
+      _cellBody(c, 16, 14.0 + i * 110, false);
+      _cellBody(c, kVW - 271, 14.0 + i * 110, true);
+    }
+
+    final max = f.maxRpm.toDouble();
+    final rect = Rect.fromCircle(center: _ctr, radius: _rad);
+    void sector(double from, double to, Color col) {
+      if (to <= from) return;
+      c.drawPath(Path()..moveTo(_ctr.dx, _ctr.dy)..arcTo(rect, from, to - from, false)..close(), _fill(col));
+    }
+
+    // เงาใต้เกจ + ขอบโลหะ
+    c.drawCircle(_ctr + const Offset(0, 9), _rad + 13, _fill(const Color(0xAA000000)));
+    c.drawCircle(
+        _ctr,
+        _rad + 12,
+        Paint()
+          ..shader = const SweepGradient(colors: [
+            Color(0xFF8E8E8E), Color(0xFF2E2E2E), Color(0xFFD8D8D8), Color(0xFF3A3A3A),
+            Color(0xFFB0B0B0), Color(0xFF2E2E2E), Color(0xFF8E8E8E),
+          ]).createShader(Rect.fromCircle(center: _ctr, radius: _rad + 12)));
+    c.drawCircle(_ctr, _rad + 3, _fill(const Color(0xFF111111)));
+    final red = _ang(f.redline.toDouble());
+    sector(_a0, red, const Color(0xFFE8DC5A));
+    sector(red, _a0 + _sweep, const Color(0xFFD41818));
+    sector(0, math.pi / 2, const Color(0xFF4A4A4A));
+    // เงาขอบด้านในหน้าปัด (ขอบมืด กลางสว่าง = ดูโค้งลึก)
+    c.drawCircle(
+        _ctr,
+        _rad,
+        Paint()
+          ..shader = const RadialGradient(
+            colors: [Color(0x00000000), Color(0x00000000), Color(0x66000000)],
+            stops: [0, 0.72, 1],
+          ).createShader(rect));
+    for (var v = 0; v <= max; v += 250) {
+      final a = _ang(v.toDouble());
+      final maj = v % 1000 == 0;
+      c.drawLine(_pol(_ctr, a, _rad * (maj ? 0.86 : 0.92)), _pol(_ctr, a, _rad), _stroke(const Color(0xFF1E1E1E), maj ? 3 : 1.5));
+    }
+    for (var k = 0; k * 1000 <= max; k++) {
+      final hot = k * 1000 >= f.redline;
+      drawText(c, '$k', _pol(_ctr, _ang(k * 1000.0), _rad * 0.75),
+          size: 34,
+          weight: FontWeight.w800,
+          anchor: Alignment.center,
+          color: hot ? Colors.white : const Color(0xFF222222),
+          shadow: hot ? const Color(0x88000000) : const Color(0x55FFFFFF),
+          shadowOffset: hot ? const Offset(0, 2) : const Offset(0, 1.5));
+    }
+    // จานกลาง: เงารอบนอก + ไล่เข้ม + วงเหลือง
+    c.drawCircle(_ctr + const Offset(0, 4), _rad * 0.61, _fill(const Color(0x88000000)));
+    final inner = Rect.fromCircle(center: _ctr, radius: _rad * 0.6);
+    c.drawCircle(
+        _ctr,
+        _rad * 0.6,
+        Paint()
+          ..shader = const RadialGradient(
+            center: Alignment(0, -0.4),
+            colors: [Color(0xFF262626), Color(0xFF060606)],
+          ).createShader(inner));
+    c.drawCircle(_ctr, _rad * 0.56, _stroke(_yl, 4));
+    c.drawCircle(_ctr, _rad * 0.56 - 3, _stroke(const Color(0x66000000), 2));
+    drawText(c, 'OYT', Offset(_ctr.dx, _ctr.dy - 50),
+        size: 40, weight: FontWeight.w900, italic: true, color: _yl, anchor: Alignment.center, shadow: const Color(0xAA000000));
+    _boxFrame(c, _ctr.dx + 14, _ctr.dy + 18, 58, 78);
+    _boxFrame(c, _ctr.dx + 78, _ctr.dy + 18, 110, 78);
+    _boxFrame(c, _ctr.dx + 14, _ctr.dy + 102, 174, 58);
+    return rec.endRecording();
+  }
+
+  /// กระจกหน้าปัด: แสงสะท้อนโค้งครึ่งบน (วาดทับเข็ม)
+  static ui.Picture _makeGlass() {
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec);
+    c.save();
+    c.clipPath(Path()..addOval(Rect.fromCircle(center: _ctr, radius: _rad)));
+    final g = Rect.fromCenter(center: _ctr + const Offset(-30, -_rad * 0.42), width: _rad * 1.75, height: _rad * 1.1);
+    c.drawOval(
+        g,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0x2EFFFFFF), Color(0x00FFFFFF)],
+          ).createShader(g));
+    c.restore();
+    return rec.endRecording();
+  }
+
+  // ---------- ส่วนขยับ ----------
+  void _strip(Canvas c, double x, double y, double h, double frac) {
+    const n = 10;
+    final on = (clampD(frac, 0, 1) * n).round();
+    for (var i = 0; i < n; i++) {
+      c.drawRect(Rect.fromLTWH(x, y + h - 6 - (i + 1) * (h - 8) / n, 16, (h - 8) / n - 3), _fill(i < on ? _yl : const Color(0xFF34342A)));
+    }
+  }
+
+  void _cells(Canvas c, double x, bool right, List<(String, String, double, bool)> list, bool blink, int base) {
+    for (var i = 0; i < list.length; i++) {
+      final y = 14.0 + i * 110;
+      final r = Rect.fromLTWH(x, y, _cw, _ch);
+      final i0 = list[i];
+      final o = DashSlots.v(f, base + i, r, i0.$1, '', i0.$2, frac: i0.$3);
+      final it = (o.labelUnit, o.value, o.frac ?? 0, !o.over && i0.$4);
+      _strip(c, right ? x + _cw - 24 : x + 8, y, _ch, it.$3);
+      final tx = right ? x + _cw - 36 : x + 34;
+      drawText(c, it.$2, Offset(tx, y + 70),
+          size: 58,
+          weight: FontWeight.w900,
+          anchor: right ? Alignment.bottomRight : Alignment.bottomLeft,
+          color: it.$4 && blink ? kRed : _yl,
+          shadow: const Color(0xCC000000));
+      drawText(c, it.$1, Offset(tx, y + 84),
+          size: 13,
+          weight: FontWeight.w700,
+          color: const Color(0xFFBBBBBB),
+          anchor: right ? Alignment.topRight : Alignment.topLeft,
+          shadow: const Color(0xAA000000),
+          shadowOffset: const Offset(0, 1.5));
+    }
+  }
+
+  void _boxVal(Canvas c, double x, double y, double w, double h, String v, String l) {
+    drawText(c, v, Offset(x + w / 2, y + h * 0.42), size: h * 0.5, weight: FontWeight.w800, anchor: Alignment.center, shadow: const Color(0xAA000000));
+    drawText(c, l, Offset(x + w / 2, y + h - 12), size: 11, weight: FontWeight.w700, color: const Color(0xFFBBBBBB), anchor: Alignment.center);
+  }
+
+  void _needle(Canvas c, double rpm, Color col) {
+    final a = _ang(rpm);
+    final dir = Offset(math.cos(a), math.sin(a));
+    final nrm = Offset(-dir.dy, dir.dx);
+    Path shape(Offset o) => Path()
+      ..moveTo((_ctr + o - dir * (_rad * 0.16) + nrm * 5).dx, (_ctr + o - dir * (_rad * 0.16) + nrm * 5).dy)
+      ..lineTo((_ctr + o + dir * (_rad * 0.97) + nrm * 1.4).dx, (_ctr + o + dir * (_rad * 0.97) + nrm * 1.4).dy)
+      ..lineTo((_ctr + o + dir * (_rad * 0.97) - nrm * 1.4).dx, (_ctr + o + dir * (_rad * 0.97) - nrm * 1.4).dy)
+      ..lineTo((_ctr + o - dir * (_rad * 0.16) - nrm * 5).dx, (_ctr + o - dir * (_rad * 0.16) - nrm * 5).dy)
+      ..close();
+    c.drawPath(shape(const Offset(5, 7)), _fill(const Color(0x73000000))); // เงาเข็มตกบนหน้าปัด
+    c.drawPath(shape(Offset.zero), _fill(col));
+    c.drawLine(_ctr + dir * 6, _ctr + dir * (_rad * 0.9), _stroke(const Color(0x59FFFFFF), 1.2)); // สันเข็มสะท้อนแสง
+    // ดุมกลางนูน
+    c.drawCircle(_ctr + const Offset(3, 5), 17, _fill(const Color(0x66000000)));
+    c.drawCircle(
+        _ctr,
+        16,
+        Paint()
+          ..shader = const RadialGradient(
+            center: Alignment(-0.35, -0.45),
+            colors: [Color(0xFFFF8A8A), Color(0xFFD01010), Color(0xFF6A0000)],
+            stops: [0, 0.55, 1],
+          ).createShader(Rect.fromCircle(center: _ctr, radius: 16)));
+  }
+
+  void _draw(Canvas c) {
+    final blink = _blink(f);
+    final now = _clk.elapsedMicroseconds / 1e6;
+    final dt = now - _lastT;
+    if (dt > 1.5) {
+      _sweepT0 = now; // เพิ่งเปิดหน้านี้ → เข็มกวาด
+      _peak = 0;
+    }
+    _lastT = now;
+
+    final key = '${f.maxRpm}/${f.redline}';
+    if (_bg == null || key != _bgKey) {
+      _bg?.dispose();
+      _bg = _makeBg();
+      _bgKey = key;
+    }
+    _glass ??= _makeGlass();
+    c.drawPicture(_bg!);
 
     _cells(c, 16, false, [
       ('MANIFOLD PRESSURE', fmt(f.map), (f.map ?? 0) / 250, false),
@@ -422,61 +607,51 @@ class CenterTachPainter extends CustomPainter {
       ('ENGINE LOAD', fmt(f.load), (f.load ?? 0) / 100, false),
     ], blink, 4);
 
-    const ctr = Offset(500, 232);
-    const rad = 220.0;
-    const a0 = math.pi / 2, sweep = math.pi * 1.5;
-    double ang(double v) => a0 + sweep * clampD(v / max, 0, 1);
-    final rect = Rect.fromCircle(center: ctr, radius: rad);
-    void sector(double from, double to, Color col) {
-      if (to <= from) return;
+    final max = f.maxRpm.toDouble();
+    // เข็มที่โชว์: ช่วงเปิดหน้า กวาดขึ้นสุด 0.55 วิ แล้วลงมาหาค่าจริง 0.55 วิ
+    final st = now - _sweepT0;
+    final sweeping = st < 1.1;
+    final rpm = !sweeping
+        ? f.rpm
+        : st < 0.55
+            ? max * _ease(st / 0.55)
+            : max + (f.rpm - max) * _ease((st - 0.55) / 0.55);
+
+    // โซนแดงสว่างขึ้นเมื่อเข้าใกล้รอบเปลี่ยนเกียร์ · ถึงรอบตัดกะพริบ
+    if (!sweeping && f.shiftStart > 0 && f.rpm >= f.shiftStart && f.redline > f.shiftStart) {
+      final k = f.atRedline ? (blink ? 0.55 : 0.15) : 0.35 * (f.rpm - f.shiftStart) / (f.redline - f.shiftStart);
+      final red = _ang(f.redline.toDouble());
+      final rect = Rect.fromCircle(center: _ctr, radius: _rad);
       c.drawPath(
           Path()
-            ..moveTo(ctr.dx, ctr.dy)
-            ..arcTo(rect, from, to - from, false)
+            ..addArc(rect, red, _a0 + _sweep - red)
+            ..arcTo(Rect.fromCircle(center: _ctr, radius: _rad * 0.62), _a0 + _sweep, red - _a0 - _sweep, false)
             ..close(),
-          _fill(col));
+          _fill(Color.fromRGBO(255, 230, 200, clampD(k, 0, 0.6))));
     }
 
-    c.drawCircle(ctr, rad + 6, _fill(const Color(0xFF6A6A6A)));
-    final red = ang(f.redline.toDouble());
-    sector(a0, red, const Color(0xFFE8DC5A));
-    sector(red, a0 + sweep, const Color(0xFFD41818));
-    sector(0, math.pi / 2, const Color(0xFF5A5A5A));
-    for (var v = 0; v <= max; v += 250) {
-      final a = ang(v.toDouble());
-      final maj = v % 1000 == 0;
-      c.drawLine(_pol(ctr, a, rad * (maj ? 0.86 : 0.92)), _pol(ctr, a, rad),
-          _stroke(const Color(0xFF222222), maj ? 3 : 1.5));
+    // ขีดค้างรอบสูงสุด 3 วิ แล้วค่อย ๆ ลง
+    if (!sweeping) {
+      if (f.rpm >= _peak) {
+        _peak = f.rpm;
+        _peakAt = now;
+      } else if (now - _peakAt > 3) {
+        _peak = math.max(f.rpm, _peak - 4000 * dt);
+      }
+      if (_peak > f.rpm + 200) {
+        final a = _ang(_peak);
+        c.drawLine(_pol(_ctr, a, _rad * 0.88), _pol(_ctr, a, _rad + 2), _stroke(Colors.white, 4)..strokeCap = StrokeCap.round);
+      }
     }
-    for (var k = 0; k * 1000 <= max; k++) {
-      drawText(c, '$k', _pol(ctr, ang(k * 1000.0), rad * 0.75),
-          size: 34,
-          weight: FontWeight.w800,
-          anchor: Alignment.center,
-          color: k * 1000 >= f.redline ? Colors.white : const Color(0xFF222222));
-    }
-    c.drawCircle(ctr, rad * 0.6, _fill(const Color(0xFF0E0E0E)));
-    c.drawCircle(ctr, rad * 0.56, _stroke(_yl, 4));
-    drawText(c, 'OYT', Offset(ctr.dx, ctr.dy - 50),
-        size: 40,
-        weight: FontWeight.w900,
-        italic: true,
-        color: _yl,
-        anchor: Alignment.center);
 
-    _box(c, ctr.dx + 14, ctr.dy + 18, 58, 78, f.gear, 'GEAR');
-    final sv = DashSlots.v(f, 10, Rect.fromLTWH(ctr.dx + 78, ctr.dy + 18, 110, 78), 'SPEED KPH', '', fmt(f.speed));
-    _box(c, ctr.dx + 78, ctr.dy + 18, 110, 78, sv.value, sv.labelUnit);
-    final rv = DashSlots.v(f, 11, Rect.fromLTWH(ctr.dx + 14, ctr.dy + 102, 174, 58), 'RPM', '', fmt(f.rpm));
-    _box(c, ctr.dx + 14, ctr.dy + 102, 174, 58, rv.value, rv.labelUnit);
+    _boxVal(c, _ctr.dx + 14, _ctr.dy + 18, 58, 78, f.gear, 'GEAR');
+    final sv = DashSlots.v(f, 10, Rect.fromLTWH(_ctr.dx + 78, _ctr.dy + 18, 110, 78), 'SPEED KPH', '', fmt(f.speed));
+    _boxVal(c, _ctr.dx + 78, _ctr.dy + 18, 110, 78, sv.value, sv.labelUnit);
+    final rv = DashSlots.v(f, 11, Rect.fromLTWH(_ctr.dx + 14, _ctr.dy + 102, 174, 58), 'RPM', '', fmt(f.rpm));
+    _boxVal(c, _ctr.dx + 14, _ctr.dy + 102, 174, 58, rv.value, rv.labelUnit);
 
-    final pa = ang(f.rpm);
-    c.drawLine(
-        ctr,
-        _pol(ctr, pa, rad * 0.97),
-        _stroke(f.atRedline && blink ? Colors.white : const Color(0xFFE01010), 6)
-          ..strokeCap = StrokeCap.round);
-    c.drawCircle(ctr, 12, _fill(const Color(0xFFE01010)));
+    _needle(c, rpm, !sweeping && f.atRedline && blink ? Colors.white : const Color(0xFFE01010));
+    c.drawPicture(_glass!);
   }
 
   @override
