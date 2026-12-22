@@ -1,14 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart' hide Text;
 
 import '../data/c3_source.dart';
+import '../data/elm_source.dart' show J2534Transport;
 import '../data/hub.dart';
 import '../data/ts_logger.dart';
 import '../i18n.dart';
-import '../platform_info.dart' show kToyota;
+import '../platform_info.dart' show kToyota, kDesktop;
+import '../settings.dart';
 import 'paint_utils.dart';
 import 'toyota_scan_page.dart';
 
@@ -30,6 +33,57 @@ class _Row {
   String get hex => ext ? id.toRadixString(16).toUpperCase().padLeft(8, '0') : id.toRadixString(16).toUpperCase().padLeft(3, '0');
 }
 
+/// ดักฟังผ่านสาย J2534 (Windows): เปิด j2534bridge.exe --capture <baud> แล้วอ่านเฟรมจาก stdout
+class _J2534Cap {
+  Process? _p;
+  bool get on => _p != null;
+
+  Future<String?> start(String dll, int baud, void Function(int kbps, List<CapFrame> f) onFrames, void Function(String) onEnd) async {
+    final exe = J2534Transport.exe;
+    if (!File(exe).existsSync()) return tr('ไม่พบ j2534bridge.exe ในโฟลเดอร์โปรแกรม — ติดตั้งโปรแกรมเวอร์ชันใหม่');
+    final p = await Process.start(exe, [if (dll.isNotEmpty) ...['--dll', dll], '--capture', '$baud']);
+    _p = p;
+    var kbps = 0;
+    var err = '';
+    p.stderr.transform(latin1.decoder).transform(const LineSplitter()).listen((l) {
+      if (l.startsWith('ERR')) err = l.substring(4).trim();
+    });
+    p.stdout.transform(latin1.decoder).transform(const LineSplitter()).listen((l) {
+      if (l.startsWith('BAUD ')) {
+        kbps = (int.tryParse(l.substring(5).trim()) ?? 0) ~/ 1000;
+        onFrames(kbps, const []);
+        return;
+      }
+      final c = l.trim().split(' ');
+      if (c.length < 3) return;
+      final id = int.tryParse(c[1], radix: 16);
+      if (id == null) return;
+      final hx = c.length > 3 ? c[3] : '';
+      final d = [for (var i = 0; i + 1 < hx.length; i += 2) int.parse(hx.substring(i, i + 2), radix: 16)];
+      onFrames(kbps, [CapFrame(id, c[2] == '1', d)]);
+    });
+    unawaited(p.exitCode.then((code) {
+      if (_p == p) {
+        _p = null;
+        onEnd(code == 0 ? '' : (err.isEmpty ? tr('สาย J2534 หลุด / เปิดสายไม่ได้') : err));
+      }
+    }));
+    return null;
+  }
+
+  Future<void> stop() async {
+    final p = _p;
+    _p = null;
+    if (p == null) return;
+    try {
+      await p.stdin.close(); // ตัวกลางเห็น stdin ปิด → ปิดสายแล้วออกเอง
+      await p.exitCode.timeout(const Duration(seconds: 3));
+    } catch (_) {
+      p.kill();
+    }
+  }
+}
+
 class CanCapturePage extends StatefulWidget {
   const CanCapturePage({super.key, required this.hub});
   final DataHub hub;
@@ -38,6 +92,11 @@ class CanCapturePage extends StatefulWidget {
 }
 
 class _CanCapturePageState extends State<CanCapturePage> {
+  bool _viaJ = false; // true = ใช้สาย J2534 (Windows) แทน Superlink
+  final _jcap = _J2534Cap();
+  List<(String, String)> _jDevs = const [];
+  String _jDll = '';
+  bool _reconnect = false; // ตัดการเชื่อมต่อหลักให้ (สายเดียวกัน) → ต่อกลับตอนเลิกดัก
   int _mode = 1; // 1 = วินิจฉัย · 2 = ทุก ID
   int _baud = 0; // 0 หาเอง · 1 500k · 2 250k · 3 1M
   bool _on = false;
@@ -53,6 +112,16 @@ class _CanCapturePageState extends State<CanCapturePage> {
   void initState() {
     super.initState();
     C3Source.onCap = _onCap;
+    if (kDesktop) {
+      _jDll = widget.hub.settings.j2534Dll;
+      J2534Transport.devices().then((l) {
+        if (!mounted) return;
+        setState(() {
+          _jDevs = [for (final d in l) if (!d.dll.toLowerCase().endsWith('j2534log.dll')) (d.name, d.dll)];
+          if (!_jDevs.any((d) => d.$2 == _jDll) && _jDevs.isNotEmpty) _jDll = _jDevs.first.$2;
+        });
+      }).catchError((_) {});
+    }
     _ui = Timer.periodic(const Duration(milliseconds: 250), (_) {
       if (mounted && _on) setState(() {});
     });
@@ -68,7 +137,41 @@ class _CanCapturePageState extends State<CanCapturePage> {
 
   void _toast(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
+  Future<void> _startJ() async {
+    final hub = widget.hub;
+    // โปรแกรมใช้สาย J2534 อ่านค่าอยู่ → ปล่อยสายก่อน (สายเปิดได้ทีละโปรแกรม)
+    if (hub.settings.source == SourceType.j2534 && !hub.userOff) {
+      _reconnect = true;
+      await hub.disconnectUser();
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+    }
+    final baud = _baud == 2 ? 250000 : _baud == 3 ? 1000000 : 500000;
+    final e = await _jcap.start(_jDll, baud, (k, f) => _onCap(k, 0, f), (why) {
+      if (!mounted) return;
+      setState(() => _on = false);
+      _recStop();
+      if (why.isNotEmpty) _toast(why);
+    });
+    if (e != null) {
+      _toast(e);
+      return;
+    }
+    setState(() {
+      _on = true;
+      _rows.clear();
+      _tp.clear();
+      _frames = 0;
+      _msgs = 0;
+      _drops = 0;
+      _kbps = 0;
+    });
+  }
+
   void _start() {
+    if (_viaJ) {
+      _startJ();
+      return;
+    }
     final c3 = widget.hub.c3;
     if (c3 == null || !c3.capture(_mode, _baud)) {
       _toast(tr('ต่อ Superlink (Bluetooth) ก่อน · ต้องเป็นเฟิร์มแวร์ 2026.12.23 ขึ้นไป'));
@@ -90,15 +193,47 @@ class _CanCapturePageState extends State<CanCapturePage> {
   void _stop() {
     _keep?.cancel();
     _keep = null;
-    if (_on) widget.hub.c3?.capture(0, 0);
+    if (_on && !_viaJ) widget.hub.c3?.capture(0, 0);
+    if (_jcap.on) {
+      _jcap.stop().then((_) {
+        if (_reconnect) {
+          _reconnect = false;
+          widget.hub.connectUser();
+        }
+      });
+    } else if (_reconnect) {
+      _reconnect = false;
+      widget.hub.connectUser();
+    }
     _on = false;
     _recStop();
+  }
+
+  // สาย J2534 ส่งมาทุกเฟรม → กรองในแอป (Superlink กรองให้ในตัว)
+  final Map<int, List<int>> _last = {};
+  bool _keepFrame(CapFrame f) {
+    if (!_viaJ) return true;
+    if (_mode == 1) {
+      final id = f.id;
+      return f.ext ? ((id >> 16) == 0x18DA || (id >> 16) == 0x18DB) : (id == 0x7DF || (id >= 0x7E0 && id <= 0x7EF));
+    }
+    final k = f.id | (f.ext ? 0x20000000 : 0);
+    final o = _last[k];
+    if (o != null && o.length == f.data.length) {
+      var same = true;
+      for (var i = 0; i < o.length; i++) {
+        if (o[i] != f.data[i]) same = false;
+      }
+      if (same) return false;
+    }
+    _last[k] = f.data;
+    return true;
   }
 
   Future<void> _recStart() async {
     final f = await TsLogger.newCaptureFile();
     final s = f.openWrite();
-    s.writeln('# Didis CAN capture (Superlink listen-only) · mode ${_mode == 1 ? 'diag' : 'all'}');
+    s.writeln('# Didis CAN capture (${_viaJ ? 'J2534' : 'Superlink listen-only'}) · mode ${_mode == 1 ? 'diag' : 'all'}');
     setState(() {
       _recFile = f;
       _rec = s;
@@ -158,6 +293,7 @@ class _CanCapturePageState extends State<CanCapturePage> {
     _drops += drop;
     final now = _sw.elapsedMilliseconds;
     for (final f in fl) {
+      if (!_keepFrame(f)) continue;
       _frames++;
       final key = f.id | (f.ext ? 0x20000000 : 0);
       final r = _rows[key] ??= _Row(f.id, f.ext);
@@ -189,16 +325,36 @@ class _CanCapturePageState extends State<CanCapturePage> {
     final rows = _rows.values.toList()..sort((a, b) => a.ext != b.ext ? (a.ext ? 1 : -1) : a.id.compareTo(b.id));
     final tool = kToyota ? 'Techstream' : 'HDS + MVCI';
     return Scaffold(
-      appBar: AppBar(title: Text(tr('ดักฟังบัส CAN (Superlink)'))),
+      appBar: AppBar(title: Text(tr('ดักฟังบัส CAN'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
         Text(
             '${tr('ฟังอย่างเดียว: Superlink ไม่ส่งอะไรออกบัส (ไม่ตอบ ACK) · ระหว่างดักฟังจะหยุดถามค่ารถ · ปิดหน้านี้ = กลับไปอ่านค่าตามปกติ')}\n'
             '${tr('ใช้กับรถของคุณเอง · เสียบ Superlink กับเครื่องมือ')} $tool ${tr('พร้อมกันผ่านสายแยก OBD (Y) หรือแท็ปสาย CAN')}',
             style: const TextStyle(fontSize: 12, color: Colors.white70)),
         const SizedBox(height: 10),
+        if (kDesktop) ...[
+          Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            _seg<bool>(tr('ฟังผ่าน'), _viaJ, [(false, 'Superlink'), (true, tr('สาย J2534 (SM2 / Tactrix ฯลฯ)'))], (v) => _viaJ = v),
+            if (_viaJ)
+              DropdownButton<String>(
+                value: _jDevs.any((d) => d.$2 == _jDll) ? _jDll : null,
+                hint: Text(_jDevs.isEmpty ? tr('ไม่พบไดรเวอร์สาย J2534 ในเครื่อง') : tr('เลือกสาย')),
+                items: [for (final d in _jDevs) DropdownMenuItem(value: d.$2, child: Text(d.$1))],
+                onChanged: _on ? null : (v) => setState(() => _jDll = v ?? ''),
+              ),
+          ]),
+          if (_viaJ)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                  tr('สาย J2534 ไม่มีโหมดฟังอย่างเดียว: ตัวสายจะตอบรับ (ACK) เหมือนกล่องอื่นในรถ แต่ไม่ส่งข้อความใด ๆ · ต้องตั้งความเร็วบัสให้ถูก (Honda / Toyota OBD ส่วนใหญ่ 500k) · ใช้สายคนละเส้นกับที่เครื่องมือของศูนย์ใช้อยู่'),
+                  style: const TextStyle(fontSize: 12, color: kAmber)),
+            ),
+          const SizedBox(height: 8),
+        ],
         Wrap(spacing: 12, runSpacing: 8, children: [
           _seg<int>(tr('ดัก'), _mode, [(1, tr('ข้อความวินิจฉัย')), (2, tr('ทุก ID (ที่เปลี่ยน)'))], (v) => _mode = v),
-          _seg<int>(tr('ความเร็ว'), _baud, [(0, tr('หาเอง')), (1, '500k'), (2, '250k'), (3, '1M')], (v) => _baud = v),
+          _seg<int>(tr('ความเร็ว'), _viaJ && _baud == 0 ? 1 : _baud, [if (!_viaJ) (0, tr('หาเอง')), (1, '500k'), (2, '250k'), (3, '1M')], (v) => _baud = v),
         ]),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [

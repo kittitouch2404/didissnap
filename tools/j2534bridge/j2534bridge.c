@@ -880,7 +880,71 @@ static void handle(char *line) {
   fflush(stdout);
 }
 
+// ---------------------------------------------------------------- ดักฟังบัส CAN (--capture <baud>)
+//  ไม่ส่งข้อความใด ๆ ออกบัส: เปิดช่อง CAN ดิบ + ตัวกรองรับทุก ID แล้วพิมพ์ทุกเฟรมทาง stdout จนแอปปิด stdin
+//  (สาย J2534 ตามมาตรฐานไม่มีโหมดฟังอย่างเดียว → ตัวสายตอบ ACK เหมือนกล่องอื่นในรถ · ต้องตั้งความเร็วให้ถูก)
+//  บรรทัด: ms<SP>ID(hex)<SP>29บิต(0/1)<SP>ข้อมูล(hex)
+static int capture(unsigned long baud) {
+  unsigned long c2;
+  long r = pConnect(dev, 5 /* CAN */, F_CAN_BOTH, baud, &c2);
+  int both = r == 0;
+  if (r != 0) r = pConnect(dev, 5, 0, baud, &c2);
+  if (r != 0) {
+    logf_("ERR: capture: connect CAN %lu failed: %ld %s", baud, r, lastErr());
+    return 4;
+  }
+  for (int t = 0; t < 2; t++) {   // รับทุก ID ทั้ง 11 บิต และ 29 บิต
+    if (t == 1 && !both) break;
+    PASSTHRU_MSG m, p;
+    memset(&m, 0, sizeof(m));
+    m.ProtocolID = 5;
+    m.TxFlags = t ? F_CAN_29BIT : 0;
+    m.DataSize = 4;
+    p = m;
+    unsigned long fid;
+    r = pStartF(c2, PASS_FILTER, &m, &p, NULL, &fid);
+    if (r != 0) logf_("capture: filter %d failed: %ld %s", t, r, lastErr());
+  }
+  logf_("capture: CAN %lu%s · listening (no transmit)", baud, both ? " 11+29 bit" : " 11 bit only");
+  printf("BAUD %lu\n", baud);
+  fflush(stdout);
+  DWORD t0 = now(), lastFlush = now();
+  static PASSTHRU_MSG in[32];
+  unsigned long total = 0;
+  while (!gone()) {
+    unsigned long k = 32;
+    r = pRead(c2, in, &k, 20);
+    if (r == 0x0E) {   // ERR_DEVICE_NOT_CONNECTED
+      logf_("ERR: capture: device not connected");
+      break;
+    }
+    for (unsigned long i = 0; i < k; i++) {
+      PASSTHRU_MSG *f = &in[i];
+      if (f->DataSize < 4 || (f->RxStatus & (RX_TX_MSG | RX_START | RX_TX_DONE))) continue;
+      unsigned long id = ((unsigned long)f->Data[0] << 24) | ((unsigned long)f->Data[1] << 16) | ((unsigned long)f->Data[2] << 8) | f->Data[3];
+      int ext = (f->RxStatus & F_CAN_29BIT) != 0 || id > 0x7FF;
+      char hx[17];
+      int n = (int)f->DataSize - 4;
+      if (n > 8) n = 8;
+      for (int j = 0; j < n; j++) sprintf(hx + j * 2, "%02X", f->Data[4 + j]);
+      hx[n * 2] = 0;
+      printf("%lu %lX %d %s\n", (unsigned long)(now() - t0), id, ext, hx);
+      total++;
+    }
+    if (now() - lastFlush > 30) {
+      fflush(stdout);
+      lastFlush = now();
+    }
+  }
+  fflush(stdout);
+  pDisconnect(c2);
+  logf_("capture: stop (%lu frames)", total);
+  return 0;
+}
+
 // ---------------------------------------------------------------- main
+static unsigned long capBaud = 0;   // --capture <baud>: โหมดดักฟังบัส
+
 int main(int argc, char **argv) {
   timeBeginPeriod(1);   // Sleep/จับเวลาละเอียด 1 ms (ค่าปกติของ Windows ~15 ms → ช่วงเว้น K-Line คลาดมาก)
   _setmode(_fileno(stdin), _O_BINARY);
@@ -894,6 +958,7 @@ int main(int argc, char **argv) {
       return 0;
     }
     if (!strcmp(argv[i], "--dll") && i + 1 < argc) dll = argv[++i];
+    else if (!strcmp(argv[i], "--capture") && i + 1 < argc) capBaud = strtoul(argv[++i], NULL, 10);
     else if (!strcmp(argv[i], "--verbose")) vAll = 1;
     else if (!strcmp(argv[i], "--kgap") && i + 1 < argc) {
       int g = atoi(argv[++i]);
@@ -942,6 +1007,11 @@ int main(int argc, char **argv) {
     if (pVer(dev, fw, dl, api) == 0) logf_("device fw %s · dll %s · api %s", fw, dl, api);
   }
   logf_("ready: %s", dll);
+  if (capBaud) {
+    int rc = capture(capBaud);
+    pClose(dev);
+    return rc;
+  }
 
   char line[512];
   int n = 0;

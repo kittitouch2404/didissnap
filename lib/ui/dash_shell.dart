@@ -722,7 +722,7 @@ class _DeskBar extends StatelessWidget {
               if (!kToyota) (Icons.manage_search, 'สแกนค่า Honda', 'อ่านค่าจากกล่องเครื่องโดยตรง · เลือกได้ 24 ค่า', () => HondaScanPage(hub: hub)),
               if (!kToyota)
                 (Icons.fiber_smart_record, 'บันทึกจาก HDS / ไฟล์ดักฟัง', 'เปิดไฟล์บันทึก → ดูว่าเครื่องมือถามก้อนไหน · ตั้งเป็น Custom PID', () => ToyotaScanPage(hub: hub, loggerOnly: true)),
-              (Icons.hearing, 'ดักฟังบัส CAN (Superlink)', 'ฟังอย่างเดียว · ดูคำสั่ง HDS+MVCI / หา ID ไฟเลี้ยว ประตู', () => CanCapturePage(hub: hub)),
+              (Icons.hearing, 'ดักฟังบัส CAN', 'ผ่าน Superlink / สาย J2534 · ดูคำสั่ง HDS+MVCI / หา ID ไฟเลี้ยว ประตู', () => CanCapturePage(hub: hub)),
             ]),
             const SizedBox(width: 4),
             IconButton(
