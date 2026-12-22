@@ -40,6 +40,37 @@ class LapTachPainter extends CustomPainter {
   static int _seenLaps = -1;
   static double _lapFlashT = -10;
   static bool _lapWasBest = false;
+  static final _trail = <double>[];
+
+  /// เข็มชี้รอบแบบใบมีดนูน: ซีกซ้ายสว่าง ซีกขวาเข้ม (ดูมีสัน) + เงาตก + แสงเรืองปลอม (เส้นโปร่งซ้อน ไม่ใช้เบลอ)
+  void _blade(Canvas c, double a, {double ghost = 0, bool hot = false}) {
+    final dir = Offset(math.cos(a), math.sin(a)), n = Offset(-dir.dy, dir.dx);
+    final tip = _c + dir * (_r * 1.05), mid = _c + dir * (_r * 0.86), base = _c + dir * (_r * 0.80);
+    Path half(Offset o, double side) => Path()
+      ..moveTo((tip + o).dx, (tip + o).dy)
+      ..lineTo((mid + n * (8 * side) + o).dx, (mid + n * (8 * side) + o).dy)
+      ..lineTo((base + o).dx, (base + o).dy)
+      ..close();
+    if (ghost > 0) {
+      final p = _fill(Color.fromRGBO(255, 170, 80, ghost));
+      c.drawPath(half(Offset.zero, 1), p);
+      c.drawPath(half(Offset.zero, -1), p);
+      return;
+    }
+    final full = Path()
+      ..moveTo(tip.dx, tip.dy)
+      ..lineTo((mid + n * 8).dx, (mid + n * 8).dy)
+      ..lineTo(base.dx, base.dy)
+      ..lineTo((mid - n * 8).dx, (mid - n * 8).dy)
+      ..close();
+    c.drawPath(full.shift(const Offset(4, 6)), _fill(const Color(0x80000000))); // เงาตก
+    final glow = hot ? const Color(0xFFFF3A2A) : const Color(0xFFFF9A3A);
+    c.drawPath(full, _stroke(glow.withValues(alpha: 0.18), 12)..strokeJoin = StrokeJoin.round);
+    c.drawPath(full, _stroke(glow.withValues(alpha: 0.35), 6)..strokeJoin = StrokeJoin.round);
+    c.drawPath(half(Offset.zero, 1), _fill(hot ? const Color(0xFFFF6A5A) : Colors.white));
+    c.drawPath(half(Offset.zero, -1), _fill(hot ? const Color(0xFFB01A10) : const Color(0xFFB8B8B8)));
+    c.drawLine(tip, base, _stroke(const Color(0x55000000), 1)); // สันกลาง
+  }
   static int? _lapFlashMs;
 
   @override
@@ -133,7 +164,10 @@ class LapTachPainter extends CustomPainter {
     for (var v = 0.0; v <= max + 1; v += 250) {
       final a = _ang(v);
       final maj = v % 1000 == 0;
-      c.drawLine(_pol(_c, a, _r * 0.84), _pol(_c, a, _r * (maj ? 0.905 : 0.875)), _stroke(maj ? Colors.white : const Color(0xFF9A9A9A), maj ? 3 : 1.5));
+      // ขีดแบบสลัก: เงาดำเยื้องล่างขวา + ขีดเทา (ติดไฟตอนรอบผ่าน = วาดทับตอนขยับ)
+      final p0 = _pol(_c, a, _r * 0.84), p1 = _pol(_c, a, _r * (maj ? 0.905 : 0.875));
+      c.drawLine(p0 + const Offset(1.2, 1.6), p1 + const Offset(1.2, 1.6), _stroke(const Color(0xFF000000), maj ? 4 : 2));
+      c.drawLine(p0, p1, _stroke(maj ? const Color(0xFF8A8A8A) : const Color(0xFF555555), maj ? 3 : 1.5));
     }
     for (var k = 1; k * 1000 <= max; k++) {
       final hot = k * 1000 >= f.redline;
@@ -264,8 +298,50 @@ class LapTachPainter extends CustomPainter {
             : _or;
     final rect = Rect.fromCircle(center: _c, radius: _r * 0.95);
     final a = _ang(rpm);
-    if (a > _a0 + 0.001) c.drawArc(rect, _a0, a - _a0, false, _stroke(col, 16));
-    c.drawLine(_pol(_c, a, _r * 0.86), _pol(_c, a, _r * 1.02), _stroke(Colors.white, 5)..strokeCap = StrokeCap.round);
+    final redA = _ang(f.redline.toDouble());
+    // ขีดติดไฟ: ขีดที่รอบผ่านแล้วสว่าง (ส้ม · โซนแดง = แดง) เหมือนไฟ LED รอบวง
+    for (var v = 0.0; v <= max + 1 && _ang(v) <= a + 0.0001; v += 250) {
+      final ta = _ang(v);
+      final maj = v % 1000 == 0;
+      c.drawLine(_pol(_c, ta, _r * 0.84), _pol(_c, ta, _r * (maj ? 0.905 : 0.875)),
+          _stroke(ta >= redA ? const Color(0xFFFF4A3A) : maj ? Colors.white : const Color(0xFFFFB25A), maj ? 3 : 1.8));
+    }
+    // ตัวเลขพันรอบที่ใกล้เข็มที่สุด: ขยายขึ้นเล็กน้อย + สีส้ม
+    final kNow = (rpm / 1000).round();
+    if (!sweeping && kNow >= 1 && kNow * 1000 <= max && (rpm - kNow * 1000).abs() < 450) {
+      final hot = kNow * 1000 >= f.redline;
+      drawText(c, '$kNow', _pol(_c, _ang(kNow * 1000.0), _r * 0.68),
+          size: 52, weight: FontWeight.w900, italic: true, anchor: Alignment.center,
+          color: hot ? const Color(0xFFFF5A3A) : const Color(0xFFFFB25A), shadow: const Color(0xCC000000));
+    }
+    if (a > _a0 + 0.001) {
+      // แถบรอบเป็นหลอด: ไล่สีตามวง (เหลือง → ส้ม → แดง) + เงาล่าง + แสงสะท้อนบน
+      final fill = atRed
+          ? (Paint()..color = col)
+          : (Paint()
+            ..shader = SweepGradient(
+              startAngle: 0,
+              endAngle: _sw,
+              colors: const [Color(0xFFFFD23A), Color(0xFFFF8A1F), Color(0xFFFF3A1A)],
+              stops: const [0, 0.6, 1],
+              transform: const GradientRotation(_a0),
+            ).createShader(rect));
+      fill
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 16;
+      c.drawArc(rect, _a0, a - _a0, false, fill);
+      c.drawArc(Rect.fromCircle(center: _c, radius: _r * 0.95 + 5.5), _a0, a - _a0, false, _stroke(const Color(0x66000000), 3));
+      c.drawArc(Rect.fromCircle(center: _c, radius: _r * 0.95 - 4), _a0, a - _a0, false, _stroke(const Color(0x73FFFFFF), 2.2));
+      if (!atRed && rpm >= shift) c.drawArc(rect, _a0, a - _a0, false, _stroke(col.withValues(alpha: 0.55), 16)); // ใกล้รอบตัด = แดงทับ
+    }
+    // หางเข็ม: ตอนรอบขึ้นเร็ว เห็นเงาจาง ๆ ไล่หลัง 4 ตำแหน่ง
+    _trail.insert(0, a);
+    if (_trail.length > 5) _trail.removeLast();
+    for (var i = 1; i < _trail.length; i++) {
+      if ((a - _trail[i]).abs() < 0.01) continue;
+      _blade(c, _trail[i], ghost: 0.28 * (1 - i / _trail.length));
+    }
+    _blade(c, a, hot: atRed && blink);
     if (!sweeping) {
       if (f.rpm >= _peak) {
         _peak = f.rpm;
@@ -275,7 +351,16 @@ class LapTachPainter extends CustomPainter {
       }
       if (_peak > f.rpm + 200) {
         final pa = _ang(_peak);
-        c.drawLine(_pol(_c, pa, _r * 0.88), _pol(_c, pa, _r * 1.0), _stroke(const Color(0xFFFFE14A), 3)..strokeCap = StrokeCap.round);
+        final dir = Offset(math.cos(pa), math.sin(pa)), n = Offset(-dir.dy, dir.dx);
+        final tip = _c + dir * (_r * 0.99), b0 = _c + dir * (_r * 1.08);
+        Path tri(Offset o) => Path()
+          ..moveTo((tip + o).dx, (tip + o).dy)
+          ..lineTo((b0 + n * 7 + o).dx, (b0 + n * 7 + o).dy)
+          ..lineTo((b0 - n * 7 + o).dx, (b0 - n * 7 + o).dy)
+          ..close();
+        c.drawPath(tri(const Offset(2, 3)), _fill(const Color(0x88000000)));
+        c.drawPath(tri(Offset.zero), _fill(const Color(0xFFFFE14A)));
+        c.drawLine(tip, b0 + n * 7, _stroke(const Color(0xFFFFF6C0), 1.2));
       }
     }
 
