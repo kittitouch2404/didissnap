@@ -196,6 +196,7 @@ class TwinDialPainter extends CustomPainter {
     final smax = _speedMax();
     final lab = smax <= 140 ? 10.0 : 20.0;
     _dialFace(c, _r, smax, 0, lab / 2, lab, 1, false);
+    drawBrand(c, const Offset(500, 436), 24);
     return rec.endRecording();
   }
 

@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show FontFeature;
+import 'dart:ui' show FontFeature, FontVariation;
 
 import 'package:flutter/material.dart' hide Text;
 import '../i18n.dart';
@@ -35,6 +35,7 @@ Size drawText(
   String? family,
   Color? shadow,
   Offset shadowOffset = const Offset(0, 3),
+  List<FontVariation>? variations,
 }) {
   TextPainter mk(Paint? fg) => TextPainter(
         text: TextSpan(
@@ -49,6 +50,7 @@ Size drawText(
             fontFeatures: _tabular,
             color: fg == null ? color : null,
             foreground: fg,
+            fontVariations: variations,
             // เงาตัวหนังสือแบบไม่เบลอ (วาดซ้ำเยื้องลง 1 ครั้ง · เบาเครื่อง)
             shadows: shadow == null || fg != null ? null : [Shadow(color: shadow, offset: shadowOffset)],
           ),
@@ -86,3 +88,16 @@ void drawStage(Canvas c, Size s, void Function(Canvas c) draw) {
   draw(c);
   c.restore();
 }
+
+/// ชื่อบนหน้าเกจ (ฟอนต์ Orbitron หนา สีเหลือง มีเงา) · ตายตัว ไม่เปลี่ยนตามฟอนต์ที่ตั้งในแอป
+const kDashBrand = 'Didislivedata';
+void drawBrand(Canvas c, Offset at, double size, {Color color = const Color(0xFFF2E04A)}) => drawText(c, kDashBrand, at,
+    size: size,
+    family: 'Orbitron',
+    weight: FontWeight.w800,
+    variations: const [FontVariation('wght', 800)],
+    letterSpacing: size * 0.04,
+    color: color,
+    anchor: Alignment.center,
+    shadow: const Color(0xAA000000),
+    shadowOffset: Offset(0, size * 0.1));

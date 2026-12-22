@@ -483,8 +483,7 @@ class CenterTachPainter extends CustomPainter {
           ).createShader(inner));
     c.drawCircle(_ctr, _rad * 0.56, _stroke(_yl, 4));
     c.drawCircle(_ctr, _rad * 0.56 - 3, _stroke(const Color(0x66000000), 2));
-    drawText(c, 'OYT', Offset(_ctr.dx, _ctr.dy - 50),
-        size: 40, weight: FontWeight.w900, italic: true, color: _yl, anchor: Alignment.center, shadow: const Color(0xAA000000));
+    drawBrand(c, Offset(_ctr.dx, _ctr.dy - 52), 20, color: _yl);
     _boxFrame(c, _ctr.dx + 14, _ctr.dy + 18, 58, 78);
     _boxFrame(c, _ctr.dx + 78, _ctr.dy + 18, 110, 78);
     _boxFrame(c, _ctr.dx + 14, _ctr.dy + 102, 174, 58);
