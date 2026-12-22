@@ -679,6 +679,23 @@ class HondaLive {
     return null;
   }
 
+  /// MAP (kPa) จากก้อน 2610 · กล่องเทอร์โบรุ่นใหม่ (Civic FE/FL 1.5T ฯลฯ) ไม่ใส่ค่าในช่อง MAP แบบ 1 ไบต์ (เป็น 0 ตลอด)
+  ///  แต่มี MAP ละเอียด (PBAENAN, mmHg) ที่ใช้ได้ทุกรุ่น — เช็กกับคำตอบจริงของ City 2023: 38 kPa = 285.4 mmHg ตรงกัน
+  static double? _mapKpa() {
+    double? raw(String k) {
+      final h = HondaDb.byKey[k];
+      final b = d?.hblk[h?.did ?? -1];
+      if (h == null || b == null || DateTime.now().difference(b.$2).inMilliseconds > 3000) return null;
+      final v = h.decode(b.$1)?.$1;
+      return v == null || !v.isFinite ? null : v;
+    }
+
+    final hi = raw('2610:PBAENAN');
+    if (hi != null && hi > 50) return hi * 0.133322; // mmHg → kPa
+    final m = raw('2610:MAP');
+    return m != null && m > 0 ? m : null;
+  }
+
   /// ค่าล่าสุดของ key (ค่าที่ได้ภายใน 3 วิ)
   static double? value(String key) {
     final cd = d;
@@ -695,9 +712,10 @@ class HondaLive {
         final v = k >= 0 ? cd.custNow(k) : null;
         if (v != null && v > -1.2 && v < 4) return v;
       }
-      final m = value('2610:MAP'), b = value('2610:BARO');
+      final m = _mapKpa(), b = value('2610:BARO');
       return m == null ? null : (m - (b != null && b > 50 && b < 120 ? b : 101.3)) / 100;
     }
+    if (key == '2610:MAP' && !demo) return _mapKpa();
     final h = HondaDb.byKey[key];
     if (h == null) return null;
     if (demo) {

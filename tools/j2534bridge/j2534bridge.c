@@ -540,6 +540,9 @@ static int discover(unsigned long baud) {
     pIoctl(c2, IO_CLEAR_RX, NULL, NULL);
     r = pWrite(c2, &t, &c, 200);
     logf_("discover: ask all %s -> %ld", is29 ? "18DB33F1" : "7DF", r);
+    // รถ Honda 29 บิตรุ่นใหม่: หลายกล่องตอบ 01 พร้อมกัน (EF / 01 / 02 / 06 / 07 / 10 / 1E) และกล่องอื่นมักตอบก่อน
+    //  → รอฟังให้ครบ แล้วเลือกกล่องเครื่อง (7E8 / 18DAF110) ก่อน · ไม่มีค่อยใช้กล่องแรกที่ตอบ
+    unsigned long first = 0, best = 0;
     DWORD end = now() + 400;
     while ((long)(end - now()) > 0) {
       PASSTHRU_MSG in;
@@ -548,18 +551,24 @@ static int discover(unsigned long baud) {
       if (k == 0 || in.DataSize < 6 || (in.RxStatus & RX_TX_MSG)) continue;
       unsigned long id = ((unsigned long)in.Data[0] << 24) | ((unsigned long)in.Data[1] << 16) | ((unsigned long)in.Data[2] << 8) | in.Data[3];
       if (in.Data[5] != 0x41) continue;   // ต้องเป็นคำตอบ 41 00
-      if (!is29 && id >= 0x7E8 && id <= 0x7EF) {
-        eng11 = id - 8;
-        logf_("discover: engine answers at %lX (ask %lX)", id, eng11);
-        found = 11;
+      int ok = is29 ? (id & 0x1FFFFF00UL) == 0x18DAF100UL : (id >= 0x7E8 && id <= 0x7EF);
+      if (!ok) continue;
+      logf_("discover: reply from %08lX", id);
+      if (!first) first = id;
+      if (id == (is29 ? 0x18DAF110UL : 0x7E8UL)) {
+        best = id;
         break;
       }
-      if (is29 && (id & 0x1FFFFF00UL) == 0x18DAF100UL) {
-        eng29 = 0x18DA00F1UL | ((id & 0xFF) << 8);
-        logf_("discover: engine answers at %08lX (ask %08lX)", id, eng29);
-        found = 29;
-        break;
-      }
+    }
+    if (!best) best = first;
+    if (best && !is29) {
+      eng11 = best - 8;
+      logf_("discover: engine answers at %lX (ask %lX)", best, eng11);
+      found = 11;
+    } else if (best) {
+      eng29 = 0x18DA00F1UL | ((best & 0xFF) << 8);
+      logf_("discover: engine answers at %08lX (ask %08lX)", best, eng29);
+      found = 29;
     }
   }
   pDisconnect(c2);
