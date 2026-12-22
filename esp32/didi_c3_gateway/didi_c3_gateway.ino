@@ -32,6 +32,7 @@
 #include <esp_wifi.h>
 #endif
 #include "didinow.h"
+#include "carprof.h"     // โปรไฟล์รถแต่ละคัน (แยกไฟล์: Arduino สร้าง prototype ไว้บนสุด ก่อน struct ใน .ino)
 #if USE_BLE
 #if CONFIG_IDF_TARGET_ESP32
 #include "c3bt.h"       // Bluetooth ธรรมดา (SPP) + BLE (Bluedroid ในตัว core)
@@ -332,7 +333,6 @@ static bool dtcClear() {
 // คันใหม่ = เรียนรู้ 60 วิแรกแล้วจำ (สูงสุด 6 คัน · เต็ม = ทับคันที่ไม่ได้ใช้นานสุด) · ย้ายไปคันอื่น = เจอ VIN ใหม่ เรียนรู้ใหม่เอง
 #define CAR_N 6
 #define CAR_MAGIC 0xCA7F0001u
-struct CarProf { uint32_t magic; char key[20]; uint8_t proto, bad, good, learned; uint32_t seen; };
 static CarProf carP = {};
 static int carSlot = -1;
 static uint8_t carState = 0;          // 0 = ยังไม่รู้ · 1 = คันใหม่ (กำลังเรียนรู้) · 2 = รู้จักแล้ว
