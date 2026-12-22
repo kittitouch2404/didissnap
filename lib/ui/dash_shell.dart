@@ -18,6 +18,7 @@ import 'picture_dash.dart';
 import 'pro_pages.dart';
 import 'pro_pages2.dart';
 import 'pro_pages3.dart';
+import 'pro_pages4.dart';
 import 'perf_page.dart';
 import 'pids_page.dart';
 import 'race_dash.dart';
@@ -471,6 +472,7 @@ class _DashShellState extends State<DashShell> {
       'center' => paint((f) => CenterTachPainter(f)),
       'twin' => paint((f) => TwinDialPainter(f)),
       'six' => paint((f) => SixArcPainter(f)),
+      'laptach' => paint((f) => LapTachPainter(f, hub.lap)),
       'perf' => PerfPage(key: ValueKey(id), hub: hub),
       'pids' => PidsPage(key: ValueKey(id), hub: hub),
       'loglive' => LogViewerPage(key: ValueKey(id), hub: hub, live: true, embedded: true),

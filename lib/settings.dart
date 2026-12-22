@@ -29,6 +29,7 @@ const List<(String, String)> kPages = [
   ('center', 'Center tach (เกจกลางจอ + 8 ช่อง)'),
   ('twin', 'Twin dial (เกจรอบ + เกจความเร็ว + 8 ช่อง)'),
   ('six', 'Six arc (6 เกจครึ่งวง · กดค้างเลือกค่า)'),
+  ('laptach', 'Lap tach (เกจสนาม: เกียร์ใหญ่ + เวลารอบ + delta)'),
   ('perf', 'Record (จับเวลาออกตัว 0-100, 1/4 ไมล์)'),
   ('pids', 'ตารางค่า OBD2 ทั้งหมด'),
   ('picture', 'รูปพื้นหลังของคุณ'),
