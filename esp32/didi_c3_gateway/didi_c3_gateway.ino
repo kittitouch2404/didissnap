@@ -846,10 +846,10 @@ static bool capChanged(const twai_message_t& fr) {
 static void capLoop() {
   if (!capOn) {
     disconnect();
-    static const uint32_t BR[4] = {0, 500000, 250000, 1000000};
+    static const uint32_t CAP_BR[4] = {0, 500000, 250000, 1000000};
     uint32_t tryBr[2] = {500000, 250000};
     int nb = 2;
-    if (capBaud >= 1 && capBaud <= 3) { tryBr[0] = BR[capBaud]; nb = 1; }
+    if (capBaud >= 1 && capBaud <= 3) { tryBr[0] = CAP_BR[capBaud]; nb = 1; }
     capKbps10 = 0;
     for (int i = 0; i < nb && !capKbps10; i++) {
       if (!canobd::start(PIN_CAN_TX, canRx, tryBr[i], true)) continue;   // ฟังอย่างเดียว · รับทุก ID
