@@ -505,6 +505,18 @@ class AppSettings extends ChangeNotifier {
         'sec': liveGraphSec,
         'colors': _s('liveColors', ''),
         'tiles': _s('tileStyles', ''),
+        // ของประจำรถ: ค่า Honda ที่เลือก (ช่อง HONDA 1-24) + รุ่น / กล่อง / ผลสแกน / ชื่อที่ตั้งเอง · Custom PID 4 ช่อง · เกียร์
+        //  (เดิมไม่ได้บันทึก → เปลี่ยนพรีเซ็ตแล้วช่อง HONDA ยังเป็นค่าของรถคันเดิม)
+        'honda': {
+          'sel': hondaSel,
+          'model': hondaModel,
+          'addr': hondaAddr,
+          'scan': hondaScan,
+          'names': _s('hondaNames', ''),
+        },
+        'cp': [for (var i = 0; i < nCustom; i++) _s('cp$i', '{}')],
+        'gears': _p.getStringList('gears') ?? const <String>[],
+        'gearType': gearType,
         if (ecu) ...{'ecuKind': ecuKind, 'linkId': linkId, 'maxxId': maxxId},
       };
 
@@ -520,6 +532,24 @@ class AppSettings extends ChangeNotifier {
     if (p['ecuKind'] is int) _p.setInt('ecuKind', (p['ecuKind'] as int).clamp(0, 6));
     if (p['linkId'] is int) _p.setInt('linkId', p['linkId'] as int);
     if (p['maxxId'] is int) _p.setInt('maxxId', p['maxxId'] as int);
+    final h = p['honda'];
+    if (h is Map && !kToyota) {
+      if (h['sel'] is List) _p.setStringList('hondaSel', [for (final x in h['sel'] as List) '$x'].take(nHonda).toList());
+      if (h['model'] is String) _p.setString('hondaModel', h['model'] as String);
+      if (h['addr'] is String) _p.setString('hondaAddr', h['addr'] as String);
+      if (h['scan'] is String) _p.setString('hondaScan', h['scan'] as String);
+      if (h['names'] is String) _p.setString('hondaNames', h['names'] as String);
+    }
+    final cp = p['cp'];
+    if (cp is List) {
+      for (var i = 0; i < nCustom && i < cp.length; i++) {
+        if (cp[i] is String) _p.setString('cp$i', cp[i] as String);
+      }
+      _cpCache.clear();
+    }
+    final g = l('gears');
+    if (g != null && g.isNotEmpty) _p.setStringList('gears', g);
+    if (p['gearType'] is int) _p.setInt('gearType', p['gearType'] as int);
     notifyListeners();
   }
 

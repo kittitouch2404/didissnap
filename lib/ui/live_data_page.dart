@@ -7,6 +7,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData, HardwareKeyboard, KeyDownEvent, KeyRepeatEvent, KeyEvent, LogicalKeyboardKey;
 import '../i18n.dart';
 
+import '../data/honda_db.dart' show HondaLive;
 import '../data/hub.dart';
 import '../data/services.dart';
 import '../settings.dart';
@@ -196,6 +197,13 @@ class _LiveDataPageState extends State<LiveDataPage> {
           if (p == null) return;
           s.applyLive(p);
           s.livePresetCur = n;
+          // ผลสแกน Honda ของรถคันนั้น (ไว้เลือกก้อนที่ตอบ) → ใช้แทนของคันเดิม
+          if (p['honda'] is Map) {
+            try {
+              final m = s.hondaScan.isEmpty ? const <String, dynamic>{} : jsonDecode(s.hondaScan) as Map<String, dynamic>;
+              HondaLive.scan.value = {for (final e in m.entries) int.parse(e.key, radix: 16): ((e.value as num).toInt(), null)};
+            } catch (_) {}
+          }
           _st.clear();
           setState(() {});
           _snack('${tr('ใช้พรีเซ็ต')} "$n"');
