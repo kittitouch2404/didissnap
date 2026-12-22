@@ -17,6 +17,7 @@ import 'paint_utils.dart';
 import 'picture_dash.dart';
 import 'pro_pages.dart';
 import 'pro_pages2.dart';
+import 'pro_pages3.dart';
 import 'perf_page.dart';
 import 'pids_page.dart';
 import 'race_dash.dart';
@@ -468,6 +469,8 @@ class _DashShellState extends State<DashShell> {
       'redstripe' => paint((f) => RedStripePainter(f)),
       'ecu' => paint((f) => EcuPainter(f)),
       'center' => paint((f) => CenterTachPainter(f)),
+      'twin' => paint((f) => TwinDialPainter(f)),
+      'six' => paint((f) => SixArcPainter(f)),
       'perf' => PerfPage(key: ValueKey(id), hub: hub),
       'pids' => PidsPage(key: ValueKey(id), hub: hub),
       'loglive' => LogViewerPage(key: ValueKey(id), hub: hub, live: true, embedded: true),
