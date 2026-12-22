@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.20b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.22"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.20b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.22"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -220,6 +220,7 @@ static bool pidOn(uint8_t p) {
 //  Honda รุ่นใหม่ (CAN 29 บิต เช่น Civic 1.5T, City 1.0T): ไม่มี 05/0F แต่มี 67 (น้ำ) / 68 (อากาศเข้า) แบบมาตรฐานใหม่
 //   → ถาม 67/68 เมื่อ 05/0F ไม่ตอบ (และถามแม้รายการบอกว่าไม่มี — บางคันตอบทั้งที่ไม่ได้ประกาศ)
 static uint8_t coreMiss[5] = {0, 0, 0, 0, 0};
+static uint8_t coreGood = 0;   // บิตตาม coreIdx: ตอบได้อย่างน้อย 1 ครั้ง (ใช้จำรถแต่ละคัน)
 static int coreIdx(uint8_t p) { return p == 0x05 ? 0 : p == 0x0F ? 1 : p == 0x42 ? 2 : p == 0x67 ? 3 : p == 0x68 ? 4 : -1; }
 static bool slowOn(uint8_t p) {
   if (p == 0x67 && pidOn(0x05) && coreMiss[0] == 0) return false;   // มีค่าน้ำแบบเดิมแล้ว
@@ -235,6 +236,7 @@ static bool fastOn(uint8_t p) { return pidOn(p) || !pidMask[0]; }
 static bool readMasks() {
   memset(pidMask, 0, sizeof(pidMask));
   memset(coreMiss, 0, sizeof(coreMiss));
+  coreGood = 0;
   for (int g = 0; g < 3; g++) {
     if (g && !(pidMask[g - 1] & 1)) break;
     uint8_t q[2] = {0x01, (uint8_t)(g * 0x20)}, r[8];
@@ -270,7 +272,7 @@ static bool pid(uint8_t p) {
     if (ci >= 0 && !pidOn(p) && coreMiss[ci] < 255) coreMiss[ci]++;
     return false;
   }
-  if (ci >= 0) coreMiss[ci] = 0;
+  if (ci >= 0) { coreMiss[ci] = 0; coreGood |= 1 << ci; }
   const uint8_t* b = r + 2;
   int m = n - 2;
   switch (p) {
@@ -322,6 +324,124 @@ static int dtcRead(char codes[16][6]) {
 static bool dtcClear() {
   uint8_t q[1] = {0x04}, r[8];
   return ask(q, 1, r, sizeof(r), 1500) >= 1 && r[0] == 0x44;
+}
+
+// ---------------------------------------------------------------- จำรถแต่ละคัน
+// ต่อรถได้ → อ่าน VIN (09 02) · รถเก่าไม่มี VIN = ใช้ลายนิ้วมือ (โปรโตคอล + รายการ PID + กล่อง)
+// รู้จักแล้ว = ใช้ค่าที่เรียนรู้ไว้ทันที (เช่น รถที่ไม่มี 05/0F → ถาม 67/68 เลย ไม่ต้องรอพลาด 3 ครั้ง)
+// คันใหม่ = เรียนรู้ 60 วิแรกแล้วจำ (สูงสุด 6 คัน · เต็ม = ทับคันที่ไม่ได้ใช้นานสุด) · ย้ายไปคันอื่น = เจอ VIN ใหม่ เรียนรู้ใหม่เอง
+#define CAR_N 6
+#define CAR_MAGIC 0xCA7F0001u
+struct CarProf { uint32_t magic; char key[20]; uint8_t proto, bad, good, learned; uint32_t seen; };
+static CarProf carP = {};
+static int carSlot = -1;
+static uint8_t carState = 0;          // 0 = ยังไม่รู้ · 1 = คันใหม่ (กำลังเรียนรู้) · 2 = รู้จักแล้ว
+static uint8_t carCountV = 0;
+static uint32_t carLearnAt = 0, carAns0 = 0;
+static char carVin[18] = "";
+static volatile bool rescanWant = false;
+static bool carGet(int i, CarProf& p) {
+  char k[8];
+  snprintf(k, sizeof(k), "car%d", i);
+  return prefs.getBytes(k, &p, sizeof(p)) == sizeof(p) && p.magic == CAR_MAGIC;
+}
+static void carPut(int i, const CarProf& p) {
+  char k[8];
+  snprintf(k, sizeof(k), "car%d", i);
+  prefs.putBytes(k, &p, sizeof(p));
+}
+static uint8_t carCount() {
+  CarProf p;
+  uint8_t n = 0;
+  for (int i = 0; i < CAR_N; i++) if (carGet(i, p)) n++;
+  return n;
+}
+static bool vinChar(uint8_t c) { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z' && c != 'I' && c != 'O' && c != 'Q'); }
+static void readVin() {
+  carVin[0] = 0;
+  uint8_t q[2] = {0x09, 0x02}, r[72];
+  int n = ask(q, 2, r, sizeof(r), dnIsCan(proto) ? 300 : 800, true);
+  if (n < 19 || r[0] != 0x49 || r[1] != 0x02) return;
+  int k = 0;
+  for (int i = 2; i < n && k < 17; i++) if (vinChar(r[i])) carVin[k++] = (char)r[i];   // ข้ามเลขลำดับ/ไบต์เติม
+  carVin[k] = 0;
+  if (k != 17) carVin[0] = 0;
+}
+static void carIdentify() {
+  readVin();
+  char key[20];
+  if (carVin[0]) strlcpy(key, carVin, sizeof(key));
+  else snprintf(key, sizeof(key), "F%X%08X%03X", (unsigned)proto, (unsigned)pidMask[0], dnIsCan(proto) ? (unsigned)(canobd::ecuRx & 0xFFF) : 0u);
+  uint32_t seq = prefs.getUInt("carseq", 0) + 1;
+  int freeI = -1, oldI = -1;
+  uint32_t oldSeen = UINT32_MAX;
+  CarProf p;
+  carSlot = -1;
+  for (int i = 0; i < CAR_N; i++) {
+    if (!carGet(i, p)) { if (freeI < 0) freeI = i; continue; }
+    if (!strcmp(p.key, key)) { carSlot = i; carP = p; break; }
+    if (p.seen < oldSeen) { oldSeen = p.seen; oldI = i; }
+  }
+  if (carSlot >= 0) {
+    carState = 2;
+    // ใช้ที่เรียนรู้ไว้: ข้ามน้ำ/อากาศแบบเดิมเฉพาะเมื่อรู้ว่าแบบใหม่ (67/68) ตอบได้จริง
+    if ((carP.bad & 1) && (carP.good & 8)) coreMiss[0] = 3;
+    if ((carP.bad & 2) && (carP.good & 16)) coreMiss[1] = 3;
+    if (carP.bad & 4) coreMiss[2] = 3;
+    if (carP.bad & 8) coreMiss[3] = 3;
+    if (carP.bad & 16) coreMiss[4] = 3;
+  } else {
+    carState = 1;
+    carSlot = freeI >= 0 ? freeI : (oldI >= 0 ? oldI : 0);
+    memset(&carP, 0, sizeof(carP));
+    carP.magic = CAR_MAGIC;
+    strlcpy(carP.key, key, sizeof(carP.key));
+  }
+  // เขียนแฟลชเฉพาะที่เปลี่ยน (ต่อใหม่บ่อย ๆ คันเดิมในรอบเปิดเครื่องเดียวกัน = ไม่ต้องเขียนซ้ำ)
+  static int seenSlot = -1;
+  if (carState == 1 || carSlot != seenSlot || carP.proto != proto) {
+    seenSlot = carSlot;
+    carP.proto = proto;
+    carP.seen = seq;
+    prefs.putUInt("carseq", seq);
+    carPut(carSlot, carP);
+  }
+  if (prefs.getUChar("lastp", 0) != proto) prefs.putUChar("lastp", proto);
+  carCountV = carCount();
+  carLearnAt = millis() + 60000;
+  carAns0 = answers;
+  Serial.printf("[car] %s %s slot %d bad %02X good %02X\n", carState == 2 ? "known" : "new", key, carSlot, carP.bad, carP.good);
+}
+// 60 วิหลังต่อรถได้: จำว่าค่าหลักตัวไหนตอบ/ไม่ตอบ (ต้องได้คำตอบรวมพอสมควร = การเชื่อมต่อปกติ)
+static void carLearn() {
+  if (!carState || !carLearnAt || (int32_t)(millis() - carLearnAt) < 0) return;
+  carLearnAt = 0;
+  if (answers - carAns0 < 200) return;
+  uint8_t bad = 0;
+  for (int i = 0; i < 5; i++) if (coreMiss[i] >= 3 && !(coreGood & (1 << i))) bad |= 1 << i;
+  carP.good |= coreGood;
+  carP.bad = (carState == 2 ? (carP.bad | bad) : bad) & ~carP.good;
+  carP.learned = 1;
+  carPut(carSlot, carP);
+  carState = 2;
+  Serial.printf("[car] learned %s bad %02X good %02X\n", carP.key, carP.bad, carP.good);
+}
+static void carForget() {
+  if (carSlot >= 0) {
+    char k[8];
+    snprintf(k, sizeof(k), "car%d", carSlot);
+    prefs.remove(k);
+  }
+  prefs.remove("lastp");
+  carSlot = -1;
+  carState = 0;
+  carLearnAt = 0;
+  carCountV = carCount();
+}
+static uint8_t pidCount() {
+  uint8_t n = 0;
+  for (int p = 1; p <= 0x60; p++) if (p % 0x20 && pidOn(p)) n++;
+  return n;
 }
 
 // ---------------------------------------------------------------- หารถ: CAN 500k → CAN 250k → K-line เร็ว → K-line ช้า
@@ -450,11 +570,22 @@ static void disconnect() {
   kline::stop();
   proto = DN_P_NONE;
   carLink = DN_LINK_WAIT;
+  carState = 0;
+  carLearnAt = 0;
 }
 static bool connect() {
   carLink = DN_LINK_WAIT;
   canDiag = "";
   canHeard = false;
+  // คันล่าสุดใช้ K-Line / CAN 250k → ลองแบบนั้นก่อน (ไม่ต้องรอลอง CAN 500k ก่อนทุกครั้ง)
+  uint8_t lp = prefs.getUChar("lastp", 0);
+  if (dnIsK(lp)) {
+    setDiag("trying last car: K-line");
+    if (lp == DN_P_KWPFAST ? tryK(true) : tryK(false, true)) return true;
+  } else if (lp == DN_P_CAN250 || lp == DN_P_CAN250X) {
+    setDiag("trying last car: CAN 250k");
+    if (tryCan(250000, DN_P_CAN250, DN_P_CAN250X)) return true;
+  }
   setDiag("trying CAN 500k");
   if (tryCan(500000, DN_P_CAN500, DN_P_CAN500X)) return true;
   if (tryCan(250000, DN_P_CAN250, DN_P_CAN250X)) return true;
@@ -647,6 +778,7 @@ static void gotCmd(const uint8_t* d, int n) {
   if (c->type == DN_WIFI) { c3wifi::command(d, n); return; }
   if (c->type == DN_GWCMD && c->cmd == DN_CMD_DYNO) { dynoUntil = millis() + 2500; return; }
   if (c->type == DN_GWCMD && c->cmd == DN_CMD_REBOOT) { rebootAt = millis() + 400; return; }   // แอป/พิทสั่งรีเซ็ต Superlink
+  if (c->type == DN_GWCMD && c->cmd == DN_CMD_RESCAN) { rescanWant = true; return; }           // ลืมรถคันนี้ แล้วหา/เรียนรู้ใหม่   // แอป/พิทสั่งรีเซ็ต Superlink
   if (c->type == DN_GWCMD && (c->cmd == DN_CMD_MODE_LINK || c->cmd == DN_CMD_MODE_MAXX || c->cmd == DN_CMD_MODE_FT || c->cmd == DN_CMD_MODE_ECUAUTO ||
                                 c->cmd == DN_CMD_MODE_HALTECH || c->cmd == DN_CMD_MODE_MOTEC)) {
     uint8_t k = c->cmd == DN_CMD_MODE_LINK ? 1 : c->cmd == DN_CMD_MODE_MAXX ? 2 : c->cmd == DN_CMD_MODE_FT ? 3
@@ -788,6 +920,14 @@ static void sendCust(uint32_t now) {
   }
   uint8_t nr = custRawNew;
   for (int i = 0; i < DN_NCUST && nr; i++) if (nr & (1 << i)) { custRawNew &= ~(1 << i); tx(&custRaw[i], sizeof(custRaw[i])); break; }
+}
+static void sendCar() {
+  DidiNowCar m = {};
+  m.magic = DIDINOW_MAGIC; m.type = DN_CAR;
+  m.state = carState; m.proto = proto; m.nCars = carCountV;
+  m.bad = carP.bad; m.good = carP.good | coreGood; m.nPids = pidCount();
+  strlcpy(m.vin, carVin, sizeof(m.vin));
+  tx(&m, sizeof(m));
 }
 static void sendInfo() {
   DidiNowInfo m = {};
@@ -1434,7 +1574,7 @@ static void obdTask(void*) {
     if (carLink != DN_LINK_OK && ecuKind == 4 && autoObd && obdTries >= 1) { autoObd = false; obdTries = 0; continue; }   // หาเอง: ไม่เจอรถ OBD → กลับไปหากล่องแต่งอีกรอบ
     if (carLink != DN_LINK_OK) {
       if (ecuKind == 4) obdTries++;
-      if (connect()) { carLink = DN_LINK_OK; fails = 0; obdTries = 0; lastOk = millis(); rtcProto = proto; Serial.printf("[obd] connected: %s\n", DN_P_NAME[proto]); }
+      if (connect()) { carLink = DN_LINK_OK; fails = 0; obdTries = 0; lastOk = millis(); rtcProto = proto; Serial.printf("[obd] connected: %s\n", DN_P_NAME[proto]); carIdentify(); }
       else {
         // ไม่เจอรถ: โชว์ผลฝั่ง CAN ค้างไว้ 3 วิ (ข้อความ K-line วิ่งผ่านเร็ว ไม่บังสาเหตุฝั่ง CAN)
         if (canDiag.length()) setDiag(canDiag.c_str());
@@ -1443,6 +1583,8 @@ static void obdTask(void*) {
       }
       continue;
     }
+    if (rescanWant) { rescanWant = false; carForget(); disconnect(); Serial.println("[car] rescan (from app)"); continue; }
+    carLearn();
     if (pendCmd == DN_CMD_DTC_READ || pendCmd == DN_CMD_DTC_CLEAR) { handleCmd(); continue; }
     if (rawPending) { handleRaw(); continue; }
     if (dynoOn()) {                                     // วัดแรงม้า: รอบ → ความเร็ว → รอบ → ความเร็ว → TPS
@@ -1526,6 +1668,7 @@ void setup() {
     else ok = connect();
     Serial.printf("[wake] car %s\n", ok ? "found" : "not found -> sleep");
     if (!ok && !usbHost()) deepSleep(WAKE_NOVBAT_S);
+    if (ok && !linkMode) carIdentify();
     if (ok) { carLink = DN_LINK_OK; fails = 0; lastOk = millis(); }
   }
 #if USE_BLE
@@ -1611,5 +1754,7 @@ void loop() {
   sendLinkX(now);
   static uint32_t lastInfo = 0;
   if (!demo && carLink != DN_LINK_OK && now - lastInfo >= 700) { lastInfo = now; sendInfo(); }   // ผลตรวจสายขึ้นจอ
+  static uint32_t lastCarTx = 0;
+  if (!demo && !linkMode && carLink == DN_LINK_OK && carState && now - lastCarTx >= 2000) { lastCarTx = now; sendCar(); }
   delay(2);
 }

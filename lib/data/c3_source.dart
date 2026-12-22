@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:flutter/services.dart';
 
 import 'app_log.dart';
@@ -20,7 +22,23 @@ import 'honda_db.dart';
 /// แหล่งข้อมูล: ESP32-C3 ที่ช่อง OBD2 (อ่าน CAN / K-line เอง) ต่อทาง Bluetooth BLE
 ///  C3 ส่งค่ารถมาเอง ~30 ครั้ง/วินาที (DidiNowGw) · DTC / Custom PID / CVT TEMP ฝากให้ C3 ถามรถ
 ///  รูปแบบแพ็กเก็ตตรงกับ didinow.h (little-endian)
+/// รถที่ Superlink ต่ออยู่ (เฟิร์มแวร์ 2026.12.22 ขึ้นไป) · จำแต่ละคันด้วย VIN / ลายนิ้วมือ
+class C3Car {
+  C3Car(this.state, this.proto, this.nCars, this.bad, this.good, this.nPids, this.vin);
+  final int state; // 1 = คันใหม่ (กำลังเรียนรู้) · 2 = รู้จักแล้ว
+  final int proto, nCars, bad, good, nPids;
+  final String vin;
+  static const protoNames = ['search', 'DEMO', 'CAN 500k', 'CAN 250k', 'K ISO9141', 'K KWP fast', 'K KWP slow', 'CAN 500k 29bit', 'CAN 250k 29bit'];
+  String get protoName => proto < protoNames.length ? protoNames[proto] : '#$proto';
+  static C3Car? parse(Uint8List e) {
+    if (e.length < 29) return null;
+    final v = String.fromCharCodes(e.sublist(11, 29).takeWhile((c) => c != 0));
+    return C3Car(e[5], e[6], e[7], e[8], e[9], e[10], v);
+  }
+}
+
 class C3Source implements CarSource {
+  static final ValueNotifier<C3Car?> car = ValueNotifier<C3Car?>(null);
   late final C3Link _tr; // BLE หรือ WiFi (ตามที่ตั้ง)
   static const int _magic = 0x31444944; // "DID1"
   static const _proto = ['search', 'DEMO', 'CAN 500k', 'CAN 250k', 'K ISO9141', 'K KWP fast', 'K KWP slow', 'CAN 500k 29bit', 'CAN 250k 29bit',
@@ -114,6 +132,7 @@ class C3Source implements CarSource {
         _hub?.c3pair.sender = null;
         _hub?.c3wifi.sender = null;
         _hub?.c3pair.linkChanged();
+        car.value = null;
         if (_bleState == 'connected') {
           _hub?.c3ota.onLink(false);
           _fullReconnect('BLE หลุด ($e)');
@@ -167,6 +186,16 @@ class C3Source implements CarSource {
         }
       case 19: // DN_WIFIST: สถานะ WiFi ของ C3
         _hub?.c3wifi.onStatus(e);
+      case 24: // DN_CAR: รถที่ต่ออยู่ (จำแต่ละคัน)
+        final c = C3Car.parse(e);
+        if (c != null) {
+          final old = car.value;
+          if (old == null || old.vin != c.vin || old.state != c.state) {
+            AppLog.i('Superlink: ${c.state == 2 ? 'รู้จักรถคันนี้แล้ว' : 'รถคันใหม่ กำลังเรียนรู้'} · ${c.protoName} · '
+                'VIN ${c.vin.isEmpty ? '-' : c.vin} · PID ${c.nPids} · จำไว้ ${c.nCars} คัน · ข้าม ${c.bad.toRadixString(16)}');
+          }
+          car.value = c;
+        }
     }
   }
 
@@ -430,6 +459,14 @@ class C3Source implements CarSource {
   }
 
   DateTime _linkOffAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// ลืมรถคันที่ต่ออยู่ แล้วให้ Superlink หารถ / เรียนรู้ใหม่ (เฟิร์มแวร์ 2026.12.22 ขึ้นไป)
+  bool rescanCar() {
+    if (_bleState != 'connected') return false;
+    _tr.write(_cmd(13, 0));
+    car.value = null;
+    return true;
+  }
 
   /// รีเซ็ต Superlink (เฟิร์มแวร์ 2026.12.11 ขึ้นไป) → false = ยังไม่ได้ต่อ Bluetooth
   bool reboot() {

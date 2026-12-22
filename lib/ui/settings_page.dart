@@ -11,6 +11,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/c3_source.dart';
 import '../data/c3_cal.dart';
 import '../data/car_data.dart';
 import '../data/custom_pid.dart';
@@ -389,6 +390,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
                 subtitle: Text(_sub(t)),
               ),
             if (s.source == SourceType.c3) ...[
+              _CarProfileTile(hub: hub),
               const _Header('กล่อง ECU'),
               for (final (k, t, sub) in const [
                 (4, 'หาเองอัตโนมัติ (Link / MaxxECU / FuelTech / Haltech / MoTeC / OBD)', 'ฟังหากล่องแต่งก่อน (Link → MaxxECU → FuelTech → Haltech → MoTeC) ไม่เจอค่อยถาม OBD ปกติ · Haltech / MoTeC ต้องเฟิร์มแวร์ 2026.12.10b ขึ้นไป'),
@@ -4113,6 +4115,47 @@ class _EcuFoundState extends State<_EcuFound> {
             ),
         ]),
       ]),
+    );
+  }
+}
+
+/// รถที่ Superlink จำไว้ (VIN / ลายนิ้วมือ) + ปุ่มสแกนใหม่ · เฟิร์มแวร์ 2026.12.22 ขึ้นไป
+class _CarProfileTile extends StatelessWidget {
+  const _CarProfileTile({required this.hub});
+  final DataHub hub;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<C3Car?>(
+      valueListenable: C3Source.car,
+      builder: (context, c, _) {
+        const names = ['น้ำ (05)', 'อากาศเข้า (0F)', 'แบต (42)', 'น้ำแบบใหม่ (67)', 'อากาศแบบใหม่ (68)'];
+        final skip = [for (var i = 0; i < 5; i++) if (c != null && (c.bad >> i) & 1 == 1) names[i]];
+        final vin = c == null || c.vin.isEmpty ? '' : c.vin.substring(c.vin.length - 6);
+        return ListTile(
+          dense: true,
+          leading: Icon(c == null ? Icons.directions_car_outlined : c.state == 2 ? Icons.verified_outlined : Icons.manage_search,
+              color: c?.state == 2 ? kGreen : null),
+          title: Text(c == null
+              ? 'รถที่ Superlink จำไว้: ยังไม่ได้ต่อรถ (ต้องเฟิร์มแวร์ 2026.12.22 ขึ้นไป)'
+              : '${c.state == 2 ? 'รู้จักรถคันนี้แล้ว' : 'รถคันใหม่ · กำลังเรียนรู้ (1 นาที)'} · ${c.protoName}'),
+          subtitle: c == null
+              ? null
+              : Text('${vin.isEmpty ? 'ไม่มี VIN (รถเก่า · จำจากชนิดการเชื่อมต่อ)' : 'VIN ...$vin'} · '
+                  'รองรับ ${c.nPids} ค่า · จำไว้ ${c.nCars} คัน'
+                  '${skip.isEmpty ? '' : '\nไม่ถาม (รถไม่ตอบ): ${skip.join(', ')}'}'),
+          trailing: c == null
+              ? null
+              : OutlinedButton(
+                  onPressed: () {
+                    final ok = hub.c3?.rescanCar() ?? false;
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(ok ? 'ให้ Superlink ลืมคันนี้แล้วหารถใหม่' : 'ยังไม่ได้ต่อ Superlink')));
+                  },
+                  child: const Text('สแกนใหม่'),
+                ),
+        );
+      },
     );
   }
 }

@@ -10,11 +10,11 @@
 enum : uint8_t { DN_DATA = 1, DN_CMD = 2, DN_DTC = 3, DN_GW = 4, DN_GWCMD = 5, DN_GWINFO = 6, DN_RAWREQ = 7, DN_RAWRES = 8,
                  DN_CUSTSET = 9, DN_CUST = 10, DN_CUSTINFO = 11, DN_CUSTRAW = 12, DN_CAL = 13, DN_OTA = 14, DN_OTAST = 15,
                  DN_AUTH = 16, DN_AUTHST = 17, DN_WIFI = 18, DN_WIFIST = 19, DN_BEACON = 20,
-                 DN_BLKSET = 21, DN_BLK = 22, DN_LINKX = 23 };
+                 DN_BLKSET = 21, DN_BLK = 22, DN_LINKX = 23, DN_CAR = 24 };
 enum : uint8_t { DN_LINK_DEMO = 0, DN_LINK_WAIT = 1, DN_LINK_OK = 2 };
 enum : uint8_t { DN_CMD_DTC_READ = 1, DN_CMD_DTC_CLEAR = 2, DN_CMD_MODE_AUTO = 3, DN_CMD_MODE_DEMO = 4,
                  DN_CMD_DYNO = 5, DN_CMD_MODE_LINK = 6, DN_CMD_MODE_MAXX = 7, DN_CMD_MODE_FT = 8, DN_CMD_MODE_ECUAUTO = 9,
-                 DN_CMD_MODE_HALTECH = 10, DN_CMD_MODE_MOTEC = 11, DN_CMD_REBOOT = 12 };   // HALTECH: Broadcast V2 (1M) · MOTEC: M400/M600/M800 Set 3 (CRC32)
+                 DN_CMD_MODE_HALTECH = 10, DN_CMD_MODE_MOTEC = 11, DN_CMD_REBOOT = 12, DN_CMD_RESCAN = 13 };   // HALTECH: Broadcast V2 (1M) · MOTEC: M400/M600/M800 Set 3 (CRC32)
 // ECUAUTO: หาเอง Link → MaxxECU → FuelTech (ฟังอย่างเดียว) ไม่เจอค่อยถาม OBD ปกติ · id = CAN ID ของ Link (0 = 1000)
 // LINK / MAXX / FT: ฟังสตรีมจากกล่องแต่ง (ไม่ส่งอะไรออกบัส) · id = CAN ID (Link 0 = 1000 · MaxxECU 0 = 0x520)   // DYNO: แอปส่งทุก 1 วิ ตอนวัดแรงม้า → C3 ถามแค่รอบ/ความเร็ว/TPS ให้ถี่ที่สุด (หมดอายุเองใน 2.5 วิ)
 // โปรโตคอลที่ C3 ใช้คุยกับรถ
@@ -74,6 +74,20 @@ struct __attribute__((packed)) DidiNowGw {
 };
 // จอ -> C3 ใช้ DidiNowCmd โดย type = DN_GWCMD (คำตอบ DTC กลับมาเป็น DidiNowDtc เลข id เดียวกัน)
 // C3 -> จอ: ข้อความสถานะ/ผลตรวจสาย ตอนยังหารถไม่เจอ (โชว์ในเมนู OBD ไม่ต้องต่อคอมดู Serial)
+// C3 -> แอป: รถที่ต่ออยู่ (จำแต่ละคันด้วย VIN · รถเก่าไม่มี VIN = ลายนิ้วมือ) · ทุก 2 วิ ตอนต่อรถได้
+//  RESCAN (แอปสั่ง): ลืมคันนี้แล้วหารถ / เรียนรู้ใหม่ทั้งหมด
+struct __attribute__((packed)) DidiNowCar {
+  uint32_t magic;
+  uint8_t type;       // DN_CAR
+  uint8_t state;      // 1 = คันใหม่ (กำลังเรียนรู้ 60 วิแรก) · 2 = รู้จักแล้ว (ใช้ค่าที่จำไว้)
+  uint8_t proto;      // DN_P_*
+  uint8_t nCars;      // จำไว้กี่คัน (สูงสุด 6)
+  uint8_t bad;        // บิต: 0 = 05 น้ำ · 1 = 0F อากาศเข้า · 2 = 42 แบต · 3 = 67 · 4 = 68 → รถไม่ตอบ (ข้ามไป)
+  uint8_t good;       // บิตเดียวกัน: ตอบได้
+  uint8_t nPids;      // จำนวน PID ที่รถบอกว่ารองรับ
+  char vin[18];       // "" = อ่าน VIN ไม่ได้
+};
+
 struct __attribute__((packed)) DidiNowInfo {
   uint32_t magic;
   uint8_t type;       // DN_GWINFO
