@@ -830,15 +830,58 @@ class ElmSource implements CarSource {
     return true;
   }
 
+  /// ความยาวข้อมูลของแต่ละก้อน (เรียนจากคำตอบทีละก้อน) · ถามหลายก้อนในคำสั่งเดียวได้เมื่อรู้ความยาวครบ
+  final Map<int, int> _blkLen = {};
+  bool _blkMultiOff = false;
+
   Future<bool> _pollBlk(ElmSession ses) async {
     final dids = HondaLive.neededDids(_hub!.settings);
     _hAt = DateTime.now();
     if (dids.isEmpty) return true;
     _hi %= dids.length;
+    // แบบ HDS: ถามทีละ 5 ก้อน (22 D1 D2 ... D5) → เร็วกว่าถามทีละก้อน 2-3 เท่า · ใช้เฉพาะก้อนที่รู้ความยาวแล้ว
+    if (!_blkMultiOff) {
+      final grp = <int>[];
+      for (var k = 0; k < dids.length && grp.length < 5; k++) {
+        final d = dids[(_hi + k) % dids.length];
+        if (_blkLen[d] == null) break;
+        grp.add(d);
+      }
+      if (grp.length >= 2) {
+        if (await _blkMulti(ses, HondaLive.hdr16, grp)) {
+          _hi = (_hi + grp.length) % dids.length;
+          return true;
+        }
+        _blkMultiOff = true; // กล่องไม่รับ → ถามทีละก้อนตามเดิม
+        AppLog.i('J2534: กล่องไม่รับการถามหลายก้อนพร้อมกัน → ถามทีละก้อน');
+      }
+    }
     final did = dids[_hi++];
     final r = await _blk(ses, HondaLive.hdr16, did);
     if (r == null || r[0] != 0x62) return false;
+    if (r.length > 3) _blkLen[did] = r.length - 3;
     HondaLive.onBlk(_blkPkt(0, did, r));
+    return true;
+  }
+
+  /// 22 D1 D2 ... → แยกคำตอบ 62 D1 <ข้อมูล> D2 <ข้อมูล> ... ส่งให้ HondaLive ทีละก้อน · false = ใช้ไม่ได้
+  Future<bool> _blkMulti(ElmSession ses, int hdr, List<int> grp) async {
+    final r = await _hdrCmd(ses, _hdrCmds(hdr), '22${grp.map(hex4).join()}');
+    if (r == null) return false;
+    final h = _firstHex(r);
+    final b = <int>[for (var i = 0; i + 1 < h.length; i += 2) int.parse(h.substring(i, i + 2), radix: 16)];
+    if (b.length < 3 || b[0] != 0x62) return false;
+    var p = 1;
+    final parts = <(int, List<int>)>[];
+    for (final d in grp) {
+      final n = _blkLen[d]!;
+      if (p + 2 + n > b.length || b[p] != d >> 8 || b[p + 1] != (d & 0xFF)) return false;
+      parts.add((d, b.sublist(p, p + 2 + n)));
+      p += 2 + n;
+    }
+    for (final (d, x) in parts) {
+      HondaLive.onBlk(_blkPkt(0, d, Uint8List.fromList([0x62, ...x])));
+    }
     return true;
   }
 

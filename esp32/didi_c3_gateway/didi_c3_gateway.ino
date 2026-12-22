@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.23b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.23c"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.23b"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.23c"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -664,6 +664,8 @@ static volatile bool scOn = false;
 static volatile bool blkReset = false;   // รายการก้อนเปลี่ยน → ล้างตัวนับไม่ตอบ
 static uint8_t blkBad[DN_NBLK];          // ก้อนนี้ไม่ได้คำตอบติดกันกี่ครั้ง
 static uint32_t blkNext[DN_NBLK];        // ถามก้อนนี้ได้อีกเมื่อไหร่ (ไม่ตอบ = เว้นห่างขึ้นเรื่อย ๆ สูงสุด 10 วิ)
+static uint8_t blkLen[DN_NBLK];          // ความยาวข้อมูลของก้อน (เรียนจากคำตอบทีละก้อน) · 0 = ยังไม่รู้
+static bool blkMultiOff = false;         // กล่องไม่รับการถามหลายก้อนในคำสั่งเดียว → ถามทีละก้อน
 // เวลารอคำตอบก้อน Honda (22 DID) — "รอสักครู่" (7F..78) ยังต่อเวลาได้เหมือนเดิม
 #define BLK_TMO 100
 // งานเสริม (ก้อน Honda / Custom PID / สแกน) 1 ครั้ง → ต้องถามค่าหลัก (รอบ/ความเร็ว/TPS) อย่างน้อยเท่านี้ก่อนทำงานเสริมครั้งต่อไป
@@ -1110,6 +1112,7 @@ static bool pollCust() {   // คืน true = รอบนี้ถามรถ
 // Custom PID: ถามรถด้วยคำสั่ง/ID ที่จอขอมา แล้วตอบคำตอบดิบกลับไป
 // ถามก้อนข้อมูล 1 ก้อน (22 + DID) แล้วส่งคำตอบดิบให้แอป
 // คืน true = ได้ข้อมูลจริง (62 ..) · false = ไม่ตอบ / ปฏิเสธ (7F) / รถ K-Line
+static int blkLast = 0;   // ความยาวคำตอบล่าสุดของ askBlk (รวม 62 DID DID)
 static bool askBlk(uint16_t hdr, uint16_t did, uint8_t scan) {
   DidiNowBlk m = {};
   m.magic = DIDINOW_MAGIC; m.type = DN_BLK; m.scan = scan; m.did = did;
@@ -1122,7 +1125,37 @@ static bool askBlk(uint16_t hdr, uint16_t did, uint8_t scan) {
     m.n = -2;
   }
   tx(&m, sizeof(m));
+  blkLast = m.n;
   return m.n > 0 && m.data[0] == 0x62;
+}
+// ถามหลายก้อนในคำสั่งเดียว (แบบ HDS: 22 D1 D2 D3) · คำถาม ≤ 7 ไบต์ = 3 ก้อน (เฟรมเดียว)
+//  คำตอบ 62 D1 <ข้อมูล> D2 <ข้อมูล> ... แยกตามความยาวที่เรียนไว้ แล้วส่งให้แอปทีละก้อน (แพ็กเก็ตเดิม) · คืน false = ใช้ไม่ได้
+static bool askBlkMulti(uint16_t hdr, const int* ix, int n) {
+  uint8_t q[7] = {0x22};
+  for (int k = 0; k < n; k++) { q[1 + k * 2] = blkDid[ix[k]] >> 8; q[2 + k * 2] = blkDid[ix[k]] & 0xFF; }
+  static uint8_t rb[200];
+  uint32_t to = hdr ? hdrOf(hdr) : canobd::defTx();
+  int r = canobd::requestTo(to, q, 1 + 2 * n, rb, sizeof(rb), BLK_TMO);
+  if (r < 3 || rb[0] != 0x62) return false;
+  int p = 1;
+  for (int k = 0; k < n; k++) {
+    int L = blkLen[ix[k]];
+    if (p + 2 + L > r || rb[p] != q[1 + k * 2] || rb[p + 1] != q[2 + k * 2]) return false;   // ความยาว / ลำดับไม่ตรง
+    p += 2 + L;
+  }
+  p = 1;
+  for (int k = 0; k < n; k++) {
+    int L = blkLen[ix[k]];
+    DidiNowBlk m = {};
+    m.magic = DIDINOW_MAGIC; m.type = DN_BLK; m.scan = 0; m.did = blkDid[ix[k]];
+    m.data[0] = 0x62;
+    int c = min<int>(2 + L, sizeof(m.data) - 1);
+    memcpy(m.data + 1, rb + p, c);
+    m.n = (int8_t)(1 + c);
+    tx(&m, sizeof(m));
+    p += 2 + L;
+  }
+  return true;
 }
 // สแกนก่อน (ถามติดกันจนครบชุด) · ไม่งั้นถามวนตามรายการ เว้นระยะตามที่แอปตั้ง · คืน true = ใช้รอบนี้ถามไปแล้ว
 static bool pollBlk() {
@@ -1144,7 +1177,7 @@ static bool pollBlk() {
   }
   static uint32_t lastAsk = 0;
   static uint8_t bi = 0;
-  if (blkReset) { blkReset = false; memset(blkBad, 0, sizeof(blkBad)); memset(blkNext, 0, sizeof(blkNext)); }
+  if (blkReset) { blkReset = false; memset(blkBad, 0, sizeof(blkBad)); memset(blkNext, 0, sizeof(blkNext)); memset(blkLen, 0, sizeof(blkLen)); blkMultiOff = false; }
   if (!blkN) return false;
   if ((int32_t)(millis() - blkSeen) > 45000) { blkN = 0; return false; }   // แอปไม่อยู่แล้ว → หยุด ค่าหลักกลับมาเร็วเท่าเดิม
   // ถี่สุด (gap 0): ถามได้ทุกครั้งที่ถึงคิวงานเสริม (สลับกับค่าหลักตาม FAST_PER_EXTRA ใน obdTask)
@@ -1163,7 +1196,24 @@ static bool pollBlk() {
   if (idx < 0) return false;                           // ทุกก้อนยังพักอยู่ → ไปถามค่าหลักแทน
   bi = idx + 1;
   lastAsk = now;
-  if (askBlk(h, d, 0)) { blkBad[idx] = 0; blkNext[idx] = 0; }
+  // ก้อนถัด ๆ ไปที่ถึงคิว + รู้ความยาวแล้ว → ถามรวมทีละ 3 ก้อน (เร็วกว่าถามทีละก้อน ~2-3 เท่า · ค่าหลักไม่ช้าลง)
+  if (dnIsCan(proto) && !blkMultiOff && blkLen[idx] && blkLen[idx] <= 64) {
+    int ix[3] = {idx, 0, 0}, gn = 1;
+    for (int g = 1; g < n && gn < 3; g++) {
+      int i = (idx + g) % n;
+      if (blkLen[i] && blkLen[i] <= 64 && (int32_t)(now - blkNext[i]) >= 0) ix[gn++] = i;
+    }
+    if (gn >= 2) {
+      if (askBlkMulti(h, ix, gn)) {
+        for (int k = 0; k < gn; k++) { blkBad[ix[k]] = 0; blkNext[ix[k]] = 0; }
+        bi = ix[gn - 1] + 1;
+        return true;
+      }
+      blkMultiOff = true;   // กล่องนี้ไม่รับ → ถามทีละก้อนตามเดิม (จนกว่ารายการจะเปลี่ยน)
+      Serial.println("[blk] multi-DID read not accepted -> single");
+    }
+  }
+  if (askBlk(h, d, 0)) { blkBad[idx] = 0; blkNext[idx] = 0; if (blkLast > 3) blkLen[idx] = blkLast - 3; }
   else {
     if (blkBad[idx] < 20) blkBad[idx]++;
     blkNext[idx] = millis() + (blkBad[idx] < 2 ? 0 : min<uint32_t>(10000, 600UL * blkBad[idx] * blkBad[idx]));
