@@ -594,6 +594,24 @@ class ElmSource implements CarSource {
     final slow = slowAll.where((p) => !inMulti.contains(p)).toList();
     var cyc = 0;
     final miss = <String, int>{};
+    // ค่าที่อ่านพลาดติดกัน 4 ครั้ง: เดิมทิ้งถาวร (ต้องเข้าหน้ารวม OBD2 ถึงจะกลับมา)
+    //  ตอนนี้พักไว้แล้วลองใหม่เป็นระยะ: รถบอกว่ารองรับ = ทุก 10 วิ · ไม่ได้บอก = ทุก 60 วิ
+    final retryAt = <String, DateTime>{};
+    bool canTry(String p) => (miss[p] ?? 0) < 4 || !DateTime.now().isBefore(retryAt[p] ?? DateTime(0));
+    void afterTry(String p, bool ok) {
+      if (ok) {
+        miss[p] = 0;
+        retryAt.remove(p);
+        return;
+      }
+      final n = miss[p] = (miss[p] ?? 0) + 1;
+      if (n >= 4) {
+        final pid = p.length == 2 ? int.tryParse(p, radix: 16) : null;
+        final sup = hub.data.supportedPids;
+        final known = pid != null && sup.contains(pid);
+        retryAt[p] = DateTime.now().add(Duration(seconds: known ? 10 : 60));
+      }
+    }
     var si = 0;
     var timeouts = 0;
     var ai = 0;
@@ -618,7 +636,7 @@ class ElmSource implements CarSource {
         // ค่าที่หน้าจอใช้และเปลี่ยนตามเท้า (TPS/Load/MAP/AirFlow/AFR) = กลุ่มเร็ว
         final fast = hub.focusPids
             .where((p) => const {'11', '04', '0B', '10', '34'}.contains(p) &&
-                !inMulti.contains(p) && (miss[p] ?? 0) < 4)
+                !inMulti.contains(p) && canTry(p))
             .toList();
         if (_multi != null) {
           order = <String>['MULTI'];                         // รอบ+ความเร็ว+TPS+Load+MAP+AFR ในคำสั่งเดียว
@@ -657,7 +675,7 @@ class ElmSource implements CarSource {
           final p = slow[si];
           si = (si + 1) % slow.length;
           if (fast.contains(p)) continue;                    // อยู่กลุ่มเร็วแล้ว
-          if ((miss[p] ?? 0) < 4) {
+          if (canTry(p)) {
             order.add(p);
             break;
           }
@@ -668,7 +686,7 @@ class ElmSource implements CarSource {
         try {
           final ok = await _poll(ses, p, d);
           if (ok) d.upd++;
-          miss[p] = ok ? 0 : (miss[p] ?? 0) + 1;
+          afterTry(p, ok);
           timeouts = 0;
         } on TimeoutException {
           if (++timeouts >= 4) {
