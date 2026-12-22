@@ -93,6 +93,14 @@ class TsLogger {
     ];
   }
 
+  /// ไฟล์ใหม่สำหรับบันทึกจากโหมดดักฟังบัส CAN (Superlink) · รูปแบบเดียวกับตัวบันทึก J2534
+  static Future<File> newCaptureFile() async {
+    final d = await logDir();
+    final t = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return File('${d.path}${Platform.pathSeparator}cap_${t.year}${two(t.month)}${two(t.day)}_${two(t.hour)}${two(t.minute)}${two(t.second)}.j2l');
+  }
+
   static Future<List<File>> files() async {
     final d = await logDir();
     final l = d.listSync().whereType<File>().where((f) => f.path.toLowerCase().endsWith('.j2l')).toList()
@@ -127,7 +135,7 @@ class TsLogger {
       if (c[1] != 'RX' || st & 1 == 1) continue; // ข้าม echo ของที่ส่งเอง
       // คู่คำตอบ: 11 บิต 7E8 ← 7E0 · 29 บิต 18DAF1xx ← 18DAxxF1
       final req = id <= 0x7FF ? id - 8 : (0x18DA0000 | ((id & 0xFF) << 8) | 0xF1);
-      final q = pend[req];
+      final q = pend[req] ?? pend[id <= 0x7FF ? 0x7DF : 0x18DB33F1]; // ถามตรง ไม่งั้นถามทุกกล่อง
       if (q == null) continue;
       final rq = q.$2;
       if (p[0] != rq[0] + 0x40 || p.length <= rq.length) continue;

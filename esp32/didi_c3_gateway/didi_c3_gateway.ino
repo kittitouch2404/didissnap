@@ -791,6 +791,106 @@ static void otaCmd(const DidiNowOta* o, int n) {
   }
 }
 // คำสั่งจากจอ/แอป (มาทาง BLE หรือ ESP-NOW)
+// ---------------------------------------------------------------- ดักฟังบัส CAN (ฟังอย่างเดียว) → ส่งเฟรมให้แอป
+static volatile uint8_t capMode = 0, capBaud = 0;   // capMode 0 = ไม่ดัก
+static volatile uint32_t capUntil = 0;
+static bool capOn = false;                          // obdTask เปิด TWAI แบบฟังอย่างเดียวแล้ว
+static uint8_t capKbps10 = 0;
+static portMUX_TYPE capMux = portMUX_INITIALIZER_UNLOCKED;
+static DidiNowCapFrame capQ[64];
+static volatile uint8_t capH = 0, capT = 0;          // คิววน (obdTask ใส่ · loop ส่ง)
+static volatile uint16_t capDrop = 0;
+static void capSet(uint16_t id) {
+  uint8_t m = id & 0x0F;
+  if (m == 0) { capUntil = 0; return; }
+  capMode = m;
+  capBaud = (id >> 4) & 0x0F;
+  capUntil = millis() + 5000;
+}
+static inline bool capWant() { return capUntil && (int32_t)(capUntil - millis()) > 0; }
+static void capPush(const twai_message_t& fr) {
+  DidiNowCapFrame f;
+  f.id = fr.identifier | (fr.extd ? 0x80000000u : 0);
+  f.t = (uint16_t)millis();
+  f.dlc = fr.data_length_code > 8 ? 8 : fr.data_length_code;
+  memset(f.d, 0, 8);
+  memcpy(f.d, fr.data, f.dlc);
+  portENTER_CRITICAL(&capMux);
+  uint8_t nh = (capH + 1) & 63;
+  if (nh == capT) { if (capDrop < 65535) capDrop++; }
+  else { capQ[capH] = f; capH = nh; }
+  portEXIT_CRITICAL(&capMux);
+}
+// ข้อความวินิจฉัย: ถามทุกกล่อง / ถามตรง / คำตอบ (11 บิต 7DF · 7E0-7EF · 29 บิต 18DA / 18DB)
+static inline bool capDiag(const twai_message_t& fr) {
+  if (fr.extd) return (fr.identifier >> 16) == 0x18DA || (fr.identifier >> 16) == 0x18DB;
+  return fr.identifier == 0x7DF || (fr.identifier >= 0x7E0 && fr.identifier <= 0x7EF);
+}
+// ทุก ID: ส่งเฉพาะตอนข้อมูลเปลี่ยน (บัสรถใหม่ 1,000+ เฟรม/วิ ส่งหมดไม่ไหว)
+static bool capChanged(const twai_message_t& fr) {
+  static uint32_t ids[96];
+  static uint8_t last[96][9];
+  static int n = 0;
+  uint32_t id = fr.identifier | (fr.extd ? 0x80000000u : 0);
+  for (int i = 0; i < n; i++) {
+    if (ids[i] != id) continue;
+    if (last[i][0] == fr.data_length_code && !memcmp(&last[i][1], fr.data, fr.data_length_code)) return false;
+    last[i][0] = fr.data_length_code;
+    memcpy(&last[i][1], fr.data, fr.data_length_code);
+    return true;
+  }
+  if (n < 96) { ids[n] = id; last[n][0] = fr.data_length_code; memcpy(&last[n][1], fr.data, fr.data_length_code); n++; }
+  return true;
+}
+// obdTask: เปิด / ฟัง / ปิด
+static void capLoop() {
+  if (!capOn) {
+    disconnect();
+    static const uint32_t BR[4] = {0, 500000, 250000, 1000000};
+    uint32_t tryBr[2] = {500000, 250000};
+    int nb = 2;
+    if (capBaud >= 1 && capBaud <= 3) { tryBr[0] = BR[capBaud]; nb = 1; }
+    capKbps10 = 0;
+    for (int i = 0; i < nb && !capKbps10; i++) {
+      if (!canobd::start(PIN_CAN_TX, canRx, tryBr[i], true)) continue;   // ฟังอย่างเดียว · รับทุก ID
+      if (nb == 1 || canobd::sniff(400)) capKbps10 = tryBr[i] / 10000;   // เห็นเฟรม + ไม่มี error = ความเร็วถูก
+      else canobd::stop();
+    }
+    if (!capKbps10) { canobd::start(PIN_CAN_TX, canRx, tryBr[0], true); capKbps10 = 0; }
+    capOn = true;
+    carLink = DN_LINK_WAIT;
+    Serial.printf("[cap] listen-only %uk mode %d\n", (unsigned)capKbps10 * 10, capMode);
+  }
+  twai_message_t fr;
+  for (int k = 0; k < 32 && twai_receive(&fr, pdMS_TO_TICKS(k ? 0 : 20)) == ESP_OK; k++) {
+    if (capMode == 1 ? capDiag(fr) : capChanged(fr)) capPush(fr);
+  }
+}
+static void capEnd() {
+  if (!capOn) return;
+  canobd::stop();
+  capOn = false;
+  carLink = DN_LINK_WAIT;
+  Serial.println("[cap] stop -> OBD");
+}
+// loop: ส่งเฟรมในคิว (ทีละไม่เกิน 10 เฟรม · ทุก 20 ms หรือคิวเต็มพอ)
+static void sendCap(uint32_t now) {
+  static uint32_t last = 0;
+  if (!capOn) return;
+  uint8_t have = (capH - capT) & 63;
+  if (!have && now - last < 500) return;   // ไม่มีเฟรม: ส่งแพ็กเก็ตว่างทุก 0.5 วิ (บอกว่ายังดักอยู่ + ความเร็วบัส)
+  if (have && have < DN_NCAPFR && now - last < 20) return;
+  last = now;
+  DidiNowCapFr m = {};
+  m.magic = DIDINOW_MAGIC; m.type = DN_CAPFR; m.kbps10 = capKbps10;
+  portENTER_CRITICAL(&capMux);
+  while (m.n < DN_NCAPFR && capT != capH) { m.f[m.n++] = capQ[capT]; capT = (capT + 1) & 63; }
+  m.drop = capDrop > 255 ? 255 : capDrop;
+  capDrop = 0;
+  portEXIT_CRITICAL(&capMux);
+  tx(&m, offsetof(DidiNowCapFr, f) + m.n * sizeof(DidiNowCapFrame));
+}
+
 static void gotCmd(const uint8_t* d, int n) {
   if (n < (int)sizeof(DidiNowCmd)) return;
   const DidiNowCmd* c = (const DidiNowCmd*)d;
@@ -798,6 +898,7 @@ static void gotCmd(const uint8_t* d, int n) {
   if (c->type == DN_WIFI) { c3wifi::command(d, n); return; }
   if (c->type == DN_GWCMD && c->cmd == DN_CMD_DYNO) { dynoUntil = millis() + 2500; return; }
   if (c->type == DN_GWCMD && c->cmd == DN_CMD_REBOOT) { rebootAt = millis() + 400; return; }   // แอป/พิทสั่งรีเซ็ต Superlink
+  if (c->type == DN_GWCMD && c->cmd == DN_CMD_CAPTURE) { capSet(c->id); return; }   // ดักฟังบัส CAN (แอปส่งซ้ำเป็นระยะ)
   if (c->type == DN_GWCMD && c->cmd == DN_CMD_RESCAN) { rescanWant = true; return; }           // ลืมรถคันนี้ แล้วหา/เรียนรู้ใหม่   // แอป/พิทสั่งรีเซ็ต Superlink
   if (c->type == DN_GWCMD && (c->cmd == DN_CMD_MODE_LINK || c->cmd == DN_CMD_MODE_MAXX || c->cmd == DN_CMD_MODE_FT || c->cmd == DN_CMD_MODE_ECUAUTO ||
                                 c->cmd == DN_CMD_MODE_HALTECH || c->cmd == DN_CMD_MODE_MOTEC)) {
@@ -1593,6 +1694,8 @@ static void obdTask(void*) {
   uint32_t step = 0;
   for (;;) {
     if (otaOn) { vTaskDelay(pdMS_TO_TICKS(50)); continue; }   // อัปเดตเฟิร์มแวร์อยู่: หยุดถามรถ ให้ CPU/แฟลชว่าง
+    if (capWant()) { capLoop(); continue; }   // ดักฟังบัส CAN (ฟังอย่างเดียว ไม่ถาม OBD)
+    if (capOn) { capEnd(); continue; }
     if (linkWant) {
       uint8_t k = linkWant == 255 ? 0 : linkWant;
       linkWant = 0;
@@ -1797,6 +1900,7 @@ void loop() {
   sendCust(now);
   sendLinkX(now);
   sendTurbo(now);
+  sendCap(now);
   static uint32_t lastInfo = 0;
   if (!demo && carLink != DN_LINK_OK && now - lastInfo >= 700) { lastInfo = now; sendInfo(); }   // ผลตรวจสายขึ้นจอ
   static uint32_t lastCarTx = 0;

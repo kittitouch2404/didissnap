@@ -38,8 +38,19 @@ class C3Car {
   }
 }
 
+/// เฟรมจากโหมดดักฟังบัส CAN (DN_CAPFR)
+class CapFrame {
+  const CapFrame(this.id, this.ext, this.data);
+  final int id;
+  final bool ext;
+  final List<int> data;
+}
+
 class C3Source implements CarSource {
   static final ValueNotifier<C3Car?> car = ValueNotifier<C3Car?>(null);
+
+  /// หน้าดักฟังบัส CAN รับเฟรม: (ความเร็วบัส kbps, จำนวนที่ทิ้ง, เฟรม)
+  static void Function(int kbps, int drop, List<CapFrame> f)? onCap;
   late final C3Link _tr; // BLE หรือ WiFi (ตามที่ตั้ง)
   static const int _magic = 0x31444944; // "DID1"
   static const _proto = ['search', 'DEMO', 'CAN 500k', 'CAN 250k', 'K ISO9141', 'K KWP fast', 'K KWP slow', 'CAN 500k 29bit', 'CAN 250k 29bit',
@@ -187,6 +198,19 @@ class C3Source implements CarSource {
         }
       case 19: // DN_WIFIST: สถานะ WiFi ของ C3
         _hub?.c3wifi.onStatus(e);
+      case 26: // DN_CAPFR: เฟรมจากโหมดดักฟังบัส CAN
+        final cb = onCap;
+        if (cb != null && e.length >= 8) {
+          final n = e[5];
+          final fl = <CapFrame>[];
+          for (var i = 0; i < n && 8 + i * 15 + 15 <= e.length; i++) {
+            final o = 8 + i * 15;
+            final raw = b.getUint32(o, Endian.little);
+            final dlc = e[o + 6].clamp(0, 8);
+            fl.add(CapFrame(raw & 0x1FFFFFFF, raw & 0x80000000 != 0, e.sublist(o + 7, o + 7 + dlc)));
+          }
+          cb(e[6] * 10, e[7], fl);
+        }
       case 25: // DN_TURBO: ค่าเทอร์โบ / DI มาตรฐาน (เฟิร์มแวร์ 2026.12.23 ขึ้นไป) · NAN = รถไม่มีค่านั้น
         final h = _hub;
         if (h != null && e.length >= 8) {
@@ -473,6 +497,14 @@ class C3Source implements CarSource {
     if (_bleState != 'connected') return false;
     _tr.write(_cmd(13, 0));
     car.value = null;
+    return true;
+  }
+
+  /// ดักฟังบัส CAN (เฟิร์มแวร์ 2026.12.23 ขึ้นไป) · mode 0 หยุด · 1 เฉพาะข้อความวินิจฉัย · 2 ทุก ID (เฉพาะที่เปลี่ยน)
+  ///  baud 0 หาเอง · 1 500k · 2 250k · 3 1M · ต้องเรียกซ้ำทุก ≤ 2 วิ (Superlink หยุดเองใน 5 วิ แล้วกลับไปถามรถ)
+  bool capture(int mode, int baud) {
+    if (_bleState != 'connected') return false;
+    _tr.write(_cmd(14, (mode & 15) | ((baud & 15) << 4)));
     return true;
   }
 

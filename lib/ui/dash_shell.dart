@@ -39,6 +39,7 @@ import 'tune_page.dart';
 import 'ui_theme.dart';
 import 'honda_scan_page.dart';
 import 'toyota_scan_page.dart';
+import 'can_capture_page.dart';
 import 'telemetry_ui.dart';
 import 'lap_compose_page.dart';
 import 'aim_dash.dart';
@@ -719,8 +720,9 @@ class _DeskBar extends StatelessWidget {
               (Icons.podcasts, 'PIT', 'ดูค่าสดจากรถในสนาม (Telemetry)', () => PitPage(hub: hub)),
               if (kToyota) (Icons.manage_search, 'สแกนกล่อง Toyota', 'หากล่อง · ค่ามาตรฐาน · ค่าเฉพาะยี่ห้อ (อ่านอย่างเดียว)', () => ToyotaScanPage(hub: hub)),
               if (!kToyota) (Icons.manage_search, 'สแกนค่า Honda', 'อ่านค่าจากกล่องเครื่องโดยตรง · เลือกได้ 24 ค่า', () => HondaScanPage(hub: hub)),
-              if (!kToyota && kDesktop)
-                (Icons.fiber_smart_record, 'บันทึกจาก HDS', 'ให้ HDS คุยผ่านตัวบันทึก J2534 → ดูว่าถามก้อนไหน · ตั้งเป็น Custom PID', () => ToyotaScanPage(hub: hub, loggerOnly: true)),
+              if (!kToyota)
+                (Icons.fiber_smart_record, 'บันทึกจาก HDS / ไฟล์ดักฟัง', 'เปิดไฟล์บันทึก → ดูว่าเครื่องมือถามก้อนไหน · ตั้งเป็น Custom PID', () => ToyotaScanPage(hub: hub, loggerOnly: true)),
+              (Icons.hearing, 'ดักฟังบัส CAN (Superlink)', 'ฟังอย่างเดียว · ดูคำสั่ง HDS+MVCI / หา ID ไฟเลี้ยว ประตู', () => CanCapturePage(hub: hub)),
             ]),
             const SizedBox(width: 4),
             IconButton(

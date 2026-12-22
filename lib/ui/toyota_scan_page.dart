@@ -207,7 +207,7 @@ class _ToyotaScanPageState extends State<ToyotaScanPage> {
   @override
   void initState() {
     super.initState();
-    if (kDesktop) _tsRefresh();
+    _tsRefresh();
     if (widget.loggerOnly) HondaDb.load().then((_) => mounted ? setState(() {}) : null);
   }
 
@@ -224,8 +224,9 @@ class _ToyotaScanPageState extends State<ToyotaScanPage> {
 
   Future<void> _tsRefresh() async {
     try {
-      final inst = await TsLogger.installed();
-      final devs = await TsLogger.realDevices();
+      // มือถือ: ไม่มีตัวบันทึก J2534 · ใช้เปิดไฟล์จากโหมดดักฟังบัส CAN (Superlink) อย่างเดียว
+      final inst = kDesktop ? await TsLogger.installed() : false;
+      final devs = kDesktop ? await TsLogger.realDevices() : const <(String, String)>[];
       final files = await TsLogger.files();
       if (!mounted) return;
       setState(() {
@@ -311,6 +312,7 @@ class _ToyotaScanPageState extends State<ToyotaScanPage> {
               : tr('ขั้นตอน: 1) เลือกสายจริง → ติดตั้งตัวบันทึก (กดอนุญาต admin)  2) Techstream: Setup → VIM Select → "Didis J2534 Logger"  3) เปิด Data List ปล่อยเดินเบา / เร่งเครื่อง สักพัก  4) ปิด Techstream แล้วเปิดไฟล์ล่าสุดด้านล่าง'),
           style: const TextStyle(fontSize: 12, color: Colors.white70)),
       const SizedBox(height: 10),
+      if (kDesktop) ...[
       Row(children: [
         Text('${tr('สถานะ')}: ', style: const TextStyle(fontWeight: FontWeight.w700)),
         Text(
@@ -344,6 +346,11 @@ class _ToyotaScanPageState extends State<ToyotaScanPage> {
             label: Text(tr('โฟลเดอร์ไฟล์บันทึก'))),
         TextButton.icon(onPressed: _tsRefresh, icon: const Icon(Icons.refresh), label: Text(tr('รีเฟรช'))),
       ]),
+      ] else
+        Row(children: [
+          Expanded(child: Text(tr('มือถือ: เปิดไฟล์ที่บันทึกจากหน้า ดักฟังบัส CAN (Superlink)'), style: const TextStyle(fontSize: 12, color: kGrey))),
+          TextButton.icon(onPressed: _tsRefresh, icon: const Icon(Icons.refresh), label: Text(tr('รีเฟรช'))),
+        ]),
       const SizedBox(height: 10),
       if (_tsFiles.isEmpty)
         Text(tr('ยังไม่มีไฟล์บันทึก'), style: const TextStyle(color: kGrey))
@@ -744,12 +751,12 @@ class _ToyotaScanPageState extends State<ToyotaScanPage> {
   Widget build(BuildContext context) {
     if (widget.loggerOnly) {
       return Scaffold(
-        appBar: AppBar(title: Text(tr('บันทึกจาก HDS'))),
+        appBar: AppBar(title: Text(tr('บันทึกจาก HDS / ไฟล์ดักฟัง'))),
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
           Text(tr('ใช้กับรถของคุณเอง · ตัวบันทึกแค่จดข้อความที่ผ่านสาย ไม่สั่งงานกล่องเอง'),
               style: const TextStyle(fontSize: 13, color: Colors.white70)),
           const SizedBox(height: 10),
-          if (kDesktop) _tsCard() else Text(tr('ใช้ได้เฉพาะโปรแกรม Windows')),
+          _tsCard(),
         ]),
       );
     }
@@ -889,7 +896,8 @@ class _ToyotaScanPageState extends State<ToyotaScanPage> {
                   style: const TextStyle(fontSize: 11, color: Colors.white38)),
             ),
         ]),
-        if (kDesktop) ...[const SizedBox(height: 10), _tsCard()],
+        const SizedBox(height: 10),
+        _tsCard(),
       ]),
     );
   }
