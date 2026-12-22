@@ -875,7 +875,9 @@ class MainActivity : FlutterActivity() {
         reason?.let { chan?.invokeMethod("carWake", it) }
         // กดปุ่มโฮมของจอ (ระบบส่ง HOME มาที่แอปเรา) → ปิดหน้าเกจ/หน้าที่เปิดซ้อนอยู่ กลับหน้าหลัก
         //  (เปิดเองอัตโนมัติตอนรถติด/เจอ Superlink ไม่นับ — ให้อยู่หน้าเดิม)
-        if (reason == null && intent.hasCategory(Intent.CATEGORY_HOME)) {
+        //  ปุ่มโฮมจริงเข้ามาทาง HomeActivity (ตัวกลาง) ซึ่งส่งต่อมาพร้อม fromHomeKey — ไม่มี CATEGORY_HOME ติดมา
+        val homeKey = intent.getBooleanExtra("fromHomeKey", false) || intent.hasCategory(Intent.CATEGORY_HOME)
+        if (reason == null && homeKey) {
             BleAutoStart.log(this, "กดปุ่มโฮม → กลับหน้าหลัก")
             chan?.invokeMethod("homeKey", null)
         }
