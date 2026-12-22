@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../platform_info.dart' show kToyota;
 import 'app_dirs.dart';
 import 'elm_source.dart' show J2534Transport;
 
@@ -8,7 +9,9 @@ import 'elm_source.dart' show J2534Transport;
 ///  ไฟล์ j2534log.dll (32 บิต) อยู่ในโฟลเดอร์โปรแกรม · ลงทะเบียนใน registry (ต้องสิทธิ์ admin ครั้งเดียว)
 ///  ส่งผ่านอย่างเดียว: ไม่สร้าง / ไม่แก้ / ไม่บล็อกคำสั่ง · การวิเคราะห์ใช้เฉพาะคำขออ่านค่า (01 / 09 / 21 / 22)
 class TsLogger {
-  static const name = 'Didis J2534 Logger';
+  /// Didislivelog_T = Techstream · Didislivelog (Honda) = HDS — ชื่อ / โฟลเดอร์แยกกัน ลงทั้งสองโปรแกรมในเครื่องเดียวได้
+  static const name = kToyota ? 'Didis J2534 Logger' : 'Didis J2534 Logger (HDS)';
+  static const tool = kToyota ? 'Techstream' : 'HDS';
   static const _key = r'HKLM\SOFTWARE\WOW6432Node\PassThruSupport.04.04\' + name;
 
   static String get _dir => File(Platform.resolvedExecutable).parent.path;
@@ -16,7 +19,7 @@ class TsLogger {
   static String get _ini => '$_dir${Platform.pathSeparator}j2534log.ini';
 
   static Future<Directory> logDir() async {
-    final d = Directory('${(await appDocs()).path}${Platform.pathSeparator}techstream');
+    final d = Directory('${(await appDocs()).path}${Platform.pathSeparator}${kToyota ? 'techstream' : 'hds_log'}');
     await d.create(recursive: true);
     return d;
   }

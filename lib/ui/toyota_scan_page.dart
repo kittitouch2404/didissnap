@@ -5,6 +5,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../data/custom_pid.dart';
 import 'dart:io';
 
+import '../data/honda_db.dart';
 import '../data/hub.dart';
 import '../data/ts_logger.dart';
 import '../platform_info.dart' show kDesktop;
@@ -90,8 +91,11 @@ class _Hit {
 }
 
 class ToyotaScanPage extends StatefulWidget {
-  const ToyotaScanPage({super.key, required this.hub});
+  const ToyotaScanPage({super.key, required this.hub, this.loggerOnly = false});
   final DataHub hub;
+
+  /// Didislivelog (Honda) บน Windows: โชว์เฉพาะตัวบันทึก J2534 (ให้ HDS ใช้แทนสายจริง)
+  final bool loggerOnly;
   @override
   State<ToyotaScanPage> createState() => _ToyotaScanPageState();
 }
@@ -204,6 +208,18 @@ class _ToyotaScanPageState extends State<ToyotaScanPage> {
   void initState() {
     super.initState();
     if (kDesktop) _tsRefresh();
+    if (widget.loggerOnly) HondaDb.load().then((_) => mounted ? setState(() {}) : null);
+  }
+
+  /// คำสั่ง 22 xxxx ที่ฐานข้อมูล Honda รู้จัก → ชื่อค่าในก้อนนั้น (ไว้ดูว่า HDS อ่านก้อนไหนที่แอปยังไม่มี)
+  String _hondaKnown(String cmd) {
+    if (!widget.loggerOnly || cmd.length != 6 || !cmd.startsWith('22')) return '';
+    final did = int.tryParse(cmd.substring(2), radix: 16);
+    if (did == null) return '';
+    final l = HondaDb.ofDid(did);
+    if (l.isEmpty) return ' · ${tr('ก้อนนี้แอปยังไม่รู้จัก')}';
+    final syms = l.map((h) => h.sym).toSet().take(6).join(', ');
+    return ' · ${tr('แอปรู้จัก')} ${l.length} ${tr('ค่า')} ($syms${l.length > 6 ? ' …' : ''})';
   }
 
   Future<void> _tsRefresh() async {
@@ -238,7 +254,11 @@ class _ToyotaScanPageState extends State<ToyotaScanPage> {
     final ok = await TsLogger.install();
     if (!mounted) return;
     setState(() => _tsBusy = false);
-    _toast(ok ? tr('ติดตั้งตัวบันทึกแล้ว — ใน Techstream เลือก VIM เป็น "Didis J2534 Logger"') : tr('ติดตั้งไม่สำเร็จ (ต้องกดอนุญาตสิทธิ์ admin)'));
+    _toast(ok
+        ? (widget.loggerOnly
+            ? tr('ติดตั้งตัวบันทึกแล้ว — ใน HDS เลือกอุปกรณ์เป็น "Didis J2534 Logger (HDS)"')
+            : tr('ติดตั้งตัวบันทึกแล้ว — ใน Techstream เลือก VIM เป็น "Didis J2534 Logger"'))
+        : tr('ติดตั้งไม่สำเร็จ (ต้องกดอนุญาตสิทธิ์ admin)'));
     _tsRefresh();
   }
 
@@ -277,13 +297,18 @@ class _ToyotaScanPageState extends State<ToyotaScanPage> {
 
   Widget _tsCard() {
     final inst = _tsInst;
-    return _card('3) ${tr('บันทึกจาก Techstream (J2534 Logger)')}', [
+    final hds = widget.loggerOnly;
+    return _card(hds ? tr('บันทึกจาก HDS (J2534 Logger)') : '3) ${tr('บันทึกจาก Techstream (J2534 Logger)')}', [
       Text(
-          tr('ให้ Techstream ใช้ตัวบันทึกแทนสายจริง: ตัวบันทึกส่งต่อทุกคำสั่งไปที่สายจริงตามเดิม (ไม่สร้าง / ไม่แก้คำสั่ง) แล้วจดว่า Techstream ถามอะไร กล่องตอบอะไร → มาเปิดที่นี่ ดูไบต์ที่ขยับ แตะ = ตั้งเป็น Custom PID'),
+          hds
+              ? tr('ให้ HDS ใช้ตัวบันทึกแทนสายจริง: ตัวบันทึกส่งต่อทุกคำสั่งไปที่สายจริงตามเดิม (ไม่สร้าง / ไม่แก้คำสั่ง) แล้วจดว่า HDS ถามอะไร กล่องตอบอะไร → มาเปิดที่นี่ ดูไบต์ที่ขยับ แตะ = ตั้งเป็น Custom PID · บอกด้วยว่าก้อนไหนแอปรู้จักแล้ว')
+              : tr('ให้ Techstream ใช้ตัวบันทึกแทนสายจริง: ตัวบันทึกส่งต่อทุกคำสั่งไปที่สายจริงตามเดิม (ไม่สร้าง / ไม่แก้คำสั่ง) แล้วจดว่า Techstream ถามอะไร กล่องตอบอะไร → มาเปิดที่นี่ ดูไบต์ที่ขยับ แตะ = ตั้งเป็น Custom PID'),
           style: const TextStyle(fontSize: 12, color: Colors.white60)),
       const SizedBox(height: 6),
       Text(
-          tr('ขั้นตอน: 1) เลือกสายจริง → ติดตั้งตัวบันทึก (กดอนุญาต admin)  2) Techstream: Setup → VIM Select → "Didis J2534 Logger"  3) เปิด Data List ปล่อยเดินเบา / เร่งเครื่อง สักพัก  4) ปิด Techstream แล้วเปิดไฟล์ล่าสุดด้านล่าง'),
+          hds
+              ? tr('ขั้นตอน: 1) เลือกสายจริง → ติดตั้งตัวบันทึก (กดอนุญาต admin)  2) HDS: เลือกอุปกรณ์สื่อสาร (J2534) เป็น "Didis J2534 Logger (HDS)"  3) เข้า Data List ปล่อยเดินเบา / เร่งเครื่อง สักพัก (ใช้ดูค่าอย่างเดียว ไม่ต้องสั่งทดสอบ / ไม่แฟลช)  4) ปิด HDS แล้วเปิดไฟล์ล่าสุดด้านล่าง · รถ CAN เท่านั้น')
+              : tr('ขั้นตอน: 1) เลือกสายจริง → ติดตั้งตัวบันทึก (กดอนุญาต admin)  2) Techstream: Setup → VIM Select → "Didis J2534 Logger"  3) เปิด Data List ปล่อยเดินเบา / เร่งเครื่อง สักพัก  4) ปิด Techstream แล้วเปิดไฟล์ล่าสุดด้านล่าง'),
           style: const TextStyle(fontSize: 12, color: Colors.white70)),
       const SizedBox(height: 10),
       Row(children: [
@@ -339,7 +364,8 @@ class _ToyotaScanPageState extends State<ToyotaScanPage> {
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text('$hdr · ${h.cmd} · ${tr('ตอบ')} $n ${tr('ครั้ง')}', style: const TextStyle(fontSize: 12, color: kAccent, fontFeatures: _mono)),
+              child: Text('$hdr · ${h.cmd} · ${tr('ตอบ')} $n ${tr('ครั้ง')}${_hondaKnown(h.cmd)}',
+                  style: const TextStyle(fontSize: 12, color: kAccent, fontFeatures: _mono)),
             ),
             _hitRow(h, onTap: (i) => _tsUseByte(hdr, h, i)),
           ]),
@@ -716,6 +742,17 @@ class _ToyotaScanPageState extends State<ToyotaScanPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.loggerOnly) {
+      return Scaffold(
+        appBar: AppBar(title: Text(tr('บันทึกจาก HDS'))),
+        body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+          Text(tr('ใช้กับรถของคุณเอง · ตัวบันทึกแค่จดข้อความที่ผ่านสาย ไม่สั่งงานกล่องเอง'),
+              style: const TextStyle(fontSize: 13, color: Colors.white70)),
+          const SizedBox(height: 10),
+          if (kDesktop) _tsCard() else Text(tr('ใช้ได้เฉพาะโปรแกรม Windows')),
+        ]),
+      );
+    }
     final d = hub.data;
     return Scaffold(
       appBar: AppBar(title: Text(tr('สแกนกล่อง Toyota'))),
