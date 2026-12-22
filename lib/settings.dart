@@ -162,6 +162,13 @@ class AppSettings extends ChangeNotifier {
   }
 
   /// J2534: log ทุกคำขอ (ไว้ไล่ปัญหา)
+  /// หน้า "ค่า OBD2 ทั้งหมด": PID ที่รถคันนี้ตอบจริง (จำแยกตามรถ — VIN / ลายนิ้วมือจาก Superlink)
+  List<int> pidScan(String car) => [
+        for (final e in (_p.getString('pidscan_$car') ?? '').split(','))
+          if ((int.tryParse(e, radix: 16) ?? 0) > 0) int.parse(e, radix: 16)
+      ];
+  void setPidScan(String car, Iterable<int> l) => _p.setString('pidscan_$car', [for (final e in l) e.toRadixString(16)].join(','));
+  void clearPidScan(String car) => _p.remove('pidscan_$car');
   bool get svcJ2534Verbose => _b('svcJVerb', false);
   set svcJ2534Verbose(bool v) => _setB('svcJVerb', v);
 

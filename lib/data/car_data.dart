@@ -54,6 +54,8 @@ class CarData {
 
   /// PID ที่รถรองรับ (Mode 01) และไบต์ดิบล่าสุดของแต่ละ PID
   final Set<int> supportedPids = {};
+  /// สถานะการหา PID (โชว์บนหัวหน้า "ค่า OBD2 ทั้งหมด") · ว่าง = แหล่งข้อมูลไม่ได้บอก
+  String pidNote = '';
   final Map<int, List<int>> pidBytes = {};
   double? ect; // น้ำหล่อเย็น °C
   double? iat; // อากาศเข้า °C

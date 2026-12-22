@@ -251,10 +251,8 @@ class C3Source implements CarSource {
     final link = b.getUint8(5);
     if (link == 2 && _link != 2) {
       // เพิ่งต่อรถได้ (อาจเป็นรถคันใหม่) → อ่านรายการ PID ใหม่
-      d.supportedPids.clear();
-      d.pidBytes.clear();
+      _pidReset(d);
       CarData.linkxSeen.fillRange(0, CarData.linkxSeen.length, false); // รถ / กล่องใหม่ → สแกนค่าใหม่
-      _pidMaskTry = 0;
     }
     _link = link;
     _proto0 = b.getUint8(6);
@@ -534,24 +532,116 @@ class C3Source implements CarSource {
     return [for (var i = 0; i < r.length; i += 2) int.parse(r.substring(i, i + 2), radix: 16)];
   }
 
+  // หาไม่ได้จากรายการ (0100) → ไล่ถาม PID ที่แอปรู้จักทีละตัว เก็บเฉพาะตัวที่รถตอบจริง
+  List<int>? _scan;
+  int _scanIdx = 0, _scanTo = 0;
+  bool _scanDone = false;
+  final Set<int> _scanHit = {};
+  static bool _rescanReq = false;
+
+  /// ปุ่ม "สแกนใหม่" ในหน้า ค่า OBD2 ทั้งหมด: ลืม PID ที่จำไว้ของรถคันนี้ แล้วหาใหม่
+  static void requestPidRescan() => _rescanReq = true;
+
+  String get _carKey => car.value?.vin ?? '';
+
+  void _pidReset(CarData d) {
+    d.supportedPids.clear();
+    d.pidBytes.clear();
+    d.pidNote = '';
+    _pidMaskTry = 0;
+    _scan = null;
+    _scanIdx = 0;
+    _scanTo = 0;
+    _scanHit.clear();
+    _scanDone = false;
+  }
+
+  void _pidSave(CarData d) {
+    final k = _carKey;
+    if (k.isNotEmpty && d.supportedPids.isNotEmpty) _hub?.settings.setPidScan(k, d.supportedPids);
+  }
+
   Future<void> _pidTick() async {
     final hub = _hub;
     if (hub == null || !_running || _pidBusy || hub.pidPageViews <= 0 || _link != 2) return;
     _pidBusy = true;
     try {
       final d = hub.data;
-      if (d.supportedPids.isEmpty) {
-        if (_pidMaskTry++ > 5) return; // รถไม่ตอบรายการ PID
-        // 0100, 0120, 0140 ... อ่านต่อเมื่อบิตสุดท้ายบอกว่ามีชุดถัดไป
-        for (var base = 0; base <= 0xC0; base += 0x20) {
-          final b = _hexBytes(await raw(0, '01${base.toRadixString(16).padLeft(2, '0')}'));
-          if (b == null || b.length < 6 || b[0] != 0x41 || b[1] != base) break;
-          final mask = (b[2] << 24) | (b[3] << 16) | (b[4] << 8) | b[5];
-          for (var i = 0; i < 32; i++) {
-            if ((mask >> (31 - i)) & 1 == 1) d.supportedPids.add(base + i + 1);
+      if (_rescanReq) {
+        _rescanReq = false;
+        final k = _carKey;
+        if (k.isNotEmpty) hub.settings.clearPidScan(k);
+        _pidReset(d);
+      }
+      final sc = _scan;
+      if (sc != null) {
+        // กำลังสแกน: ทีละ 2 ตัวต่อรอบ (ไม่ถ่วงค่าหลัก)
+        for (var k = 0; k < 2 && _scanIdx < sc.length && hub.pidPageViews > 0; k++) {
+          final p = sc[_scanIdx++];
+          final r = await raw(0, '01${p.toRadixString(16).padLeft(2, '0')}');
+          final b = _hexBytes(r);
+          if (b != null && b.length >= 3 && b[0] == 0x41 && b[1] == p) {
+            _scanHit.add(p);
+            d.supportedPids.add(p);
+            d.pidBytes[p] = b.sublist(2);
+            _scanTo = 0;
+          } else if (r == 'TIMEOUT') {
+            _scanTo++;
           }
-          if (mask & 1 == 0) break;
+          if (_scanTo >= 6 && _scanHit.isEmpty) {
+            _scan = null;
+            _scanDone = true;
+            d.pidNote = 'Superlink ถามค่าเพิ่มจากรถไม่ได้ (ไม่ตอบ) · โชว์เฉพาะค่าที่ Superlink อ่านอยู่';
+            return;
+          }
         }
+        d.pidNote = 'สแกนหาค่า ${_scanIdx}/${sc.length} · เจอ ${_scanHit.length} ค่า';
+        if (_scanIdx >= sc.length) {
+          _scan = null;
+          _scanDone = true;
+          d.pidNote = _scanHit.isEmpty
+              ? 'สแกนครบแล้ว ไม่เจอค่าเพิ่ม · โชว์เฉพาะค่าที่ Superlink อ่านอยู่'
+              : 'สแกนครบ · รถตอบ ${_scanHit.length} ค่า (จำไว้แล้ว ครั้งหน้าขึ้นทันที)';
+          _pidSave(d);
+        }
+        return;
+      }
+      if (d.supportedPids.isEmpty) {
+        // 1) เคยหาเจอกับรถคันนี้แล้ว → ใช้เลย
+        final ck = _carKey;
+        final mem = ck.isEmpty ? const <int>[] : hub.settings.pidScan(ck);
+        if (mem.isNotEmpty) {
+          d.supportedPids.addAll(mem);
+          d.pidNote = 'ใช้รายการที่จำไว้ของรถคันนี้ (${mem.length} ค่า)';
+          return;
+        }
+        if (_scanDone) return; // สแกนจบแล้ว (ไม่เจอ / ไม่ตอบ) · กด "สแกนใหม่" เพื่อหาอีกรอบ
+        // 2) ถามรายการจากรถ: 0100, 0120, 0140 ... อ่านต่อเมื่อบิตสุดท้ายบอกว่ามีชุดถัดไป
+        if (_pidMaskTry++ < 2) {
+          d.pidNote = 'กำลังถามรายการ PID จากรถ...';
+          for (var base = 0; base <= 0xC0; base += 0x20) {
+            final b = _hexBytes(await raw(0, '01${base.toRadixString(16).padLeft(2, '0')}'));
+            if (b == null || b.length < 6 || b[0] != 0x41 || b[1] != base) break;
+            final mask = (b[2] << 24) | (b[3] << 16) | (b[4] << 8) | b[5];
+            for (var i = 0; i < 32; i++) {
+              if ((mask >> (31 - i)) & 1 == 1) d.supportedPids.add(base + i + 1);
+            }
+            if (mask & 1 == 0) break;
+          }
+          if (d.supportedPids.any((p) => !isBitmapPid(p))) {
+            d.pidNote = '';
+            _pidSave(d);
+          } else {
+            d.supportedPids.clear();
+          }
+          return;
+        }
+        // 3) รถไม่ตอบรายการ → สแกนเอง
+        _scan = (kPidDefs.keys.where((p) => !isBitmapPid(p)).toList()..sort());
+        _scanIdx = 0;
+        _scanTo = 0;
+        _scanHit.clear();
+        d.pidNote = 'รถไม่ตอบรายการ PID → สแกนหาเอง...';
         return;
       }
       // PID ที่ได้จากค่าหลักอยู่แล้ว (_fastPids) ไม่ต้องถามซ้ำ
