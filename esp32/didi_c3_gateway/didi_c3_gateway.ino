@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.22"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.23"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.22"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.23"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -177,6 +177,7 @@ static void wakeCheck() {
 struct Raw {
   float rpm = 0, spd = 0, ect = 0, iat = 0, volt = 0, load = 0, tps = 0, map = 0, maf = 0, fuel = 0, stft = 0, afr = 0;
   float timing = -999, oil = -999;
+  float tb[DN_NTURBO] = {NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN};   // ค่าเทอร์โบ / DI (ดู DidiNowTurbo)
   uint32_t rpmT = 0;
   uint8_t afrMode = 0;
 } R;
@@ -209,11 +210,11 @@ static int ask(const uint8_t* req, int rl, uint8_t* resp, int maxLen, uint32_t t
 }
 
 // ---------------------------------------------------------------- PID ที่รถรองรับ + แหล่ง AFR
-static uint32_t pidMask[3] = {0, 0, 0};
+static uint32_t pidMask[4] = {0, 0, 0, 0};   // 01-20 · 21-40 · 41-60 · 61-80 (บูส 70 / เวสต์เกต 72 อยู่ชุดที่ 4)
 static uint8_t afrPid = 0;
 static const float STOICH = 14.7f;
 static bool pidOn(uint8_t p) {
-  if (p < 1 || p > 0x60) return false;
+  if (p < 1 || p > 0x80) return false;
   return (pidMask[(p - 1) / 32] >> (31 - (p - 1) % 32)) & 1;
 }
 // ค่าหลัก (น้ำ อากาศเข้า แบต): ถามเองแม้รายการบอกว่าไม่มี (รถใหม่หลายกล่อง รายการอาจมาจากกล่องเกียร์)
@@ -238,7 +239,7 @@ static bool readMasks() {
   memset(pidMask, 0, sizeof(pidMask));
   memset(coreMiss, 0, sizeof(coreMiss));
   coreGood = 0;
-  for (int g = 0; g < 3; g++) {
+  for (int g = 0; g < 4; g++) {
     if (g && !(pidMask[g - 1] & 1)) break;
     uint8_t q[2] = {0x01, (uint8_t)(g * 0x20)}, r[8];
     int n = ask(q, 2, r, sizeof(r), 400);
@@ -259,13 +260,16 @@ static bool readMasks() {
 // จำนวนไบต์ข้อมูลของแต่ละ PID (ให้ K-line รู้ว่าคำตอบจบเมื่อไหร่)
 static int pidBytes(uint8_t p) {
   if (p == 0x0C || p == 0x10 || p == 0x42 || p == 0x44 || p == 0x14) return 2;
-  if (p == 0x67) return 3;
+  if (p == 0x67 || p == 0x6F) return 3;
+  if (p == 0x70) return 9;
+  if (p == 0x72) return 5;
+  if (p == 0x23 || p == 0x59) return 2;
   if (p == 0x68) return 7;
   if ((p >= 0x24 && p <= 0x2B) || (p >= 0x34 && p <= 0x3B)) return 4;
   return 1;
 }
 static bool pid(uint8_t p) {
-  uint8_t q[2] = {0x01, p}, r[12];
+  uint8_t q[2] = {0x01, p}, r[16];
   int n = ask(q, 2, r, sizeof(r), 0, false, 2 + pidBytes(p));
   int ci = coreIdx(p);
   if (n < 3 || r[0] != 0x41 || r[1] != p) {
@@ -291,6 +295,21 @@ static bool pid(uint8_t p) {
     case 0x14: R.afr = b[0] / 200.f; break;
     case 0x0E: R.timing = b[0] / 2.f - 64; break;
     case 0x5C: R.oil = b[0] - 40.f; break;
+    // เทอร์โบ / DI มาตรฐาน · 70: A = บิตที่มี · B,C = บูสสั่ง · D,E = บูสจริง (kPa abs ×0.03125)
+    case 0x70:
+      if (m >= 5 && (b[0] & 1)) R.tb[0] = (((b[1] << 8) | b[2]) * 0.03125f - 101.3f) / 100.f;
+      if (m >= 5 && (b[0] & 2)) R.tb[1] = (((b[3] << 8) | b[4]) * 0.03125f - 101.3f) / 100.f;
+      break;
+    case 0x72:   // A = บิตที่มี · B = เวสต์เกตสั่ง · C = ตำแหน่งจริง
+      if (m >= 3 && (b[0] & 1)) R.tb[2] = b[1] * 100.f / 255;
+      if (m >= 3 && (b[0] & 2)) R.tb[3] = b[2] * 100.f / 255;
+      break;
+    case 0x23: if (m >= 2) R.tb[4] = ((b[0] << 8) | b[1]) / 100.f; break;
+    case 0x59: if (m >= 2) R.tb[5] = ((b[0] << 8) | b[1]) / 100.f; break;
+    case 0x6F: if (m >= 2 && (b[0] & 1)) R.tb[6] = b[1]; break;
+    case 0x52: R.tb[7] = b[0] * 100.f / 255; break;
+    case 0x61: R.tb[8] = b[0] - 125.f; break;
+    case 0x62: R.tb[9] = b[0] - 125.f; break;
     // 67: A = บอกว่ามีเซ็นเซอร์ไหน (บิต0 = ตัวที่1) · B = น้ำตัวที่1 · C = ตัวที่2 (ค่า -40)
     case 0x67: if (m >= 2 && (b[0] & 1)) R.ect = b[1] - 40.f; else if (m >= 3 && (b[0] & 2)) R.ect = b[2] - 40.f; break;
     // 68: A = บิตเซ็นเซอร์ · B = อากาศเข้าแถว1 ตัวที่1 · C = ตัวที่2 (เทอร์โบ: ตัวที่2 = หลังอินเตอร์ = ค่าที่ใช้ดู)
@@ -566,6 +585,7 @@ static bool tryK(bool fast, bool lineIdle = false) {
   return false;
 }
 static void disconnect() {
+  for (int i = 0; i < DN_NTURBO; i++) R.tb[i] = NAN;
   canobd::stop();
   kline::stop();
   proto = DN_P_NONE;
@@ -1544,8 +1564,31 @@ static void sendLinkX(uint32_t now) {
   tx(&m, sizeof(m));
 }
 
+// ค่าเทอร์โบชุดเร็ว: บูส (70) สลับกับ เวสต์เกต (72) / รางหัวฉีด (23) · เฉพาะที่รถบอกว่ามี · 0 = ไม่มี
+static uint8_t turboNext() {
+  static const uint8_t T[4] = {0x70, 0x72, 0x70, 0x23};
+  static uint8_t i = 0;
+  for (int g = 0; g < 4; g++) {
+    uint8_t p = T[i++ & 3];
+    if (pidOn(p)) return p;
+  }
+  return 0;
+}
+static void sendTurbo(uint32_t now) {
+  static uint32_t last = 0;
+  if (demo || linkMode || carLink != DN_LINK_OK || now - last < 100) return;
+  bool any = false;
+  for (int i = 0; i < DN_NTURBO; i++) if (!isnan(R.tb[i])) any = true;
+  if (!any) return;
+  last = now;
+  DidiNowTurbo m = {};
+  m.magic = DIDINOW_MAGIC; m.type = DN_TURBO; m.n = DN_NTURBO;
+  for (int i = 0; i < DN_NTURBO; i++) m.v[i] = R.tb[i];
+  tx(&m, sizeof(m));
+}
+
 static void obdTask(void*) {
-  static const uint8_t SLOW[] = {0x05, 0x0F, 0x0B, 0x10, 0x2F, 0x06, 0x42, 0x0E, 0x5C, 0x67, 0x68};   // ค่าช้า (ความเร็ว/โหลดย้ายไปชุดเร็วแล้ว)
+  static const uint8_t SLOW[] = {0x05, 0x0F, 0x0B, 0x10, 0x2F, 0x06, 0x42, 0x0E, 0x5C, 0x67, 0x68, 0x59, 0x6F, 0x52, 0x61, 0x62};   // 59-62 = เทอร์โบ/DI (ถามเฉพาะรถที่รองรับ)   // ค่าช้า (ความเร็ว/โหลดย้ายไปชุดเร็วแล้ว)
   int slow = 0;
   uint32_t step = 0;
   for (;;) {
@@ -1627,7 +1670,8 @@ static void obdTask(void*) {
       }
     } else {
       uint8_t p = FAST[k % 9];
-      pid(fastOn(p) ? p : 0x0C);
+      uint8_t t = (k == 8 || k == 17) ? turboNext() : 0;   // รถเทอร์โบ: แทนช่องความเร็ว 2 ใน 4 ด้วยบูส / เวสต์เกต / รางหัวฉีด
+      pid(t ? t : fastOn(p) ? p : 0x0C);
     }
     if (fails >= 8) lostCheck();
   }
@@ -1752,6 +1796,7 @@ void loop() {
   custSave();
   sendCust(now);
   sendLinkX(now);
+  sendTurbo(now);
   static uint32_t lastInfo = 0;
   if (!demo && carLink != DN_LINK_OK && now - lastInfo >= 700) { lastInfo = now; sendInfo(); }   // ผลตรวจสายขึ้นจอ
   static uint32_t lastCarTx = 0;

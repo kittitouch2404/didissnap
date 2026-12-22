@@ -17,6 +17,7 @@ import 'elm_source.dart';
 import 'hub.dart';
 import 'native.dart';
 import 'pids.dart';
+import 'services.dart' show kTurboStd;
 import 'honda_db.dart';
 
 /// แหล่งข้อมูล: ESP32-C3 ที่ช่อง OBD2 (อ่าน CAN / K-line เอง) ต่อทาง Bluetooth BLE
@@ -186,6 +187,15 @@ class C3Source implements CarSource {
         }
       case 19: // DN_WIFIST: สถานะ WiFi ของ C3
         _hub?.c3wifi.onStatus(e);
+      case 25: // DN_TURBO: ค่าเทอร์โบ / DI มาตรฐาน (เฟิร์มแวร์ 2026.12.23 ขึ้นไป) · NAN = รถไม่มีค่านั้น
+        final h = _hub;
+        if (h != null && e.length >= 8) {
+          final bd = ByteData.sublistView(e);
+          final n = e[5];
+          for (var i = 0; i < n && i < kTurboStd.length && 8 + i * 4 + 4 <= e.length; i++) {
+            h.data.putTurbo(kTurboStd[i].$1, bd.getFloat32(8 + i * 4, Endian.little));
+          }
+        }
       case 24: // DN_CAR: รถที่ต่ออยู่ (จำแต่ละคัน)
         final c = C3Car.parse(e);
         if (c != null) {

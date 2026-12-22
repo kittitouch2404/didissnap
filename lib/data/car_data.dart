@@ -86,6 +86,13 @@ class CarData {
     return e == null || DateTime.now().difference(e.$2).inSeconds > 5 ? null : e.$1;
   }
 
+  /// ค่าเทอร์โบจาก Superlink (DN_TURBO) — ลำดับตาม kTurboStd / DidiNowTurbo
+  void putTurbo(String n, double v) {
+    if (!v.isFinite) return;
+    turbo[n] = (v, DateTime.now());
+    turboSeen.add(n);
+  }
+
   /// แยกคำตอบ PID เทอร์โบ (ไบต์หลัง 41 xx) · บิตแรกของ 70/72/6F = บอกว่ามีค่าไหน
   bool applyTurbo(String p, List<int> b) {
     final now = DateTime.now();

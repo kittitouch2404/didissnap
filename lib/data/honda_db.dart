@@ -705,7 +705,9 @@ class HondaLive {
       return t == null || ne == null ? null : t * ne / 1200;
     }
     if (key == 'CALC:BOOST') {
-      // รถรองรับ PID 70 (เซนเซอร์บูสจริง) และติ๊กไว้ในช่อง CUSTOM → ใช้ค่านั้นก่อน (แม่นกว่า MAP − BARO บนเทอร์โบ)
+      // รถรองรับ PID 70 (เซนเซอร์บูสจริง) → ใช้ค่านั้นก่อน (แม่นกว่า MAP − BARO บนเทอร์โบ) · อ่านเป็นค่าปกติแล้ว / หรือช่อง CUSTOM
+      final ba = cd.tv('BOOST ACT');
+      if (ba != null && ba > -1.2 && ba < 4) return ba;
       final ss = s;
       if (ss != null) {
         final k = stdSlotOf([for (var i = 0; i < 4; i++) ss.customPid(i)], 1);

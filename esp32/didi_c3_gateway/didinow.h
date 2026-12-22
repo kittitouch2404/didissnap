@@ -10,7 +10,7 @@
 enum : uint8_t { DN_DATA = 1, DN_CMD = 2, DN_DTC = 3, DN_GW = 4, DN_GWCMD = 5, DN_GWINFO = 6, DN_RAWREQ = 7, DN_RAWRES = 8,
                  DN_CUSTSET = 9, DN_CUST = 10, DN_CUSTINFO = 11, DN_CUSTRAW = 12, DN_CAL = 13, DN_OTA = 14, DN_OTAST = 15,
                  DN_AUTH = 16, DN_AUTHST = 17, DN_WIFI = 18, DN_WIFIST = 19, DN_BEACON = 20,
-                 DN_BLKSET = 21, DN_BLK = 22, DN_LINKX = 23, DN_CAR = 24 };
+                 DN_BLKSET = 21, DN_BLK = 22, DN_LINKX = 23, DN_CAR = 24, DN_TURBO = 25 };
 enum : uint8_t { DN_LINK_DEMO = 0, DN_LINK_WAIT = 1, DN_LINK_OK = 2 };
 enum : uint8_t { DN_CMD_DTC_READ = 1, DN_CMD_DTC_CLEAR = 2, DN_CMD_MODE_AUTO = 3, DN_CMD_MODE_DEMO = 4,
                  DN_CMD_DYNO = 5, DN_CMD_MODE_LINK = 6, DN_CMD_MODE_MAXX = 7, DN_CMD_MODE_FT = 8, DN_CMD_MODE_ECUAUTO = 9,
@@ -76,6 +76,18 @@ struct __attribute__((packed)) DidiNowGw {
 // C3 -> จอ: ข้อความสถานะ/ผลตรวจสาย ตอนยังหารถไม่เจอ (โชว์ในเมนู OBD ไม่ต้องต่อคอมดู Serial)
 // C3 -> แอป: รถที่ต่ออยู่ (จำแต่ละคันด้วย VIN · รถเก่าไม่มี VIN = ลายนิ้วมือ) · ทุก 2 วิ ตอนต่อรถได้
 //  RESCAN (แอปสั่ง): ลืมคันนี้แล้วหารถ / เรียนรู้ใหม่ทั้งหมด
+// ค่าเทอร์โบ / ไดเร็กอินเจ็กชันมาตรฐาน (ส่งราว 10 ครั้ง/วิ เมื่อรถตอบอย่างน้อย 1 ค่า) · NAN = ไม่มี
+//  0 BOOST CMD bar · 1 BOOST ACT bar · 2 WG CMD % · 3 WG POS % · 4 RAIL PRESS MPa · 5 RAIL ABS MPa
+//  6 TURBO IN kPa · 7 ETHANOL % · 8 TQ DEMAND % · 9 TQ ACTUAL %
+#define DN_NTURBO 10
+struct __attribute__((packed)) DidiNowTurbo {
+  uint32_t magic;
+  uint8_t type;       // DN_TURBO
+  uint8_t n;          // DN_NTURBO
+  uint16_t rsv;
+  float v[DN_NTURBO];
+};
+
 struct __attribute__((packed)) DidiNowCar {
   uint32_t magic;
   uint8_t type;       // DN_CAR
