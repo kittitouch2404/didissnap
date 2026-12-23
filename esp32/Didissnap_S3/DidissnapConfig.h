@@ -431,6 +431,7 @@ ${i?`<button class="o" onclick="pa('pic_move?name=${p.n}&dir=-1')">↑</button>`
 async function pa(q){try{rp(await (await fetch('/api/'+q)).json())}catch(e){}}
 $('pAuto').onchange=e=>pa('pic_auto?v='+(e.target.checked?1:0));
 async function up(){const f=$('pf').files[0];if(!f)return msg('เลือกไฟล์ก่อน');const gif=/gif$/i.test(f.type)||/\.gif$/i.test(f.name);
+if(gif){const h=new Uint8Array(await f.slice(0,10).arrayBuffer());if(String.fromCharCode(h[0],h[1],h[2])!='GIF')return msg('ไฟล์นี้ไม่ใช่ GIF จริง (อาจเป็น WEBP/MP4 ที่ตั้งชื่อ .gif) — แปลงเป็น GIF ก่อน');const gw=h[6]|h[7]<<8,gh=h[8]|h[9]<<8;if(gw>480)return msg('GIF กว้าง '+gw+'×'+gh+' px — บอร์ดเปิดได้ไม่เกิน 480 px ย่อก่อน (หน้า 17 แนะนำ 282×150)')}
 let n=f.name.toLowerCase().replace(/\.[^.]*$/,'').replace(/[^a-z0-9_-]/g,'_').slice(0,20)||'pic';n+=gif?'.gif':'.jpg';
 const fd=new FormData();fd.append('f',f,n);msg('กำลังอัปโหลด...');
 try{const r=await fetch('/api/pic_up?name='+n,{method:'POST',body:fd});const j=await r.json();rp(j);if(j.ok){msg('อัปโหลดแล้ว');$('pf').value=''}}catch(e){msg('อัปโหลดไม่สำเร็จ')}}

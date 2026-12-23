@@ -180,7 +180,14 @@ static void auStart(const String& p, uint32_t ver) {
   if (!m) return auFail("no psram (gif)");
   au.g = new (m) AnimatedGIF();
   au.g->begin(GIF_PALETTE_RGB565_LE);
-  if (!au.g->open(au.buf, au.len, auDraw)) return auFail("bad gif");
+  if (au.len < 10 || memcmp(au.buf, "GIF", 3)) return auFail("not a GIF file");
+  if (!au.g->open(au.buf, au.len, auDraw)) {
+    static char e[40];
+    int w = au.buf[6] | (au.buf[7] << 8), h = au.buf[8] | (au.buf[9] << 8);
+    if (au.g->getLastError() == GIF_TOO_WIDE || w > 480) snprintf(e, sizeof(e), "GIF %dx%d: max width 480", w, h);
+    else snprintf(e, sizeof(e), "bad gif (error %d)", au.g->getLastError());
+    return auFail(e);
+  }
   au.cw = au.g->getCanvasWidth(); au.ch = au.g->getCanvasHeight();
   if (au.cw < 8 || au.ch < 8 || au.cw > 1024 || au.ch > 1024) return auFail("gif size");
   au.cv = (uint16_t*)ps_malloc((size_t)au.cw * au.ch * 2);
