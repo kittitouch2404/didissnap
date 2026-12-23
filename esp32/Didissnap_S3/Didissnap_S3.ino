@@ -156,6 +156,7 @@ static void onBounce(int v) {
   menu::toast("RESTARTING...");
   restartAt = millis() + 1200;
 }
+static void onGamma(int v) { prefs.putInt("gam", v); }
 static void onObd(int v) {
   prefs.putInt("obdBle", v & 3);
   menu::toast("RESTARTING...");
@@ -325,6 +326,10 @@ void setup() {
   menu::bounceMode = safeLcd ? 0 : (prefs.getInt("bounce", 1) & 1);
   menu::onBounce = onBounce;
   if (!lcd::begin(LCD_HZ[menu::lcdMode], LCD_EVERY[menu::lcdMode], !safeLcd, menu::bounceMode)) Serial.println("LCD init FAILED (เช็ค PSRAM = OPI PSRAM)");
+#if !DIDI_7B && !VW_BIG
+  lcd::setGamma(prefs.getInt("gam", DIDI_VW43 ? 2 : 0));   // COLOR BOOST (VIEWE 480x272 เป็นจอ TN มองตรง ๆ ซีด → เริ่มที่ 2)
+#endif
+  menu::onGamma = onGamma;
   showCrash();
   // บัฟเฟอร์วาดชุดแรก (65 KB ใน RAM ภายใน) จองตอนนี้ ชุดที่สอง (วาด 2 คอร์) จองทีหลังเมื่อ Bluetooth เริ่มเสร็จ (tryCore2)
   //  RAM ภายในไม่พอให้ทั้ง 2 ชุด + WiFi + Bluetooth เสมอไป → ให้ Bluetooth (ต่อ OBD) มาก่อน ถ้าเหลือพอค่อยวาด 2 คอร์

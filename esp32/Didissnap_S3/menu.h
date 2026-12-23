@@ -17,6 +17,9 @@ static const Item L_DISP[] = {
     {"BRIGHTNESS", "bri", 10, 100, 10, "Screen brightness"},
     {"AUTO BRIGHT", "briAuto", 0, 1, 1, "Brightness follows the light sensor"},
     {"FLIP 180", "flip", 0, 1, 1, "Turn the picture upside down"},
+#if !DIDI_7B && !VW_BIG
+    {"COLOR BOOST", "gam", 0, 4, 1, "Deeper colors when the screen looks faded straight on"},
+#endif
     {"GAUGE FX", "anim", 0, 1, 1, "Needle sweep, spring, peak hold, shift lights"},
     {"NEEDLE", "needle", 0, 5, 1, "Needle style (pages 5 and 8)"},
     {"REFRESH", "lcdMode", 0, 3, 1, "Screen refresh rate (board restarts)"},
@@ -122,6 +125,7 @@ static const char* const LCD_MODE_NAME[] = {"44 Hz", "30 Hz (30 fps)", "60 Hz lo
 static void (*onLcdMode)(int) = nullptr;
 static int bounceMode = 1;                 // 1 = จอใช้ bounce buffer (ค่าเริ่มต้น — ทดสอบแล้วหายวูบ) มีผลหลังรีสตาร์ท
 static void (*onBounce)(int) = nullptr;
+static void (*onGamma)(int) = nullptr;     // บันทึกระดับ COLOR BOOST
 // ทดสอบความเร็ว: วาดกี่คอร์ / อ่านตัวอักษรจาก PSRAM หรือแฟลช
 static int drawCores = 1, fontMem = 0, perfInfo = 0;
 static int coresReal = 1;                        // วาดได้จริงกี่คอร์ (2 ไม่ได้ถ้า RAM ภายในไม่พอตอนเปิดเครื่อง)   // perfInfo = ตัวเลข fps มุมล่างซ้าย
@@ -170,6 +174,7 @@ inline int value(const char* k) {
   if (!strcmp(k, "gifTest")) return bg::gifTest;
   if (!strcmp(k, "copySpd")) return (int)lcd::copyMBps;
   if (!strcmp(k, "bounce")) return bounceMode;
+  if (!strcmp(k, "gam")) return lcd::gamLvl;
   if (!strcmp(k, "bandSkip")) return lcd::bandSkip ? 1 : 0;
   if (!strcmp(k, "obdBle")) return obdMode;
   return 0;
@@ -192,6 +197,7 @@ inline void fmt(const Item& it, char* b, size_t n) {
   else if (!strcmp(it.key, "needle")) snprintf(b, n, "%s", pages::NEEDLE_NAMES[v % pages::N_NEEDLE]);
   else if (!strcmp(it.key, "obdBle")) { static const char* const OS[] = {"OFF", "ELM BLE", "SUPERLINK", "SL DEMO"}; snprintf(b, n, "%s", OS[v & 3]); }
   else if (!strcmp(it.key, "copySpd")) snprintf(b, n, "%d MB/s", v);
+  else if (!strcmp(it.key, "gam")) { if (v) snprintf(b, n, "%d", v); else snprintf(b, n, "OFF"); }
   else if (!strcmp(it.key, "gifTest")) { static const char* const GT[] = {"NORMAL", "DECODE ONLY", "NO DECODE", "DECODE NO WRITE", "CPU LOAD ONLY"}; snprintf(b, n, "%s", GT[v % 5]); }
   else if (!strcmp(it.key, "fontMem")) snprintf(b, n, v ? "FLASH" : "PSRAM");
   else if (!strcmp(it.key, "lcdMode")) snprintf(b, n, "%s", LCD_MODE_NAME[v & 3]);
@@ -207,6 +213,7 @@ inline void set(const char* k, int v) {
   if (!strcmp(k, "bandSkip")) { lcd::bandSkip = v != 0; return; }
   if (!strcmp(k, "obdBle")) { obdMode = v & 3; if (onObd) onObd(obdMode); return; }
   if (!strcmp(k, "bounce")) { bounceMode = v; if (onBounce) onBounce(v); return; }
+  if (!strcmp(k, "gam")) { lcd::setGamma(v); if (onGamma) onGamma(lcd::gamLvl); return; }
   if (!strcmp(k, "copySpd")) { lcd::copyMBps = v; if (onPerfOpt) onPerfOpt(); return; }
   if (!strcmp(k, "perf")) { perfInfo = v; if (onPerfOpt) onPerfOpt(); return; }
   if (!strncmp(k, "pg", 2) && isdigit((unsigned char)k[2])) {        // เปิด/ปิดหน้า (ต้องเหลืออย่างน้อย 1 หน้า)

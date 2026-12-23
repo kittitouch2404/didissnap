@@ -384,6 +384,28 @@ inline void putBand(int dBand, const uint16_t* src, bool flip) {
   if (!noFb) esp_cache_msync(d, BAND_BYTES, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
   bbHash[w][dBand] = h;
 }
+// ปรับสีตอนขึ้นจอ (จอ TN มองตรง ๆ แล้วซีด): ระดับ 0 = ปิด · 1-4 = มืดช่วงกลางลง (แกมม่า) ให้สีดูเข้มขึ้น
+//  ใช้ตาราง 3 ชุด (แดง 5 บิต / เขียว 6 บิต / น้ำเงิน 5 บิต) — มีผลเฉพาะจอที่ไม่ขยายภาพ (Panlee / VIEWE 480x272)
+static uint16_t gLR[32], gLG[64], gLB[32];
+static volatile bool gamOn = false;
+static int gamLvl = 0;
+inline void setGamma(int lvl) {
+  lvl = constrain(lvl, 0, 4);
+  gamLvl = lvl;
+  if (lvl) {
+    float g = 1.0f + 0.15f * lvl;      // 1.15 / 1.30 / 1.45 / 1.60
+    for (int i = 0; i < 32; i++) {
+      int v = (int)(powf(i / 31.f, g) * 31.f + 0.5f);
+      gLR[i] = v << 11;
+      gLB[i] = v;
+    }
+    for (int i = 0; i < 64; i++) gLG[i] = (int)(powf(i / 63.f, g) * 63.f + 0.5f) << 5;
+  }
+  gamOn = lvl != 0;
+  for (int b = 0; b < NB; b++) fbHash[b] = NOHASH;   // ขึ้นใหม่ทั้งจอด้วยสีใหม่
+}
+static inline uint16_t gamPx(uint16_t p) { return gLR[p >> 11] | gLG[(p >> 5) & 63] | gLB[p & 31]; }
+
 // เขียนแถบ b จากบัฟเฟอร์หลังลงจอ (7B: ขยาย 2 เท่า = 8 แถวจริง)
 static inline void bandToFb(int b, const uint16_t* src) {
 #if DIDI_7B
@@ -408,7 +430,14 @@ static inline void bandToFb(int b, const uint16_t* src) {
   esp_cache_msync(fb + (size_t)(LCD_OY + y0) * PW, (size_t)(y1 - y0) * PW * 2, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
 #else
   size_t o = (size_t)b * BAND_H * LCD_W;
-  memcpy(fb + o, src, BAND_BYTES);
+  if (gamOn) {
+    const uint32_t* s = (const uint32_t*)src;
+    uint32_t* d = (uint32_t*)(fb + o);
+    for (int i = 0; i < BAND_H * LCD_W / 2; i++) {
+      uint32_t v = s[i];
+      d[i] = gamPx(v & 0xFFFF) | ((uint32_t)gamPx(v >> 16) << 16);
+    }
+  } else memcpy(fb + o, src, BAND_BYTES);
   esp_cache_msync(fb + o, BAND_BYTES, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
 #endif
 }
@@ -426,7 +455,8 @@ static void copyChanged(int p) {
 #if DIDI_7B || VW_BIG
     for (int b = 0; b < NB; b++) { psramGate(BAND_COST); bandToFb(b, bb[p] + (size_t)b * BAND_H * LCD_W); }
 #else
-    paceCopy(fb, bb[p], FB_BYTES);
+    if (gamOn) for (int b = 0; b < NB; b++) { psramGate(BAND_COST); bandToFb(b, bb[p] + (size_t)b * BAND_H * LCD_W); }
+    else paceCopy(fb, bb[p], FB_BYTES);
 #endif
     for (int b = 0; b < NB; b++) fbHash[b] = NOHASH;
     bandsCopied += NB;
