@@ -169,10 +169,46 @@ class LnSparkPainter extends CustomPainter {
 }
 
 /// ตัวเลขหมุนแบบมาตรวัด: เฉพาะหลักที่เปลี่ยนเลื่อนขึ้น/ลง
-class LnRollText extends StatelessWidget {
-  const LnRollText(this.text, this.style, {super.key});
+/// ตัวหนังสือมีขอบดำจริง (เส้นขอบรอบตัวอักษร ไม่ใช่เงา) · stroke 0 = ตัวหนังสือธรรมดา
+///  ใช้กับช่องค่าที่มีรูป / GIF ด้านหลัง ให้อ่านออกบนรูปสีสด
+class LnOutlineText extends StatelessWidget {
+  const LnOutlineText(this.text, this.style, {super.key, this.stroke = 0, this.maxLines, this.overflow});
   final String text;
   final TextStyle style;
+  final double stroke;
+  final int? maxLines;
+  final TextOverflow? overflow;
+
+  @override
+  Widget build(BuildContext context) {
+    if (stroke <= 0) return Text(text, style: style, maxLines: maxLines, overflow: overflow);
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeJoin = StrokeJoin.round
+      ..color = const Color(0xFF000000);
+    return Stack(children: [
+      Text(text, style: style.copyWith(foreground: edge), maxLines: maxLines, overflow: overflow),
+      Text(text, style: style.copyWith(shadows: const []), maxLines: maxLines, overflow: overflow),
+    ]);
+  }
+}
+
+/// ตัดเฉพาะบน-ล่าง (ให้ตัวเลขเลื่อนขึ้นลง) · ซ้าย-ขวาเผื่อไว้ให้ขอบดำไม่โดนตัด
+class _VClip extends CustomClipper<Rect> {
+  const _VClip(this.pad);
+  final double pad;
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(-pad, 0, size.width + pad, size.height);
+  @override
+  bool shouldReclip(_VClip o) => o.pad != pad;
+}
+
+class LnRollText extends StatelessWidget {
+  const LnRollText(this.text, this.style, {super.key, this.stroke = 0});
+  final String text;
+  final TextStyle style;
+  final double stroke;
 
   @override
   Widget build(BuildContext context) {
@@ -180,6 +216,7 @@ class LnRollText extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       for (var i = 0; i < chars.length; i++)
         ClipRect(
+          clipper: _VClip(stroke + 2),
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 220),
             transitionBuilder: (w, a) => SlideTransition(
@@ -187,7 +224,7 @@ class LnRollText extends StatelessWidget {
               child: FadeTransition(opacity: a, child: w),
             ),
             layoutBuilder: (cur, prev) => Stack(alignment: Alignment.center, children: [...prev, if (cur != null) cur]),
-            child: Text(chars[i], key: ValueKey<String>('${chars.length - i}:${chars[i]}'), style: style),
+            child: LnOutlineText(chars[i], style, stroke: stroke, key: ValueKey<String>('${chars.length - i}:${chars[i]}')),
           ),
         ),
     ]);

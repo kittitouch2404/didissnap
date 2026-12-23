@@ -1403,12 +1403,16 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
             const Shadow(color: Color(0xCC000000), blurRadius: 4),
           ];
     TextStyle sm(double size) => _t(size, c: pic == null ? _mute : const Color(0xFFE8E8E8)).copyWith(shadows: ol(1.2));
-    final valStyle = _t(vs, w: FontWeight.w500, h: 1.05, c: warn == 2 ? const Color(0xFFFF5A5A) : _ink).copyWith(shadows: ol(vs >= 24 ? 2.0 : 1.5));
+    final valStyle = _t(vs, w: FontWeight.w500, h: 1.05, c: warn == 2 ? const Color(0xFFFF5A5A) : _ink)
+        .copyWith(shadows: pic == null ? null : const [Shadow(color: Color(0xCC000000), blurRadius: 5)]);
+    // มีรูปในช่อง: ขอบดำจริงรอบตัวอักษร (ตัวเลขหนาตามขนาด · ชื่อ / หน่วยบางกว่า)
+    final vStroke = pic == null ? 0.0 : math.max(3.0, vs * 0.14);
+    final sStroke = pic == null ? 0.0 : 2.6;
     final blink = (DateTime.now().millisecondsSinceEpoch ~/ 300).isEven;
     final front = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         if (s.lnIcons && kind != null) ...[lnSym(name, v.$4, 22, unit: v.$2, glow: !line), const SizedBox(width: 6)],
-        Expanded(child: Text(v.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: sm(13))),
+        Expanded(child: LnOutlineText(v.$3, sm(13), stroke: sStroke, maxLines: 1, overflow: TextOverflow.ellipsis)),
         if (cold)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
@@ -1416,22 +1420,20 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
             child: Text('WARM UP', style: _t(9.5, w: FontWeight.w700)),
           )
         else if (s.lnFxMm && mm != null)
-          Text('↓${_fmt(mm.$1, 0)} ↑${_fmt(mm.$2, 0)}', style: sm(10.5)),
+          LnOutlineText('↓${_fmt(mm.$1, 0)} ↑${_fmt(mm.$2, 0)}', sm(10.5), stroke: sStroke),
       ]),
       const Spacer(),
       FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
-        child: s.lnFxRoll
-            ? Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                LnRollText(v.$1, valStyle),
-                if (v.$2.isNotEmpty) Text(' ${v.$2}', style: sm(14)),
-              ])
-            : RichText(
-                text: TextSpan(children: [
-                TextSpan(text: v.$1, style: valStyle),
-                if (v.$2.isNotEmpty) TextSpan(text: ' ${v.$2}', style: sm(14)),
-              ])),
+        child: Padding(
+          // เผื่อที่ให้ขอบดำ (ไม่ให้โดนตัดขอบซ้าย)
+          padding: EdgeInsets.symmetric(horizontal: vStroke / 2),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            s.lnFxRoll ? LnRollText(v.$1, valStyle, stroke: vStroke) : LnOutlineText(v.$1, valStyle, stroke: vStroke),
+            if (v.$2.isNotEmpty) LnOutlineText(' ${v.$2}', sm(14), stroke: sStroke),
+          ]),
+        ),
       ),
       if (bar) ...[
         const SizedBox(height: 6),
