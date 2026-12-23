@@ -922,7 +922,8 @@ inline void draw(int p) {
     case 10: pages2::record(); dots(); break;
     case 11: pages2::pids(); dots(); break;
     case 12: p9(); break;
-    case 13: case 14: pTop(); break;
+    case 13: pTop(); break;
+    case 14: case 15: if (isAnime(p)) pAnime(); else pTop(); break;   // หน้า 15 / 16: เต็มจอ หรือแบบกรอบ GIF (เมนู)
     case 16: pAnime(); break;
     default: p12(); break;
   }

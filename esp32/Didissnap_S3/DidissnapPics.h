@@ -22,7 +22,7 @@
 
 namespace didipics {
 
-static const int SLOTS = 4;                 // 0 (ไม่ใช้) · 1 = หน้า 14 · 2 = หน้า 15 · 3 = หน้า 17 Anime GIF
+static const int SLOTS = 5;                 // 0 (ไม่ใช้) · 1 = หน้า 14 · 2 = หน้า 15 · 3 = หน้า 17 Anime GIF · 4 = หน้า 16 แบบกรอบ GIF
 static const int MAX_PICS = 40;
 #ifndef DIDI_MAX_FILE
 #define DIDI_MAX_FILE (1536 * 1024)

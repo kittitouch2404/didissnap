@@ -423,7 +423,7 @@ function fmtB(b){return b>1048576?(b/1048576).toFixed(1)+' MB':Math.round(b/1024
 function rp(j){if(!j||!j.ok){if(j&&j.err)msg('ผิดพลาด: '+j.err);return}P=j;$('picSec').style.display='';
 $('picFree').textContent='ใช้ไป '+fmtB(j.used)+' / '+fmtB(j.total)+' · '+j.pics.length+' รูป';$('picBar').style.width=(j.used/j.total*100)+'%';
 const opt=v=>'<option value="">— ไม่ใช้ —</option>'+j.pics.map(p=>`<option ${p.n==v?'selected':''}>${p.n}</option>`).join('');
-$('slots').innerHTML=[[1,'หน้า 14'],[2,'หน้า 15'],[3,'หน้า 17 Anime GIF']].filter(([i])=>i<j.slots.length).map(([i,pg])=>`<div class="row"><span>${pg}</span><select onchange="pa('pic_slot?slot=${i}&name='+this.value)">${opt(j.slots[i])}</select></div>`).join('');
+$('slots').innerHTML=[[1,'หน้า 14'],[2,'หน้า 15'],[4,'หน้า 16 (แบบกรอบ GIF)'],[3,'หน้า 17 Anime GIF']].filter(([i])=>i<j.slots.length).map(([i,pg])=>`<div class="row"><span>${pg}</span><select onchange="pa('pic_slot?slot=${i}&name='+this.value)">${opt(j.slots[i])}</select></div>`).join('');
 $('pAuto').checked=!!j.auto;
 $('pics').innerHTML=j.pics.map((p,i)=>`<div class="pic"><img src="/pics/${p.n}" loading="lazy"><div class="t">${p.n}<br>${fmtB(p.s)}${j.auto?'':`<br>เริ่มที่ <input type="number" style="width:70px;padding:4px;font-size:13px" value="${p.rpm}" onchange="pa('pic_rpm?name=${p.n}&rpm='+this.value)"> rpm`}</div>
 <input type="checkbox" class="sw" title="ใช้ในหน้ารูปตามรอบ" ${p.on?'checked':''} onchange="pa('pic_rpm?name=${p.n}&on='+(this.checked?1:0))">

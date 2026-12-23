@@ -158,7 +158,7 @@ static void onBounce(int v) {
 }
 static void onGamma(int v) { prefs.putInt("gam", v); }
 static void onEcu(int v) { prefs.putInt("ecuType", v); }
-static void onAnimeSave() { prefs.putBytes("anTh", pages::aTh, 3); }
+static void onAnimeSave() { prefs.putBytes("anTh", pages::aTh, pages::A_NSET); }
 static void onSlotSave() { prefs.putBytes("slotov", sp::ov, sizeof(sp::ov)); }   // ช่องที่เปลี่ยนค่าไว้ (ทุกหน้า)
 static void onObd(int v) {
   prefs.putInt("obdBle", v & 3);
@@ -218,6 +218,7 @@ static void chooseBackground(int page) {
   using namespace didipics;
   bg::runSpeed = D.spd;
   if (page == pages::PG_PIC) bg::select(bg::BI_FACE);   // หน้า 13 = ตัวละครเปลี่ยนหน้าตามรอบ
+  else if (pages::isAnime(page)) bg::select(bg::NONE);   // หน้า 15/16 แบบกรอบ GIF: ไม่ใช้รูปเต็มจอ (ถอดเองใน page_anime.h)
   else if (page >= pages::PG_PIC && page <= pages::PG_PHOTO) {
     String p = slotPath(page - pages::PG_PIC);
     if (p.length()) bg::select(bg::FILE_PIC, p, version);
@@ -392,8 +393,10 @@ void setup() {
   if (prefs.getBytesLength("slotov") == sizeof(sp::ov)) prefs.getBytes("slotov", sp::ov, sizeof(sp::ov));
   sp::onSave = onSlotSave;
   {                                                  // หน้า 17: สีกรอบ / แถบ+ตัวเลข / ซิงก์
-    uint8_t th[3] = {0, 0, 1};
-    if (prefs.getBytesLength("anTh") == 3) prefs.getBytes("anTh", th, 3);
+    uint8_t th[pages::A_NSET] = {0, 0, 1, 0, 0, 0, 0, 0};
+    size_t n = prefs.getBytesLength("anTh");
+    if (n == 3 || n == sizeof(th)) prefs.getBytes("anTh", th, n);
+    memcpy(pages::aTh + 3, th + 3, pages::A_NSET - 3);
     pages::animeTheme(th[0], th[1], th[2]);
     pages::onAnimeSave = onAnimeSave;
   }

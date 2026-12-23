@@ -38,6 +38,8 @@ static const Item L_PAGES[] = {
     {"P14 STYLE", "lay14", 0, 1, 1, "Page 14: old top bar / same layout as page 13"},
     {"P15 STYLE", "lay15", 0, 1, 1, "Page 15: old top bar / same layout as page 13"},
     {"P16 STYLE", "lay16", 0, 1, 1, "Page 16: old top bar / same layout as page 13"},
+    {"P15 GIF BOX", "an15", 0, 1, 1, "Page 15: full-screen photo / GIF box like page 17"},
+    {"P16 GIF BOX", "an16", 0, 1, 1, "Page 16: pictures by rpm / GIF box like page 17"},
     {"BACK", nullptr, 0, 0, 0, "Back to the menu"},
 };
 static const Item L_OBD[] = {
@@ -177,6 +179,8 @@ inline int value(const char* k) {
   if (!strcmp(k, "copySpd")) return (int)lcd::copyMBps;
   if (!strcmp(k, "bounce")) return bounceMode;
   if (!strcmp(k, "gam")) return lcd::gamLvl;
+  if (!strcmp(k, "an15")) return pages::aTh[3];
+  if (!strcmp(k, "an16")) return pages::aTh[4];
   if (!strcmp(k, "bandSkip")) return lcd::bandSkip ? 1 : 0;
   if (!strcmp(k, "obdBle")) return obdMode;
   if (!strcmp(k, "ecuType")) return didinow::gwEcu;
@@ -201,6 +205,7 @@ inline void fmt(const Item& it, char* b, size_t n) {
   else if (!strcmp(it.key, "ecuType")) snprintf(b, n, "%s", didinow::GW_ECU_NAME[v & 7]);
   else if (!strcmp(it.key, "obdBle")) { static const char* const OS[] = {"OFF", "ELM BLE", "SUPERLINK", "SL DEMO"}; snprintf(b, n, "%s", OS[v & 3]); }
   else if (!strcmp(it.key, "copySpd")) snprintf(b, n, "%d MB/s", v);
+  else if (!strcmp(it.key, "an15") || !strcmp(it.key, "an16")) snprintf(b, n, "%s", v ? "GIF BOX" : "FULL SCREEN");
   else if (!strcmp(it.key, "gam")) { if (v) snprintf(b, n, "%d", v); else snprintf(b, n, "OFF"); }
   else if (!strcmp(it.key, "gifTest")) { static const char* const GT[] = {"NORMAL", "DECODE ONLY", "NO DECODE", "DECODE NO WRITE", "CPU LOAD ONLY"}; snprintf(b, n, "%s", GT[v % 5]); }
   else if (!strcmp(it.key, "fontMem")) snprintf(b, n, v ? "FLASH" : "PSRAM");
@@ -218,6 +223,7 @@ inline void set(const char* k, int v) {
   if (!strcmp(k, "obdBle")) { obdMode = v & 3; if (onObd) onObd(obdMode); return; }
   if (!strcmp(k, "ecuType")) { didinow::gwEcu = v & 7; didinow::gwModeT = 0; if (onEcu) onEcu(v & 7); return; }
   if (!strcmp(k, "bounce")) { bounceMode = v; if (onBounce) onBounce(v); return; }
+  if (!strcmp(k, "an15") || !strcmp(k, "an16")) { pages::aTh[k[3] == '5' ? 3 : 4] = v ? 1 : 0; if (pages::onAnimeSave) pages::onAnimeSave(); return; }
   if (!strcmp(k, "gam")) { lcd::setGamma(v); if (onGamma) onGamma(lcd::gamLvl); return; }
   if (!strcmp(k, "copySpd")) { lcd::copyMBps = v; if (onPerfOpt) onPerfOpt(); return; }
   if (!strcmp(k, "perf")) { perfInfo = v; if (onPerfOpt) onPerfOpt(); return; }
@@ -447,14 +453,14 @@ inline void drawPick() {
 }
 // ---- เลือกสีหน้า 17 (กดค้างที่กรอบภาพ): แถวบน = กรอบ · แถวล่าง = แถบ + ตัวเลข · SYNC = เปลี่ยนพร้อมกัน
 static bool colPick = false;
-static const int CP_X = 18, CP_SW = 56, CP_Y0 = 62, CP_Y1 = 140, CP_H = 40, CP_BY = 212;
+static const int CP_X = 18, CP_SW = 56, CP_Y0 = 62, CP_Y1 = 140, CP_H = 40, CP_BY = 212, CP_MX = 196, CP_MW = 138;
 inline void colApply(int f, int a, int s) { pages::animeTheme(f, a, s); if (pages::onAnimeSave) pages::onAnimeSave(); }
 inline void drawColPick() {
   if (!colPick) return;
   using pages::ORG;
   fillA(0, 0, W, H, rgb(0x000000), 200);
   rrect(4, 4, W - 8, H - 8, 8, rgb(0x101114), ORG, 1.5f);
-  text("PAGE 17 COLORS", 14, 26, 14, ORG, LEFT, 900);
+  text("GIF BOX COLORS", 14, 26, 14, ORG, LEFT, 900);
   text("TAP HERE = DONE", W - 14, 26, 10, rgb(0x9A9A9A), RIGHT, 600);
   const char* rowName[2] = {"FRAME", "BARS + NUMBERS"};
   const int ry[2] = {CP_Y0, CP_Y1};
@@ -468,8 +474,13 @@ inline void drawColPick() {
     text(pages::A_THEMES[pages::aTh[r]].name, W - 18, ry[r] - 8, 10, rgb(0x9A9A9A), RIGHT, 700);
   }
   bool s = pages::aTh[2];
-  rrect(CP_X, CP_BY, 200, 40, 8, s ? rgb(0x0E3A1E) : rgb(0x1C1D22), s ? rgb(0x2EC84A) : rgb(0x3A3C44), 2);
-  text(s ? "SYNC: ON (same color)" : "SYNC: OFF (separate)", CP_X + 100, CP_BY + 26, 12, 0xFFFF, CENTER, 800);
+  rrect(CP_X, CP_BY, 170, 40, 8, s ? rgb(0x0E3A1E) : rgb(0x1C1D22), s ? rgb(0x2EC84A) : rgb(0x3A3C44), 2);
+  text(s ? "SYNC: ON" : "SYNC: OFF", CP_X + 85, CP_BY + 19, 12, 0xFFFF, CENTER, 800);
+  text(s ? "same color" : "separate", CP_X + 85, CP_BY + 33, 9, rgb(0x9A9A9A), CENTER, 600);
+  bool lp = pages::aLoop(didicfg::cfg.page);           // หน้านี้: GIF เดินตามรอบ / เล่นวนเอง
+  rrect(CP_MX, CP_BY, CP_MW, 40, 8, rgb(0x1C1D22), rgb(0x3A3C44), 2);
+  text(lp ? "GIF: LOOP" : "GIF: BY RPM", CP_MX + CP_MW / 2, CP_BY + 19, 12, 0xFFFF, CENTER, 800);
+  text(lp ? "plays by itself" : "follows rpm", CP_MX + CP_MW / 2, CP_BY + 33, 9, rgb(0x9A9A9A), CENTER, 600);
   rrect(W - 18 - 120, CP_BY, 120, 40, 8, rgb(0x5A2E00), ORG, 2);
   text("DONE", W - 18 - 60, CP_BY + 26, 14, 0xFFFF, CENTER, 900);
 }
@@ -482,8 +493,11 @@ inline bool colTap(int x, int y) {
   if (inRow && y >= CP_Y0 - 4 && y < CP_Y0 + CP_H + 4) { colApply(i, s ? i : a, s); return true; }
   if (inRow && y >= CP_Y1 - 4 && y < CP_Y1 + CP_H + 4) { colApply(s ? i : f, i, s); return true; }
   if (y >= CP_BY - 4 && y < CP_BY + 44) {
-    if (x < CP_X + 210) colApply(f, a, !s);                   // เปิดซิงก์ = กรอบใช้สีเดียวกับแถบ
-    else colPick = false;
+    if (x < CP_X + 174) colApply(f, a, !s);                   // เปิดซิงก์ = กรอบใช้สีเดียวกับแถบ
+    else if (x >= CP_MX && x < CP_MX + CP_MW) {               // GIF ของหน้านี้: เดินตามรอบ ↔ เล่นวนเอง
+      int pg = didicfg::cfg.page;
+      if (pg >= pages::PG_PHOTO && pg <= pages::PG_ANIME) { pages::aTh[5 + pg - pages::PG_PHOTO] ^= 1; if (pages::onAnimeSave) pages::onAnimeSave(); }
+    } else if (x >= W - 18 - 120) colPick = false;
     return true;
   }
   return true;
@@ -651,7 +665,7 @@ inline void swipeY(int d) {
 inline void longPress(int x, int y) {
   if (open || picking || colPick) return;
   int h = sp::find(x, y);                   // กดค้างที่ช่องตัวเลข → เลือกค่าใหม่
-  if (h == sp::COLOR_SLOT && didicfg::cfg.page == pages::PG_ANIME) { colPick = true; return; }
+  if (h == sp::COLOR_SLOT && pages::isAnime(didicfg::cfg.page)) { colPick = true; return; }
   if (h >= 0) { pickStart(h); return; }
   if (onHold2) onHold2();                   // ที่อื่น: หน้า Record = ARM / STOP (แบบเดิม)
 }

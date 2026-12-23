@@ -24,7 +24,13 @@ static const AThemeC A_THEMES[] = {{"PINK", 0xFF5CC4, 0x8C46E6}, {"BLUE", 0x3AA0
                                    {"GREEN", 0x3AF06A, 0x168040}, {"YELLOW", 0xFFD21E, 0xC06A00}, {"ORANGE", 0xFF8A1E, 0xB02A10},
                                    {"RED", 0xFF3A3A, 0x8A1020}, {"WHITE", 0xE8E8F0, 0x606878}};
 static const int A_NTH = sizeof(A_THEMES) / sizeof(A_THEMES[0]);
-static uint8_t aTh[3] = {0, 0, 1};             // [0] กรอบ · [1] แถบ+ตัวเลข · [2] 1 = ซิงก์
+// [0] สีกรอบ · [1] สีแถบ+ตัวเลข · [2] 1 = ซิงก์ · [3] หน้า 15 แบบกรอบ GIF · [4] หน้า 16 แบบกรอบ GIF
+// [5..7] หน้า 15/16/17: GIF ในกรอบ 0 = เดินตามรอบ · 1 = เล่นวนเอง
+static const int A_NSET = 8;
+static uint8_t aTh[A_NSET] = {0, 0, 1, 0, 0, 0, 0, 0};
+// หน้านี้เป็นแบบกรอบ GIF ไหม: หน้า 17 เสมอ · หน้า 15 / 16 ตามเมนู PAGES > P15 / P16 ANIME
+inline bool isAnime(int page) { return page == PG_ANIME || (page == PG_PHOTO && aTh[3]) || (page == PG_RPM && aTh[4]); }
+inline bool aLoop(int page) { return page >= PG_PHOTO && page <= PG_ANIME && aTh[5 + page - PG_PHOTO]; }
 static void (*onAnimeSave)() = nullptr;
 static uint16_t qM = Q_PK, qV = Q_VIO, qOUT = Q_OUT, qSHD = Q_SHD, qOFF = Q_OFF, qLAB = Q_LAB, fM = Q_PK, fV = Q_VIO;
 inline void animeTheme(int frameT, int accT, int sync) {
@@ -95,7 +101,8 @@ inline void animeRelease() {
 //  GIF ยาวกว่า AU_MAX เฟรม → เลือกเฟรมกระจายเท่า ๆ กัน · เฟรมยังเดินตามรอบเหมือนเดิม
 #ifndef BG_HOST
 static const int AU_MAX = 36;                 // 36 x 84.6 KB ≈ 3 MB
-static const int AU_SLOT = 3;                 // didipics slot ของหน้า 17
+// didipics slot ของแต่ละหน้า: หน้า 15 = slot 2 (รูปเดียวกับแบบเต็มจอ) · หน้า 16 = slot 4 · หน้า 17 = slot 3
+inline int auSlot(int page) { return page == PG_PHOTO ? 2 : page == PG_RPM ? 4 : 3; }
 struct AuLoad {
   int st = 0;                                 // 0 ว่าง · 1 นับเฟรม · 2 ถอด · 3 เสร็จ · 4 ผิดพลาด
   String path;
@@ -105,6 +112,7 @@ struct AuLoad {
   uint16_t* cv = nullptr; int cw = 0, ch = 0;
   bool skip = false;
   int total = 0, idx = 0, keep = 0, next = 0;
+  uint32_t durMs = 0;                         // ความยาว GIF ทั้งเรื่อง (เล่นวนเอง)
   int pd = 0, px = 0, py = 0, pw = 0, ph = 0;   // เฟรมก่อน (คืนพื้นหลังแบบ disposal 2)
   const char* err = "";
 };
@@ -158,7 +166,7 @@ static void auStart(const String& p, uint32_t ver) {
   auFree(true);
   au = AuLoad();
   au.path = p; au.ver = ver;
-  if (!p.length()) return;
+  if (!p.length() || p == "-") return;
   File f = LittleFS.open(p, "r");
   if (!f) return auFail("open failed");
   au.len = f.size();
@@ -204,11 +212,11 @@ static void auStep() {
     if (au.st == 2 && au.pd == 2)                       // คืนพื้นหลังตรงเฟรมก่อน
       for (int y = max(0, au.py); y < min(au.ch, au.py + au.ph); y++)
         for (int x = max(0, au.px); x < min(au.cw, au.px + au.pw); x++) au.cv[(size_t)y * au.cw + x] = 0;
-    int dl = 0;
+    int dl = 100;
     int r = au.g->playFrame(false, &dl, &au);
     if (r < 0) { if (au.st == 1 && au.total) r = 0; else return auFail("gif decode"); }
     if (au.st == 1) {
-      if (r >= 0) au.total++;
+      if (r >= 0) { au.total++; au.durMs += constrain(dl, 20, 2000); }
       if (r == 0 || au.total >= 2000) {
         au.keep = min(au.total, AU_MAX);
         au.g->reset();
@@ -333,9 +341,9 @@ inline void animePrep(int page) {
   centerPrep(page);                                   // หน้า 5 Center: ภาพนิ่งเก็บใน PSRAM
 #endif
 #ifndef BG_HOST
-  if (page != PG_ANIME) {
+  if (!isAnime(page)) {
     // เก็บเฟรมที่ถอดแล้วไว้ใน PSRAM (กลับมาหน้านี้ = ขึ้นทันที ไม่ต้องโหลดใหม่)
-    //  คืนเฉพาะตอนไปหน้ารูป 14-16 (ใช้ PSRAM เยอะ: รถวิ่ง 3.4 MB / GIF เต็มจอ)
+    //  คืนเฉพาะตอนไปหน้ารูปเต็มจอ 14-16 (ใช้ PSRAM เยอะ: รถวิ่ง 3.4 MB / GIF เต็มจอ)
     if (page >= PG_RUN && page <= PG_RPM) {
       if (aFrames[0] || aCur) animeRelease();
       if (au.st || auN) { auFree(true); au = AuLoad(); }
@@ -343,7 +351,8 @@ inline void animePrep(int page) {
     return;
   }
   {
-    String p = didipics::slotPath(AU_SLOT);            // รูปที่อัปเองสำหรับหน้านี้ (ไม่มี = GIF ที่ฝังในโค้ด ถ้ามี)
+    String p = didipics::slotPath(auSlot(page));       // รูปที่อัปเองสำหรับหน้านี้ (ไม่มี = GIF ที่ฝังในโค้ด ถ้ามี)
+    if (page != PG_ANIME && !p.length()) p = "-";      // หน้า 15/16 ไม่มีรูป: ไม่ใช้ GIF ที่ฝังของหน้า 17
     if (p != au.path || (p.length() && au.ver != didipics::version)) { aCur = nullptr; auStart(p, didipics::version); }
     auStep();
   }
@@ -353,8 +362,17 @@ inline void animePrep(int page) {
   float rpm = D.rpm;                              // เฟรมตามรอบจริง (ไม่กวาดตามอนิเมชันเกจตอนเปิดเครื่อง)
   float rf = clamp01((rpm - ANIME_RPM_LO) / (float)(ANIME_RPM_HI - ANIME_RPM_LO));
 #ifndef BG_HOST
-  if (au.path.length()) aCur = (au.st == 3 && auN) ? auF[(int)lroundf(rf * (auN - 1))] : (auN ? auF[0] : nullptr);
-  else
+  if (au.path == "-") aCur = nullptr;
+  else if (au.path.length()) {
+    int fi = 0;
+    if (au.st == 3 && auN > 1) {
+      if (aLoop(page)) {                         // เล่นวนเอง: ความเร็วเท่า GIF ต้นฉบับ
+        uint32_t ft = max<uint32_t>(30, (au.durMs ? au.durMs : 100 * au.total) / auN);
+        fi = (millis() / ft) % auN;
+      } else fi = (int)lroundf(rf * (auN - 1));   // เดินตามรอบ
+    }
+    aCur = auN ? auF[fi] : nullptr;
+  } else
 #endif
   aCur = aFrame((int)lroundf(rf * (ABOX_N - 1)));
   // ตัวเลข: ช่อง 0-2 = คอลัมน์ขวา · 3 = ความเร็ว · 4 = รอบ (กดค้างเปลี่ยนค่าได้ — slotpick.h)
@@ -394,7 +412,9 @@ inline void pAnime() {
     {
       pxText("PUT YOUR GIF HERE", A_IX + ABOX_W / 2, A_IY + 52, 2, qLAB, CENTER, 1);
       pxText("WiFi Didissnap  192.168.4.1", A_IX + ABOX_W / 2, A_IY + 80, 1, qLAB, CENTER, 1);
-      pxText("upload GIF > choose page 17", A_IX + ABOX_W / 2, A_IY + 96, 1, qLAB, CENTER, 1);
+      char b[32];
+      snprintf(b, sizeof(b), "upload GIF > choose page %d", didicfg::cfg.page + 1);
+      pxText(b, A_IX + ABOX_W / 2, A_IY + 96, 1, qLAB, CENTER, 1);
     }
   } else
     for (int y = max(GY0, A_IY); y < min(GY1, A_IY + ABOX_H); y++) memcpy(GBUF + y * W + A_IX, aCur + (y - A_IY) * ABOX_W, ABOX_W * 2);
