@@ -417,6 +417,7 @@ inline void pickSet(int m) {                 // m = เลขค่า · -1 = D
   } else sp::setOv(pickIdx, m);
   picking = false;
 }
+inline void drawColPick();
 inline void drawPick() {
   drawColPick();
   if (!picking) return;
