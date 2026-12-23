@@ -16,6 +16,7 @@ import '../i18n.dart';
 import '../platform_info.dart';
 import '../settings.dart';
 import 'ui_theme.dart';
+import 'obdb_preset_page.dart' show ObdbCreditView;
 
 // ======================================================================
 //  โหมดเซอร์วิส (ต้องใส่รหัส) — สำหรับช่าง / คนดูแล
@@ -130,7 +131,7 @@ class _ServicePageState extends State<ServicePage> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 6,
+      length: 7,
       child: Scaffold(
         backgroundColor: Ui.bg,
         appBar: AppBar(
@@ -143,6 +144,7 @@ class _ServicePageState extends State<ServicePage> {
             Tab(text: tr('แจ้งปัญหา')),
             Tab(text: tr('ขั้นสูง')),
             Tab(text: tr('ซีเรียล')),
+            Tab(text: tr('เครดิตข้อมูล')),
           ]),
         ),
         body: TabBarView(children: [
@@ -152,6 +154,7 @@ class _ServicePageState extends State<ServicePage> {
           _Support(hub: hub),
           _Advanced(hub: hub),
           _Serial(hub: hub),
+          const ObdbCreditView(),
         ]),
       ),
     );

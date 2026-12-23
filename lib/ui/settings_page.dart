@@ -37,6 +37,7 @@ import '../data/license.dart';
 import '../settings.dart';
 import 'esp32_pics_ui.dart';
 import 'cvt_scan_page.dart';
+import 'obdb_preset_page.dart';
 import 'paint_utils.dart';
 import '../data/pic_dash_cfg.dart';
 import 'shift_alert.dart';
@@ -2396,10 +2397,11 @@ class CvtPreset {
 /// ค่า Honda จากฐานข้อมูล OBDb (github.com/OBDb) + Torque — กล่องเกียร์ 0x1D / 0x1E โหมด 22
 /// ยังไม่ได้ยืนยันกับรถทุกรุ่น: ใช้ปุ่ม "ลองค่าที่รู้จัก" ในหน้าค้นหาเพื่อดูว่าคันนี้ตอบตัวไหน
 const List<CvtPreset> kCvtPresets = [
-  CvtPreset('Honda CVT · 1E 2301 (Civic FC/FK, HR-V)', '18DA1EF1', '222301', 26, 0),
-  CvtPreset('Honda CVT · 1D 2201 (Jazz/City GK/GM6)', '18DA1DF1', '222201', 26, 0),
-  CvtPreset('Honda CVT · 1E 2201', '18DA1EF1', '222201', 26, 0),
-  CvtPreset('Honda CVT · 1E 3083', '18DA1EF1', '223083', 14, 0),
+  // ปีในวงเล็บ = มีรถจริงตอบในชุดทดสอบของ OBDb (ดูรายละเอียด + ตัวอย่างใน "พรีเซ็ตรถ Honda (OBDb)")
+  CvtPreset('Honda CVT · 1E 2301 (Civic 2016–2026 FC/FK/FE · OBDb ยืนยัน)', '18DA1EF1', '222301', 26, 0),
+  CvtPreset('Honda · 1D 2201 (Civic FD 08–11, Accord, CR-V · OBDb ยืนยัน · Jazz/City GK ยังไม่ยืนยัน)', '18DA1DF1', '222201', 26, 0),
+  CvtPreset('Honda · 1E 2201 (Accord 2018 · OBDb ยืนยัน)', '18DA1EF1', '222201', 26, 0),
+  CvtPreset('Honda · 1E 3083 (Odyssey / Pilot · OBDb ยืนยัน)', '18DA1EF1', '223083', 14, 0),
 ];
 
 const List<String> kCvtFormulas = [
@@ -2425,6 +2427,7 @@ class CustomPidTab extends StatelessWidget {
           children: [
             _CustomPidSection(s: settings, hub: hub),
             if (!kLivelog && !kToyota) _CvtTempSection(s: settings, hub: hub), // Didislivelog: ไม่มี CVT TEMP
+            if (!kToyota) const ObdbCreditLine(),   // เครดิตข้อมูลพรีเซ็ตรถ Honda (CC BY-SA 4.0)
           ],
         ),
       );
@@ -2636,7 +2639,7 @@ class _CvtTempSectionState extends State<_CvtTempSection> {
       ),
       if (s.cvtTempOn) ...[
         Padding(
-          key: ValueKey('cvt-$_gen'),
+          key: ValueKey('cvt-$_gen-$gCvtExtGen'),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Row(children: [
             SizedBox(
@@ -2765,6 +2768,21 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
           ),
         ),
       ),
+      if (!kToyota)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.directions_car_outlined),
+              label: const Text('พรีเซ็ตรถ Honda (OBDb) · น้ำมันเกียร์ / เกียร์ / น้ำมันเครื่อง'),
+              onPressed: () async {
+                await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ObdbPresetPage(settings: widget.s)));
+                if (mounted) setState(() {});
+              },
+            ),
+          ),
+        ),
       const _Hint('เลือกโชว์ได้ในช่องขวาของหน้า GIF (CUSTOM 1-4) และส่งต่อให้จอ CYD ด้วย\n'
           'ตัวอย่าง: น้ำมันเครื่อง 015C สูตร A-40 · องศาไฟ 010E สูตร A/2-64 · แรงดันเซนเซอร์ A/F 0134 สูตร (C*256+D)/256-128\n'
           'ไฟล์ Torque: หาได้จากเว็บ/กลุ่มรถรุ่นนั้น (ค้น "torque pid csv" + รุ่นรถ) → เลือกค่าที่อยากได้ใส่ช่อง 1-4'),
