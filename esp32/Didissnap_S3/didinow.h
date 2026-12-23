@@ -95,6 +95,16 @@ struct __attribute__((packed)) DidiNowRawRes {
 // ---------------------------------------------------------------- Custom PID ที่ C3 ถามเอง (โชว์ได้ทุกจอ)
 // ช่อง 0-3 = CUSTOM 1-4, ช่อง 4 = CVT TEMP · ตั้งจากแอป (C3 จำไว้ในตัว ใช้ได้แม้ไม่เปิดแอป)
 #define DN_NCUST 5
+// C3 -> จอ: ค่าเพิ่มจากกล่อง ECU แต่ง (ชุดเดียวกับ didi_c3_gateway/didinow.h)
+enum : uint8_t { DN_LINKX = 23 };
+#define DN_NLINKX 40
+struct __attribute__((packed)) DidiNowLinkX {
+  uint32_t magic;
+  uint8_t type;       // DN_LINKX
+  uint8_t base;
+  uint16_t frames;    // เฟรมที่ได้ต่อวินาที
+  float v[DN_NLINKX];
+};
 // แอป -> C3: ตั้งค่าช่อง
 struct __attribute__((packed)) DidiNowCustSet {
   uint32_t magic;

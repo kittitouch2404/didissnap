@@ -45,6 +45,13 @@ static void gwFeed(const uint8_t* d, int n) {
     memcpy(&g, d, min((size_t)n, sizeof(g)));
     memcpy(&gwPkt, &g, sizeof(gwPkt));
     gwLast = millis(); gwSeq++;
+    if (n >= (int)sizeof(DidiNowGw)) { GWX_TIMING = g.timing; GWX_OIL = g.oil; gwxT = gwLast; }
+    return;
+  }
+  if (t == DN_LINKX && n >= (int)sizeof(DidiNowLinkX)) {      // ค่าเพิ่มจากกล่องแต่ง → ใส่ช่องตัวเลข / ตาราง (หน้า 12) ได้
+    static_assert(DN_NLINKX == N_ECUX, "N_ECUX must match DN_NLINKX");
+    memcpy(ECUX, ((const DidiNowLinkX*)d)->v, sizeof(ECUX));
+    ecuxT = millis();
     return;
   }
   if (t == DN_DTC && n >= (int)sizeof(DidiNowDtc)) { memcpy(&gwDtc, d, sizeof(gwDtc)); gwDtcId = gwDtc.id; return; }
@@ -83,7 +90,7 @@ static void onRecv(const uint8_t*, const uint8_t* d, int n) {
   if (n < (int)sizeof(DidiNowCmd)) return;
   if (((const DidiNowCmd*)d)->magic == DIDINOW_MAGIC && gwOn) {
     uint8_t t = ((const DidiNowCmd*)d)->type;
-    if (t == DN_GW || t == DN_DTC || t == DN_GWINFO) { gwFeed(d, n); return; }
+    if (t == DN_GW || t == DN_DTC || t == DN_GWINFO || t == DN_LINKX) { gwFeed(d, n); return; }
   }
   const DidiNowCmd* c = (const DidiNowCmd*)d;
   if (c->magic != DIDINOW_MAGIC || c->type != DN_CMD) return;

@@ -405,7 +405,21 @@ inline void draw() {
 static bool picking = false;
 static int pickIdx = -1;
 static const int PK_C = 4, PK_X = 8, PK_Y = 40, PK_W = 116, PK_H = 44;   // ตาราง 4 คอลัมน์ · ช่องสุดท้าย = DEFAULT
-inline int pickN() { return didicfg::N_SLOTS + 1; }
+static int pickPg = 0;                       // หน้าของรายการ (ค่าเยอะเกินจอ → ช่อง MORE)
+inline int pickNow();
+// รายการค่าที่เลือกได้: ค่าพื้นฐานทุกตัว + ค่าเพิ่ม (TIMING / OIL / กล่องแต่ง) เฉพาะที่ได้ค่ามาจริง หรือที่ช่องนี้ใช้อยู่
+// ช่องล่างหน้า 13 (ค่าตั้ง p13a-d ใช้ร่วมกับแอป/เว็บ) เลือกได้แค่ค่าพื้นฐาน
+inline int pickList(int* out) {
+  int n = 0, now = pickNow();
+  for (int i = 0; i < didicfg::N_SLOTS; i++) out[n++] = i;
+  if (pickIdx < sp::CFG_SLOT)
+    for (int i = sp::M_TIMING; i < sp::NM; i++) if (sp::have(i) || i == now) out[n++] = i;
+  return n;
+}
+inline int pickCells() { int r = (H - PK_Y) / PK_H; return (r < 1 ? 1 : r) * PK_C; }
+// ช่องต่อหน้า (ไม่รวม DEFAULT / MORE) · หน้าทั้งหมด
+inline int pickPer(int n) { int c = pickCells(); return n + 1 <= c ? n : c - 2; }
+inline int pickPages(int n) { int p = pickPer(n); return p > 0 ? (n + p - 1) / p : 1; }
 inline int pickNow() {                       // ค่าที่ช่องโชว์อยู่ตอนนี้ (-1 = ค่าเดิมของหน้า)
   if (pickIdx >= sp::CFG_SLOT) {
     const auto& c = didicfg::cfg;
@@ -414,7 +428,7 @@ inline int pickNow() {                       // ค่าที่ช่อง�
   }
   return sp::cur(pickIdx);
 }
-inline void pickStart(int idx) { picking = true; pickIdx = idx; }
+inline void pickStart(int idx) { picking = true; pickIdx = idx; pickPg = 0; }
 inline void pickSet(int m) {                 // m = เลขค่า · -1 = DEFAULT
   if (pickIdx >= sp::CFG_SLOT) {             // ช่องล่างหน้า 13 = ค่าตั้ง p13a-p13d (บันทึกแบบเดิม ใช้ร่วมกับแอป/เว็บ)
     static const char* const kKeys[4] = {"p13a", "p13b", "p13c", "p13d"};
@@ -434,10 +448,20 @@ inline void drawPick() {
   text("CHANGE VALUE", 14, 26, 14, ORG, LEFT, 900);
   text("TAP = CHOOSE   TAP HERE = CANCEL", W - 14, 26, 10, rgb(0x9A9A9A), RIGHT, 600);
   int now = pickNow(), def = (pickIdx >= 0 && pickIdx < sp::MAXH) ? sp::hits[pickIdx].def : -1;
-  for (int i = 0; i < pickN(); i++) {
+  int L[sp::NM], n = pickList(L), per = pickPer(n), pgs = pickPages(n);
+  if (pickPg >= pgs) pickPg = 0;
+  int cnt = min(per, n - pickPg * per), tot = cnt + 1 + (pgs > 1);
+  for (int i = 0; i < tot; i++) {
     int x = PK_X + (i % PK_C) * PK_W, y = PK_Y + (i / PK_C) * PK_H;
-    bool isDef = i == pickN() - 1;
-    int m = isDef ? -1 : i;
+    bool isDef = i == cnt, isMore = i == cnt + 1;
+    if (isMore) {
+      rrect(x + 2, y + 2, PK_W - 4, PK_H - 4, 6, rgb(0x1C1D22), rgb(0x2EC84A), 1.5f);
+      text("MORE >", x + PK_W / 2, y + 22, 13, rgb(0x6CFF8A), CENTER, 800);
+      char b[12]; snprintf(b, sizeof(b), "%d / %d", pickPg + 1, pgs);
+      text(b, x + PK_W / 2, y + 36, 9, rgb(0x9A9A9A), CENTER, 600);
+      continue;
+    }
+    int m = isDef ? -1 : L[pickPg * per + i];
     bool on = isDef ? now < 0 : now == m;
     rrect(x + 2, y + 2, PK_W - 4, PK_H - 4, 6, on ? rgb(0x5A2E00) : rgb(0x1C1D22), on ? ORG : rgb(0x3A3C44), on ? 2 : 1);
     if (isDef) {
@@ -508,8 +532,12 @@ inline bool pickTap(int x, int y) {          // true = แตะโดนแล�
   if (!picking) return false;
   if (y < PK_Y) { picking = false; return true; }
   int c = (x - PK_X) / PK_W, r = (y - PK_Y) / PK_H, i = r * PK_C + c;
-  if (x < PK_X || c >= PK_C || i < 0 || i >= pickN()) { picking = false; return true; }
-  pickSet(i == pickN() - 1 ? -1 : i);
+  int L[sp::NM], n = pickList(L), per = pickPer(n), pgs = pickPages(n);
+  if (pickPg >= pgs) pickPg = 0;
+  int cnt = min(per, n - pickPg * per), tot = cnt + 1 + (pgs > 1);
+  if (x < PK_X || c >= PK_C || i < 0 || i >= tot) { picking = false; return true; }
+  if (i == cnt + 1) { pickPg = (pickPg + 1) % pgs; return true; }     // MORE = หน้าถัดไป
+  pickSet(i == cnt ? -1 : L[pickPg * per + i]);
   return true;
 }
 

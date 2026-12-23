@@ -21,11 +21,58 @@ inline bool blk() { return (nowMs() / 250) % 2 == 0; }
 
 // v = ตัวเลข · unit = หน่วย · c = สี (พื้นมืด) · warn = ค่าเตือน (หน้าพื้นสว่างใช้สีเตือนแทนสีเดิมของหน้า)
 struct SlotV { const char* v; const char* unit; uint16_t c; bool warn; };
+// ค่าเพิ่ม (ต่อท้าย SLOT_NAMES): TIMING / OIL TEMP + ค่าจากกล่องแต่ง — โชว์ในรายการเฉพาะตัวที่หาเจอ (have)
+struct XDef { int8_t k; const char* n; const char* u; float lo, hi; uint8_t dec; };   // k = ช่องใน ECUX
+static const XDef XD[] = {
+    {0, "ECU BOOST", "kPa", -100, 250, 0}, {1, "BARO", "kPa", 80, 110, 1}, {2, "INJ DUTY", "%", 0, 100, 1},
+    {3, "ETHANOL", "%", 0, 100, 0}, {4, "INJ PW", "ms", 0, 20, 2}, {5, "ECU GEAR", "", 0, 6, 0},
+    {6, "INJ TIMING", "deg", 0, 720, 0}, {7, "CAM IN 1", "deg", -50, 50, 1}, {8, "CAM IN 2", "deg", -50, 50, 1},
+    {9, "CAM EX 1", "deg", -50, 50, 1}, {10, "CAM EX 2", "deg", -50, 50, 1}, {29, "LAMBDA 1", "", .6f, 1.4f, 3},
+    {11, "LAMBDA 2", "", .6f, 1.4f, 3}, {30, "LAMBDA TGT", "", .6f, 1.4f, 3}, {31, "BOOST TGT", "kPa", 0, 300, 0},
+    {32, "FUEL TRIM", "%", -25, 25, 1}, {14, "FUEL PRESS", "kPa", 0, 600, 0}, {15, "OIL PRESS", "kPa", 0, 800, 0},
+    {34, "WATER PRESS", "kPa", 0, 300, 0}, {33, "EGT MAX", "C", 0, 1100, 0}, {35, "TRANS TEMP", "C", 20, 150, 0},
+    {16, "WHEEL LF", "km/h", 0, 300, 1}, {17, "WHEEL LR", "km/h", 0, 300, 1}, {18, "WHEEL RF", "km/h", 0, 300, 1},
+    {19, "WHEEL RR", "km/h", 0, 300, 1}, {38, "SLIP", "%", 0, 100, 1}, {36, "IGN CUT", "%", 0, 100, 0},
+    {37, "FUEL CUT", "%", 0, 100, 0}, {39, "FUEL FLOW", "L/min", 0, 10, 2},
+    {20, "KNOCK 1", "", 0, 1000, 0}, {21, "KNOCK 2", "", 0, 1000, 0}, {22, "KNOCK 3", "", 0, 1000, 0}, {23, "KNOCK 4", "", 0, 1000, 0},
+    {24, "KNOCK 5", "", 0, 1000, 0}, {25, "KNOCK 6", "", 0, 1000, 0}, {26, "KNOCK 7", "", 0, 1000, 0}, {27, "KNOCK 8", "", 0, 1000, 0},
+    {13, "ECU FAULT", "", 0, 1000, 0}, {12, "TRIG ERR", "", 0, 1000, 0}};
+static const int NXD = sizeof(XD) / sizeof(XD[0]);
+static const int M_TIMING = didicfg::N_SLOTS, M_OIL = didicfg::N_SLOTS + 1, M_X0 = didicfg::N_SLOTS + 2;
+static const int NM = M_X0 + NXD;                       // ค่าทั้งหมดที่เลือกได้
+inline bool fresh(uint32_t t, uint32_t ms = 3000) { return t && millis() - t < ms; }
+// ค่าเพิ่มตอนนี้ (NAN = ไม่มี/ไม่ได้ค่ามา)
+inline float xval(int i) {
+  float v = NAN;
+  if (i == M_TIMING) v = fresh(gwxT) ? GWX_TIMING : NAN;
+  else if (i == M_OIL) v = fresh(gwxT) ? GWX_OIL : NAN;
+  else if (i >= M_X0 && i < NM) v = fresh(ecuxT) ? ECUX[XD[i - M_X0].k] : NAN;
+  return (isfinite(v) && v > -900) ? v : NAN;
+}
+// ค่านี้มีให้อ่านไหม (ค่าพื้นฐานถือว่ามีเสมอ · Custom = ตั้งในแอปแล้ว · ค่าเพิ่ม = ได้ค่ามาใน 3 วิ)
+inline bool have(int i) {
+  if (i < 0 || i >= NM) return false;
+  if (i >= 12 && i < 12 + N_CUST) return custHave(i - 12);
+  if (i == 11) return RAW.afrMode != 0;
+  if (i >= M_TIMING) return !isnan(xval(i));
+  return true;
+}
 inline const char* name(int i) {
   if (i >= 12 && i < 12 + N_CUST && CUST[i - 12].name[0]) return CUST[i - 12].name;
+  if (i == M_TIMING) return "TIMING";
+  if (i == M_OIL) return "OIL TEMP";
+  if (i >= M_X0 && i < NM) return XD[i - M_X0].n;
   return (i >= 0 && i < didicfg::N_SLOTS) ? didicfg::SLOT_NAMES[i] : "?";
 }
 inline SlotV val(int i) {
+  if (i >= M_TIMING) {                                     // ค่าเพิ่ม
+    const char* u = i == M_TIMING ? "deg" : i == M_OIL ? "C" : (i < NM ? XD[i - M_X0].u : "");
+    float v = xval(i);
+    if (isnan(v)) return {"--", u, GRY, false};
+    int dec = i >= M_X0 ? XD[i - M_X0].dec : 0;
+    if (i == M_OIL && v >= 130) return {f0(v), u, RED, true};
+    return {dec >= 3 ? fm("%.3f", v) : dec == 2 ? f2(v) : dec == 1 ? f1(v) : f0(v), u, WH, false};
+  }
   if (i >= 12 && i < 12 + N_CUST) {                        // Custom PID / CVT TEMP จาก C3
     const CustVal& c = CUST[i - 12];
     if (!custHave(i - 12)) return {"--", c.unit, GRY, false};
@@ -54,6 +101,14 @@ inline SlotV val(int i) {
 // สัดส่วนแถบ 0-1 · ช่วงค่าสำหรับป้ายต่ำสุด/สูงสุด
 inline float cl(float v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
 inline float frac(int i) {
+  if (i >= M_TIMING) {
+    float v = xval(i);
+    if (isnan(v)) return 0;
+    if (i == M_TIMING) return cl((v + 10) / 60);
+    if (i == M_OIL) return cl((v - 40) / 100);
+    const XDef& x = XD[i - M_X0];
+    return cl((v - x.lo) / (x.hi - x.lo));
+  }
   switch (i) {
     case 0: return cl((D.ect - 40) / 90);
     case 1: return cl(D.iat / 80);
@@ -73,12 +128,18 @@ inline float frac(int i) {
   }
 }
 inline const char* lo(int i) {
+  if (i == M_TIMING) return "-10";
+  if (i == M_OIL) return "40";
+  if (i >= M_X0 && i < NM) return f0(XD[i - M_X0].lo);
   static const char* const L[] = {"40", "0", "10", "-1", "0", "0", "0", "0", "0", "0", "-25", "10"};
   if (i < 12) return L[i];
   if (i == 17 || i == 18) return "0";
   return "";
 }
 inline const char* hi(int i) {
+  if (i == M_TIMING) return "50";
+  if (i == M_OIL) return "140";
+  if (i >= M_X0 && i < NM) return f0(XD[i - M_X0].hi);
   static const char* const Hh[] = {"130", "80", "16", "1.5", "100", "100", "300", "100", "240", "1000", "25", "20"};
   if (i < 12) return Hh[i];
   if (i == 17) return "9000";
@@ -110,7 +171,7 @@ inline int cur(int idx) {
   int p = page();
   if (p < 0 || p >= NPG || idx < 0 || idx >= MAXH) return -1;
   uint8_t v = ov[p][idx];
-  return v < didicfg::N_SLOTS ? v : -1;
+  return v < NM ? v : -1;
 }
 inline void setOv(int idx, int m) {
   int p = page();

@@ -249,37 +249,34 @@ inline void record() {
 }
 
 // ---------------------------------------------------------------- 12 ตารางค่า OBD2
+// หน้า 12: ตารางค่าที่ได้จริง — ค่าพื้นฐาน + TIMING / OIL + Custom + ค่าจากกล่องแต่ง (Link / MaxxECU / FuelTech ฯลฯ)
+// โชว์เฉพาะค่าที่มีให้อ่าน (ใช้ชุดเดียวกับช่องกดค้างเปลี่ยนค่า) · ไม่มีค่าสมมติ
 inline void pids() {
   clear(BK);
-  float tp = D.tps, T_ = gfx::nowMs() / 1000.f;
-  char v[30][16];
-  int n = 0;
-  auto S = [&](const char* fmt, float x) { snprintf(v[n++], 16, fmt, x); };
-  const char* id[30] = {"01", "03", "04", "05", "06", "07", "0B", "0C", "0D", "0E", "0F", "10", "11", "14", "15",
-                        "1C", "1F", "2F", "31", "33", "3C", "42", "43", "44", "45", "46", "49", "4C", "51", "5C"};
-  const char* nm[30] = {"MIL / DTC count", "Fuel system", "Engine load", "Coolant temp", "Short fuel trim B1", "Long fuel trim B1",
-                        "MAP (intake press)", "Engine RPM", "Vehicle speed", "Timing advance", "Intake air temp", "MAF air flow",
-                        "Throttle position", "O2 sensor B1S1", "O2 sensor B1S2", "OBD standard", "Run time since start",
-                        "Fuel level", "Distance since clear", "Barometric press", "Catalyst temp B1S1", "ECU voltage", "Absolute load",
-                        "Commanded AFR", "Relative throttle", "Ambient air temp", "Accel pedal D", "Commanded throttle", "Fuel type", "Engine oil temp"};
-  const char* un[30] = {"", "", "%", "\xC2\xB0" "C", "%", "%", "kPa", "rpm", "km/h", "\xC2\xB0", "\xC2\xB0" "C", "g/s", "%", "V", "V",
-                        "", "s", "%", "km", "kPa", "\xC2\xB0" "C", "V", "%", "lam", "%", "\xC2\xB0" "C", "%", "%", "", "\xC2\xB0" "C"};
-  strcpy(v[n++], "OFF / 0"); strcpy(v[n++], "Closed loop"); S("%.1f", D.load); S("%.0f", D.ect); S("%.1f", D.stft); S("%.1f", 2.3f);
-  S("%.0f", D.map); S("%.0f", D.rpm); S("%.0f", D.spd); S("%.1f", 12 + tp / 8); S("%.0f", D.iat); S("%.2f", D.maf); S("%.1f", tp);
-  S("%.3f", .45f + sinf(T_ * 5) * .4f); S("%.3f", .7f); strcpy(v[n++], "6"); S("%.0f", T_); S("%.1f", D.fuel); S("%.0f", 1234);
-  S("%.0f", 101); S("%.0f", 620 + tp * 2); S("%.2f", D.volt); S("%.1f", D.load); S("%.3f", tp > 0 ? .88f : 1.f); S("%.1f", tp * .94f);
-  S("%.0f", 32); S("%.1f", tp * .86f + 11.8f); S("%.1f", tp * .94f); strcpy(v[n++], "Gasoline"); S("%.0f", fminf(98, D.ect + 4));
-  text("OBD2 LIVE DATA", 8, 17, 14, ORG, LEFT, 900);
-  text(D.link == 2 ? "30 PIDs - polled in turn" : "DEMO values", 140, 17, 10, rgb(0x888888), LEFT, 500);
+  static const int MAXR = 30;
+  int L[MAXR], n = 0;
+  for (int i = 0; i < sp::NM && n < MAXR; i++) {
+    if (i == 9) continue;                                   // TRIP = จอคิดเอง ไม่ใช่ค่าจากรถ
+    if (D.link == 2 ? !sp::have(i) : i >= didicfg::N_SLOTS) continue;
+    if (i >= 12 && i < 12 + N_CUST && !sp::have(i)) continue;
+    L[n++] = i;
+  }
+  bool ecu = sp::fresh(ecuxT);
+  text(ecu ? "ECU LIVE DATA" : "OBD2 LIVE DATA", 8, 17, 14, ORG, LEFT, 900);
+  char hd[40];
+  if (D.link == 2) snprintf(hd, sizeof(hd), "%d live values%s", n, ecu ? " (ECU stream)" : "");
+  else snprintf(hd, sizeof(hd), "DEMO values");
+  text(hd, 150, 17, 10, rgb(0x888888), LEFT, 500);
   const int half = 15, rh = 16, y0 = 24;
-  for (int i = 0; i < 30; i++) {
-    int c = i / half, x = 6 + c * 238, y = y0 + (i % half) * rh;
-    text(id[i], x, y + 12, 9, rgb(0x6A8FB0), LEFT, 700);
-    text(nm[i], x + 18, y + 12, 10, rgb(0xB8B8B8), LEFT, 500);
-    text(v[i], x + 206, y + 12, 12, WH, RIGHT, 800);
-    text(un[i], x + 209, y + 12, 9, GRY, LEFT, 500);
+  for (int r = 0; r < n; r++) {
+    int i = L[r], c = r / half, x = 6 + c * 238, y = y0 + (r % half) * rh;
+    sp::SlotV s = sp::val(i);
+    text(sp::name(i), x, y + 12, 10, rgb(0xB8B8B8), LEFT, 500);
+    text(s.v, x + 196, y + 12, 12, s.warn ? sp::RED : WH, RIGHT, 800);
+    text(s.unit, x + 199, y + 12, 9, GRY, LEFT, 500);
     fill(x, y + rh - 1, 232, 1, rgb(0x242424));
   }
+  if (!n) text("NO DATA", W / 2, H / 2, 16, GRY, CENTER, 800);
 }
 
 }  // namespace pages2

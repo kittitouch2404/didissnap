@@ -29,6 +29,12 @@ static RawData RAW;
 #define N_CUST 5
 struct CustVal { float v = 0; uint32_t t = 0; bool on = false; uint8_t dec = 1; char name[12] = ""; char unit[6] = ""; };
 static CustVal CUST[N_CUST];
+// ค่าเพิ่มจาก Superlink: กล่องแต่ง (Link / MaxxECU / FuelTech / Haltech / MoTeC) 40 ช่อง ลำดับตาม DN_LINKX · -999 = ไม่มี
+#define N_ECUX 40
+static float ECUX[N_ECUX];
+static uint32_t ecuxT = 0;                  // millis() ตอนได้ล่าสุด (0 = ยังไม่เคย)
+static float GWX_TIMING = -999, GWX_OIL = -999;   // องศาจุดระเบิด / น้ำมันเครื่อง จาก Superlink (OBD 0E / 5C หรือกล่องแต่ง)
+static uint32_t gwxT = 0;
 inline bool custHave(int i) { return i >= 0 && i < N_CUST && CUST[i].on && CUST[i].t && millis() - CUST[i].t < 3000; }
 
 namespace data {
