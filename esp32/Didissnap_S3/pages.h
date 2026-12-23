@@ -13,7 +13,7 @@
 namespace pages {
 using namespace gfx;
 
-static const int N = 17;
+static const int N = 20;
 static const char* const NAMES[N] = {"Bar graph", "Yellow box", "Race bar", "Half gauge",
 #if DIDI_VW43
                                      "Center",       // จอ VIEWE: หน้า 5 = Center (แทน Round gauge)
@@ -22,7 +22,8 @@ static const char* const NAMES[N] = {"Bar graph", "Yellow box", "Race bar", "Hal
 #endif
                                      "Strip",
                                      "Race dash", "Gear big", "Red stripe", "ECU", "Record", "OBD2 table",
-                                     "Character", "Car run", "Photo", "Pic by rpm", "Anime GIF"};
+                                     "Character", "Car run", "Photo", "Pic by rpm", "Anime GIF",
+                                     "Green sweep", "Tile grid", "Night bar"};
 // หน้ารูป (ใช้ slot 0-2 ของรูปที่ส่งจากแอป) และหน้ารูปตามรอบ
 static const int PG_ANIME = 16;
 static const int PG_PIC = 12, PG_RUN = 13, PG_PHOTO = 14, PG_RPM = 15, PG_RECORD = 10;
@@ -514,15 +515,22 @@ inline void p5() {
   shiftFlash();
 }
 
+// ---- ภาพนิ่งของหน้า (ส่วนที่ไม่ขยับ) เก็บใน PSRAM ทีละหน้า — stPrep() สร้าง · หน้าวาดแค่คัดลอกแถบที่วาดอยู่
+static uint16_t* stBg = nullptr;
+static int stKey = -1, stPage = -1;
+inline bool stCopy(int page) {
+  if (!stBg || stPage != page) return false;
+  for (int y = GY0; y < GY1; y++) memcpy(GBUF + y * W, stBg + y * W, W * 2);
+  return true;
+}
+
 #if DIDI_VW43
 // ---------------------------------------------------------------- 5 (จอ VIEWE 4.3") Center: เกจกลมสีเหลืองกลางจอ + ช่องค่าซ้าย 4 ขวา 4
 //  แบบเดียวกับหน้า Center ในแอป · กดค้างที่ช่องค่า = เปลี่ยนค่า (slotpick.h) · เข็มตามเมนู DISPLAY > NEEDLE
-//  ส่วนที่ไม่ขยับ (พื้น ช่อง หน้าปัด ขีด ตัวเลข จานกลาง) วาดครั้งเดียวเก็บใน PSRAM (centerPrep) — ทุกเฟรมแค่คัดลอก + วาดเข็ม/ตัวเลข
+//  ส่วนที่ไม่ขยับ (พื้น ช่อง หน้าปัด ขีด ตัวเลข จานกลาง) วาดครั้งเดียวเก็บใน PSRAM (stPrep) — ทุกเฟรมแค่คัดลอก + วาดเข็ม/ตัวเลข
 constexpr uint16_t CT_YL = rgb(0xF2E04A);
 static const float CT_CX = 240, CT_CY = 134, CT_R = 110, CT_A0 = M_PI / 2, CT_SW = M_PI * 1.5f;
 static const int CT_W = 122, CT_H = 60;
-static uint16_t* ctBg = nullptr;
-static int ctKey = -1;
 inline float ctA(float f) { return CT_A0 + CT_SW * clamp01(f); }
 inline int ctX(int i) { return i < 4 ? 6 : 352; }
 inline int ctY(int i) { return 8 + (i & 3) * 66; }
@@ -569,17 +577,6 @@ inline void ctStatic() {
   arc(cx, cy, R * .56f, 0, 6.2832f, CT_YL, 2.5f);
   text("DIDISSNAP", (int)cx, (int)cy - 24, 11, CT_YL, CENTER, 900);
 }
-// เรียกจาก loop ก่อนวาด (คอร์เดียว): สร้างภาพนิ่งใหม่เมื่อเข้าหน้านี้ / เปลี่ยนรอบตัด · ออกจากหน้า = คืน PSRAM
-inline void centerPrep(int page) {
-  if (page != 4) { if (ctBg) { free(ctBg); ctBg = nullptr; ctKey = -1; } return; }
-  int key = kMax() * 100000 + maxRpm();
-  if (ctBg && key == ctKey) return;
-  if (!ctBg) ctBg = (uint16_t*)heap_caps_malloc(W * H * 2, MALLOC_CAP_SPIRAM);
-  if (!ctBg) return;
-  gfx::target(ctBg);
-  ctStatic();
-  ctKey = key;
-}
 inline void ctCell(int idx, int def, const char* lab, const char* v, float f, bool warn) {
   int x = ctX(idx), y = ctY(idx);
   bool right = idx >= 4;
@@ -601,8 +598,7 @@ inline void ctCell(int idx, int def, const char* lab, const char* v, float f, bo
 }
 inline void pCenter() {
   const float cx = CT_CX, cy = CT_CY, R = CT_R;
-  if (ctBg && ctKey >= 0) { for (int y = GY0; y < GY1; y++) memcpy(GBUF + y * W, ctBg + y * W, W * 2); }
-  else ctStatic();
+  if (!stCopy(4)) ctStatic();
   ctCell(0, 18, "MANIFOLD PRESSURE", f0(D.map), D.map / 250, false);
   ctCell(1, 3, "BOOST", f1(D.boost), (D.boost + 1) / 3, false);
   ctCell(2, 5, "THROTTLE POSITION", f0(D.tps), D.tps / 100, false);
@@ -901,6 +897,206 @@ inline void pTop() {          // 14, 15, 16
 }
 inline void p12() { pTop(); }
 
+// ================================================================ หน้า 18-20 (ได้แรงบันดาลใจจากจอแต่งรถ — ออกแบบเอง ไม่มีโลโก้/ชื่อยี่ห้อ)
+//  ทุกช่องตัวเลข: กดค้าง = เปลี่ยนค่า (slotpick.h) · ส่วนที่ไม่ขยับวาดครั้งเดียวเก็บใน PSRAM (stPrep)
+// ช่อง idx ของหน้านี้: ลงทะเบียนพื้นที่กดค้าง แล้วคืนเลขค่าที่ใช้ (ผู้ใช้เลือก หรือค่าเริ่มต้น def)
+inline int slotM(int idx, int def, int x, int y, int w, int h) {
+  sp::reg(idx, x, y, w, h, def);
+  int m = sp::cur(idx);
+  return m >= 0 ? m : def;
+}
+
+// ---------------------------------------------------------------- 18 Green sweep: แถบรอบโค้งจากล่างซ้ายขึ้นไปตามขอบบน + ช่องเขียว
+constexpr uint16_t SW_G = rgb(0x3CE63C), SW_GD = rgb(0x169C1E), SW_GL = rgb(0x2EDB2E);
+// จุดบนขอบแถบที่ t (0 = ล่างซ้าย · 1 = ขวาบน) · outer = ขอบนอก / ใน
+inline void swPt(float t, bool outer, float& x, float& y) {
+  const float tc = .45f;
+  if (t < tc) {
+    float a = M_PI + t / tc * (M_PI / 2);
+    x = 150 + cosf(a) * (outer ? 136 : 94);
+    y = 262 + sinf(a) * (outer ? 236 : 174);
+  } else {
+    x = 150 + (t - tc) / (1 - tc) * 312;
+    y = outer ? 26 : 88;
+  }
+}
+inline void swBand(float t0, float t1, uint16_t c) {
+  const int N = 160;
+  int i0 = (int)(t0 * N), i1 = (int)ceilf(t1 * N);
+  for (int i = i0; i < i1; i++) {
+    float a = fmaxf(t0, (float)i / N), b = fminf(t1, (float)(i + 1) / N);
+    if (b <= a) continue;
+    float xs[4], ys[4];
+    swPt(a, true, xs[0], ys[0]); swPt(b, true, xs[1], ys[1]); swPt(b, false, xs[2], ys[2]); swPt(a, false, xs[3], ys[3]);
+    // ขยายขอบเล็กน้อยกันรอยต่อระหว่างชิ้น
+    poly(xs, ys, 4, c);
+  }
+}
+static const int SW_BX[3] = {98, 232, 348}, SW_BW[3] = {114, 92, 118};
+static const int SW_SX[4] = {82, 176, 276, 372}, SW_SW = 70;
+inline void swBoxRect(int x, int y, int w, int h) {
+  rrect(x, y, w, h, 3, SW_GD, SW_G, 2);
+}
+inline void swStatic() {
+  clear(rgb(0x070B07));
+  for (int r = 0; r < 12; r++)                                       // ลายรังผึ้งจาง ๆ
+    for (int c = 0; c < 18; c++) {
+      float cx = c * 28 + (r & 1 ? 14 : 0), cy = r * 24;
+      float xs[7], ys[7];
+      for (int k = 0; k < 7; k++) { float a = k * M_PI / 3 + M_PI / 6; xs[k] = cx + cosf(a) * 15; ys[k] = cy + sinf(a) * 15; }
+      for (int k = 0; k < 6; k++) line(xs[k], ys[k], xs[k + 1], ys[k + 1], rgb(0x122016), 1);
+    }
+  swBand(0, 1, rgb(0x4A4A4A));
+  float px = 0, py = 0, qx = 0, qy = 0;
+  for (int i = 0; i <= 120; i++) {                                    // ขอบเขียว
+    float t = i / 120.f, ox, oy, ix, iy;
+    swPt(t, true, ox, oy); swPt(t, false, ix, iy);
+    if (i) { line(px, py, ox, oy, SW_G, 2); line(qx, qy, ix, iy, SW_G, 2); }
+    px = ox; py = oy; qx = ix; qy = iy;
+  }
+  line(px, py, qx, qy, SW_G, 2);
+  { float ox, oy, ix, iy; swPt(0, true, ox, oy); swPt(0, false, ix, iy); line(ox, oy, ix, iy, SW_G, 2); }
+  const int K = kMax();
+  for (int k = 1; k <= K; k++) {                                      // ตัวเลขรอบนอกแถบ
+    float t = (float)k / K, ox, oy;
+    swPt(t, true, ox, oy);
+    float nx = 0, ny = -1;
+    if (t < .45f) { float a = M_PI + t / .45f * (M_PI / 2); nx = cosf(a); ny = sinf(a); }
+    bool red = k * 1000 >= maxRpm();
+    int tx = (int)(ox + nx * 13), ty = (int)(oy + ny * 13 + 8);
+    if (t >= .45f) { tx = (int)ox - (k == K ? 8 : 0); ty = 20; }
+    text(f0(k), tx, ty, 20, red ? RD : WH, CENTER, 900, true);
+  }
+  for (int i = 0; i < 3; i++) swBoxRect(SW_BX[i], 122, SW_BW[i], 38);
+  for (int r = 0; r < 2; r++)
+    for (int i = 0; i < 4; i++) swBoxRect(SW_SX[i], 180 + r * 46, SW_SW, 28);
+}
+inline void swCell(int idx, int def, int x, int y, int w, int h, float vs) {
+  int m = slotM(idx, def, x, y - 16, w, h + 16);
+  sp::SlotV v = sp::val(m);
+  text(sp::name(m), x + w / 2, y - 4, vs > 24 ? 14 : 12, SW_GL, CENTER, 800, true);
+  text(v.v, x + w - 6, y + h - (h - vs * .72f) / 2, vs, v.warn && blink() ? RD : WH, RIGHT, 800, true);
+}
+inline void pSweep() {
+  if (!stCopy(17)) swStatic();
+  float f = rpmF(), red = redF();
+  if (f > 0) {
+    swBand(0, fminf(f, red), rgb(0xD4D4D4));
+    if (f > red) swBand(red, f, over() && blink() ? rgb(0xFF7070) : rgb(0xFF3030));
+  }
+  text(D.gear, 34, 56, 50, WH, CENTER, 900, true);
+  text("GEAR", 34, 72, 12, SW_GL, CENTER, 800, true);
+  swCell(0, 17, SW_BX[0], 122, SW_BW[0], 38, 30);
+  swCell(1, 8, SW_BX[1], 122, SW_BW[1], 38, 30);
+  swCell(2, 11, SW_BX[2], 122, SW_BW[2], 38, 30);
+  static const int8_t kD2[8] = {0, 3, 4, 10, 18, 2, 5, 1};
+  for (int r = 0; r < 2; r++)
+    for (int i = 0; i < 4; i++) swCell(3 + r * 4 + i, kD2[r * 4 + i], SW_SX[i], 180 + r * 46, SW_SW, 28, 21);
+  dots();
+  shiftFlash();
+}
+
+// ---------------------------------------------------------------- 19 Tile grid: แถบรอบแดง + ช่องสีเทา 10 ช่อง ป้ายฟ้าใต้ช่อง
+constexpr uint16_t TL_BL = rgb(0x2A78F0), TL_TILE = rgb(0x8E949C);
+static const int TL_X[3] = {18, 170, 322}, TL_Y[3] = {70, 134, 198}, TL_W = 140, TL_H = 40;
+inline void tlStatic() {
+  clear(rgb(0x081322));
+  for (int i = 0; i < 9; i++) line(-40 + i * 70, 272, 120 + i * 60, 0, rgb(0x14263C), 1);   // เส้นเฉียงจาง ๆ
+  for (int i = 0; i < 6; i++) line(0, 40 + i * 50, 480, 120 + i * 30, rgb(0x102036), 1);
+  frame(24, 10, 272, 30, WH, 1);
+  fill(25, 11, 270, 28, BK);
+  rrect(322, 8, TL_W, 32, 2, TL_TILE);
+  for (int r = 0; r < 3; r++)
+    for (int c = 0; c < 3; c++) rrect(TL_X[c], TL_Y[r], TL_W, TL_H, 2, TL_TILE);
+}
+inline void tlTile(int idx, int def, int x, int y, int w, int h, float vs) {
+  int m = slotM(idx, def, x, y, w, h + 18);
+  sp::SlotV v = sp::val(m);
+  int uw = textWidth(v.unit, 12, 700);
+  int vx = x + w - 6 - uw - 3;
+  uint16_t c = v.warn && blink() ? RD : WH;
+  text(v.v, vx + 1, y + h - 7 + 1, vs, rgb(0x303438), RIGHT, 800);   // เงา
+  text(v.v, vx, y + h - 7, vs, c, RIGHT, 800);
+  text(v.unit, x + w - 6, y + h - 7, 12, WH, RIGHT, 700);
+  text(sp::name(m), x + w - 2, y + h + 14, 12, TL_BL, RIGHT, 900, true);
+}
+inline void pTiles() {
+  if (!stCopy(18)) tlStatic();
+  float f = rpmF(), red = redF();
+  int bw = (int)(270 * clamp01(f));
+  fill(25, 11, bw, 28, over() && blink() ? rgb(0xFF7070) : (f >= red ? rgb(0xFF2020) : rgb(0xE01010)));
+  text("RPM", 236, 62, 13, TL_BL, RIGHT, 900, true);
+  text(f0(D.rpm), 298, 64, 24, over() ? RD : WH, RIGHT, 800);
+  tlTile(0, 0, 322, 8, TL_W, 32, 22);
+  static const int8_t kDG[9] = {3, 1, 18, 5, 4, 6, 7, 2, 11};
+  for (int r = 0; r < 3; r++)
+    for (int c = 0; c < 3; c++) tlTile(1 + r * 3 + c, kDG[r * 3 + c], TL_X[c], TL_Y[r], TL_W, TL_H, 26);
+  dots();
+  shiftFlash();
+}
+
+// ---------------------------------------------------------------- 20 Night bar: แถบรอบลายเส้นสีม่วงอ่อน + ค่า 9 ช่อง ป้ายเหลือง พื้นดำ
+constexpr uint16_t NT_BAR = rgb(0x9696EC), NT_OFF = rgb(0x1A1A2C), NT_YL = rgb(0xF2C23C);
+static const int NT_X0 = 14, NT_W = 452, NT_Y = 20, NT_H = 70;
+static const int NT_CX[3] = {14, 170, 326}, NT_RY[3] = {128, 176, 224};
+inline void ntStatic() {
+  clear(BK);
+  for (int x = 0; x < NT_W; x += 3) fill(NT_X0 + x, NT_Y, 2, NT_H, NT_OFF);
+  const int K = kMax();
+  for (int k = 0; k <= K; k++) {                                       // ตัวเลขรอบไล่ขึ้นทางขวา
+    float t = (float)k / K;
+    int x = NT_X0 + (int)(t * (NT_W - 8)), y = NT_Y + NT_H + 30 - (int)(t * 24);
+    text(f0(k), x + 4, y, 14, k * 1000 >= maxRpm() ? RD : WH, CENTER, 800);
+  }
+  for (int r = 0; r < 3; r++) line(6, NT_RY[r] + 46, 474, NT_RY[r] - 4, rgb(0x34343C), 1);   // เส้นเฉียงคั่นแถว
+}
+inline void ntCell(int idx, int def, int x, int y) {
+  int m = slotM(idx, def, x, y, 150, 46);
+  sp::SlotV v = sp::val(m);
+  text(sp::name(m), x + 2, y + 13, 14, NT_YL, LEFT, 800, true);
+  text(v.v, x + 112, y + 41, 26, v.warn && blink() ? RD : WH, RIGHT, 800);
+  text(v.unit, x + 116, y + 41, 11, rgb(0xBBBBBB), LEFT, 700);
+}
+inline void pNight() {
+  if (!stCopy(19)) ntStatic();
+  float f = clamp01(rpmF()), red = redF();
+  int lit = (int)(f * NT_W);
+  for (int x = 0; x < lit; x += 3) fill(NT_X0 + x, NT_Y, 2, NT_H, (float)x / NT_W >= red ? (over() && blink() ? rgb(0xFF8080) : rgb(0xFF4040)) : NT_BAR);
+  static const int8_t kDN[9] = {17, 8, 0, 5, 3, 1, 4, 18, 2};
+  for (int r = 0; r < 3; r++)
+    for (int c = 0; c < 3; c++) ntCell(r * 3 + c, kDN[r * 3 + c], NT_CX[c], NT_RY[r]);
+  dots();
+  shiftFlash();
+}
+
+// ---------------------------------------------------------------- ภาพนิ่งของหน้า (เก็บใน PSRAM ทีละหน้า)
+typedef void (*StFn)();
+inline StFn stFnFor(int page) {
+  switch (page) {
+#if DIDI_VW43
+    case 4: return ctStatic;
+#endif
+    case 17: return swStatic;
+    case 18: return tlStatic;
+    case 19: return ntStatic;
+    default: return nullptr;
+  }
+}
+// เรียกจาก loop ก่อนวาด (คอร์เดียว): สร้างใหม่เมื่อเข้าหน้า / เปลี่ยนรอบตัด · หน้าที่ไม่ใช้ = คืน PSRAM
+inline void stPrep(int page) {
+  StFn fn = stFnFor(page);
+  if (!fn) { if (stBg) { free(stBg); stBg = nullptr; stPage = -1; } return; }
+  int key = kMax() * 100000 + maxRpm();
+  if (stBg && stPage == page && key == stKey) return;
+  if (!stBg) stBg = (uint16_t*)heap_caps_malloc(W * H * 2, MALLOC_CAP_SPIRAM);
+  if (!stBg) return;
+  stPage = -1;
+  gfx::target(stBg);
+  fn();
+  stKey = key;
+  stPage = page;
+}
+
 #include "page_anime.h"
 
 inline void draw(int p) {
@@ -925,6 +1121,9 @@ inline void draw(int p) {
     case 13: pTop(); break;
     case 14: case 15: if (isAnime(p)) pAnime(); else pTop(); break;   // หน้า 15 / 16: เต็มจอ หรือแบบกรอบ GIF (เมนู)
     case 16: pAnime(); break;
+    case 17: pSweep(); break;
+    case 18: pTiles(); break;
+    case 19: pNight(); break;
     default: p12(); break;
   }
 }

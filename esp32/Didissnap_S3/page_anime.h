@@ -337,9 +337,7 @@ static bool aHot(int i) { return i == 0 ? hot() : false; }
 
 // เรียกจาก loop ก่อนวาดเฟรม (คอร์เดียว)
 inline void animePrep(int page) {
-#if DIDI_VW43
-  centerPrep(page);                                   // หน้า 5 Center: ภาพนิ่งเก็บใน PSRAM
-#endif
+  stPrep(page);                                       // หน้า 5 Center (VIEWE) / 18-20: ภาพนิ่งเก็บใน PSRAM
 #ifndef BG_HOST
   if (!isAnime(page)) {
     // เก็บเฟรมที่ถอดแล้วไว้ใน PSRAM (กลับมาหน้านี้ = ขึ้นทันที ไม่ต้องโหลดใหม่)

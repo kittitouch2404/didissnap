@@ -87,12 +87,12 @@ inline const char* hi(int i) {
 }
 
 // ---------------------------------------------------------------- ช่องที่เปลี่ยนได้ (จำแยกต่อหน้า)
-static const int NPG = 20, MAXH = 12;
+static const int NPG = 20, MAXH = 24;      // ช่องต่อหน้า: 0-15 ช่องค่า · 16 กรอบสี · 20-23 ช่องล่างหน้า 13
 static uint8_t ov[NPG][MAXH];              // 0xFF = ค่าเดิมของหน้า · อื่น ๆ = เลขค่า (SLOT_NAMES)
 static void (*onSave)() = nullptr;
 // ช่อง 8-11 ของหน้า 13 (และ 14-16 แบบหน้า 13) = ช่องล่าง 4 ช่อง → ใช้ค่าตั้ง p13a-p13d ร่วมกับแอป/เว็บ
-static const int CFG_SLOT = 8;
-static const int COLOR_SLOT = 7;          // หน้า 17: กดค้างที่กรอบภาพ = เลือกสี (ไม่ใช่ช่องค่า)
+static const int CFG_SLOT = 20;
+static const int COLOR_SLOT = 16;          // หน้า 17: กดค้างที่กรอบภาพ = เลือกสี (ไม่ใช่ช่องค่า)
 struct Hit { int16_t x, y, w, h; int8_t def; };
 static Hit hits[MAXH];
 static volatile int hitPg = -1;

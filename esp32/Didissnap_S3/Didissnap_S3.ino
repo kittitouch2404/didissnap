@@ -391,6 +391,11 @@ void setup() {
   menu::onEcu = onEcu;
   sp::reset();
   if (prefs.getBytesLength("slotov") == sizeof(sp::ov)) prefs.getBytes("slotov", sp::ov, sizeof(sp::ov));
+  else if (prefs.getBytesLength("slotov") == (size_t)sp::NPG * 12) {   // แบบเก่า (12 ช่องต่อหน้า) → ย้ายมาแบบใหม่ ค่าที่ตั้งไว้ไม่หาย
+    uint8_t old[sp::NPG][12];
+    prefs.getBytes("slotov", old, sizeof(old));
+    for (int p = 0; p < sp::NPG; p++) memcpy(sp::ov[p], old[p], 12);
+  }
   sp::onSave = onSlotSave;
   {                                                  // หน้า 17: สีกรอบ / แถบ+ตัวเลข / ซิงก์
     uint8_t th[pages::A_NSET] = {0, 0, 1, 0, 0, 0, 0, 0};
