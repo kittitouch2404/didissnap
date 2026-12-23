@@ -334,8 +334,12 @@ inline void animePrep(int page) {
 #endif
 #ifndef BG_HOST
   if (page != PG_ANIME) {
-    if (aFrames[0] || aCur) animeRelease();
-    if (au.st || auN) { auFree(true); au = AuLoad(); }
+    // เก็บเฟรมที่ถอดแล้วไว้ใน PSRAM (กลับมาหน้านี้ = ขึ้นทันที ไม่ต้องโหลดใหม่)
+    //  คืนเฉพาะตอนไปหน้ารูป 14-16 (ใช้ PSRAM เยอะ: รถวิ่ง 3.4 MB / GIF เต็มจอ)
+    if (page >= PG_RUN && page <= PG_RPM) {
+      if (aFrames[0] || aCur) animeRelease();
+      if (au.st || auN) { auFree(true); au = AuLoad(); }
+    }
     return;
   }
   {
