@@ -38,9 +38,13 @@ Source: "pkg\Didissnap\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{autoprograms}\Didissnap"; Filename: "{app}\Didissnap.exe"
+; ถอนการติดตั้ง: เมนู Start → "Uninstall Didissnap" (หรือ Settings → Apps → Didissnap)
+Name: "{autoprograms}\Uninstall Didissnap"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Didissnap"; Filename: "{app}\Didissnap.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\Didissnap.exe"; Description: "{cm:LaunchProgram,Didissnap}"; Flags: nowait postinstall skipifsilent
 ; อัปเดตจากในโปรแกรม (ติดตั้งแบบเงียบ) → เปิดโปรแกรมตัวใหม่ให้เอง
 Filename: "{app}\Didissnap.exe"; Flags: nowait skipifnotsilent
+
+; ถอนการติดตั้ง: ไม่ลบไฟล์ที่โปรแกรมสร้างไว้ในโฟลเดอร์ (เช่น didissnap_master.key ของเครื่องเจ้าของ · j2534log.ini) — ตั้งใจเก็บไว้

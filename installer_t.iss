@@ -38,9 +38,13 @@ Source: "pkg\Didislivelog_T\*"; DestDir: "{app}"; Flags: ignoreversion recursesu
 
 [Icons]
 Name: "{autoprograms}\Didislivelog_T"; Filename: "{app}\Didislivelog_T.exe"
+; ถอนการติดตั้ง: เมนู Start → "Uninstall Didislivelog_T" (หรือ Settings → Apps → Didislivelog_T)
+Name: "{autoprograms}\Uninstall Didislivelog_T"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Didislivelog_T"; Filename: "{app}\Didislivelog_T.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\Didislivelog_T.exe"; Description: "{cm:LaunchProgram,Didislivelog_T}"; Flags: nowait postinstall skipifsilent
 ; อัปเดตจากในโปรแกรม (ติดตั้งแบบเงียบ) → เปิดโปรแกรมตัวใหม่ให้เอง
 Filename: "{app}\Didislivelog_T.exe"; Flags: nowait skipifnotsilent
+
+; ถอนการติดตั้ง: ไม่ลบไฟล์ที่โปรแกรมสร้างไว้ในโฟลเดอร์ (เช่น didissnap_master.key ของเครื่องเจ้าของ · j2534log.ini) — ตั้งใจเก็บไว้
