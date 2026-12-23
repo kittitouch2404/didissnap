@@ -436,7 +436,7 @@ inline void drawPick() {
       text(def >= 0 ? sp::name(def) : "page", x + PK_W / 2, y + 36, 9, rgb(0x9A9A9A), CENTER, 600);
     } else {
       sp::SlotV v = sp::val(m);
-      text(sp::name(m), x + 8, y + 19, 11, WH, LEFT, 800);
+      text(sp::name(m), x + 8, y + 19, 11, 0xFFFF, LEFT, 800);
       char b[24];
       snprintf(b, sizeof(b), "%s %s", v.v, v.unit);
       text(b, x + PK_W - 8, y + 36, 11, rgb(0x8FD3FF), RIGHT, 700);
