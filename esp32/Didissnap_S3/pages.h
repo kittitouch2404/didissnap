@@ -517,77 +517,106 @@ inline void p5() {
 #if DIDI_VW43
 // ---------------------------------------------------------------- 5 (จอ VIEWE 4.3") Center: เกจกลมสีเหลืองกลางจอ + ช่องค่าซ้าย 4 ขวา 4
 //  แบบเดียวกับหน้า Center ในแอป · กดค้างที่ช่องค่า = เปลี่ยนค่า (slotpick.h) · เข็มตามเมนู DISPLAY > NEEDLE
+//  ส่วนที่ไม่ขยับ (พื้น ช่อง หน้าปัด ขีด ตัวเลข จานกลาง) วาดครั้งเดียวเก็บใน PSRAM (centerPrep) — ทุกเฟรมแค่คัดลอก + วาดเข็ม/ตัวเลข
 constexpr uint16_t CT_YL = rgb(0xF2E04A);
-inline void ctCell(int idx, int def, int x, int y, bool right, const char* lab, const char* v, float f, bool warn) {
-  const int w = 122, h = 60;
-  sp::Cell o;
-  char lb[24];
-  if (sp::sub(idx, def, x, y, w, h, o)) {
-    snprintf(lb, sizeof(lb), "%s %s", o.lab, o.u);
-    lab = lb; v = o.v; f = o.f; warn = o.warn;
-  }
-  rrect(x, y + 3, w, h, 5, rgb(0x050505));                       // เงาใต้ช่อง
-  rrect(x, y, w, h, 5, rgb(0x2C2C2C), rgb(0x0A0A0A), 1);
-  fill(x + 5, y + 1, w - 10, 1, rgb(0x5A5A5A));                    // ขอบบนสะท้อนแสง
-  fill(x + 5, y + 2, w - 10, h / 2 - 2, rgb(0x343434));
-  int gx = right ? x + w - 15 : x + 3;
-  rrect(gx, y + 4, 12, h - 8, 2, rgb(0x0E0E0E));                    // ร่องแถบขีด
-  const int n = 10;
-  int on = (int)lroundf(clamp01(f) * n);
-  float sh = (h - 12) / (float)n;
-  for (int i = 0; i < n; i++) fill(gx + 2, (int)(y + h - 6 - (i + 1) * sh), 8, max(1, (int)sh - 1), i < on ? CT_YL : rgb(0x34342A));
-  int tx = right ? x + w - 20 : x + 20;
-  Align al = right ? RIGHT : LEFT;
-  text(v, tx, y + 38, 30, warn && blink() ? RD : CT_YL, al, 900);
-  text(lab, tx, y + 53, 9, rgb(0xBBBBBB), al, 700);
-}
+static const float CT_CX = 240, CT_CY = 134, CT_R = 110, CT_A0 = M_PI / 2, CT_SW = M_PI * 1.5f;
+static const int CT_W = 122, CT_H = 60;
+static uint16_t* ctBg = nullptr;
+static int ctKey = -1;
+inline float ctA(float f) { return CT_A0 + CT_SW * clamp01(f); }
+inline int ctX(int i) { return i < 4 ? 6 : 352; }
+inline int ctY(int i) { return 8 + (i & 3) * 66; }
+inline int ctGx(int i) { return i < 4 ? ctX(i) + 3 : ctX(i) + CT_W - 15; }
 inline void ctBox(int x, int y, int w, int h) {
   rrect(x, y + 2, w, h, 4, rgb(0x050505));
   rrect(x, y, w, h, 4, rgb(0xBDBDBD));
   rrect(x + 2, y + 2, w - 4, h - 4, 3, rgb(0x0E0E0E));
 }
-inline void pCenter() {
-  clear(rgb(0x171717));
+// ส่วนนิ่งทั้งหมด
+inline void ctStatic() {
+  const float cx = CT_CX, cy = CT_CY, R = CT_R;
   const int K = kMax();
-  const float cx = 240, cy = 134, R = 110, a0 = M_PI / 2, sw = M_PI * 1.5f;
-  auto A = [&](float f) { return a0 + sw * clamp01(f); };
-  float red = redF(), aRed = A(red);
-  // ช่องค่า
-  ctCell(0, 18, 6, 8, false, "MANIFOLD PRESSURE", f0(D.map), D.map / 250, false);
-  ctCell(1, 3, 6, 74, false, "BOOST", f1(D.boost), (D.boost + 1) / 3, false);
-  ctCell(2, 5, 6, 140, false, "THROTTLE POSITION", f0(D.tps), D.tps / 100, false);
-  ctCell(3, 7, 6, 206, false, "FUEL LEVEL", f0(D.fuel), D.fuel / 100, false);
-  ctCell(4, 0, 352, 8, true, "COOLANT TEMP", f0(D.ect), (D.ect - 40) / 80, hot());
-  ctCell(5, 1, 352, 74, true, "INTAKE AIR TEMP", f0(D.iat), D.iat / 80, false);
-  ctCell(6, 2, 352, 140, true, "BATTERY", f1(D.volt), (D.volt - 10) / 6, D.volt > 1 && D.volt < 12);
-  ctCell(7, 4, 352, 206, true, "ENGINE LOAD", f0(D.load), D.load / 100, false);
-  // เกจ: เงา + ขอบโลหะ + หน้าปัดเหลือง/แดง
+  clear(rgb(0x171717));
+  for (int i = 0; i < 8; i++) {
+    int x = ctX(i), y = ctY(i);
+    rrect(x, y + 3, CT_W, CT_H, 5, rgb(0x050505));                  // เงาใต้ช่อง
+    rrect(x, y, CT_W, CT_H, 5, rgb(0x2C2C2C), rgb(0x0A0A0A), 1);
+    fill(x + 5, y + 2, CT_W - 10, CT_H / 2 - 2, rgb(0x343434));
+    fill(x + 5, y + 1, CT_W - 10, 1, rgb(0x5A5A5A));                // ขอบบนสะท้อนแสง
+    rrect(ctGx(i), y + 4, 12, CT_H - 8, 2, rgb(0x0E0E0E));           // ร่องแถบขีด
+  }
   circle(cx, cy + 5, R + 8, rgb(0x050505));
   circle(cx, cy, R + 7, rgb(0x9A9A9A));
-  arc(cx, cy, R + 5, M_PI * 1.1f, M_PI * 1.6f, rgb(0xD8D8D8), 3);   // แสงบนขอบโลหะ
+  arc(cx, cy, R + 5, M_PI * 1.1f, M_PI * 1.6f, rgb(0xD8D8D8), 3);  // แสงบนขอบโลหะ
   circle(cx, cy, R + 2, rgb(0x111111));
-  arc(cx, cy, R * .8f, a0, aRed, rgb(0xE8DC5A), R * .4f + 1);
-  arc(cx, cy, R * .8f, aRed, a0 + sw, over() && blink() ? rgb(0xFF6A6A) : rgb(0xD41818), R * .4f + 1);
+  float aRed = ctA(redF());
+  arc(cx, cy, R * .8f, CT_A0, aRed, rgb(0xE8DC5A), R * .4f + 1);
+  arc(cx, cy, R * .8f, aRed, CT_A0 + CT_SW, rgb(0xD41818), R * .4f + 1);
   arc(cx, cy, R * .8f, 0, M_PI / 2, rgb(0x4A4A4A), R * .4f + 1);
   for (int v = 0; v <= K * 1000; v += 250) {
-    float a = A(v / (K * 1000.f));
+    float a = ctA(v / (K * 1000.f));
     bool maj = v % 1000 == 0;
     float r0 = R * (maj ? .85f : .92f);
     line(cx + cosf(a) * r0, cy + sinf(a) * r0, cx + cosf(a) * (R - 1), cy + sinf(a) * (R - 1), rgb(0x1E1E1E), maj ? 2.5f : 1.2f);
   }
   for (int k = 0; k <= K; k++) {
-    float a = A((float)k / K);
+    float a = ctA((float)k / K);
     bool h = k * 1000 >= maxRpm();
     text(f0(k), (int)(cx + cosf(a) * R * .74f), (int)(cy + sinf(a) * R * .74f + 7), 19, h ? WH : rgb(0x222222), CENTER, 900);
   }
-  // จานกลาง
   circle(cx, cy + 3, R * .61f, rgb(0x000000));
   radial(cx, cy, R * .6f, rgb(0x2A2A2A), rgb(0x161616), rgb(0x060606), .55f, -R * .25f);
   arc(cx, cy, R * .56f, 0, 6.2832f, CT_YL, 2.5f);
   text("DIDISSNAP", (int)cx, (int)cy - 24, 11, CT_YL, CENTER, 900);
-  // เข็ม (แบบตามเมนู NEEDLE) + ขีดค้างรอบสูงสุด
-  if (showPeak()) { float pa = A(peakF()); line(cx + cosf(pa) * R * .8f, cy + sinf(pa) * R * .8f, cx + cosf(pa) * R, cy + sinf(pa) * R, WH, 3); }
-  needle(cx, cy, A(rpmF()), 0, R * .97f);
+}
+// เรียกจาก loop ก่อนวาด (คอร์เดียว): สร้างภาพนิ่งใหม่เมื่อเข้าหน้านี้ / เปลี่ยนรอบตัด · ออกจากหน้า = คืน PSRAM
+inline void centerPrep(int page) {
+  if (page != 4) { if (ctBg) { free(ctBg); ctBg = nullptr; ctKey = -1; } return; }
+  int key = kMax() * 100000 + maxRpm();
+  if (ctBg && key == ctKey) return;
+  if (!ctBg) ctBg = (uint16_t*)heap_caps_malloc(W * H * 2, MALLOC_CAP_SPIRAM);
+  if (!ctBg) return;
+  gfx::target(ctBg);
+  ctStatic();
+  ctKey = key;
+}
+inline void ctCell(int idx, int def, const char* lab, const char* v, float f, bool warn) {
+  int x = ctX(idx), y = ctY(idx);
+  bool right = idx >= 4;
+  sp::Cell o;
+  char lb[24];
+  if (sp::sub(idx, def, x, y, CT_W, CT_H, o)) {
+    snprintf(lb, sizeof(lb), "%s %s", o.lab, o.u);
+    lab = lb; v = o.v; f = o.f; warn = o.warn;
+  }
+  int gx = ctGx(idx);
+  const int n = 10;
+  int on = (int)lroundf(clamp01(f) * n);
+  float sh = (CT_H - 12) / (float)n;
+  for (int i = 0; i < n; i++) fill(gx + 2, (int)(y + CT_H - 6 - (i + 1) * sh), 8, max(1, (int)sh - 1), i < on ? CT_YL : rgb(0x34342A));
+  int tx = right ? x + CT_W - 20 : x + 20;
+  Align al = right ? RIGHT : LEFT;
+  text(v, tx, y + 38, 30, warn && blink() ? RD : CT_YL, al, 900);
+  text(lab, tx, y + 53, 9, rgb(0xBBBBBB), al, 700);
+}
+inline void pCenter() {
+  const float cx = CT_CX, cy = CT_CY, R = CT_R;
+  if (ctBg && ctKey >= 0) { for (int y = GY0; y < GY1; y++) memcpy(GBUF + y * W, ctBg + y * W, W * 2); }
+  else ctStatic();
+  ctCell(0, 18, "MANIFOLD PRESSURE", f0(D.map), D.map / 250, false);
+  ctCell(1, 3, "BOOST", f1(D.boost), (D.boost + 1) / 3, false);
+  ctCell(2, 5, "THROTTLE POSITION", f0(D.tps), D.tps / 100, false);
+  ctCell(3, 7, "FUEL LEVEL", f0(D.fuel), D.fuel / 100, false);
+  ctCell(4, 0, "COOLANT TEMP", f0(D.ect), (D.ect - 40) / 80, hot());
+  ctCell(5, 1, "INTAKE AIR TEMP", f0(D.iat), D.iat / 80, false);
+  ctCell(6, 2, "BATTERY", f1(D.volt), (D.volt - 10) / 6, D.volt > 1 && D.volt < 12);
+  ctCell(7, 4, "ENGINE LOAD", f0(D.load), D.load / 100, false);
+  if (over() && blink()) {                                           // ถึงรอบตัด: โซนแดงกะพริบ
+    float aRed = ctA(redF());
+    arc(cx, cy, R * .8f, aRed, CT_A0 + CT_SW, rgb(0xFF6A6A), R * .4f + 1);
+  }
+  if (showPeak()) { float pa = ctA(peakF()); line(cx + cosf(pa) * R * .8f, cy + sinf(pa) * R * .8f, cx + cosf(pa) * R, cy + sinf(pa) * R, WH, 3); }
+  needle(cx, cy, ctA(rpmF()), 0, R * .97f);
   // ช่องเกียร์ / ความเร็ว / รอบ (ทับขอบล่างขวาของจาน เหมือนในแอป)
   ctBox((int)cx + 7, (int)cy + 10, 30, 40);
   text(D.gear, (int)cx + 22, (int)cy + 37, 22, WH, CENTER, 900);

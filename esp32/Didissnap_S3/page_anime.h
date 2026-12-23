@@ -322,6 +322,9 @@ static bool aHot(int i) { return i == 0 ? hot() : false; }
 
 // เรียกจาก loop ก่อนวาดเฟรม (คอร์เดียว)
 inline void animePrep(int page) {
+#if DIDI_VW43
+  centerPrep(page);                                   // หน้า 5 Center: ภาพนิ่งเก็บใน PSRAM
+#endif
 #ifndef BG_HOST
   if (page != PG_ANIME) {
     if (aFrames[0] || aCur) animeRelease();
