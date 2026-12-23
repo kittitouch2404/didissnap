@@ -26,7 +26,7 @@ const List<(String, String)> kPages = [
   ('bars', 'Bar graph (กราฟแท่ง + 8 ช่อง)'),
   ('redstripe', 'Red stripe (เกจวงใหญ่ + พื้นแถบแดง)'),
   ('ecu', 'ECU (รอบตัวใหญ่ + เกียร์/ความเร็วกลาง)'),
-  ('center', 'Center (หน้าปัดแบบ Didi Launcher)'),
+  ('center', 'Center tach (เกจกลางจอ + 8 ช่อง)'),
   ('twin', 'Twin dial (เกจรอบ + เกจความเร็ว + 8 ช่อง)'),
   ('six', 'Six arc (6 เกจครึ่งวง · กดค้างเลือกค่า)'),
   ('laptach', 'Lap tach (เกจสนาม: เกียร์ใหญ่ + เวลารอบ + delta)'),

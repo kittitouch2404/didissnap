@@ -44,7 +44,6 @@ import 'telemetry_ui.dart';
 import 'lap_compose_page.dart';
 import 'aim_dash.dart';
 import 'lap_dash.dart';
-import 'launcher_home.dart';
 import 'dash_slots.dart';
 import '../data/pic_dash_cfg.dart';
 import 'service_page.dart';
@@ -471,8 +470,7 @@ class _DashShellState extends State<DashShell> {
       'bars' => paint((f) => BarsPainter(f)),
       'redstripe' => paint((f) => RedStripePainter(f)),
       'ecu' => paint((f) => EcuPainter(f)),
-      // center: หน้าปัดแบบ Didi Launcher (เกจเลือกแบบได้ + ช่องค่ากดค้างเปลี่ยน/ใส่รูป) แทนหน้าเดิม
-      'center' => LauncherHome(key: ValueKey(id), settings: widget.settings, hub: hub, dashOnly: true),
+      'center' => paint((f) => CenterTachPainter(f)),
       'twin' => paint((f) => TwinDialPainter(f)),
       'six' => paint((f) => SixArcPainter(f)),
       'laptach' => paint((f) => LapTachPainter(f, hub.lap)),

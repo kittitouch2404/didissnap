@@ -225,13 +225,9 @@ const _moEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'O
 const _mo = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
 class LauncherHome extends StatefulWidget {
-  const LauncherHome({super.key, required this.settings, required this.hub, this.dashOnly = false});
+  const LauncherHome({super.key, required this.settings, required this.hub});
   final AppSettings settings;
   final DataHub hub;
-
-  /// true = แค่หน้าปัด (เกจ + ช่องค่า) เป็นหน้าหนึ่งในหน้าปัดของแอป (แทนหน้า center เดิม)
-  ///  ไม่มีแถบแอป / เพลง / แผนที่ · ไม่ตั้งตัวเองเป็นหน้าหลัก
-  final bool dashOnly;
 
   @override
   State<LauncherHome> createState() => _LauncherHomeState();
@@ -303,22 +299,18 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     lnCovered.addListener(_coveredChanged);
-    if (!widget.dashOnly) {
-      AppCatalog.apps().then((_) {
-        if (mounted) setState(() {});
-      });
-      _checkHome(log: true);
-    }
+    AppCatalog.apps().then((_) {
+      if (mounted) setState(() {});
+    });
+    _checkHome(log: true);
     // ค่ารถ + นาฬิกา: วาดใหม่ 10 ครั้ง/วินาที
     _tick = Timer.periodic(const Duration(milliseconds: 100), (_) {
       // วาดหน้าหลักใหม่เฉพาะตอนเห็นอยู่ — ถูกหน้าอื่นบัง (เมนู / หน้าปัด) หรือแอปอยู่เบื้องหลัง = ไม่ต้องวาด
       //  (เดิมวาดหน้าหลักซ่อนอยู่ 10 ครั้ง/วิ ซ้อนกับหน้าที่เปิดอยู่ → เครื่องช้า / กดไม่ติด)
-      if (mounted && (widget.dashOnly || !lnCovered.value) && _fg) setState(() {});
-      ++_tickN;
-      if (_tickN % 3 == 0 && (s.lnFxSpark || s.lnFxMm || s.lnFxFlip)) _sampleTiles();
-      if (widget.dashOnly) return;
+      if (mounted && !lnCovered.value && _fg) setState(() {});
       _pushMini();
-      if (_tickN % 10 == 0 && (s.lnFavMode == 1 || s.lnCard == 0)) _pollNp();
+      if (++_tickN % 10 == 0 && (s.lnFavMode == 1 || s.lnCard == 0)) _pollNp();
+      if (_tickN % 3 == 0 && (s.lnFxSpark || s.lnFxMm || s.lnFxFlip)) _sampleTiles();
       if (_tickN % 600 == 0) _logMem(); // ทุก 1 นาที (หาว่าอะไรโตจนจอค้างตอน ~10 นาที)
       // ทุก 2 นาที: คืนแรมรูป / GIF ที่ไม่ได้โชว์อยู่ (ตัวที่โชว์อยู่ไม่ถูกแตะ)
       if (_tickN % 1200 == 600) {
@@ -327,7 +319,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         PaintingBinding.instance.imageCache.clear();
       } // ทุก 5 นาที: แรมว่าง + แรม GIF (ดูย้อนหลังใน log ว่าแรมค่อย ๆ หมดไหม)
     });
-    if (!widget.dashOnly) _pollNp();
+    _pollNp();
   }
 
   void _logMem([String why = '']) {
@@ -362,8 +354,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
       PaintingBinding.instance.imageCache.clearLiveImages();
     }
     // กลับมาหน้าหลัก: อาจเพิ่ง ลง / ลบ แอป
-    if (st == AppLifecycleState.resumed && widget.dashOnly) _sweepFrom = DateTime.now();
-    if (st == AppLifecycleState.resumed && !widget.dashOnly) {
+    if (st == AppLifecycleState.resumed) {
       _checkHome();
       _hintFrom = DateTime.now();
       _sweepFrom = DateTime.now();
@@ -503,7 +494,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                   if (mounted) setState(() {});
                 },
               ),
-              if (!widget.dashOnly) SwitchListTile(
+              SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 activeThumbColor: _acc,
                 title: Text('โหมดวาดภาพสำรอง', style: _t(16)),
@@ -883,18 +874,16 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                   ),
                 ]),
               ],
-              if (!widget.dashOnly) ...[
-                const Divider(height: 28),
-                // แตะ 7 ครั้ง = โหมดเซอร์วิส (ใส่รหัส) — แบบเดียวกับหัว SETTINGS
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => SvcTap.tap(ctx, widget.hub),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text('DIDI LAUNCHER · $kVersion', style: _t(13, c: _mute)),
-                  ),
+              const Divider(height: 28),
+              // แตะ 7 ครั้ง = โหมดเซอร์วิส (ใส่รหัส) — แบบเดียวกับหัว SETTINGS
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => SvcTap.tap(ctx, widget.hub),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text('DIDI LAUNCHER · $kVersion', style: _t(13, c: _mute)),
                 ),
-              ],
+              ),
             ]),
           ),
         ),
@@ -1143,7 +1132,6 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   @override
   Widget build(BuildContext context) {
     _lnFx = s.lnFx;
-    if (widget.dashOnly) return _dashOnlyView();
     return PopScope(
       canPop: false, // หน้าหลัก: ปุ่มย้อนกลับไม่ปิดแอป
       child: Scaffold(
@@ -1161,43 +1149,6 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         ]),
       ),
     );
-  }
-
-  /// หน้าปัดอย่างเดียว (หน้า center ของแอปหน้าปัด): กว้างตามจอ — จอยาว (มือถือ) ช่องค่ายืดเต็มความกว้าง
-  Widget _dashOnlyView() {
-    return Stack(children: [
-      Positioned.fill(child: RepaintBoundary(child: LnBackground(style: s.lnBg, path: s.lnBgPath, dim: s.lnBgDim))),
-      SafeArea(
-        child: LayoutBuilder(builder: (_, c) {
-          const h = 462.0 + 36;
-          final ar = c.maxWidth / math.max(1.0, c.maxHeight);
-          final w = (h * ar).clamp(812.0, 1500.0);
-          return Center(
-            child: FittedBox(
-              fit: BoxFit.contain,
-              child: SizedBox(
-                width: w,
-                height: h,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 30, 18, 6),
-                  child: RepaintBoundary(child: _FrameTick(builder: _dashPanel, onFrame: _onFrame)),
-                ),
-              ),
-            ),
-          );
-        }),
-      ),
-      // ตั้งค่าหน้าปัด (ธีม ลูกเล่น รูปในช่องค่า พื้นหลัง) — มุมซ้ายล่าง (มุมบนมีไฟสถานะ / ปุ่ม MENU)
-      Positioned(
-        left: 4,
-        bottom: 2,
-        child: IconButton(
-          tooltip: tr('ตั้งค่าหน้าปัด'),
-          onPressed: _launcherSettings,
-          icon: const Icon(Icons.tune, color: _mute, size: 22),
-        ),
-      ),
-    ]);
   }
 
   Widget _body() {
@@ -1348,7 +1299,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
       _ => _dashClassic(g, red),
     };
     return GestureDetector(
-      onTap: widget.dashOnly ? null : _openDash,
+      onTap: _openDash,
       onLongPress: _gaugeMenu,
       child: _pulse(_framed(
         'dash',
