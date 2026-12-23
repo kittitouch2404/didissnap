@@ -5,6 +5,7 @@
 #include "bg.h"
 #include "pages2.h"
 #include "rpmface.h"
+#include "slotpick.h"
 #ifndef DIDI_PASS
 #define DIDI_PASS "12345678"   // รหัส WiFi ของบอร์ด (ค่าจริงอยู่ที่ DidissnapLink.h)
 #endif
@@ -179,6 +180,13 @@ inline void vbox(int x, int y, int w, int h, const char* lab, const char* val, c
   fill(x, y + h - 12, w, 12, yel ? rgb(0x9A6A00) : rgb(0x1A50C8));
   text(lab, x + w / 2, y + h - 3, 9.5f, WH, CENTER, 700);
 }
+// ---- ช่องที่กดค้างเปลี่ยนค่าได้ (slotpick.h) — idx = เลขช่องในหน้านั้น · def = ค่าเดิมของช่อง (เลข SLOT_NAMES)
+inline void vboxS(int idx, int def, int x, int y, int w, int h, const char* lab, const char* val, const char* mn, const char* mx,
+                  bool yel = false, uint16_t vc = BK) {
+  sp::Cell o;
+  if (sp::sub(idx, def, x, y, w, h, o)) { lab = o.lab; val = o.v; mn = sp::lo(o.m); mx = sp::hi(o.m); vc = o.warn ? RD : BK; }
+  vbox(x, y, w, h, lab, val, mn, mx, yel, vc);
+}
 inline void gearBox(int x, int y, int w, int h, uint16_t bgc, uint16_t fg) {
   rrect(x, y, w, h, 8, bgc);
   text(D.gear, x + w / 2, y + (int)(h * .83f), h * .78f, fg, CENTER, 900);
@@ -200,40 +208,18 @@ inline void valC(const char* v, int x, int y, int k, uint16_t c, int lab = PX_LA
   pt("C", x + pxWidth(v, k) + 2 + 2 * lab, y + 8 * k - 8 * lab, lab);
 }
 // ช่องค่าที่เลือกได้ (หน้า 13 ช่องล่าง) — ลำดับตรงกับ didicfg::SLOT_NAMES
-struct SlotV { const char* v; const char* unit; uint16_t c; };
-// ชื่อช่อง: ช่อง Custom ใช้ชื่อที่ตั้งในแอป
-inline const char* slotName(int i) {
-  if (i >= 12 && i < 12 + N_CUST && CUST[i - 12].name[0]) return CUST[i - 12].name;
-  return didicfg::SLOT_NAMES[i];
-}
+using sp::SlotV;
+// ชื่อช่อง: ช่อง Custom ใช้ชื่อที่ตั้งในแอป (ตัวค่าอยู่ใน slotpick.h ใช้ร่วมกับช่องที่เปลี่ยนได้ทุกหน้า)
+inline const char* slotName(int i) { return sp::name(i); }
 inline SlotV slotVal(int i) {
-  if (i >= 12 && i < 12 + N_CUST) {                        // Custom PID / CVT TEMP จาก C3
-    const CustVal& c = CUST[i - 12];
-    if (!custHave(i - 12)) return {"--", c.unit, rgb(0x888888)};
-    return {c.dec >= 2 ? f2(c.v) : c.dec == 1 ? f1(c.v) : f0(c.v), c.unit, WH};
-  }
-  switch (i) {
-    case 0: return {f0(D.ect), "C", ectC()};
-    case 1: return {f0(D.iat), "C", WH};
-    case 2: return {f1(D.volt), "V", D.volt < 12.f ? PXR : WH};
-    case 3: return {f1(D.boost), "bar", WH};
-    case 4: return {f0(D.load), "%", WH};
-    case 5: return {f0(D.tps), "%", WH};
-    case 6: return {f1(D.maf), "g/s", WH};
-    case 7: return {f0(D.fuel), "%", D.fuel < 12.f ? PXR : WH};
-    case 8: return {f0(D.spd), "km/h", WH};
-    case 9: return {f1(D.trip), "km", WH};
-    case 10: return {f1(D.stft), "%", WH};
-    default:                                   // AFR: สีตามโซน (บาง = แดง, หนา = ฟ้า)
-      if (RAW.afrMode == 0) return {"--", "", rgb(0x888888)};
-      if (RAW.afrMode == 2) return {f2(D.afr), "V", D.afr > .55f ? rgb(0x66B3FF) : (D.afr < .3f ? PXR : WH)};
-      return {f1(D.afr), "", D.afr > 15.3f ? PXR : (D.afr < 12.2f ? rgb(0x66B3FF) : rgb(0x6CFF8A))};
-  }
+  SlotV v = sp::val(i);
+  if (i == 11 && RAW.afrMode == 1) v.unit = "";   // หน้า 13 เดิม: AFR ไม่มีหน่วย
+  return v;
 }
 // ความกว้างมากสุดที่ช่องนั้นน่าจะใช้ (จัดช่องขวาไม่ให้ทับ)
 inline const char* slotWidest(int i) {
   static const char* const Wd[] = {"110", "60", "14.8", "-0.9", "100", "100", "99.9", "100", "300", "999.9", "-10.0", "18.8",
-                                   "999.9", "999.9", "999.9", "999.9", "120"};
+                                   "999.9", "999.9", "999.9", "999.9", "120", "8888", "250"};
   return (i >= 0 && i < (int)(sizeof(Wd) / sizeof(Wd[0]))) ? Wd[i] : "999";
 }
 inline void valU(const char* v, const char* u, int x, int y, int k, uint16_t c, int lab = PX_LAB) {
@@ -253,8 +239,14 @@ inline void topBar() {               // หน้า 14-16
   pt("RPM", 10, 8, PXT_LAB);
   pt(f0(D.rpm), rr, vy, PXT_RPM, over() ? PXR : WH, RIGHT);
   int cx = max(rr + 24, 10 + pxWidth("RPM", PXT_LAB) + 24);
-  pt("COOLANT", cx, 8, PXT_LAB);
-  valC(f0(D.ect), cx, vy, PXT_RPM, ectC(), PXT_LAB);
+  sp::Cell o;
+  if (sp::sub(0, 0, cx - 4, 2, 170, vy + 8 * PXT_RPM + 4, o)) {
+    pt(o.lab, cx, 8, PXT_LAB);
+    valU(o.v, o.u, cx, vy, PXT_RPM, o.c, PXT_LAB);
+  } else {
+    pt("COOLANT", cx, 8, PXT_LAB);
+    valC(f0(D.ect), cx, vy, PXT_RPM, ectC(), PXT_LAB);
+  }
   obd(474, 14, RIGHT);
   rpmHp(8, by, PX_BAR_W, PX_BAR_H);
 }
@@ -289,21 +281,23 @@ inline void p1() {
   text("RPM", 368, 128, 13, RD, LEFT, 700);
   obd(8, 126);
   const int r1 = 140, r2 = 202, bw = 86, bh = 60;
-  vbox(4, r1, bw, bh, "WATER", f0(D.ect), "40", "120", false, hot() ? RD : BK);
-  vbox(94, r1, bw, bh, "AIR.T", f0(D.iat), "10", "60", true);
-  vbox(4, r2, bw, bh, "CALC.LOAD", f1(D.load), "0", "100");
-  vbox(94, r2, bw, bh, "THRO.P", f1(D.tps), "0", "100", true);
+  vboxS(0, 0, 4, r1, bw, bh, "WATER", f0(D.ect), "40", "120", false, hot() ? RD : BK);
+  vboxS(1, 1, 94, r1, bw, bh, "AIR.T", f0(D.iat), "10", "60", true);
+  vboxS(2, 4, 4, r2, bw, bh, "CALC.LOAD", f1(D.load), "0", "100");
+  vboxS(3, 5, 94, r2, bw, bh, "THRO.P", f1(D.tps), "0", "100", true);
   gearBox(186, r1 + 11, 108, bh * 2 - 12, rgb(0x7FB6F5), WH);
-  vbox(300, r1, bw, bh, "BOOST.P", f1(D.boost), "0.0", "2.5", true);
-  vbox(390, r1, bw, bh, "AIR.FLOW", f0(D.maf), "0", "655");
-  vbox(300, r2, bw, bh, "FUEL.L", f0(D.fuel), "0", "100");
-  vbox(390, r2, bw, bh, "BAT", f1(D.volt), "10.0", "16.0", true);
+  vboxS(4, 3, 300, r1, bw, bh, "BOOST.P", f1(D.boost), "0.0", "2.5", true);
+  vboxS(5, 6, 390, r1, bw, bh, "AIR.FLOW", f0(D.maf), "0", "655");
+  vboxS(6, 7, 300, r2, bw, bh, "FUEL.L", f0(D.fuel), "0", "100");
+  vboxS(7, 2, 390, r2, bw, bh, "BAT", f1(D.volt), "10.0", "16.0", true);
   dots();
   shiftFlash();
 }
 
 // ---------------------------------------------------------------- 2 Yellow box
-inline void yb(int x, int y, int w, int h, const char* l, const char* v, uint16_t c = BK) {
+inline void yb(int x, int y, int w, int h, const char* l, const char* v, uint16_t c = BK, int idx = -1, int def = -1) {
+  sp::Cell o;
+  if (idx >= 0 && sp::sub(idx, def, x, y, w, h, o)) { l = o.lab; v = o.v; c = o.warn ? RD : BK; }
   rrect(x, y, w, h, 4, YEL);
   text(l, x + 5, y + 14, 11.5f, BK, LEFT, 800);
   text(v, x + w - 5, y + h - 6, h * .55f, c, RIGHT, 900);
@@ -321,25 +315,27 @@ inline void p2() {
   rrect(160, 42, 150, 38, 4, YEL);
   text(f0(D.spd), 235, 76, 36, BK, CENTER, 900, true);
   text("Km/h", 318, 72, 14, WH, LEFT, 500);
-  yb(6, 86, 74, 56, "WATER T", f0(D.ect), hot() ? RD : BK);
-  yb(84, 86, 74, 56, "AIR T", f0(D.iat));
-  yb(6, 146, 74, 56, "ENG LOAD", f0(D.load));
-  yb(84, 146, 74, 56, "AIRFLOW", f1(D.maf));
-  yb(6, 206, 152, 44, "FUEL %", f0(D.fuel));
+  yb(6, 86, 74, 56, "WATER T", f0(D.ect), hot() ? RD : BK, 0, 0);
+  yb(84, 86, 74, 56, "AIR T", f0(D.iat), BK, 1, 1);
+  yb(6, 146, 74, 56, "ENG LOAD", f0(D.load), BK, 2, 4);
+  yb(84, 146, 74, 56, "AIRFLOW", f1(D.maf), BK, 3, 6);
+  yb(6, 206, 152, 44, "FUEL %", f0(D.fuel), BK, 4, 7);
   text("GEAR", 237, 92, 11, WH, CENTER, 600);
   rrect(166, 96, 142, 148, 10, BL, rgb(0x9CC3FF), 2);
   text(D.gear, 237, 222, 130, WH, CENTER, 900);
-  yb(314, 86, 160, 56, "r/min", f0(D.rpm), over() ? RD : BK);
-  yb(314, 146, 78, 56, "BATT V", f1(D.volt));
-  yb(396, 146, 78, 56, "BOOST", f1(D.boost));
-  yb(314, 206, 160, 44, "TRIP km", f1(fmodf(D.trip, 1000)));
+  yb(314, 86, 160, 56, "r/min", f0(D.rpm), over() ? RD : BK, 5, 17);
+  yb(314, 146, 78, 56, "BATT V", f1(D.volt), BK, 6, 2);
+  yb(396, 146, 78, 56, "BOOST", f1(D.boost), BK, 7, 3);
+  yb(314, 206, 160, 44, "TRIP km", f1(fmodf(D.trip, 1000)), BK, 8, 9);
   obd(166, 258);
   dots();
   shiftFlash();
 }
 
 // ---------------------------------------------------------------- 3 Race bar (โค้ง)
-inline void cell3(int x, int y, const char* l, const char* u, const char* v, uint16_t c = WH) {
+inline void cell3(int x, int y, const char* l, const char* u, const char* v, uint16_t c = WH, int idx = -1, int def = -1) {
+  sp::Cell o;
+  if (idx >= 0 && sp::sub(idx, def, x - 3, y - 13, 70, 50, o)) { l = o.lab; u = o.u; v = o.v; c = o.c; }
   text(l, x, y, 10.5f, WH, LEFT, 600);
   text(u, x + 64, y, 10.5f, WH, RIGHT, 600);
   seg7(v, x + 64, y + 5, 24, c);
@@ -375,12 +371,12 @@ inline void p3() {
   text("KM/H", 300, 210, 13, WH, CENTER, 700);
   text(D.gear, 300, 252, 36, rgb(0x3A8BFF), CENTER, 900);
   text("GEAR", 300, 266, 10, rgb(0x3A8BFF), CENTER, 700);
-  cell3(340, 120, "WATER", "C", f0(D.ect), ectC());
-  cell3(410, 120, "RPM", "", f0(D.rpm), over() ? RD : WH);
-  cell3(340, 168, "BATT", "V", f1(D.volt));
-  cell3(410, 168, "TPS", "%", f0(D.tps));
-  cell3(340, 216, "BOOST", "bar", f1(D.boost));
-  cell3(410, 216, "TRIP", "km", f1(fmodf(D.trip, 100)));
+  cell3(340, 120, "WATER", "C", f0(D.ect), ectC(), 0, 0);
+  cell3(410, 120, "RPM", "", f0(D.rpm), over() ? RD : WH, 1, 17);
+  cell3(340, 168, "BATT", "V", f1(D.volt), WH, 2, 2);
+  cell3(410, 168, "TPS", "%", f0(D.tps), WH, 3, 5);
+  cell3(340, 216, "BOOST", "bar", f1(D.boost), WH, 4, 3);
+  cell3(410, 216, "TRIP", "km", f1(fmodf(D.trip, 100)), WH, 5, 9);
   obd(6, 262);
   dots();
   shiftFlash();
@@ -408,29 +404,65 @@ inline void p4() {
   text("x1000 RPM", 8, 264, 10, rgb(0xAAAAAA), LEFT, 600);
   obd(8, 14);
   shiftLeds(76, 3, 200);
-  text("BOOST", 300, 20, 12, WH, LEFT, 500);
-  text("bar", 474, 20, 12, WH, RIGHT, 500);
-  text(f1(D.boost), 390, 58, 36, WH, CENTER, 900);
+  {
+    const char *l = "BOOST", *u = "bar", *v = f1(D.boost);
+    uint16_t c = WH;
+    sp::Cell o;
+    if (sp::sub(0, 3, 292, 4, 182, 62, o)) { l = o.lab; u = o.u; v = o.v; c = o.c; }
+    text(l, 300, 20, 12, WH, LEFT, 500);
+    text(u, 474, 20, 12, WH, RIGHT, 500);
+    text(v, 390, 58, 36, c, CENTER, 900);
+  }
   rrect(292, 68, 182, 116, 10, rgb(0x05070C), rgb(0x4A6A90), 2);
-  text(f0(D.spd), 383, 160, 92, WH, CENTER, 900);
-  text("KM/H", 466, 176, 14, WH, RIGHT, 800);
-  text("BATT", 300, 204, 12, WH, LEFT, 500);
-  text("V", 372, 204, 12, WH, RIGHT, 500);
-  text(f1(D.volt), 300, 252, 44, WH, LEFT, 900);
-  text("WATER", 392, 204, 12, WH, LEFT, 500);
-  text(f0(D.ect), 474, 204, 16, ectC(), RIGHT, 900);
-  float bf = clamp01((D.ect - 40) / 90.f);
-  fill(392, 214, 82, 6, rgb(0x333333));
-  fill(392, 214, (int)(82 * bf), 6, hot() ? RD : rgb(0x3AA0FF));
-  text("0", 392, 232, 9, rgb(0xAAAAAA));
-  text("60", 415, 232, 9, rgb(0xAAAAAA));
-  text(f0(didicfg::cfg.tempAlert), 474, 232, 9, RD, RIGHT);
+  {
+    const char *u = "KM/H", *v = f0(D.spd);
+    uint16_t c = WH;
+    sp::Cell o;
+    if (sp::sub(1, 8, 292, 68, 182, 116, o)) { u = o.u; v = o.v; c = o.c; }
+    text(v, 383, 160, 92, c, CENTER, 900);
+    text(u, 466, 176, 14, WH, RIGHT, 800);
+  }
+  {
+    const char *l = "BATT", *u = "V", *v = f1(D.volt);
+    uint16_t c = WH;
+    sp::Cell o;
+    if (sp::sub(2, 2, 294, 188, 92, 72, o)) { l = o.lab; u = o.u; v = o.v; c = o.c; }
+    text(l, 300, 204, 12, WH, LEFT, 500);
+    text(u, 372, 204, 12, WH, RIGHT, 500);
+    text(v, 300, 252, 44, c, LEFT, 900);
+  }
+  {
+    sp::Cell o;
+    if (sp::sub(3, 0, 388, 188, 90, 52, o)) {
+      text(o.lab, 392, 204, 12, WH, LEFT, 500);
+      text(o.v, 474, 204, 16, o.c, RIGHT, 900);
+      fill(392, 214, 82, 6, rgb(0x333333));
+      fill(392, 214, (int)(82 * o.f), 6, o.warn ? RD : rgb(0x3AA0FF));
+      text(sp::lo(o.m), 392, 232, 9, rgb(0xAAAAAA));
+      text(sp::hi(o.m), 474, 232, 9, rgb(0xAAAAAA), RIGHT);
+    } else {
+      text("WATER", 392, 204, 12, WH, LEFT, 500);
+      text(f0(D.ect), 474, 204, 16, ectC(), RIGHT, 900);
+      float bf = clamp01((D.ect - 40) / 90.f);
+      fill(392, 214, 82, 6, rgb(0x333333));
+      fill(392, 214, (int)(82 * bf), 6, hot() ? RD : rgb(0x3AA0FF));
+      text("0", 392, 232, 9, rgb(0xAAAAAA));
+      text("60", 415, 232, 9, rgb(0xAAAAAA));
+      text(f0(didicfg::cfg.tempAlert), 474, 232, 9, RD, RIGHT);
+    }
+  }
   dots();
   shiftFlash();
 }
 
 // ---------------------------------------------------------------- 5 Round gauge
-inline void side5(int x, int y, const char* l, const char* v, float f, uint16_t vc = WH) {
+inline void side5(int x, int y, const char* l, const char* v, float f, uint16_t vc = WH, int idx = -1, int def = -1) {
+  sp::Cell o;
+  char lb[24];
+  if (idx >= 0 && sp::sub(idx, def, x, y, 92, 68, o)) {
+    snprintf(lb, sizeof(lb), "%s %s", o.lab, o.u);
+    l = lb; v = o.v; f = o.f; vc = o.c;
+  }
   rrect(x, y, 92, 68, 6, rgb(0x111111), rgb(0x333333));
   for (int i = 0; i < 8; i++) fill(x + 5, y + 58 - i * 7, 8, 5, (float)i / 8 < f ? YEL : rgb(0x333333));
   text(v, x + 86, y + 44, 32, vc, RIGHT, 900);
@@ -464,12 +496,12 @@ inline void p5() {
   text(f0(D.spd), (int)cx + 102, (int)cy + 67, 30, WH, RIGHT, 900);
   rrect(cx + 12, cy + 76, 94, 30, 4, BK, rgb(0x888888), 1.5f);
   text(f0(D.rpm), (int)cx + 102, (int)cy + 101, 28, over() ? RD : YEL, RIGHT, 900);
-  side5(4, 30, "BOOST", f1(D.boost), (D.boost + 1) / 2.5f);
-  side5(4, 104, "TPS %", f0(D.tps), D.tps / 100);
-  side5(4, 178, "LOAD %", f0(D.load), D.load / 100);
-  side5(384, 30, "WATER C", f0(D.ect), (D.ect - 40) / 90, ectC());
-  side5(384, 104, "AIR C", f0(D.iat), D.iat / 80);
-  side5(384, 178, "BATT V", f1(D.volt), (D.volt - 10) / 6);
+  side5(4, 30, "BOOST", f1(D.boost), (D.boost + 1) / 2.5f, WH, 0, 3);
+  side5(4, 104, "TPS %", f0(D.tps), D.tps / 100, WH, 1, 5);
+  side5(4, 178, "LOAD %", f0(D.load), D.load / 100, WH, 2, 4);
+  side5(384, 30, "WATER C", f0(D.ect), (D.ect - 40) / 90, ectC(), 3, 0);
+  side5(384, 104, "AIR C", f0(D.iat), D.iat / 80, WH, 4, 1);
+  side5(384, 178, "BATT V", f1(D.volt), (D.volt - 10) / 6, WH, 5, 2);
   obd(6, 18);
   shiftLeds(128, 4, 224);
   dots();
@@ -478,8 +510,14 @@ inline void p5() {
 
 // ---------------------------------------------------------------- 6 Strip
 inline void box6(int x, int y, int w, int h) { rrect(x, y, w, h, 6, rgb(0x1B1B1D), rgb(0x333333)); }
-inline void sm6(int i, const char* l, const char* v, float f, uint16_t vc = WH) {
+inline void sm6(int i, const char* l, const char* v, float f, uint16_t vc = WH, int def = -1) {
   int x = 6 + i * 94;
+  sp::Cell o;
+  char lb[24];
+  if (sp::sub(3 + i, def, x, 196, 88, 60, o)) {
+    snprintf(lb, sizeof(lb), "%s %s", o.lab, o.u);
+    l = lb; v = o.v; f = o.f; vc = o.c;
+  }
   box6(x, 196, 88, 60);
   text(l, x + 6, 211, 11, rgb(0xBBBBBB), LEFT, 500);
   text(v, x + 82, 240, 24, vc, RIGHT, 900);
@@ -501,25 +539,46 @@ inline void p6() {
   for (int k = 1; k <= K; k++) text(f0(k), (int)(x0 + (float)k / K * (x1 - x0) - 3), 54, 13, k * 1000 >= maxRpm() ? RD : WH, CENTER, 600);
   circle(x0 + fr * (x1 - x0), 46, 3.5f, WH);
   obd(474, 14, RIGHT);
-  box6(6, 68, 140, 60);
-  text("TRIP km", 12, 84, 12, rgb(0xBBBBBB), LEFT, 500);
-  text(f1(fmodf(D.trip, 1000)), 140, 120, 30, WH, RIGHT, 900);
-  box6(6, 132, 140, 58);
-  text("FUEL %", 12, 148, 12, rgb(0xBBBBBB), LEFT, 500);
-  text(f0(D.fuel), 140, 178, 30, WH, RIGHT, 900);
-  for (int i = 0; i < 10; i++) fill(12 + i * 9, 180, 7, 5, (float)i / 10 < D.fuel / 100 ? GR : rgb(0x333333));
+  {
+    char lb[24];
+    const char *l = "TRIP km", *v = f1(fmodf(D.trip, 1000));
+    uint16_t c = WH;
+    sp::Cell o;
+    if (sp::sub(0, 9, 6, 68, 140, 60, o)) { snprintf(lb, sizeof(lb), "%s %s", o.lab, o.u); l = lb; v = o.v; c = o.c; }
+    box6(6, 68, 140, 60);
+    text(l, 12, 84, 12, rgb(0xBBBBBB), LEFT, 500);
+    text(v, 140, 120, 30, c, RIGHT, 900);
+  }
+  {
+    char lb[24];
+    const char *l = "FUEL %", *v = f0(D.fuel);
+    uint16_t c = WH;
+    float f = D.fuel / 100;
+    sp::Cell o;
+    if (sp::sub(1, 7, 6, 132, 140, 58, o)) { snprintf(lb, sizeof(lb), "%s %s", o.lab, o.u); l = lb; v = o.v; c = o.c; f = o.f; }
+    box6(6, 132, 140, 58);
+    text(l, 12, 148, 12, rgb(0xBBBBBB), LEFT, 500);
+    text(v, 140, 178, 30, c, RIGHT, 900);
+    for (int i = 0; i < 10; i++) fill(12 + i * 9, 180, 7, 5, (float)i / 10 < f ? GR : rgb(0x333333));
+  }
   box6(152, 68, 82, 122);
   text("GEAR", 160, 84, 12, rgb(0xBBBBBB), LEFT, 500);
   text(D.gear, 193, 176, 84, YEL, CENTER, 900);
-  box6(240, 68, 234, 122);
-  text("SPEED", 248, 84, 12, rgb(0xBBBBBB), LEFT, 500);
-  text(f0(D.spd), 440, 170, 92, WH, RIGHT, 900);
-  text("km/h", 466, 182, 12, rgb(0xBBBBBB), RIGHT, 500);
-  sm6(0, "COOLANT", f0(D.ect), (D.ect - 40) / 90, ectC());
-  sm6(1, "IAT C", f0(D.iat), D.iat / 80);
-  sm6(2, "BATT V", f1(D.volt), (D.volt - 10) / 6);
-  sm6(3, "TPS %", f0(D.tps), D.tps / 100);
-  sm6(4, "LOAD %", f0(D.load), D.load / 100);
+  {
+    const char *l = "SPEED", *u = "km/h", *v = f0(D.spd);
+    uint16_t c = WH;
+    sp::Cell o;
+    if (sp::sub(2, 8, 240, 68, 234, 122, o)) { l = o.lab; u = o.u; v = o.v; c = o.c; }
+    box6(240, 68, 234, 122);
+    text(l, 248, 84, 12, rgb(0xBBBBBB), LEFT, 500);
+    text(v, 440, 170, 92, c, RIGHT, 900);
+    text(u, 466, 182, 12, rgb(0xBBBBBB), RIGHT, 500);
+  }
+  sm6(0, "COOLANT", f0(D.ect), (D.ect - 40) / 90, ectC(), 0);
+  sm6(1, "IAT C", f0(D.iat), D.iat / 80, WH, 1);
+  sm6(2, "BATT V", f1(D.volt), (D.volt - 10) / 6, WH, 2);
+  sm6(3, "TPS %", f0(D.tps), D.tps / 100, WH, 5);
+  sm6(4, "LOAD %", f0(D.load), D.load / 100, WH, 4);
   dots();
   shiftFlash();
 }
@@ -538,12 +597,18 @@ inline void p7() {
   if (showPeak()) fill(8 + (int)(464 * peakF()) - 1, 26, 3, 10, WH);
   const char* L[4][2] = {{"Water TMP", f0(D.ect)}, {"Air TMP", f0(D.iat)}, {"Air Press", f1(D.map / 100)}, {"AIR FLOW", f1(D.maf)}};
   const char* R[4][2] = {{"Km/h", f0(D.spd)}, {"ENGINE L", f1(D.load)}, {"Short FT", f1(D.stft)}, {"Batt Vol", f1(D.volt)}};
+  static const int8_t kLD[4] = {0, 1, 18, 6}, kRD[4] = {8, 4, 10, 2};
   for (int i = 0; i < 4; i++) {
     int y = 58 + i * 52;
-    text(L[i][0], 8, y, 17, ORG, LEFT, 700, true);
-    text(L[i][1], 60, y + 26, 26, i == 0 ? ectC(ORG) : ORG, CENTER, 900, true);
-    text(R[i][0], 472, y, 17, ORG, RIGHT, 700, true);
-    text(R[i][1], 420, y + 26, 26, ORG, CENTER, 900, true);
+    sp::Cell o;
+    const char *ll = L[i][0], *lv = L[i][1], *rl = R[i][0], *rv = R[i][1];
+    uint16_t lc = i == 0 ? ectC(ORG) : ORG, rc = ORG;
+    if (sp::sub(i, kLD[i], 0, y - 18, 122, 50, o)) { ll = o.lab; lv = o.v; lc = o.warn ? RD : ORG; }
+    if (sp::sub(4 + i, kRD[i], 358, y - 18, 122, 50, o)) { rl = o.lab; rv = o.v; rc = o.warn ? RD : ORG; }
+    text(ll, 8, y, 17, ORG, LEFT, 700, true);
+    text(lv, 60, y + 26, 26, lc, CENTER, 900, true);
+    text(rl, 472, y, 17, ORG, RIGHT, 700, true);
+    text(rv, 420, y + 26, 26, rc, CENTER, 900, true);
   }
   text(f0(D.rpm), 236, 66, 30, over() ? RD : ORG, RIGHT, 900, true);
   text("r/min", 242, 64, 16, ORG, LEFT, 700, true);
@@ -554,13 +619,15 @@ inline void p7() {
 }
 
 // ---------------------------------------------------------------- 8 Gear arc + MAX/MIN
-inline void row8(int y, const char* l, const char* v, const char* tag, float f, float mk, uint16_t vc = WH) {
+inline void row8(int y, const char* l, const char* v, const char* tag, float f, float mk, uint16_t vc = WH, int idx = -1, int def = -1) {
+  sp::Cell o;
+  if (idx >= 0 && sp::sub(idx, def, 294, y - 16, 184, 70, o)) { l = o.lab; v = o.v; tag = o.u; f = o.f; mk = -1; vc = o.c; }
   text(l, 300, y, 14, rgb(0xDDDDDD), LEFT, 600);
   text(tag, 474, y, 10, YEL, RIGHT, 700);
   text(v, 300, y + 32, 30, vc, LEFT, 900);
   fill(300, y + 40, 174, 6, rgb(0x333333));
   fill(300, y + 40, (int)(174 * clamp01(f)), 6, rgb(0x3AA0FF));
-  fill(300 + (int)(174 * clamp01(mk)) - 1, y + 36, 3, 14, YEL);
+  if (mk >= 0) fill(300 + (int)(174 * clamp01(mk)) - 1, y + 36, 3, 14, YEL);
 }
 inline void p8() {
   clear(BK);
@@ -590,12 +657,12 @@ inline void p8() {
   char v[16], t[24];
   snprintf(v, 16, "%d\xC2\xB0", (int)lroundf(D.ect));
   snprintf(t, 24, "MAX %d", (int)lroundf(D.pEct));
-  row8(36, "COOLANT", v, t, (D.ect - 40) / 90, (D.pEct - 40) / 90, ectC());
+  row8(36, "COOLANT", v, t, (D.ect - 40) / 90, (D.pEct - 40) / 90, ectC(), 0, 0);
   snprintf(v, 16, "%d\xC2\xB0", (int)lroundf(D.iat));
   snprintf(t, 24, "MAX %d", (int)lroundf(D.pIat));
-  row8(110, "IAT", v, t, D.iat / 80, D.pIat / 80);
+  row8(110, "IAT", v, t, D.iat / 80, D.pIat / 80, WH, 1, 1);
   if (D.pVmin < 90) snprintf(t, 24, "MIN %.1f", D.pVmin); else snprintf(t, 24, "MIN --");
-  row8(184, "VOLT", f1(D.volt), t, (D.volt - 10) / 6, (D.pVmin - 10) / 6);
+  row8(184, "VOLT", f1(D.volt), t, (D.volt - 10) / 6, (D.pVmin - 10) / 6, WH, 2, 2);
   char pk[48];
   snprintf(pk, 48, "PEAK %d rpm   %d km/h", (int)lroundf(D.pRpm), (int)lroundf(D.pSpd));
   text(pk, 240, 256, 13, YEL, CENTER, 700);
@@ -689,7 +756,11 @@ inline void p13Overlay() {
   }
   int by = 250 - (lh() + 6 + 8 * PX_SM);
   int x = 10;
-  for (int i = 0; i < 4; i++) { slotBox(id[i], x, by + 8 * (PX_SM - k), k); x += need[i] + gap; }
+  for (int i = 0; i < 4; i++) {
+    sp::reg(sp::CFG_SLOT + i, x - 4, by - 6, need[i] + 8, 250 - by + 14, id[i]);   // กดค้าง = เปลี่ยนค่าช่องล่าง (ค่าตั้ง p13a-p13d)
+    slotBox(id[i], x, by + 8 * (PX_SM - k), k);
+    x += need[i] + gap;
+  }
   obd(474, 14, RIGHT);
   dots();
   shiftFlash();

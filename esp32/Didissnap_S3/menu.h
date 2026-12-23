@@ -394,6 +394,64 @@ inline void draw() {
   else drawList();
 }
 
+// ---------------------------------------------------------------- เลือกค่าใหม่ให้ช่องตัวเลข (กดค้างที่ช่องในหน้าปัด)
+static bool picking = false;
+static int pickIdx = -1;
+static const int PK_C = 4, PK_X = 8, PK_Y = 40, PK_W = 116, PK_H = 44;   // ตาราง 4 คอลัมน์ · ช่องสุดท้าย = DEFAULT
+inline int pickN() { return didicfg::N_SLOTS + 1; }
+inline int pickNow() {                       // ค่าที่ช่องโชว์อยู่ตอนนี้ (-1 = ค่าเดิมของหน้า)
+  if (pickIdx >= sp::CFG_SLOT) {
+    const auto& c = didicfg::cfg;
+    const int sl[4] = {c.p13a, c.p13b, c.p13c, c.p13d};
+    return sl[(pickIdx - sp::CFG_SLOT) & 3];
+  }
+  return sp::cur(pickIdx);
+}
+inline void pickStart(int idx) { picking = true; pickIdx = idx; }
+inline void pickSet(int m) {                 // m = เลขค่า · -1 = DEFAULT
+  if (pickIdx >= sp::CFG_SLOT) {             // ช่องล่างหน้า 13 = ค่าตั้ง p13a-p13d (บันทึกแบบเดิม ใช้ร่วมกับแอป/เว็บ)
+    static const char* const kKeys[4] = {"p13a", "p13b", "p13c", "p13d"};
+    static const int8_t kDef[4] = {0, 1, 2, 3};
+    int i = (pickIdx - sp::CFG_SLOT) & 3;
+    set(kKeys[i], m < 0 ? kDef[i] : m);
+  } else sp::setOv(pickIdx, m);
+  picking = false;
+}
+inline void drawPick() {
+  if (!picking) return;
+  using pages::ORG;
+  fillA(0, 0, W, H, rgb(0x000000), 200);
+  rrect(4, 4, W - 8, H - 8, 8, rgb(0x101114), ORG, 1.5f);
+  text("CHANGE VALUE", 14, 26, 14, ORG, LEFT, 900);
+  text("TAP = CHOOSE   TAP HERE = CANCEL", W - 14, 26, 10, rgb(0x9A9A9A), RIGHT, 600);
+  int now = pickNow(), def = (pickIdx >= 0 && pickIdx < sp::MAXH) ? sp::hits[pickIdx].def : -1;
+  for (int i = 0; i < pickN(); i++) {
+    int x = PK_X + (i % PK_C) * PK_W, y = PK_Y + (i / PK_C) * PK_H;
+    bool isDef = i == pickN() - 1;
+    int m = isDef ? -1 : i;
+    bool on = isDef ? now < 0 : now == m;
+    rrect(x + 2, y + 2, PK_W - 4, PK_H - 4, 6, on ? rgb(0x5A2E00) : rgb(0x1C1D22), on ? ORG : rgb(0x3A3C44), on ? 2 : 1);
+    if (isDef) {
+      text("DEFAULT", x + PK_W / 2, y + 22, 13, ORG, CENTER, 800);
+      text(def >= 0 ? sp::name(def) : "page", x + PK_W / 2, y + 36, 9, rgb(0x9A9A9A), CENTER, 600);
+    } else {
+      sp::SlotV v = sp::val(m);
+      text(sp::name(m), x + 8, y + 19, 11, WH, LEFT, 800);
+      char b[24];
+      snprintf(b, sizeof(b), "%s %s", v.v, v.unit);
+      text(b, x + PK_W - 8, y + 36, 11, rgb(0x8FD3FF), RIGHT, 700);
+    }
+  }
+}
+inline bool pickTap(int x, int y) {          // true = แตะโดนแล้วจัดการแล้ว
+  if (!picking) return false;
+  if (y < PK_Y) { picking = false; return true; }
+  int c = (x - PK_X) / PK_W, r = (y - PK_Y) / PK_H, i = r * PK_C + c;
+  if (x < PK_X || c >= PK_C || i < 0 || i >= pickN()) { picking = false; return true; }
+  pickSet(i == pickN() - 1 ? -1 : i);
+  return true;
+}
+
 inline void drawToast() {
   if (nowMs() >= toastUntil) return;
   rrect(W / 2 - 90, H / 2 - 18, 180, 36, 8, rgb(0x101010), pages::ORG, 1.5f);
@@ -482,7 +540,13 @@ inline void listGeom(int& y0, int& rh, int& rows, int& top) {
   top = max(0, min(sel - (rows - 1) / 2, C.n - rows));
 }
 inline void tap(int x, int y) {
-  if (!open) { if (x >= 380 && y < 50) openMenu(); return; }   // มุมขวาบน = เมนู (สำรอง)
+  if (pickTap(x, y)) return;
+  if (!open) {
+    if (didicfg::cfg.page == pages::PG_RECORD && x >= pages2::RB_X && x < pages2::RB_X + pages2::RB_W &&
+        y >= pages2::RB_Y - 4 && y < pages2::RB_Y + pages2::RB_H + 4) { if (onHold2) onHold2(); return; }   // ปุ่ม ARM / STOP
+    if (x >= 380 && y < 50) openMenu();   // มุมขวาบน = เมนู (สำรอง)
+    return;
+  }
   if (cat < 0) {
     if (y < 28) { open = false; return; }
     for (int i = 0; i < NC; i++) {
@@ -523,11 +587,13 @@ inline void tap(int x, int y) {
 }
 // ปัดซ้าย/ขวา: d = -1 (ปัดซ้าย) / +1 (ปัดขวา)
 inline void swipeX(int d) {
+  if (picking) { picking = false; return; }
   if (!open) { didicfg::setPage(didicfg::stepPage(didicfg::cfg.page, d > 0 ? 1 : -1)); return; }   // ปัดขวา = หน้าถัดไป (ไปทางขวา) · ปัดซ้าย = หน้าก่อน
   if (d > 0) { if (edit) edit = false; else if (cat < 0) open = false; else goBack(); }
 }
 // ปัดขึ้น/ลง: d = -1 (ปัดขึ้น) / +1 (ปัดลง)
 inline void swipeY(int d) {
+  if (picking) { picking = false; return; }
   if (!open) { if (d < 0) openMenu(); return; }
   if (cat < 0) { if (d > 0) open = false; return; }
   if (edit) return;
@@ -536,8 +602,11 @@ inline void swipeY(int d) {
   int n = CATS[cat].n;
   sel = d < 0 ? min(n - 1, sel + rows - 1) : max(0, sel - (rows - 1));
 }
-inline void longPress(int, int) {
-  if (!open) { if (onHold2) onHold2(); }
+inline void longPress(int x, int y) {
+  if (open || picking) return;
+  int h = sp::find(x, y);                   // กดค้างที่ช่องตัวเลข → เลือกค่าใหม่
+  if (h >= 0) { pickStart(h); return; }
+  if (onHold2) onHold2();                   // ที่อื่น: หน้า Record = ARM / STOP (แบบเดิม)
 }
 
 }  // namespace menu

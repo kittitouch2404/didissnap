@@ -101,7 +101,7 @@ static void drawStrip(int k, uint16_t* sb) {
   int y0 = k * STRIP_H;
   gfx::strip(sb, y0, y0 + STRIP_H);
   if (jobMenu) menu::draw();
-  else pages::draw(jobPage);
+  else { pages::draw(jobPage); menu::drawPick(); }
   menu::drawToast();
   if (k == N_STRIPS - 1 && menu::perfInfo) {     // ตัวเลข fps มุมล่างซ้าย (เมนู PERF INFO) — รายละเอียดเต็มดูใน Serial
     char pb[48];
@@ -158,6 +158,7 @@ static void onBounce(int v) {
 }
 static void onGamma(int v) { prefs.putInt("gam", v); }
 static void onEcu(int v) { prefs.putInt("ecuType", v); }
+static void onSlotSave() { prefs.putBytes("slotov", sp::ov, sizeof(sp::ov)); }   // ช่องที่เปลี่ยนค่าไว้ (ทุกหน้า)
 static void onObd(int v) {
   prefs.putInt("obdBle", v & 3);
   menu::toast("RESTARTING...");
@@ -386,6 +387,9 @@ void setup() {
   menu::onObd = onObd;
   didinow::gwEcu = prefs.getInt("ecuType", 0) & 7;   // ชนิดรถ/กล่อง ECU ที่สั่ง Superlink
   menu::onEcu = onEcu;
+  sp::reset();
+  if (prefs.getBytesLength("slotov") == sizeof(sp::ov)) prefs.getBytes("slotov", sp::ov, sizeof(sp::ov));
+  sp::onSave = onSlotSave;
   menu::onObdForget = onObdForget;
   menu::onC3Pair = onC3Pair;
   menu::onC3Forget = onC3Forget;
@@ -476,7 +480,7 @@ void loop() {
       else if (cmd == DN_CMD_DTC_CLEAR) didinow::reply(cmd, id, run && obdble::clearDtc(), String("[]"));
     }
   }
-  perf::sample(RAW.spd);
+  perf::sample(RAW.spd, D.tps);
   if (wifiOn) didilink::send(D.rpm, D.spd, D.ect, D.iat, D.volt, D.load, D.tps, D.map, D.maf, D.fuel);
 
   const auto& c = didicfg::cfg;

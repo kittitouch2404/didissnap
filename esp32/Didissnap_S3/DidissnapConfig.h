@@ -43,7 +43,8 @@ struct Config {
 };
 // ค่าที่เลือกโชว์ในช่องล่างของหน้า 13 ได้
 static const char* const SLOT_NAMES[] = {"COOLANT", "IAT", "BATT", "BOOST", "LOAD", "TPS", "MAF", "FUEL", "SPEED", "TRIP", "STFT", "AFR",
-                                         "CUSTOM 1", "CUSTOM 2", "CUSTOM 3", "CUSTOM 4", "CVT TEMP"};   // 12-16 = ค่าจาก C3 (ตั้งในแอป)
+                                         "CUSTOM 1", "CUSTOM 2", "CUSTOM 3", "CUSTOM 4", "CVT TEMP",   // 12-16 = ค่าจาก C3 (ตั้งในแอป)
+                                         "RPM", "MAP"};
 static const int N_SLOTS = sizeof(SLOT_NAMES) / sizeof(SLOT_NAMES[0]);
 
 static Config cfg;

@@ -14,6 +14,10 @@ static float times[NI], traps[NI], best[NI];
 static float t150 = -1;                   // 0-150 (ใช้คำนวณ 100-150)
 static float dist = 0, el = 0, top = 0, t0 = 0, lt = 0, lv = 0, zt = 0;
 static int runs = 0;
+// เริ่มจับเวลา: รถเริ่มวิ่ง + เหยียบคันเร่ง (TPS ≥ TPS_GO) — รถไหล/คลานโดยไม่เหยียบไม่นับ
+//  ถ้ารถไม่ส่ง TPS มาเลย (tpsSeen = false) ใช้ความเร็วอย่างเดียวแบบเดิม
+static const float TPS_GO = 5;
+static bool tpsSeen = false;
 
 inline float nowS() { return millis() / 1000.f; }
 inline void clearRun() {
@@ -35,12 +39,14 @@ inline void stop() { if (state == RUN) finish(); else state = IDLE; }
 // ปุ่ม 2 ค้างบนหน้า Record
 inline void toggle(float speed) { if (state == RUN || state == READY || state == WAIT) stop(); else arm(speed); }
 
-// ป้อนความเร็ว (km/h) ทุกครั้งที่ได้ค่าใหม่
-inline void sample(float v) {
+// ป้อนความเร็ว (km/h) + TPS (%) ทุกครั้งที่ได้ค่าใหม่
+inline void sample(float v, float tps = -1) {
   float t = nowS();
+  if (tps > 1.5f) tpsSeen = true;
   if (state == WAIT) { if (v < .5f) { zt = t; state = READY; } return; }
   if (state == READY) {
     if (v < .5f) { zt = t; return; }
+    if (tpsSeen && tps >= 0 && tps < TPS_GO) { zt = t; return; }   // ไหล/คลานไม่ได้เหยียบ → ยังไม่เริ่ม
     t0 = zt; lt = t0; lv = 0; dist = 0; state = RUN;
   }
   if (state != RUN) return;

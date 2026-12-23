@@ -4,6 +4,8 @@
 #include "gfx.h"
 #include "data.h"
 #include "perf.h"
+#include "slotpick.h"
+#include "board.h"
 
 namespace pages2 {
 using namespace gfx;
@@ -47,13 +49,18 @@ inline void redstripe() {
   const char* rows[4][3] = {{f0(D.iat), "\xC2\xB0" "C", "INTAKE AIR TEMP"}, {f0(D.ect), "\xC2\xB0" "C", "WATER TEMP"},
                             {f1(D.volt), "V", "BATTERY"}, {f0(D.load), "%", "ENGINE LOAD"}};
   float top = 12 + 34, rh = (410 - 34) / 4.f;
+  static const int8_t kDEF[4] = {1, 0, 2, 4};
   for (int i = 0; i < 4; i++) {
     float y = top + i * rh - 8;
     fillA((int)X(560), (int)Y(y + 4), (int)X(415), (int)Y(rh - 6), BK, i % 2 ? 56 : 20);
     bool h = i == 1 && hot();
-    T(rows[i][0], 930, y + 60, 58, h && blink() ? rgb(0xFFE14A) : WH, 1, 1, 900, true);
-    T(rows[i][1], 975, y + 30, 20, WH, 1, 0, 800);
-    T(rows[i][2], 975, y + 68, 24, WH, 1, -1, 800);
+    const char *v = rows[i][0], *u = rows[i][1], *l = rows[i][2];
+    uint16_t c = h && blink() ? rgb(0xFFE14A) : WH;
+    sp::Cell o;
+    if (sp::sub(i, kDEF[i], (int)X(560), (int)Y(y + 4), (int)X(415), (int)Y(rh - 6), o)) { v = o.v; u = o.u; l = o.lab; c = o.warn && blink() ? rgb(0xFFE14A) : WH; }
+    T(v, 930, y + 60, 58, c, 1, 1, 900, true);
+    T(u, 975, y + 30, 20, WH, 1, 0, 800);
+    T(l, 975, y + 68, 24, WH, 1, -1, 800);
   }
   // เกจ
   const float cx = X(265), cy = Y(232), R = 225 * K, a0 = 120 * M_PI / 180, sw2 = 300 * M_PI / 180;
@@ -121,15 +128,38 @@ inline void ecu() {
     T(f0(k), x, by + bh + 6, 18, k * 1000 >= redline() ? RD : rgb(0xDDDDDD), 0);
   }
   auto lab = [&](const char* s, float x, float y, int a = -1) { T(s, x, y, 20, Yc, a, -1, 700); };
-  lab("TRIP km", 250, 170, 1); T(f1(D.trip), 250, 196, 30, WH, 1, -1, 800);
-  lab("FUEL %", 250, 240, 1); T(f0(D.fuel), 250, 266, 30, WH, 1, -1, 800);
+  char lb[24];
+  auto cellL = [&](int idx, int def, float x0, float y0, float w, float h, const char*& l, const char*& v, uint16_t& c, const char** u = nullptr) {
+    sp::Cell o;
+    if (!sp::sub(idx, def, (int)X(x0), (int)Y(y0), (int)X(w), (int)Y(h), o)) return;
+    if (u) { l = o.lab; *u = o.u; } else { snprintf(lb, sizeof(lb), "%s %s", o.lab, o.u); l = lb; }
+    v = o.v; c = o.c;
+  };
+  {
+    const char *l = "TRIP km", *v = f1(D.trip); uint16_t c = WH;
+    cellL(0, 9, 40, 160, 230, 70, l, v, c);
+    lab(l, 250, 170, 1); T(v, 250, 196, 30, c, 1, -1, 800);
+  }
+  {
+    const char *l = "FUEL %", *v = f0(D.fuel); uint16_t c = WH;
+    cellL(1, 7, 40, 232, 230, 72, l, v, c);
+    lab(l, 250, 240, 1); T(v, 250, 266, 30, c, 1, -1, 800);
+  }
   lab("GEAR", 430, 170, 0); T(D.gear, 430, 268, 140, WH, 0, 0, 900);
-  lab("SPEED", 920, 170, 1); T(f0(D.spd), 920, 268, 140, WH, 1, 0, 900); T("km/h", 975, 320, 20, rgb(0xCCCCCC), 1, 1);
+  {
+    const char *l = "SPEED", *v = f0(D.spd), *u = "km/h"; uint16_t c = WH;
+    cellL(2, 8, 560, 160, 430, 170, l, v, c, &u);
+    lab(l, 920, 170, 1); T(v, 920, 268, 140, c, 1, 0, 900); T(u, 975, 320, 20, rgb(0xCCCCCC), 1, 1);
+  }
   const char* cols[5][2] = {{"WATER \xC2\xB0" "C", f0(D.ect)}, {"BATT V", f1(D.volt)}, {"BOOST bar", f2(D.boost)}, {"LOAD %", f0(D.load)}, {"IAT \xC2\xB0" "C", f0(D.iat)}};
+  static const int8_t kCD[5] = {0, 2, 3, 4, 1};
   for (int i = 0; i < 5; i++) {
     float x = 100 + i * 200;
-    lab(cols[i][0], x, 342, 0);
-    T(cols[i][1], x, 368, i == 2 ? 40 : 34, i == 0 && hot() ? (blink() ? RD : rgb(0xFF8A3A)) : WH, 0, -1, 900);
+    const char *l = cols[i][0], *v = cols[i][1];
+    uint16_t c = i == 0 && hot() ? (blink() ? RD : rgb(0xFF8A3A)) : WH;
+    cellL(3 + i, kCD[i], x - 100, 334, 200, 74, l, v, c);
+    lab(l, x, 342, 0);
+    T(v, x, 368, i == 2 ? 40 : 34, c, 0, -1, 900);
   }
   auto box = [&](float x, float w, const char* title, float frac, uint16_t col) {
     frame((int)X(x), (int)Y(418), (int)X(w), (int)Y(34), rgb(0x666666), 1);
@@ -146,6 +176,8 @@ inline void ecu() {
 }
 
 // ---------------------------------------------------------------- 11 Record (จับเวลาออกตัว) — ปุ่ม 2 ค้าง = ARM / STOP
+//  จอสัมผัส: ปุ่ม ARM / STOP บนจอ (แตะ) · เริ่มจับเวลาเมื่อรถเริ่มวิ่ง + เหยียบคันเร่ง (TPS) — perf.h
+static const int RB_X = 8, RB_Y = 160, RB_W = 196, RB_H = 40;   // ปุ่มบนจอ (menu::tap ใช้ตำแหน่งนี้)
 inline void record() {
   using namespace perf;
   clear(BK);
@@ -155,8 +187,13 @@ inline void record() {
     case WAIT: msg = "STOP THE CAR FIRST..."; sc = YEL; break;
     case READY: msg = "READY - GO!"; sc = blink() ? GR : rgb(0x0E5A26); break;
     case RUN: msg = "TIMING..."; sc = ORG; break;
+#if DIDI_TOUCH
+    case DONE: msg = "DONE - TAP ARM AGAIN"; sc = BL; break;
+    default: msg = "TAP ARM TO START"; sc = GRY;
+#else
     case DONE: msg = "DONE - HOLD BTN2 TO ARM"; sc = BL; break;
     default: msg = "HOLD BTN2 TO ARM"; sc = GRY;
+#endif
   }
   rrect(8, 8, 196, 24, 6, blend(sc, BK, 40), sc, 1.5f);
   text(msg, 16, 25, 13, sc, LEFT, 800);
@@ -175,9 +212,21 @@ inline void record() {
   big(b, "m", 92);
   if (show) snprintf(b, 24, "%d", (int)top); else strcpy(b, "--");
   big(b, "top", 150);
+#if DIDI_TOUCH
+  {
+    bool armed = state == READY || state == WAIT || state == RUN;
+    uint16_t bc = armed ? RD : GR;
+    rrect(RB_X, RB_Y, RB_W, RB_H, 8, blend(bc, BK, 60), bc, 2);
+    text(armed ? "STOP" : "ARM", RB_X + RB_W / 2, RB_Y + 28, 20, WH, CENTER, 900);
+  }
+  snprintf(b, 24, "runs: %d", runs);
+  text(b, 8, 218, 11, GRY, LEFT, 600);
+  text(perf::tpsSeen ? "start: speed + TPS" : "start: speed", 204, 218, 10, GRY, RIGHT, 600);
+#else
   text("BTN2 HOLD = ARM / STOP", 8, 186, 11, GRY, LEFT, 600);
   snprintf(b, 24, "runs: %d", runs);
   text(b, 8, 204, 11, GRY, LEFT, 600);
+#endif
   text("OBD speed: +/-0.1-0.3 s", 8, 238, 10, rgb(0x666666), LEFT, 500);
   text("Track / closed area only", 8, 252, 10, rgb(0x666666), LEFT, 500);
   // ตาราง
