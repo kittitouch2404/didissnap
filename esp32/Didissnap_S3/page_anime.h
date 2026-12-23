@@ -18,6 +18,27 @@
 constexpr uint16_t Q_PK = rgb(0xFF5CC4), Q_WH = rgb(0xFFF4FC), Q_OUT = rgb(0x4A1670), Q_SHD = rgb(0x1C062C),
                    Q_OFF = rgb(0x221630), Q_LAB = rgb(0xC4B0DC), Q_RD = rgb(0xFF3246), Q_RDOFF = rgb(0x3C0E16),
                    Q_VIO = rgb(0x8C46E6);
+// ---- สีของหน้า (กดค้างที่กรอบภาพ → เลือกสี): กรอบ / แถบ+ตัวเลข · ซิงก์ = เปลี่ยนพร้อมกัน
+struct AThemeC { const char* name; uint32_t m, v; };   // m = สีหลัก · v = สีเข้ม
+static const AThemeC A_THEMES[] = {{"PINK", 0xFF5CC4, 0x8C46E6}, {"BLUE", 0x3AA0FF, 0x1E3CC8}, {"CYAN", 0x30E6E6, 0x1478A0},
+                                   {"GREEN", 0x3AF06A, 0x168040}, {"YELLOW", 0xFFD21E, 0xC06A00}, {"ORANGE", 0xFF8A1E, 0xB02A10},
+                                   {"RED", 0xFF3A3A, 0x8A1020}, {"WHITE", 0xE8E8F0, 0x606878}};
+static const int A_NTH = sizeof(A_THEMES) / sizeof(A_THEMES[0]);
+static uint8_t aTh[3] = {0, 0, 1};             // [0] กรอบ · [1] แถบ+ตัวเลข · [2] 1 = ซิงก์
+static void (*onAnimeSave)() = nullptr;
+static uint16_t qM = Q_PK, qV = Q_VIO, qOUT = Q_OUT, qSHD = Q_SHD, qOFF = Q_OFF, qLAB = Q_LAB, fM = Q_PK, fV = Q_VIO;
+inline void animeTheme(int frameT, int accT, int sync) {
+  aTh[0] = constrain(frameT, 0, A_NTH - 1); aTh[1] = constrain(accT, 0, A_NTH - 1); aTh[2] = sync ? 1 : 0;
+  if (aTh[2]) aTh[0] = aTh[1];
+  const AThemeC &f = A_THEMES[aTh[0]], &a = A_THEMES[aTh[1]];
+  fM = rgb(f.m); fV = rgb(f.v);
+  qM = rgb(a.m); qV = rgb(a.v);
+  if (aTh[1] == 0) { qOUT = Q_OUT; qSHD = Q_SHD; qOFF = Q_OFF; qLAB = Q_LAB; }   // ชุดเดิม
+  else {
+    qOUT = gfx::lerp565(qV, 0, .45f); qSHD = gfx::lerp565(qV, 0, .8f);
+    qOFF = gfx::lerp565(qV, 0, .78f); qLAB = gfx::lerp565(qV, 0xFFFF, .62f);
+  }
+}
 static const int A_FX = 6, A_FY = 10, A_FW = 294, A_FH = 162;   // กรอบ (ภาพข้างใน 282x150)
 static const int A_IX = 12, A_IY = 16;
 static const int A_RX = 312;                                      // คอลัมน์ขวา
@@ -202,20 +223,20 @@ static void auStep() {
 
 
 // ---- ตัวเลขแบบไตเติลอนิเมะ: ไล่สีชมพู→ขาว ขอบขาว + ขอบม่วง + เงาเยื้อง (สร้างเมื่อข้อความเปลี่ยน)
-struct AText { char s[16] = ""; int w = 0, h = 0; bool hot = false; uint16_t* c = nullptr; uint8_t* a = nullptr; float size = 0; };
+struct AText { char s[16] = ""; int w = 0, h = 0; bool hot = false; uint16_t* c = nullptr; uint8_t* a = nullptr; float size = 0; int th = -1; };
 static uint16_t* aScratch = nullptr;              // 480 x 90 ไว้วาดตัวอักษรดิบ
 static uint8_t* aDist = nullptr;
 static const int A_SH = 90;
 static inline uint16_t aMix(uint16_t a, uint16_t b, float t) { return gfx::lerp565(a, b, t); }
 static void atMake(AText& t, const char* s, float size, bool hot) {
-  if (t.c && t.size == size && t.hot == hot && !strcmp(t.s, s)) return;
+  if (t.c && t.size == size && t.hot == hot && t.th == aTh[1] && !strcmp(t.s, s)) return;
 #ifdef BG_HOST
   if (!aScratch) { aScratch = (uint16_t*)malloc(W * A_SH * 2); aDist = (uint8_t*)malloc(W * A_SH); }
 #else
   if (!aScratch) { aScratch = (uint16_t*)heap_caps_malloc(W * A_SH * 2, MALLOC_CAP_SPIRAM); aDist = (uint8_t*)heap_caps_malloc(W * A_SH, MALLOC_CAP_SPIRAM); }
 #endif
   if (!aScratch || !aDist) return;
-  strlcpy(t.s, s, sizeof(t.s)); t.size = size; t.hot = hot;
+  strlcpy(t.s, s, sizeof(t.s)); t.size = size; t.hot = hot; t.th = aTh[1];
   const int pad = 12;
   int tw = textWidth(s, size, 900, true);
   int w = min(W, tw + pad * 2 + 6), h = min(A_SH, (int)(size * 1.05f) + pad * 2);
@@ -252,7 +273,7 @@ static void atMake(AText& t, const char* s, float size, bool hot) {
 #endif
   }
   t.w = w; t.h = h;
-  uint16_t c0 = hot ? Q_RD : Q_PK, c1 = hot ? rgb(0xFFDCC8) : Q_WH;
+  uint16_t c0 = hot ? Q_RD : qM, c1 = hot ? rgb(0xFFDCC8) : Q_WH;
   float span = bot > top ? (float)(bot - top) : 1.f;
   const int W1 = 4, W2 = 10, SO = 4;                                // ขอบขาว / ขอบม่วง / เงาเยื้อง (px x2)
   for (int j = 0; j < h; j++) {
@@ -263,8 +284,8 @@ static void atMake(AText& t, const char* s, float size, bool hot) {
       uint16_t c = 0; uint8_t a = 255;
       if (cov > .05f) c = aMix(Q_WH, fill, cov);
       else if (d <= W1) c = Q_WH;
-      else if (d <= W2) c = Q_OUT;
-      else if (i >= SO && j >= SO && aDist[(j - SO) * w + i - SO] <= W2) c = Q_SHD;
+      else if (d <= W2) c = qOUT;
+      else if (i >= SO && j >= SO && aDist[(j - SO) * w + i - SO] <= W2) c = qSHD;
       else a = 0;
       t.c[k] = c; t.a[k] = a;
     }
@@ -288,7 +309,7 @@ static void atDraw(const AText& t, int x, int y, int align = 0) {
 static void aSeg(int x, int y, int w, int h, uint16_t c) {
   for (int k = 0; k < h; k++) fill(x + (h - 1 - k) * 4 / max(h - 1, 1), y + k, w, 1, c);
 }
-static uint16_t aSegCol(float t) { return t < .55f ? aMix(Q_VIO, Q_PK, t / .55f) : aMix(Q_PK, Q_WH, (t - .55f) / .45f); }
+static uint16_t aSegCol(float t) { return t < .55f ? aMix(qV, qM, t / .55f) : aMix(qM, Q_WH, (t - .55f) / .45f); }
 
 // ---- ค่าทางขวา
 struct ASlot { const char* lab; const char* unit; int dec; float lo, hi; };
@@ -322,9 +343,14 @@ inline void animePrep(int page) {
   else
 #endif
   aCur = aFrame((int)lroundf(rf * (ABOX_N - 1)));
-  atMake(aSpd, f0(D.spd), 50, false);
-  atMake(aRpm, f0(D.rpm), 34, over());
+  // ตัวเลข: ช่อง 0-2 = คอลัมน์ขวา · 3 = ความเร็ว · 4 = รอบ (กดค้างเปลี่ยนค่าได้ — slotpick.h)
+  int m = sp::cur(3);
+  if (m >= 0) { sp::SlotV v = sp::val(m); atMake(aSpd, v.v, 50, v.warn); } else atMake(aSpd, f0(D.spd), 50, false);
+  m = sp::cur(4);
+  if (m >= 0) { sp::SlotV v = sp::val(m); atMake(aRpm, v.v, 34, v.warn); } else atMake(aRpm, f0(D.rpm), 34, over());
   for (int i = 0; i < 3; i++) {
+    m = sp::cur(i);
+    if (m >= 0) { sp::SlotV v = sp::val(m); atMake(aVal[i], v.v, 34, v.warn); continue; }
     char b[12];
     snprintf(b, sizeof(b), A_SL[i].dec ? "%.1f" : "%.0f", aVal1(i));
     atMake(aVal[i], b, 34, aHot(i));
@@ -334,8 +360,9 @@ inline void animePrep(int page) {
 inline void pAnime() {
   clear(BK);
   // กรอบภาพ: ชมพูนอก ม่วงใน + มุมขาว
-  frame(A_FX, A_FY, A_FW, A_FH, Q_PK, 2);
-  frame(A_FX + 3, A_FY + 3, A_FW - 6, A_FH - 6, Q_VIO, 1);
+  sp::reg(sp::COLOR_SLOT, A_FX, A_FY, A_FW, A_FH, -1);   // กดค้างที่กรอบ = เลือกสี
+  frame(A_FX, A_FY, A_FW, A_FH, fM, 2);
+  frame(A_FX + 3, A_FY + 3, A_FW - 6, A_FH - 6, fV, 1);
   const int L = 16;
   fill(A_FX - 2, A_FY - 2, L, 3, Q_WH); fill(A_FX - 2, A_FY - 2, 3, L, Q_WH);
   fill(A_FX + A_FW - L + 2, A_FY + A_FH - 1, L, 3, Q_WH); fill(A_FX + A_FW - 1, A_FY + A_FH - L + 2, 3, L, Q_WH);
@@ -344,16 +371,16 @@ inline void pAnime() {
     if (au.st == 1 || au.st == 2) {
       char b[32];
       snprintf(b, sizeof(b), au.st == 1 ? "LOADING GIF..." : "LOADING %d%%", au.keep ? au.next * 100 / au.keep : 0);
-      pxText(b, A_IX + ABOX_W / 2, A_IY + 70, 2, Q_LAB, CENTER, 1);
+      pxText(b, A_IX + ABOX_W / 2, A_IY + 70, 2, qLAB, CENTER, 1);
     } else if (au.st == 4) {
-      pxText("CANNOT OPEN PICTURE", A_IX + ABOX_W / 2, A_IY + 60, 2, Q_LAB, CENTER, 1);
-      pxText(au.err, A_IX + ABOX_W / 2, A_IY + 86, 1, Q_LAB, CENTER, 1);
+      pxText("CANNOT OPEN PICTURE", A_IX + ABOX_W / 2, A_IY + 60, 2, qLAB, CENTER, 1);
+      pxText(au.err, A_IX + ABOX_W / 2, A_IY + 86, 1, qLAB, CENTER, 1);
     } else
 #endif
     {
-      pxText("PUT YOUR GIF HERE", A_IX + ABOX_W / 2, A_IY + 52, 2, Q_LAB, CENTER, 1);
-      pxText("WiFi Didissnap  192.168.4.1", A_IX + ABOX_W / 2, A_IY + 80, 1, Q_LAB, CENTER, 1);
-      pxText("upload GIF > choose page 17", A_IX + ABOX_W / 2, A_IY + 96, 1, Q_LAB, CENTER, 1);
+      pxText("PUT YOUR GIF HERE", A_IX + ABOX_W / 2, A_IY + 52, 2, qLAB, CENTER, 1);
+      pxText("WiFi Didissnap  192.168.4.1", A_IX + ABOX_W / 2, A_IY + 80, 1, qLAB, CENTER, 1);
+      pxText("upload GIF > choose page 17", A_IX + ABOX_W / 2, A_IY + 96, 1, qLAB, CENTER, 1);
     }
   } else
     for (int y = max(GY0, A_IY); y < min(GY1, A_IY + ABOX_H); y++) memcpy(GBUF + y * W + A_IX, aCur + (y - A_IY) * ABOX_W, ABOX_W * 2);
@@ -364,27 +391,39 @@ inline void pAnime() {
   for (int s = 0; s < N; s++) {
     float t = (float)s / N;
     bool lit = t < fr, rz = t >= red;
-    uint16_t c = flash ? Q_RD : lit ? (rz ? Q_RD : aSegCol(t / max(red, .01f))) : (rz ? Q_RDOFF : Q_OFF);
+    uint16_t c = flash ? Q_RD : lit ? (rz ? Q_RD : aSegCol(t / max(red, .01f))) : (rz ? Q_RDOFF : qOFF);
     aSeg(bx + (int)(s * pitch), by, (int)pitch - 2, bh, c);
   }
   // ความเร็ว + รอบ
-  text("km/h", 12, 214, 13, Q_LAB, LEFT, 600);
-  atDraw(aSpd, 160, 204, 2);
-  text("RPM", 172, 214, 13, Q_LAB, LEFT, 600);
-  atDraw(aRpm, 306, 214, 2);
+  {
+    int ms = sp::cur(3), mr = sp::cur(4);
+    sp::reg(3, 4, 198, 162, 72, 8);
+    sp::reg(4, 168, 198, 138, 72, 17);
+    text(ms >= 0 ? sp::name(ms) : "km/h", 12, 214, 13, qLAB, LEFT, 600);
+    atDraw(aSpd, 160, 204, 2);
+    text(mr >= 0 ? sp::name(mr) : "RPM", 172, 214, 13, qLAB, LEFT, 600);
+    atDraw(aRpm, 306, 214, 2);
+  }
   // คอลัมน์ขวา 3 ช่อง
   for (int i = 0; i < 3; i++) {
     int y0 = 8 + i * 86;
-    text(A_SL[i].lab, A_RX + 4, y0 + 14, 13, Q_LAB, LEFT, 700);
-    text(A_SL[i].unit, 472, y0 + 14, 13, Q_LAB, RIGHT, 700);
-    atDraw(aVal[i], 476, y0 + 8, 2);
-    const int MB = 17, mx = A_RX + 2, mw = 160;
+    static const int8_t DEFM[3] = {0, 1, 5};
+    sp::reg(i, A_RX, y0, W - A_RX, 84, DEFM[i]);
+    int m = sp::cur(i);
+    const char *lb = A_SL[i].lab, *un = A_SL[i].unit;
+    bool ht = aHot(i);
     float span = A_SL[i].hi - A_SL[i].lo, f = clamp01((aVal1(i) - A_SL[i].lo) / span), pk = clamp01((aPk1(i) - A_SL[i].lo) / span);
+    int pkSeg = -1;
+    const int MB = 17, mx = A_RX + 2, mw = 160;
+    if (m >= 0) { sp::SlotV v = sp::val(m); lb = sp::name(m); un = v.unit; ht = v.warn; f = sp::frac(m); }
+    else pkSeg = min(MB - 1, (int)(pk * MB));
+    text(lb, A_RX + 4, y0 + 14, 13, qLAB, LEFT, 700);
+    text(un, 472, y0 + 14, 13, qLAB, RIGHT, 700);
+    atDraw(aVal[i], 476, y0 + 8, 2);
     float p = (mw - 4) / (float)MB;
-    int pkSeg = min(MB - 1, (int)(pk * MB));
     for (int s = 0; s < MB; s++) {
       float t = (float)s / MB;
-      uint16_t c = s == pkSeg ? Q_WH : t < f ? (aHot(i) ? Q_RD : aSegCol(t)) : Q_OFF;
+      uint16_t c = s == pkSeg ? Q_WH : t < f ? (ht ? Q_RD : aSegCol(t)) : qOFF;
       aSeg(mx + (int)(s * p), y0 + 66, (int)p - 2, 10, c);
     }
   }

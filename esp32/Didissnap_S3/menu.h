@@ -418,6 +418,7 @@ inline void pickSet(int m) {                 // m = เลขค่า · -1 = D
   picking = false;
 }
 inline void drawPick() {
+  drawColPick();
   if (!picking) return;
   using pages::ORG;
   fillA(0, 0, W, H, rgb(0x000000), 200);
@@ -443,7 +444,51 @@ inline void drawPick() {
     }
   }
 }
+// ---- เลือกสีหน้า 17 (กดค้างที่กรอบภาพ): แถวบน = กรอบ · แถวล่าง = แถบ + ตัวเลข · SYNC = เปลี่ยนพร้อมกัน
+static bool colPick = false;
+static const int CP_X = 18, CP_SW = 56, CP_Y0 = 62, CP_Y1 = 140, CP_H = 40, CP_BY = 212;
+inline void colApply(int f, int a, int s) { pages::animeTheme(f, a, s); if (pages::onAnimeSave) pages::onAnimeSave(); }
+inline void drawColPick() {
+  if (!colPick) return;
+  using pages::ORG;
+  fillA(0, 0, W, H, rgb(0x000000), 200);
+  rrect(4, 4, W - 8, H - 8, 8, rgb(0x101114), ORG, 1.5f);
+  text("PAGE 17 COLORS", 14, 26, 14, ORG, LEFT, 900);
+  text("TAP HERE = DONE", W - 14, 26, 10, rgb(0x9A9A9A), RIGHT, 600);
+  const char* rowName[2] = {"FRAME", "BARS + NUMBERS"};
+  const int ry[2] = {CP_Y0, CP_Y1};
+  for (int r = 0; r < 2; r++) {
+    text(rowName[r], CP_X, ry[r] - 8, 11, 0xFFFF, LEFT, 800);
+    for (int i = 0; i < pages::A_NTH; i++) {
+      int x = CP_X + i * CP_SW;
+      bool on = pages::aTh[r] == i;
+      rrect(x, ry[r], CP_SW - 8, CP_H, 6, rgb(pages::A_THEMES[i].m), on ? 0xFFFF : rgb(pages::A_THEMES[i].v), on ? 3 : 2);
+    }
+    text(pages::A_THEMES[pages::aTh[r]].name, W - 18, ry[r] - 8, 10, rgb(0x9A9A9A), RIGHT, 700);
+  }
+  bool s = pages::aTh[2];
+  rrect(CP_X, CP_BY, 200, 40, 8, s ? rgb(0x0E3A1E) : rgb(0x1C1D22), s ? rgb(0x2EC84A) : rgb(0x3A3C44), 2);
+  text(s ? "SYNC: ON (same color)" : "SYNC: OFF (separate)", CP_X + 100, CP_BY + 26, 12, 0xFFFF, CENTER, 800);
+  rrect(W - 18 - 120, CP_BY, 120, 40, 8, rgb(0x5A2E00), ORG, 2);
+  text("DONE", W - 18 - 60, CP_BY + 26, 14, 0xFFFF, CENTER, 900);
+}
+inline bool colTap(int x, int y) {
+  if (!colPick) return false;
+  int f = pages::aTh[0], a = pages::aTh[1], s = pages::aTh[2];
+  int i = (x - CP_X) / CP_SW;
+  bool inRow = x >= CP_X && i >= 0 && i < pages::A_NTH;
+  if (y < 36) { colPick = false; return true; }
+  if (inRow && y >= CP_Y0 - 4 && y < CP_Y0 + CP_H + 4) { colApply(i, s ? i : a, s); return true; }
+  if (inRow && y >= CP_Y1 - 4 && y < CP_Y1 + CP_H + 4) { colApply(s ? i : f, i, s); return true; }
+  if (y >= CP_BY - 4 && y < CP_BY + 44) {
+    if (x < CP_X + 210) colApply(f, a, !s);                   // เปิดซิงก์ = กรอบใช้สีเดียวกับแถบ
+    else colPick = false;
+    return true;
+  }
+  return true;
+}
 inline bool pickTap(int x, int y) {          // true = แตะโดนแล้วจัดการแล้ว
+  if (colTap(x, y)) return true;
   if (!picking) return false;
   if (y < PK_Y) { picking = false; return true; }
   int c = (x - PK_X) / PK_W, r = (y - PK_Y) / PK_H, i = r * PK_C + c;
@@ -587,13 +632,13 @@ inline void tap(int x, int y) {
 }
 // ปัดซ้าย/ขวา: d = -1 (ปัดซ้าย) / +1 (ปัดขวา)
 inline void swipeX(int d) {
-  if (picking) { picking = false; return; }
+  if (picking || colPick) { picking = colPick = false; return; }
   if (!open) { didicfg::setPage(didicfg::stepPage(didicfg::cfg.page, d > 0 ? 1 : -1)); return; }   // ปัดขวา = หน้าถัดไป (ไปทางขวา) · ปัดซ้าย = หน้าก่อน
   if (d > 0) { if (edit) edit = false; else if (cat < 0) open = false; else goBack(); }
 }
 // ปัดขึ้น/ลง: d = -1 (ปัดขึ้น) / +1 (ปัดลง)
 inline void swipeY(int d) {
-  if (picking) { picking = false; return; }
+  if (picking || colPick) { picking = colPick = false; return; }
   if (!open) { if (d < 0) openMenu(); return; }
   if (cat < 0) { if (d > 0) open = false; return; }
   if (edit) return;
@@ -603,8 +648,9 @@ inline void swipeY(int d) {
   sel = d < 0 ? min(n - 1, sel + rows - 1) : max(0, sel - (rows - 1));
 }
 inline void longPress(int x, int y) {
-  if (open || picking) return;
+  if (open || picking || colPick) return;
   int h = sp::find(x, y);                   // กดค้างที่ช่องตัวเลข → เลือกค่าใหม่
+  if (h == sp::COLOR_SLOT && didicfg::cfg.page == pages::PG_ANIME) { colPick = true; return; }
   if (h >= 0) { pickStart(h); return; }
   if (onHold2) onHold2();                   // ที่อื่น: หน้า Record = ARM / STOP (แบบเดิม)
 }

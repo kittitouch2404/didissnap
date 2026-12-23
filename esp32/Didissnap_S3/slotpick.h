@@ -92,6 +92,7 @@ static uint8_t ov[NPG][MAXH];              // 0xFF = ค่าเดิมขอ
 static void (*onSave)() = nullptr;
 // ช่อง 8-11 ของหน้า 13 (และ 14-16 แบบหน้า 13) = ช่องล่าง 4 ช่อง → ใช้ค่าตั้ง p13a-p13d ร่วมกับแอป/เว็บ
 static const int CFG_SLOT = 8;
+static const int COLOR_SLOT = 7;          // หน้า 17: กดค้างที่กรอบภาพ = เลือกสี (ไม่ใช่ช่องค่า)
 struct Hit { int16_t x, y, w, h; int8_t def; };
 static Hit hits[MAXH];
 static volatile int hitPg = -1;

@@ -158,6 +158,7 @@ static void onBounce(int v) {
 }
 static void onGamma(int v) { prefs.putInt("gam", v); }
 static void onEcu(int v) { prefs.putInt("ecuType", v); }
+static void onAnimeSave() { prefs.putBytes("anTh", pages::aTh, 3); }
 static void onSlotSave() { prefs.putBytes("slotov", sp::ov, sizeof(sp::ov)); }   // ช่องที่เปลี่ยนค่าไว้ (ทุกหน้า)
 static void onObd(int v) {
   prefs.putInt("obdBle", v & 3);
@@ -390,6 +391,12 @@ void setup() {
   sp::reset();
   if (prefs.getBytesLength("slotov") == sizeof(sp::ov)) prefs.getBytes("slotov", sp::ov, sizeof(sp::ov));
   sp::onSave = onSlotSave;
+  {                                                  // หน้า 17: สีกรอบ / แถบ+ตัวเลข / ซิงก์
+    uint8_t th[3] = {0, 0, 1};
+    if (prefs.getBytesLength("anTh") == 3) prefs.getBytes("anTh", th, 3);
+    pages::animeTheme(th[0], th[1], th[2]);
+    pages::onAnimeSave = onAnimeSave;
+  }
   menu::onObdForget = onObdForget;
   menu::onC3Pair = onC3Pair;
   menu::onC3Forget = onC3Forget;
