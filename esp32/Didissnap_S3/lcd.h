@@ -1,4 +1,4 @@
-// lcd.h — จอ RGB 480x272 ของ Panlee ZX4D30NE01S (ใช้ esp_lcd ที่มากับ ESP32 core 3.x)
+// lcd.h — จอ RGB 480x272 ของ Panlee ZX4D30NE01S / Waveshare 7B / VIEWE 4.3" 800x480 (ใช้ esp_lcd ที่มากับ ESP32 core 3.x)
 //
 // โหมดส่งภาพต่อเนื่อง (stream) + บัฟเฟอร์จอชุดเดียว + บัฟเฟอร์หลังของเราเอง คัดลอกขึ้นจอตอน vsync
 //  - แบบนี้ภาพนิ่งสุด (โหมด refresh_on_demand เริ่มเฟรมใหม่ทุกครั้งแล้วภาพเลื่อนไปมา → สั่น/ซ้อน)
@@ -21,8 +21,8 @@
 #include "esp32s3/rom/cache.h"
 #include "esp_memory_utils.h"
 #include "board.h"
-#if DIDI_7B
-#include "ws7b.h"
+#if DIDI_TOUCH
+#include "touchhw.h"
 #endif
 
 #define LCD_W 480            // ขนาดภาพที่วาด (ทุกบอร์ด)
@@ -33,9 +33,25 @@
 #define PH 600
 #define LCD_OX ((PW - LCD_W * 2) / 2)
 #define LCD_OY ((PH - LCD_H * 2) / 2)
+#define LCD_SW (LCD_W * 2)
+#define LCD_SH (LCD_H * 2)
 #define BB_LINES 10
 #ifndef LCD_PCLK_HZ
 #define LCD_PCLK_HZ 30000000   // ค่าเดียวกับตัวอย่างของ Waveshare (~33 Hz)
+#endif
+#elif DIDI_VW43
+// VIEWE 4.3" 800x480: ขยาย 5/3 เท่า (480→800 เต็มกว้าง · 272→453 แถว) วางกลางจอแนวตั้ง (ขอบดำบน/ล่าง 13/14 แถว)
+//  ทุก 3 จุดต้นฉบับ = 5 จุดบนจอ (a a b b c) → สัดส่วนภาพเท่าเดิม
+#define PW 800
+#define PH 480
+#define LCD_SW 800
+#define LCD_SH 453
+#define LCD_OX 0
+#define LCD_OY ((PH - LCD_SH) / 2)
+#define BB_LINES 8
+#define PIN_BL 2
+#ifndef LCD_PCLK_HZ
+#define LCD_PCLK_HZ 16000000   // ค่าเดียวกับ BSP ของผู้ผลิต (~36 Hz)
 #endif
 #else
 #define PW LCD_W
@@ -55,6 +71,8 @@ static const size_t FB_BYTES = (size_t)PW * PH * 2;      // บัฟเฟอ�
 static const size_t BBUF_BYTES = (size_t)LCD_W * LCD_H * 2;   // บัฟเฟอร์หลังของเรา (ขนาดภาพที่วาด)
 #if DIDI_7B
 static const uint32_t DOTS_PER_FRAME = (162 + 152 + PW + 48) * (45 + 13 + PH + 3);
+#elif DIDI_VW43
+static const uint32_t DOTS_PER_FRAME = (4 + 40 + PW + 20) * (4 + 16 + PH + 16);
 #else
 static const uint32_t DOTS_PER_FRAME = (10 + 80 + LCD_W + 60) * (10 + 20 + LCD_H + 60);   // รวมช่วงว่าง
 #endif
@@ -121,6 +139,43 @@ static bool IRAM_ATTR onBounce7b(esp_lcd_panel_handle_t, void* buf, int pos, int
     uint32_t* m = d + LCD_OX / 2;
     for (int x = 0; x < LCD_W; x++) { uint32_t v = s[x]; m[x] = v | (v << 16); }
     for (i = LCD_OX / 2 + LCD_W; i < PW / 2; i++) d[i] = 0;
+  }
+  return hp == pdTRUE;
+}
+#endif
+
+#if DIDI_VW43
+// ขยาย 1 แถว 480 → 800 จุด: ทีละ 6 จุดต้นฉบับ → 10 จุด (a a b b c d d e e f) = เขียน 5 คำ 32 บิต
+static void IRAM_ATTR vwRow(const uint16_t* s, uint32_t* d) {
+  for (int i = 0; i < LCD_W / 6; i++, s += 6, d += 5) {
+    uint32_t a = s[0], b = s[1], c = s[2], e = s[3], f = s[4], g = s[5];
+    d[0] = a | (a << 16);
+    d[1] = b | (b << 16);
+    d[2] = c | (e << 16);
+    d[3] = e | (f << 16);
+    d[4] = f | (g << 16);
+  }
+}
+// แถวจอ ly (0..LCD_SH-1) ใช้แถวต้นฉบับ ly*3/5
+static bool IRAM_ATTR onBounceVw(esp_lcd_panel_handle_t, void* buf, int pos, int len, void*) {
+  BaseType_t hp = pdFALSE;
+  if (pos == 0) {
+    frames++;
+    portENTER_CRITICAL_ISR(&swapMux);
+    if (ready >= 0 && (int)(frames - lastSwap) >= minVsyncs) { front = ready; ready = -1; lastSwap = frames; }
+    portEXIT_CRITICAL_ISR(&swapMux);
+    xSemaphoreGiveFromISR(vsyncSem, &hp);
+  }
+  const uint16_t* img = bb[front];
+  int y = pos / PW, rows = len / (PW * 2), prev = -1;
+  uint32_t* d = (uint32_t*)buf;
+  for (int r = 0; r < rows; r++, y++, d += PW / 2) {
+    int ly = y - LCD_OY;
+    if (ly < 0 || ly >= LCD_SH) { for (int i = 0; i < PW / 2; i++) d[i] = 0; prev = -1; continue; }
+    int sy = ly * 3 / 5;
+    if (sy == prev) { memcpy(d, d - PW / 2, PW * 2); continue; }   // แถวซ้ำ = คัดลอกแถวบน (อยู่ใน bounce เดียวกัน)
+    vwRow(img + sy * LCD_W, d);
+    prev = sy;
   }
   return hp == pdTRUE;
 }
@@ -325,6 +380,17 @@ static inline void bandToFb(int b, const uint16_t* src) {
     memcpy(d + PW / 2, d, LCD_W * 4);
   }
   esp_cache_msync(d0, (size_t)PW * BAND_H * 2 * 2, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+#elif DIDI_VW43
+  int y0 = (b * BAND_H * 5 + 2) / 3, y1 = ((b + 1) * BAND_H * 5 + 2) / 3;   // แถวจอที่มาจากแถบนี้
+  if (y1 > LCD_SH) y1 = LCD_SH;
+  int prev = -1;
+  for (int ly = y0; ly < y1; ly++) {
+    uint32_t* d = (uint32_t*)(fb + (size_t)(LCD_OY + ly) * PW);
+    int sy = ly * 3 / 5 - b * BAND_H;
+    if (sy == prev) memcpy(d, d - PW / 2, PW * 2);
+    else { vwRow(src + sy * LCD_W, d); prev = sy; }
+  }
+  esp_cache_msync(fb + (size_t)(LCD_OY + y0) * PW, (size_t)(y1 - y0) * PW * 2, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
 #else
   size_t o = (size_t)b * BAND_H * LCD_W;
   memcpy(fb + o, src, BAND_BYTES);
@@ -333,6 +399,8 @@ static inline void bandToFb(int b, const uint16_t* src) {
 }
 #if DIDI_7B
 static const size_t BAND_COST = BAND_BYTES * 5;   // อ่าน 1 + เขียน 4 (ขยาย 2x2)
+#elif DIDI_VW43
+static const size_t BAND_COST = BAND_BYTES * 4;   // อ่าน 1 + เขียน ~2.8 (ขยาย 5/3 x 5/3)
 #else
 static const size_t BAND_COST = BAND_BYTES * 2;
 #endif
@@ -340,7 +408,7 @@ static const size_t BAND_COST = BAND_BYTES * 2;
 // คัดลอกบัฟเฟอร์หลัง p ขึ้นจอ เฉพาะแถบที่ต่างจากบนจอ
 static void copyChanged(int p) {
   if (bbFull[p]) {
-#if DIDI_7B
+#if DIDI_7B || DIDI_VW43
     for (int b = 0; b < NB; b++) { psramGate(BAND_COST); bandToFb(b, bb[p] + (size_t)b * BAND_H * LCD_W); }
 #else
     paceCopy(fb, bb[p], FB_BYTES);
@@ -429,6 +497,30 @@ inline bool begin(int hz = 44, int every = 1, bool presenter = true, bool bounce
   c.disp_gpio_num = -1;
   // B3-B7, G2-G7, R3-R7
   const int data[16] = {14, 38, 18, 17, 10, 39, 0, 45, 48, 47, 21, 1, 2, 42, 41, 40};
+#elif DIDI_VW43
+  if (c.timings.pclk_hz > LCD_PCLK_HZ) c.timings.pclk_hz = LCD_PCLK_HZ;
+  bool isr7 = bounce;                          // เมนู BOUNCE ON = ขยายภาพตอนเติม bounce · OFF = ภาพ 800x480 ใน PSRAM
+  bounce = true;                               // 800x480 ใช้ bounce buffer เสมอ
+  pinMode(PIN_BL, OUTPUT);
+  digitalWrite(PIN_BL, LOW);                   // ไฟจอปิดไว้ก่อน (ไม่เห็นภาพขาว/ขยะตอนเริ่ม)
+  vw43::begin();                               // รีเซ็ต + หาทัช GT911
+  c.timings.hsync_pulse_width = 4;
+  c.timings.hsync_back_porch = 40;
+  c.timings.hsync_front_porch = 20;
+  c.timings.vsync_pulse_width = 4;
+  c.timings.vsync_back_porch = 16;
+  c.timings.vsync_front_porch = 16;
+  c.timings.flags.pclk_active_neg = 1;
+  c.data_width = 16;
+  c.num_fbs = 1;
+  c.dma_burst_size = 64;
+  c.hsync_gpio_num = 39;
+  c.vsync_gpio_num = 41;
+  c.de_gpio_num = 40;
+  c.pclk_gpio_num = 42;
+  c.disp_gpio_num = -1;
+  // B0-B4, G0-G5, R0-R4 (ตาม BSP ของ VIEWE)
+  const int data[16] = {8, 3, 46, 9, 1, 5, 6, 7, 15, 16, 4, 45, 48, 47, 21, 14};
 #else
   c.timings.hsync_pulse_width = 10;
   c.timings.hsync_back_porch = 80;
@@ -450,17 +542,17 @@ inline bool begin(int hz = 44, int every = 1, bool presenter = true, bool bounce
   for (int i = 0; i < 16; i++) c.data_gpio_nums[i] = data[i];
   c.flags.fb_in_psram = 1;
   if (bounce) c.bounce_buffer_size_px = PW * BB_LINES;
-#if DIDI_7B
-  // โหมดขยายใน ISR: bounce 4 แถว (16 KB ใน RAM ภายใน แทน 40 KB) → เหลือ RAM ให้วาด 2 คอร์ได้
+#if DIDI_7B || DIDI_VW43
+  // โหมดขยายใน ISR: bounce 4 แถว (RAM ภายในน้อยลง) → เหลือ RAM ให้วาด 2 คอร์ได้
   if (isr7) c.bounce_buffer_size_px = PW * 4;
 #endif
-#if DIDI_7B
+#if DIDI_7B || DIDI_VW43
   if (isr7) { c.flags.no_fb = 1; c.num_fbs = 0; }
 #else
   if (bounce && LCD_NOFB) { c.flags.no_fb = 1; c.num_fbs = 0; }
 #endif   // no_fb ห้ามตั้ง num_fbs   // 2 × 8 แถวใน RAM ภายใน (ทดสอบแล้ว: 16 แถว RAM ไม่พอวาด 2 คอร์ + ภาพเลื่อน)
   useBounce = bounce;
-#if DIDI_7B
+#if DIDI_7B || DIDI_VW43
   noFb = isr7;
 #else
   noFb = bounce && LCD_NOFB;
@@ -489,6 +581,8 @@ inline bool begin(int hz = 44, int every = 1, bool presenter = true, bool bounce
   // (ถ้ารอ vsync ไดรเวอร์จะเติม bounce ช่วงบนของเฟรมถัดไปไปก่อนแล้ว → แถวบน ๆ เป็นภาพเก่า เห็นเป็นเส้นรอยต่อ)
 #if DIDI_7B
   if (noFb) cb.on_bounce_empty = onBounce7b;
+#elif DIDI_VW43
+  if (noFb) cb.on_bounce_empty = onBounceVw;
 #else
   if (noFb) cb.on_bounce_empty = onBounce;
 #endif

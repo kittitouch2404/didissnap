@@ -1,9 +1,9 @@
-// touchui.h — จอสัมผัส (Waveshare 7B) ใช้แบบ CYD
+// touchui.h — จอสัมผัส (Waveshare 7B / VIEWE 4.3") ใช้แบบ CYD
 //   หน้าปัด: ปัดขวา = หน้าถัดไป · ปัดซ้าย = หน้าก่อน · ปัดขึ้น (หรือแตะมุมขวาบน) = เปิดเมนู · แตะค้าง = ARM/STOP (หน้า Record)
 //   เมนู:   แตะช่อง/รายการ = เปิด/เลือก · ON/OFF แตะ = สลับ · แถบเลื่อน แตะตำแหน่ง = ตั้งค่า
 //           แตะหัวเมนู / ปัดขวา = ย้อนกลับ · ปัดขึ้น/ลง = เลื่อนรายการ · ตอนแก้ค่า: ปุ่ม − OK + ด้านล่าง
 #pragma once
-#include "ws7b.h"
+#include "touchhw.h"
 
 namespace tui {
 
@@ -11,19 +11,19 @@ static bool tDown = false, longFired = false;
 static int sx = 0, sy = 0, lx = 0, ly = 0;
 static uint32_t t0 = 0, tLast = 0;
 
-// พิกัดจอจริง (1024x600) → พิกัดภาพ 480x272 (ภาพขยาย 2 เท่า วางกลางจอ)
+// พิกัดจอจริง → พิกัดภาพ 480x272 (ภาพขยายเป็น LCD_SW x LCD_SH วางกลางจอ)
 inline void toImg(int px, int py, int& x, int& y) {
-  x = constrain((px - LCD_OX) / 2, 0, LCD_W - 1);
-  y = constrain((py - LCD_OY) / 2, 0, LCD_H - 1);
-  if (ws7b::flip) { x = LCD_W - 1 - x; y = LCD_H - 1 - y; }
+  x = constrain((px - LCD_OX) * LCD_W / LCD_SW, 0, LCD_W - 1);
+  y = constrain((py - LCD_OY) * LCD_H / LCD_SH, 0, LCD_H - 1);
+  if (tch::flip) { x = LCD_W - 1 - x; y = LCD_H - 1 - y; }
 }
 
 inline void tick() {
-  ws7b::loop();
+  tch::loop();
   uint32_t now = millis();
-  if (ws7b::touching) {
+  if (tch::touching) {
     int x, y;
-    toImg(ws7b::tx, ws7b::ty, x, y);
+    toImg(tch::tx, tch::ty, x, y);
     if (!tDown) { tDown = true; longFired = false; sx = x; sy = y; t0 = now; }
     lx = x; ly = y; tLast = now;
     if (!longFired && now - t0 > 800 && abs(lx - sx) < 12 && abs(ly - sy) < 12) {

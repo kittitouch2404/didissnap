@@ -109,7 +109,7 @@ inline void goBack() {
 static void (*onPeaks)() = nullptr;
 static void (*onTrip)() = nullptr;
 static void (*onHold2)() = nullptr;
-#if DIDI_7B
+#if DIDI_TOUCH
 static const bool touchUI = true;          // จอสัมผัส: แตะ/ปัดแบบ CYD (touchui.h)
 #define AGAIN_T "TAP AGAIN TO "
 #else

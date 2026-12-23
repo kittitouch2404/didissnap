@@ -42,13 +42,13 @@
 #include "menu.h"
 #include "perf.h"
 #include "bootanim.h"
-#if DIDI_7B
+#if DIDI_TOUCH
 #include "touchui.h"
 #endif
 #pragma GCC pop_options
 
-#if DIDI_7B
-#define PIN_BTN1 -1      // 7B: ไม่มีปุ่ม ใช้แตะจอแทน (ws7b.h)
+#if DIDI_TOUCH
+#define PIN_BTN1 -1      // จอสัมผัส: ไม่มีปุ่ม ใช้แตะจอแทน (touchhw.h)
 #define PIN_BTN2 -1
 #define PIN_BTN2_ALT -1
 #else
@@ -188,16 +188,16 @@ static void bootFlush(const uint16_t* buf) {
   lcd::presentFull();
 }
 static bool bootSkip() {
-#if DIDI_7B
-  ws7b::loop();
-  return ws7b::any();
+#if DIDI_TOUCH
+  tch::loop();
+  return tch::any();
 #else
   return digitalRead(PIN_BTN1) == LOW || digitalRead(PIN_BTN2) == LOW || digitalRead(PIN_BTN2_ALT) == LOW;
 #endif
 }
 static void bootLogo() {
   if (!lcd::ok()) return;
-#if !DIDI_7B
+#if !DIDI_TOUCH
   pinMode(PIN_BTN1, INPUT_PULLUP);
   pinMode(PIN_BTN2, INPUT_PULLUP);
   pinMode(PIN_BTN2_ALT, INPUT_PULLUP);
@@ -372,7 +372,7 @@ void setup() {
   perf::begin();
   didibtn::onEvent = onButton;
   didibtn::begin(PIN_BTN1, PIN_BTN2, -1, PIN_BTN2_ALT);
-#if DIDI_7B
+#if DIDI_TOUCH
   menu::toast("SWIPE UP = MENU");  // จอสัมผัส: บอกวิธีเปิดเมนูครั้งแรก
 #endif
   // ตัวอ่าน OBD แบบ BLE (เริ่มหลังจองแรมจอ/วาดเสร็จ เพราะ Bluetooth ใช้ RAM ภายในเยอะ)
@@ -435,8 +435,8 @@ void loop() {
     didilink::loop();
     didicfg::loop();   // หน้าเว็บ + สลับหน้าอัตโนมัติ
   }
-#if DIDI_7B
-  ws7b::flip = didicfg::cfg.flip;
+#if DIDI_TOUCH
+  tch::flip = didicfg::cfg.flip;
   tui::tick();                     // แตะ/ปัดแบบ CYD
 #endif
   didibtn::loop();

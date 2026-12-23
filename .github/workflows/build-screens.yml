@@ -51,6 +51,20 @@ jobs:
           cp out_7b/Didissnap_7B.ino.bin Didissnap_7B_app.bin
           (cd build7b && zip -qr ../Didissnap_7B_source.zip Didissnap_7B)
 
+      - name: Compile VIEWE 4.3" 800x480 (UEDX80480043E-WB)
+        run: |
+          rm -rf buildvw && mkdir -p buildvw/Didissnap_VW43
+          cp -r esp32/Didissnap_S3/. buildvw/Didissnap_VW43/
+          mv buildvw/Didissnap_VW43/Didissnap_S3.ino buildvw/Didissnap_VW43/Didissnap_VW43.ino
+          sed -i 's/#define DIDI_VW43 0/#define DIDI_VW43 1/' buildvw/Didissnap_VW43/board.h
+          grep -q "#define DIDI_VW43 1" buildvw/Didissnap_VW43/board.h
+          # ขา 19/20 (USB) ใช้เป็นทัช → Serial ออกช่อง UART (CH340) ไม่ใช่ USB CDC
+          arduino-cli compile \
+            --fqbn "esp32:esp32:esp32s3:CDCOnBoot=default,FlashMode=dio,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB" \
+            --output-dir out_vw buildvw/Didissnap_VW43
+          cp out_vw/Didissnap_VW43.ino.merged.bin Didissnap_VW43_full.bin
+          cp out_vw/Didissnap_VW43.ino.bin Didissnap_VW43_app.bin
+
       - name: Compile CYD 2.8" (C3 mode)
         run: |
           arduino-cli compile \
@@ -71,6 +85,8 @@ jobs:
             Didissnap_7B_full.bin
             Didissnap_7B_app.bin
             Didissnap_7B_source.zip
+            Didissnap_VW43_full.bin
+            Didissnap_VW43_app.bin
 
       - name: Publish (release screens-latest)
         uses: softprops/action-gh-release@v2
@@ -81,6 +97,7 @@ jobs:
             Didissnap_S3_full.bin = จอ S3 4.3" แฟลชทั้งชิปที่ 0x0
             CYD_full.bin = จอ CYD 2.8" (ต่อ C3) แฟลชทั้งชิปที่ 0x0
             Didissnap_7B_full.bin = Waveshare ESP32-S3-Touch-LCD-7B แฟลชทั้งชิปที่ 0x0
+            Didissnap_VW43_full.bin = VIEWE UEDX80480043E-WB 4.3" 800x480 แฟลชทั้งชิปที่ 0x0 (เสียบช่อง UART)
             *_app.bin = เฉพาะโปรแกรม (ที่ 0x10000)
           files: |
             Didissnap_S3_full.bin
@@ -90,4 +107,6 @@ jobs:
             Didissnap_7B_full.bin
             Didissnap_7B_app.bin
             Didissnap_7B_source.zip
+            Didissnap_VW43_full.bin
+            Didissnap_VW43_app.bin
           make_latest: false
