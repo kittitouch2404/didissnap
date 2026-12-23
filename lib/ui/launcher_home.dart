@@ -14,6 +14,7 @@ import '../data/car_data.dart' show estimateGear;
 import '../data/honda_db.dart' show HondaLive;
 import '../data/hub.dart';
 import '../data/native.dart';
+import '../data/updater.dart' show kVersion;
 import '../data/services.dart' show kGMetrics, metricOn, gInfo, gVal, gDec, GMetric;
 import '../i18n.dart';
 import '../settings.dart';
@@ -27,6 +28,7 @@ import 'map_tiles.dart' show MapStyle, TileCache;
 import 'gif_pages.dart' show purgeGifPageCache;
 import 'dash_shell.dart';
 import 'perf_page.dart';
+import 'service_page.dart' show SvcTap, openServiceMode;
 import 'live.dart' show Smooth;
 import 'launcher_extras.dart';
 import 'marquee_text.dart';
@@ -872,6 +874,16 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                   ),
                 ]),
               ],
+              const Divider(height: 28),
+              // แตะ 7 ครั้ง = โหมดเซอร์วิส (ใส่รหัส) — แบบเดียวกับหัว SETTINGS
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => SvcTap.tap(ctx, widget.hub),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text('DIDI LAUNCHER · $kVersion', style: _t(13, c: _mute)),
+                ),
+              ),
             ]),
           ),
         ),
@@ -1176,10 +1188,15 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
               ),
               const SizedBox(width: 8),
             ],
-            IconButton(
-              tooltip: tr('ตั้งค่า Launcher'),
-              onPressed: _launcherSettings,
-              icon: const Icon(Icons.wallpaper_outlined, color: _mute, size: 26),
+            // แตะ = ตั้งค่า Launcher · กดค้าง = โหมดเซอร์วิส (ใส่รหัส) — ไม่ใส่ tooltip เพราะ tooltip แย่งกดค้าง
+            InkResponse(
+              onTap: _launcherSettings,
+              onLongPress: () => openServiceMode(context, widget.hub),
+              radius: 24,
+              child: const Padding(
+                padding: EdgeInsets.all(8),
+                child: Icon(Icons.wallpaper_outlined, color: _mute, size: 26),
+              ),
             ),
             const SizedBox(width: 8),
             Material(
