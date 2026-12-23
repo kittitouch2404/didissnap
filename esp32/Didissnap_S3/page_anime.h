@@ -69,6 +69,137 @@ inline void animeRelease() {
   for (int i = 0; i < ABOX_N; i++) if (aFrames[i]) { free(aFrames[i]); aFrames[i] = nullptr; }
   aCur = nullptr;
 }
+// ---- รูปที่อัปเอง (เว็บ 192.168.4.1 → ช่อง "หน้า 17") — GIF / JPG
+//  เข้าหน้านี้ = ถอดทุกเฟรม ย่อ/ครอปให้เต็มกรอบ 282x150 เก็บใน PSRAM (ทีละนิดต่อเฟรมจอ ภาพไม่ค้าง) · ออกจากหน้า = คืน
+//  GIF ยาวกว่า AU_MAX เฟรม → เลือกเฟรมกระจายเท่า ๆ กัน · เฟรมยังเดินตามรอบเหมือนเดิม
+#ifndef BG_HOST
+static const int AU_MAX = 36;                 // 36 x 84.6 KB ≈ 3 MB
+static const int AU_SLOT = 3;                 // didipics slot ของหน้า 17
+struct AuLoad {
+  int st = 0;                                 // 0 ว่าง · 1 นับเฟรม · 2 ถอด · 3 เสร็จ · 4 ผิดพลาด
+  String path;
+  uint32_t ver = 0;
+  uint8_t* buf = nullptr; size_t len = 0;
+  AnimatedGIF* g = nullptr;
+  uint16_t* cv = nullptr; int cw = 0, ch = 0;
+  bool skip = false;
+  int total = 0, idx = 0, keep = 0, next = 0;
+  int pd = 0, px = 0, py = 0, pw = 0, ph = 0;   // เฟรมก่อน (คืนพื้นหลังแบบ disposal 2)
+  const char* err = "";
+};
+static AuLoad au;
+static uint16_t* auF[AU_MAX] = {};
+static int auN = 0;
+static int16_t auXs[ABOX_W], auYs[ABOX_H];
+static void auMap(int cw, int ch) {           // ย่อ/ขยายแบบเต็มกรอบ (ครอปส่วนเกินตรงกลาง)
+  float s = fmaxf((float)ABOX_W / cw, (float)ABOX_H / ch);
+  float ox = (cw - ABOX_W / s) / 2, oy = (ch - ABOX_H / s) / 2;
+  for (int x = 0; x < ABOX_W; x++) auXs[x] = (int16_t)constrain((int)(ox + (x + .5f) / s), 0, cw - 1);
+  for (int y = 0; y < ABOX_H; y++) auYs[y] = (int16_t)constrain((int)(oy + (y + .5f) / s), 0, ch - 1);
+}
+static bool auStore(const uint16_t* src, int cw) {   // ภาพเต็ม (กว้าง cw) → เฟรมใหม่ขนาดกรอบ
+  if (auN >= AU_MAX) return false;
+  uint16_t* f = (uint16_t*)heap_caps_malloc(ABOX_W * ABOX_H * 2, MALLOC_CAP_SPIRAM);
+  if (!f) return false;
+  static uint16_t line[ABOX_W];
+  for (int y = 0; y < ABOX_H; y++) {
+    const uint16_t* r = src + (size_t)auYs[y] * cw;
+    lcd::psramGate(ABOX_W * 4);
+    for (int x = 0; x < ABOX_W; x++) line[x] = r[auXs[x]];
+    memcpy(f + y * ABOX_W, line, ABOX_W * 2);
+  }
+  auF[auN++] = f;
+  return true;
+}
+static void auDraw(GIFDRAW* d) {
+  AuLoad* a = (AuLoad*)d->pUser;
+  if (a->skip) return;
+  if (d->y == 0) { a->pd = d->ucDisposalMethod; a->px = d->iX; a->py = d->iY; a->pw = d->iWidth; a->ph = d->iHeight; }
+  int y = d->iY + d->y;
+  if ((unsigned)y >= (unsigned)a->ch) return;
+  int x0 = d->iX, x1 = min(a->cw, d->iX + d->iWidth);
+  if (x1 <= x0) return;
+  uint16_t* row = a->cv + (size_t)y * a->cw;
+  const uint8_t* s = d->pPixels;
+  const uint16_t* pal = d->pPalette;
+  lcd::psramGate((size_t)(x1 - x0) * 4);
+  if (d->ucHasTransparency) { uint8_t t = d->ucTransparent; for (int x = x0; x < x1; x++, s++) if (*s != t) row[x] = pal[*s]; }
+  else for (int x = x0; x < x1; x++, s++) row[x] = pal[*s];
+}
+static void auFree(bool frames) {
+  if (au.g) { au.g->close(); au.g->~AnimatedGIF(); heap_caps_free(au.g); au.g = nullptr; }
+  if (au.buf) { free(au.buf); au.buf = nullptr; }
+  if (au.cv) { free(au.cv); au.cv = nullptr; }
+  if (frames) { for (int i = 0; i < auN; i++) { free(auF[i]); auF[i] = nullptr; } auN = 0; }
+}
+static void auFail(const char* e) { auFree(false); au.st = auN ? 3 : 4; au.err = e; Serial.printf("[anime] %s\n", e); }
+static void auStart(const String& p, uint32_t ver) {
+  auFree(true);
+  au = AuLoad();
+  au.path = p; au.ver = ver;
+  if (!p.length()) return;
+  File f = LittleFS.open(p, "r");
+  if (!f) return auFail("open failed");
+  au.len = f.size();
+  au.buf = (uint8_t*)ps_malloc(au.len + 1);
+  if (!au.buf) { f.close(); return auFail("no psram (file)"); }
+  size_t got = f.read(au.buf, au.len);
+  f.close();
+  if (got != au.len) return auFail("read failed");
+  if (!didipics::isGif(p)) {                            // JPG = ภาพเดียว
+    uint16_t* tmp = (uint16_t*)ps_malloc(480 * 272 * 2);
+    if (!tmp) return auFail("no psram (jpg)");
+    if (bg::decodeJpeg(au.buf, au.len, tmp)) { auMap(480, 272); auStore(tmp, 480); }
+    free(tmp);
+    auFree(false);
+    au.st = auN ? 3 : 4; au.err = auN ? "" : "bad jpg";
+    return;
+  }
+  void* m = heap_caps_malloc(sizeof(AnimatedGIF), MALLOC_CAP_SPIRAM);
+  if (!m) return auFail("no psram (gif)");
+  au.g = new (m) AnimatedGIF();
+  au.g->begin(GIF_PALETTE_RGB565_LE);
+  if (!au.g->open(au.buf, au.len, auDraw)) return auFail("bad gif");
+  au.cw = au.g->getCanvasWidth(); au.ch = au.g->getCanvasHeight();
+  if (au.cw < 8 || au.ch < 8 || au.cw > 1024 || au.ch > 1024) return auFail("gif size");
+  au.cv = (uint16_t*)ps_malloc((size_t)au.cw * au.ch * 2);
+  if (!au.cv) return auFail("no psram (canvas)");
+  memset(au.cv, 0, (size_t)au.cw * au.ch * 2);
+  auMap(au.cw, au.ch);
+  au.skip = true; au.st = 1;                            // รอบแรก: นับเฟรมก่อน
+}
+// ทำงานทีละนิด (~12 ms ต่อเฟรมจอ)
+static void auStep() {
+  if (au.st != 1 && au.st != 2) return;
+  uint32_t t0 = millis();
+  while (millis() - t0 < 12) {
+    if (au.st == 2 && au.pd == 2)                       // คืนพื้นหลังตรงเฟรมก่อน
+      for (int y = max(0, au.py); y < min(au.ch, au.py + au.ph); y++)
+        for (int x = max(0, au.px); x < min(au.cw, au.px + au.pw); x++) au.cv[(size_t)y * au.cw + x] = 0;
+    int dl = 0;
+    int r = au.g->playFrame(false, &dl, &au);
+    if (r < 0) { if (au.st == 1 && au.total) r = 0; else return auFail("gif decode"); }
+    if (au.st == 1) {
+      if (r >= 0) au.total++;
+      if (r == 0 || au.total >= 2000) {
+        au.keep = min(au.total, AU_MAX);
+        au.g->reset();
+        au.skip = false; au.st = 2; au.idx = 0; au.next = 0; au.pd = 0;
+        Serial.printf("[anime] %s %dx%d %d frames -> keep %d\n", au.path.c_str(), au.cw, au.ch, au.total, au.keep);
+      }
+      continue;
+    }
+    // เก็บเฟรมที่ idx == next * total / keep (กระจายเท่า ๆ กัน)
+    if (au.next < au.keep && au.idx == (int)((long)au.next * au.total / au.keep)) {
+      if (!auStore(au.cv, au.cw)) { auFree(false); au.st = 3; return; }   // PSRAM เต็ม → ใช้เท่าที่ได้
+      au.next++;
+    }
+    au.idx++;
+    if (r == 0 || au.next >= au.keep) { auFree(false); au.st = 3; return; }
+  }
+}
+#endif
+
 
 // ---- ตัวเลขแบบไตเติลอนิเมะ: ไล่สีชมพู→ขาว ขอบขาว + ขอบม่วง + เงาเยื้อง (สร้างเมื่อข้อความเปลี่ยน)
 struct AText { char s[16] = ""; int w = 0, h = 0; bool hot = false; uint16_t* c = nullptr; uint8_t* a = nullptr; float size = 0; };
@@ -170,10 +301,27 @@ static bool aHot(int i) { return i == 0 ? hot() : false; }
 
 // เรียกจาก loop ก่อนวาดเฟรม (คอร์เดียว)
 inline void animePrep(int page) {
+#ifndef BG_HOST
+  if (page != PG_ANIME) {
+    if (aFrames[0] || aCur) animeRelease();
+    if (au.st || auN) { auFree(true); au = AuLoad(); }
+    return;
+  }
+  {
+    String p = didipics::slotPath(AU_SLOT);            // รูปที่อัปเองสำหรับหน้านี้ (ไม่มี = GIF ที่ฝังในโค้ด ถ้ามี)
+    if (p != au.path || (p.length() && au.ver != didipics::version)) { aCur = nullptr; auStart(p, didipics::version); }
+    auStep();
+  }
+#else
   if (page != PG_ANIME) { if (aFrames[0] || aCur) animeRelease(); return; }
+#endif
   float rpm = D.rpm;                              // เฟรมตามรอบจริง (ไม่กวาดตามอนิเมชันเกจตอนเปิดเครื่อง)
-  int idx = (int)lroundf(clamp01((rpm - ANIME_RPM_LO) / (float)(ANIME_RPM_HI - ANIME_RPM_LO)) * (ABOX_N - 1));
-  aCur = aFrame(idx);
+  float rf = clamp01((rpm - ANIME_RPM_LO) / (float)(ANIME_RPM_HI - ANIME_RPM_LO));
+#ifndef BG_HOST
+  if (au.path.length()) aCur = (au.st == 3 && auN) ? auF[(int)lroundf(rf * (auN - 1))] : (auN ? auF[0] : nullptr);
+  else
+#endif
+  aCur = aFrame((int)lroundf(rf * (ABOX_N - 1)));
   atMake(aSpd, f0(D.spd), 50, false);
   atMake(aRpm, f0(D.rpm), 34, over());
   for (int i = 0; i < 3; i++) {
@@ -192,8 +340,21 @@ inline void pAnime() {
   fill(A_FX - 2, A_FY - 2, L, 3, Q_WH); fill(A_FX - 2, A_FY - 2, 3, L, Q_WH);
   fill(A_FX + A_FW - L + 2, A_FY + A_FH - 1, L, 3, Q_WH); fill(A_FX + A_FW - 1, A_FY + A_FH - L + 2, 3, L, Q_WH);
   if (!aCur) {
-    pxText("PUT YOUR GIF HERE", A_IX + ABOX_W / 2, A_IY + 60, 2, Q_LAB, CENTER, 1);
-    pxText("tools/make_animebox.py", A_IX + ABOX_W / 2, A_IY + 86, 1, Q_LAB, CENTER, 1);
+#ifndef BG_HOST
+    if (au.st == 1 || au.st == 2) {
+      char b[32];
+      snprintf(b, sizeof(b), au.st == 1 ? "LOADING GIF..." : "LOADING %d%%", au.keep ? au.next * 100 / au.keep : 0);
+      pxText(b, A_IX + ABOX_W / 2, A_IY + 70, 2, Q_LAB, CENTER, 1);
+    } else if (au.st == 4) {
+      pxText("CANNOT OPEN PICTURE", A_IX + ABOX_W / 2, A_IY + 60, 2, Q_LAB, CENTER, 1);
+      pxText(au.err, A_IX + ABOX_W / 2, A_IY + 86, 1, Q_LAB, CENTER, 1);
+    } else
+#endif
+    {
+      pxText("PUT YOUR GIF HERE", A_IX + ABOX_W / 2, A_IY + 52, 2, Q_LAB, CENTER, 1);
+      pxText("WiFi Didissnap  192.168.4.1", A_IX + ABOX_W / 2, A_IY + 80, 1, Q_LAB, CENTER, 1);
+      pxText("upload GIF > choose page 17", A_IX + ABOX_W / 2, A_IY + 96, 1, Q_LAB, CENTER, 1);
+    }
   } else
     for (int y = max(GY0, A_IY); y < min(GY1, A_IY + ABOX_H); y++) memcpy(GBUF + y * W + A_IX, aCur + (y - A_IY) * ABOX_W, ABOX_W * 2);
   // แถบรอบ 32 ช่องเฉียง (เกิน redline = แดง, ถึง redline กะพริบทั้งแถบ)

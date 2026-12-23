@@ -7,7 +7,7 @@
 //   GET  /api/pics                         รายการรูป + พื้นที่ + การใช้งาน
 //   POST /api/pic_up?name=p123.jpg         อัปโหลด (multipart, ไฟล์ JPG หรือ GIF)
 //   GET  /api/pic_del?name=..              ลบรูป
-//   GET  /api/pic_slot?slot=0&name=..      ตั้งรูปของหน้า 9/10/11 (name ว่าง = รูปเดิม)
+//   GET  /api/pic_slot?slot=1&name=..      ตั้งรูปของหน้า 14/15 (slot 1/2) และหน้า 17 Anime GIF (slot 3) · name ว่าง = ไม่ใช้
 //   GET  /api/pic_rpm?name=..&on=1&rpm=..  เปิด/ปิด และรอบเริ่มของรูปในหน้ารูปตามรอบ
 //   GET  /api/pic_auto?v=1                 1 = แบ่งช่วงรอบอัตโนมัติ
 //   GET  /api/pic_move?name=..&dir=-1      เลื่อนลำดับรูป
@@ -22,7 +22,7 @@
 
 namespace didipics {
 
-static const int SLOTS = 3;                 // หน้า 9, 10, 11
+static const int SLOTS = 4;                 // 0 (ไม่ใช้) · 1 = หน้า 14 · 2 = หน้า 15 · 3 = หน้า 17 Anime GIF
 static const int MAX_PICS = 40;
 #ifndef DIDI_MAX_FILE
 #define DIDI_MAX_FILE (1536 * 1024)
