@@ -18,8 +18,8 @@ import 'paint_utils.dart';
 
 const int kBoardW = 480, kBoardH = 272;
 const int kMaxUpload = 6 * 1024 * 1024; // บอร์ด S3 รับได้ 6 MB (บอร์ดบอกค่าจริงมาใน maxFile)
-// ช่องรูปในบอร์ด: 0 = หน้า 13 (ตอนนี้เป็นหน้าตัวละครที่ฝังในบอร์ด ไม่ใช้รูปที่อัป), 1 = หน้า 14, 2 = หน้า 15
-const _slotNames = ['หน้า 13 · Character', 'หน้า 14 · Car run', 'หน้า 15 · Photo'];
+// ช่องรูปในบอร์ด (ลำดับหน้าใหม่): 0 = หน้า 16 Character (ไม่ใช้รูปที่อัป), 1 = หน้า 17, 2 = หน้า 18
+const _slotNames = ['หน้า 16 · Character', 'หน้า 17 · Car run', 'หน้า 18 · Photo'];
 const _slotShown = [1, 2]; // ช่องที่เลือกรูปได้
 
 String fmtBytes(int b) =>
@@ -368,7 +368,7 @@ class _Esp32PicsSectionState extends State<Esp32PicsSection> {
             SimpleDialogOption(onPressed: () => Navigator.pop(c, i), child: Text(_slotNames[i])),
           SimpleDialogOption(
               onPressed: () => Navigator.pop(c, -1),
-              child: const Text('หน้า 16 · รูปตามรอบ อย่างเดียว')),
+              child: const Text('หน้า 19 · รูปตามรอบ อย่างเดียว')),
         ],
       ),
     );
@@ -481,7 +481,7 @@ class _Esp32PicsSectionState extends State<Esp32PicsSection> {
               onChanged: _busy ? null : (v) => _run(() => _api.setSlot(i, v ?? '')),
             ),
           ),
-        hdr('หน้า 16 · รูปตามรอบ'),
+        hdr('หน้า 19 · รูปตามรอบ'),
         SwitchListTile(
           dense: true,
           title: const Text('แบ่งช่วงรอบอัตโนมัติ (เท่า ๆ กันถึง Redline)'),
