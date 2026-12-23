@@ -1394,13 +1394,21 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     final cold = s.lnFxBand && (kind == 'coolant' || kind == 'oilt') && v.$4 != null && v.$4! < 70;
     final barCol = cold ? const Color(0xFF2A9DFF) : (kind == null ? _acc : lnSymColor(kind, warn));
     final pic = _tilePic(i, warn, (kind == 'coolant' || kind == 'oilt') && v.$4 != null && v.$4! < 70);
-    final valStyle = _t(vs, w: FontWeight.w500, h: 1.05, c: warn == 2 ? const Color(0xFFFF5A5A) : _ink)
-        .copyWith(shadows: pic == null ? null : const [Shadow(color: Colors.black, blurRadius: 4), Shadow(color: Colors.black, blurRadius: 8)]);
+    // มีรูป / GIF ในช่อง: ตัวหนังสือขอบดำคม (เงา 8 ทิศ ไม่เบลอ) + เงาฟุ้งนิดหน่อย → อ่านออกบนรูปสีสด
+    List<Shadow>? ol(double w) => pic == null
+        ? null
+        : [
+            for (final (dx, dy) in const [(-1.0, -1.0), (0.0, -1.0), (1.0, -1.0), (-1.0, 0.0), (1.0, 0.0), (-1.0, 1.0), (0.0, 1.0), (1.0, 1.0)])
+              Shadow(color: Colors.black, offset: Offset(dx * w, dy * w)),
+            const Shadow(color: Color(0xCC000000), blurRadius: 4),
+          ];
+    TextStyle sm(double size) => _t(size, c: pic == null ? _mute : const Color(0xFFE8E8E8)).copyWith(shadows: ol(1.2));
+    final valStyle = _t(vs, w: FontWeight.w500, h: 1.05, c: warn == 2 ? const Color(0xFFFF5A5A) : _ink).copyWith(shadows: ol(vs >= 24 ? 2.0 : 1.5));
     final blink = (DateTime.now().millisecondsSinceEpoch ~/ 300).isEven;
     final front = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         if (s.lnIcons && kind != null) ...[lnSym(name, v.$4, 22, unit: v.$2, glow: !line), const SizedBox(width: 6)],
-        Expanded(child: Text(v.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(13, c: _mute))),
+        Expanded(child: Text(v.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: sm(13))),
         if (cold)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
@@ -1408,7 +1416,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
             child: Text('WARM UP', style: _t(9.5, w: FontWeight.w700)),
           )
         else if (s.lnFxMm && mm != null)
-          Text('↓${_fmt(mm.$1, 0)} ↑${_fmt(mm.$2, 0)}', style: _t(10.5, c: _mute)),
+          Text('↓${_fmt(mm.$1, 0)} ↑${_fmt(mm.$2, 0)}', style: sm(10.5)),
       ]),
       const Spacer(),
       FittedBox(
@@ -1417,12 +1425,12 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         child: s.lnFxRoll
             ? Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                 LnRollText(v.$1, valStyle),
-                if (v.$2.isNotEmpty) Text(' ${v.$2}', style: _t(14, c: _mute)),
+                if (v.$2.isNotEmpty) Text(' ${v.$2}', style: sm(14)),
               ])
             : RichText(
                 text: TextSpan(children: [
                 TextSpan(text: v.$1, style: valStyle),
-                if (v.$2.isNotEmpty) TextSpan(text: ' ${v.$2}', style: _t(14, c: _mute)),
+                if (v.$2.isNotEmpty) TextSpan(text: ' ${v.$2}', style: sm(14)),
               ])),
       ),
       if (bar) ...[
