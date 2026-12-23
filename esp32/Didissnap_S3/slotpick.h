@@ -38,15 +38,53 @@ static const XDef XD[] = {
     {24, "KNOCK 5", "", 0, 1000, 0}, {25, "KNOCK 6", "", 0, 1000, 0}, {26, "KNOCK 7", "", 0, 1000, 0}, {27, "KNOCK 8", "", 0, 1000, 0},
     {13, "ECU FAULT", "", 0, 1000, 0}, {12, "TRIG ERR", "", 0, 1000, 0}};
 static const int NXD = sizeof(XD) / sizeof(XD[0]);
+// ค่าอื่น (ต่อท้ายค่ากล่องแต่ง เลขเดิมไม่เลื่อน): k 0 = WB AFR · 1-4 = คำนวณจากค่ารถ (สูตรเดียวกับแอป) · 10-19 = เทอร์โบ/DI
+static const XDef XE[] = {
+    {0, "WB AFR", "", 10, 20, 2}, {1, "FUEL L/h", "L/h", 0, 20, 1}, {2, "FUEL km/L", "km/L", 0, 30, 1},
+    {3, "CVT RATIO", "", .4f, 2.6f, 2}, {4, "HP (EST)", "PS", 0, 200, 0},
+    {10, "BOOST CMD", "bar", -1, 2, 2}, {11, "BOOST ACT", "bar", -1, 2, 2}, {12, "WG CMD", "%", 0, 100, 0},
+    {13, "WG POS", "%", 0, 100, 0}, {14, "RAIL PRESS", "MPa", 0, 25, 1}, {15, "RAIL ABS", "MPa", 0, 25, 1},
+    {16, "TURBO IN", "kPa", 0, 255, 0}, {17, "ETHANOL OBD", "%", 0, 100, 0}, {18, "TQ DEMAND", "%", 0, 100, 0},
+    {19, "TQ ACTUAL", "%", 0, 100, 0}};
+static const int NXE = sizeof(XE) / sizeof(XE[0]);
 static const int M_TIMING = didicfg::N_SLOTS, M_OIL = didicfg::N_SLOTS + 1, M_X0 = didicfg::N_SLOTS + 2;
-static const int NM = M_X0 + NXD;                       // ค่าทั้งหมดที่เลือกได้
+static const int M_E0 = M_X0 + NXD;
+static const int NM = M_E0 + NXE;                       // ค่าทั้งหมดที่เลือกได้
 inline bool fresh(uint32_t t, uint32_t ms = 3000) { return t && millis() - t < ms; }
+// ตารางของค่าเพิ่ม (nullptr = TIMING / OIL / ค่าพื้นฐาน)
+inline const XDef* xdef(int i) {
+  if (i >= M_X0 && i < M_E0) return &XD[i - M_X0];
+  if (i >= M_E0 && i < NM) return &XE[i - M_E0];
+  return nullptr;
+}
+// ค่าที่คิดจากค่ารถ: ใช้เฉพาะตอนได้ค่าจากรถจริง (ไม่ใช่ DEMO) · MAF > 0 = รถมี MAF
+inline float fuelLph() { return (D.link == 2 && D.maf > .05f) ? D.maf * 3600 / (14.7f * 745) : NAN; }   // เบนซิน
+inline float calcVal(int k) {
+  if (D.link != 2) return NAN;
+  switch (k) {
+    case 1: return fuelLph();
+    case 2: { float l = fuelLph(); if (isnan(l) || D.spd < 3) return NAN; float v = D.spd / (l < .2f ? .2f : l); return v > 99.9f ? 99.9f : v; }
+    case 3: {                                        // สูตรเดียวกับแอป (ยาง 1.91 ม./รอบ · เฟืองท้าย 4.989)
+      if (D.spd < 8 || D.rpm < 500) return NAN;
+      float v = D.rpm / (D.spd * 1000 / 60 / 1.91f * 4.989f);
+      return (v < .3f || v > 3.2f) ? NAN : v;
+    }
+    case 4: return D.maf > .05f ? D.maf * .93f * 1000 / 735.5f : NAN;   // แรงม้าโดยประมาณจาก MAF (เบนซิน)
+  }
+  return NAN;
+}
 // ค่าเพิ่มตอนนี้ (NAN = ไม่มี/ไม่ได้ค่ามา)
 inline float xval(int i) {
   float v = NAN;
   if (i == M_TIMING) v = fresh(gwxT) ? GWX_TIMING : NAN;
   else if (i == M_OIL) v = fresh(gwxT) ? GWX_OIL : NAN;
-  else if (i >= M_X0 && i < NM) v = fresh(ecuxT) ? ECUX[XD[i - M_X0].k] : NAN;
+  else if (i >= M_X0 && i < M_E0) v = fresh(ecuxT) ? ECUX[XD[i - M_X0].k] : NAN;
+  else if (i >= M_E0 && i < NM) {
+    int k = XE[i - M_E0].k;
+    if (k == 0) v = fresh(gwWbT) ? GWX_WB : NAN;
+    else if (k >= 10) v = fresh(turboT) ? TURBO[k - 10] : NAN;
+    else v = calcVal(k);
+  }
   return (isfinite(v) && v > -900) ? v : NAN;
 }
 // ค่านี้มีให้อ่านไหม (ค่าพื้นฐานถือว่ามีเสมอ · Custom = ตั้งในแอปแล้ว · ค่าเพิ่ม = ได้ค่ามาใน 3 วิ)
@@ -61,15 +99,16 @@ inline const char* name(int i) {
   if (i >= 12 && i < 12 + N_CUST && CUST[i - 12].name[0]) return CUST[i - 12].name;
   if (i == M_TIMING) return "TIMING";
   if (i == M_OIL) return "OIL TEMP";
-  if (i >= M_X0 && i < NM) return XD[i - M_X0].n;
+  if (const XDef* x = xdef(i)) return x->n;
   return (i >= 0 && i < didicfg::N_SLOTS) ? didicfg::SLOT_NAMES[i] : "?";
 }
 inline SlotV val(int i) {
   if (i >= M_TIMING) {                                     // ค่าเพิ่ม
-    const char* u = i == M_TIMING ? "deg" : i == M_OIL ? "C" : (i < NM ? XD[i - M_X0].u : "");
+    const XDef* x = xdef(i);
+    const char* u = i == M_TIMING ? "deg" : i == M_OIL ? "C" : (x ? x->u : "");
     float v = xval(i);
     if (isnan(v)) return {"--", u, GRY, false};
-    int dec = i >= M_X0 ? XD[i - M_X0].dec : 0;
+    int dec = x ? x->dec : 0;
     if (i == M_OIL && v >= 130) return {f0(v), u, RED, true};
     return {dec >= 3 ? fm("%.3f", v) : dec == 2 ? f2(v) : dec == 1 ? f1(v) : f0(v), u, WH, false};
   }
@@ -106,8 +145,8 @@ inline float frac(int i) {
     if (isnan(v)) return 0;
     if (i == M_TIMING) return cl((v + 10) / 60);
     if (i == M_OIL) return cl((v - 40) / 100);
-    const XDef& x = XD[i - M_X0];
-    return cl((v - x.lo) / (x.hi - x.lo));
+    const XDef* x = xdef(i);
+    return x ? cl((v - x->lo) / (x->hi - x->lo)) : 0;
   }
   switch (i) {
     case 0: return cl((D.ect - 40) / 90);
@@ -130,7 +169,7 @@ inline float frac(int i) {
 inline const char* lo(int i) {
   if (i == M_TIMING) return "-10";
   if (i == M_OIL) return "40";
-  if (i >= M_X0 && i < NM) return f0(XD[i - M_X0].lo);
+  if (const XDef* x = xdef(i)) return x->dec ? f1(x->lo) : f0(x->lo);
   static const char* const L[] = {"40", "0", "10", "-1", "0", "0", "0", "0", "0", "0", "-25", "10"};
   if (i < 12) return L[i];
   if (i == 17 || i == 18) return "0";
@@ -139,7 +178,7 @@ inline const char* lo(int i) {
 inline const char* hi(int i) {
   if (i == M_TIMING) return "50";
   if (i == M_OIL) return "140";
-  if (i >= M_X0 && i < NM) return f0(XD[i - M_X0].hi);
+  if (const XDef* x = xdef(i)) return x->dec ? f1(x->hi) : f0(x->hi);
   static const char* const Hh[] = {"130", "80", "16", "1.5", "100", "100", "300", "100", "240", "1000", "25", "20"};
   if (i < 12) return Hh[i];
   if (i == 17) return "9000";

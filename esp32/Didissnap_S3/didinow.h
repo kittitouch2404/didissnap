@@ -65,6 +65,7 @@ struct __attribute__((packed)) DidiNowGw {
   uint32_t rpmT;      // millis() ฝั่ง C3 ตอนได้ค่ารอบล่าสุด
   float rpm, spd, ect, iat, volt, load, tps, map, maf, fuel, stft, afr;
   float timing, oil;  // องศาจุดระเบิด (0E) / น้ำมันเครื่อง (5C) · -999 = รถไม่รองรับ
+  float wb;           // Wideband AFR จากสายอนาล็อกที่ต่อเข้า Superlink เอง · -999 = ไม่ได้ต่อ (C3 รุ่นเก่าไม่ส่งช่องนี้)
 };
 // จอ -> C3 ใช้ DidiNowCmd โดย type = DN_GWCMD (คำตอบ DTC กลับมาเป็น DidiNowDtc เลข id เดียวกัน)
 // C3 -> จอ: ข้อความสถานะ/ผลตรวจสาย ตอนยังหารถไม่เจอ (โชว์ในเมนู OBD ไม่ต้องต่อคอมดู Serial)
@@ -96,7 +97,18 @@ struct __attribute__((packed)) DidiNowRawRes {
 // ช่อง 0-3 = CUSTOM 1-4, ช่อง 4 = CVT TEMP · ตั้งจากแอป (C3 จำไว้ในตัว ใช้ได้แม้ไม่เปิดแอป)
 #define DN_NCUST 5
 // C3 -> จอ: ค่าเพิ่มจากกล่อง ECU แต่ง (ชุดเดียวกับ didi_c3_gateway/didinow.h)
-enum : uint8_t { DN_LINKX = 23 };
+enum : uint8_t { DN_LINKX = 23, DN_TURBO = 25 };
+// C3 -> จอ: ค่าเทอร์โบ / DI มาตรฐาน · NAN = ไม่มี
+//  0 BOOST CMD bar · 1 BOOST ACT bar · 2 WG CMD % · 3 WG POS % · 4 RAIL PRESS MPa · 5 RAIL ABS MPa
+//  6 TURBO IN kPa · 7 ETHANOL % · 8 TQ DEMAND % · 9 TQ ACTUAL %
+#define DN_NTURBO 10
+struct __attribute__((packed)) DidiNowTurbo {
+  uint32_t magic;
+  uint8_t type;       // DN_TURBO
+  uint8_t n;
+  uint16_t rsv;
+  float v[DN_NTURBO];
+};
 #define DN_NLINKX 40
 struct __attribute__((packed)) DidiNowLinkX {
   uint32_t magic;

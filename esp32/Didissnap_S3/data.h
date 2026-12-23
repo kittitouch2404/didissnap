@@ -34,7 +34,12 @@ static CustVal CUST[N_CUST];
 static float ECUX[N_ECUX];
 static uint32_t ecuxT = 0;                  // millis() ตอนได้ล่าสุด (0 = ยังไม่เคย)
 static float GWX_TIMING = -999, GWX_OIL = -999;   // องศาจุดระเบิด / น้ำมันเครื่อง จาก Superlink (OBD 0E / 5C หรือกล่องแต่ง)
-static uint32_t gwxT = 0;
+static float GWX_WB = -999;                       // Wideband AFR ที่ต่อเข้า Superlink เอง
+static uint32_t gwxT = 0, gwWbT = 0;
+// ค่าเทอร์โบ / DI มาตรฐานที่ Superlink ถามเอง (DN_TURBO) · NAN = รถไม่มี
+#define N_TURBO 10
+static float TURBO[N_TURBO];
+static uint32_t turboT = 0;
 inline bool custHave(int i) { return i >= 0 && i < N_CUST && CUST[i].on && CUST[i].t && millis() - CUST[i].t < 3000; }
 
 namespace data {
