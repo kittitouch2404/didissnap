@@ -1,4 +1,4 @@
-// lcd.h — จอ RGB 480x272 ของ Panlee ZX4D30NE01S / Waveshare 7B / VIEWE 4.3" 800x480 (ใช้ esp_lcd ที่มากับ ESP32 core 3.x)
+// lcd.h — จอ RGB 480x272 ของ Panlee ZX4D30NE01S / Waveshare 7B / VIEWE 4.3" (480x272 หรือ 800x480) (ใช้ esp_lcd ที่มากับ ESP32 core 3.x)
 //
 // โหมดส่งภาพต่อเนื่อง (stream) + บัฟเฟอร์จอชุดเดียว + บัฟเฟอร์หลังของเราเอง คัดลอกขึ้นจอตอน vsync
 //  - แบบนี้ภาพนิ่งสุด (โหมด refresh_on_demand เริ่มเฟรมใหม่ทุกครั้งแล้วภาพเลื่อนไปมา → สั่น/ซ้อน)
@@ -39,7 +39,7 @@
 #ifndef LCD_PCLK_HZ
 #define LCD_PCLK_HZ 30000000   // ค่าเดียวกับตัวอย่างของ Waveshare (~33 Hz)
 #endif
-#elif DIDI_VW43
+#elif VW_BIG
 // VIEWE 4.3" 800x480: ขยาย 5/3 เท่า (480→800 เต็มกว้าง · 272→453 แถว) วางกลางจอแนวตั้ง (ขอบดำบน/ล่าง 13/14 แถว)
 //  ทุก 3 จุดต้นฉบับ = 5 จุดบนจอ (a a b b c) → สัดส่วนภาพเท่าเดิม
 #define PW 800
@@ -52,6 +52,19 @@
 #define PIN_BL 2
 #ifndef LCD_PCLK_HZ
 #define LCD_PCLK_HZ 16000000   // ค่าเดียวกับ BSP ของผู้ผลิต (~36 Hz)
+#endif
+#elif DIDI_VW43
+// VIEWE 4.3" จอ 480x272 (UEDX48270043): ขนาดเท่าภาพที่วาด แสดงตรง ๆ ไม่ต้องขยาย
+#define PW LCD_W
+#define PH LCD_H
+#define LCD_SW LCD_W
+#define LCD_SH LCD_H
+#define LCD_OX 0
+#define LCD_OY 0
+#define BB_LINES 8
+#define PIN_BL 2
+#ifndef LCD_PCLK_HZ
+#define LCD_PCLK_HZ 9000000    // ~57 Hz (BSP ใช้ 12 MHz ~76 Hz — ลดลงเผื่อ PSRAM แบบจอ Panlee)
 #endif
 #else
 #define PW LCD_W
@@ -71,8 +84,10 @@ static const size_t FB_BYTES = (size_t)PW * PH * 2;      // บัฟเฟอ�
 static const size_t BBUF_BYTES = (size_t)LCD_W * LCD_H * 2;   // บัฟเฟอร์หลังของเรา (ขนาดภาพที่วาด)
 #if DIDI_7B
 static const uint32_t DOTS_PER_FRAME = (162 + 152 + PW + 48) * (45 + 13 + PH + 3);
-#elif DIDI_VW43
+#elif VW_BIG
 static const uint32_t DOTS_PER_FRAME = (4 + 40 + PW + 20) * (4 + 16 + PH + 16);
+#elif DIDI_VW43
+static const uint32_t DOTS_PER_FRAME = (4 + 43 + PW + 8) * (4 + 12 + PH + 8);
 #else
 static const uint32_t DOTS_PER_FRAME = (10 + 80 + LCD_W + 60) * (10 + 20 + LCD_H + 60);   // รวมช่วงว่าง
 #endif
@@ -144,7 +159,7 @@ static bool IRAM_ATTR onBounce7b(esp_lcd_panel_handle_t, void* buf, int pos, int
 }
 #endif
 
-#if DIDI_VW43
+#if VW_BIG
 // ขยาย 1 แถว 480 → 800 จุด: ทีละ 6 จุดต้นฉบับ → 10 จุด (a a b b c d d e e f) = เขียน 5 คำ 32 บิต
 static void IRAM_ATTR vwRow(const uint16_t* s, uint32_t* d) {
   for (int i = 0; i < LCD_W / 6; i++, s += 6, d += 5) {
@@ -380,7 +395,7 @@ static inline void bandToFb(int b, const uint16_t* src) {
     memcpy(d + PW / 2, d, LCD_W * 4);
   }
   esp_cache_msync(d0, (size_t)PW * BAND_H * 2 * 2, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
-#elif DIDI_VW43
+#elif VW_BIG
   int y0 = (b * BAND_H * 5 + 2) / 3, y1 = ((b + 1) * BAND_H * 5 + 2) / 3;   // แถวจอที่มาจากแถบนี้
   if (y1 > LCD_SH) y1 = LCD_SH;
   int prev = -1;
@@ -399,7 +414,7 @@ static inline void bandToFb(int b, const uint16_t* src) {
 }
 #if DIDI_7B
 static const size_t BAND_COST = BAND_BYTES * 5;   // อ่าน 1 + เขียน 4 (ขยาย 2x2)
-#elif DIDI_VW43
+#elif VW_BIG
 static const size_t BAND_COST = BAND_BYTES * 4;   // อ่าน 1 + เขียน ~2.8 (ขยาย 5/3 x 5/3)
 #else
 static const size_t BAND_COST = BAND_BYTES * 2;
@@ -408,7 +423,7 @@ static const size_t BAND_COST = BAND_BYTES * 2;
 // คัดลอกบัฟเฟอร์หลัง p ขึ้นจอ เฉพาะแถบที่ต่างจากบนจอ
 static void copyChanged(int p) {
   if (bbFull[p]) {
-#if DIDI_7B || DIDI_VW43
+#if DIDI_7B || VW_BIG
     for (int b = 0; b < NB; b++) { psramGate(BAND_COST); bandToFb(b, bb[p] + (size_t)b * BAND_H * LCD_W); }
 #else
     paceCopy(fb, bb[p], FB_BYTES);
@@ -499,17 +514,26 @@ inline bool begin(int hz = 44, int every = 1, bool presenter = true, bool bounce
   const int data[16] = {14, 38, 18, 17, 10, 39, 0, 45, 48, 47, 21, 1, 2, 42, 41, 40};
 #elif DIDI_VW43
   if (c.timings.pclk_hz > LCD_PCLK_HZ) c.timings.pclk_hz = LCD_PCLK_HZ;
+#if VW_BIG
   bool isr7 = bounce;                          // เมนู BOUNCE ON = ขยายภาพตอนเติม bounce · OFF = ภาพ 800x480 ใน PSRAM
   bounce = true;                               // 800x480 ใช้ bounce buffer เสมอ
-  pinMode(PIN_BL, OUTPUT);
-  digitalWrite(PIN_BL, LOW);                   // ไฟจอปิดไว้ก่อน (ไม่เห็นภาพขาว/ขยะตอนเริ่ม)
-  vw43::begin();                               // รีเซ็ต + หาทัช GT911
   c.timings.hsync_pulse_width = 4;
   c.timings.hsync_back_porch = 40;
   c.timings.hsync_front_porch = 20;
   c.timings.vsync_pulse_width = 4;
   c.timings.vsync_back_porch = 16;
   c.timings.vsync_front_porch = 16;
+#else
+  c.timings.hsync_pulse_width = 4;             // จอ 480x272 (ค่าจาก BSP ของ VIEWE)
+  c.timings.hsync_back_porch = 43;
+  c.timings.hsync_front_porch = 8;
+  c.timings.vsync_pulse_width = 4;
+  c.timings.vsync_back_porch = 12;
+  c.timings.vsync_front_porch = 8;
+#endif
+  pinMode(PIN_BL, OUTPUT);
+  digitalWrite(PIN_BL, LOW);                   // ไฟจอปิดไว้ก่อน (ไม่เห็นภาพขาว/ขยะตอนเริ่ม)
+  vw43::begin();                               // รีเซ็ต + หาทัช GT911
   c.timings.flags.pclk_active_neg = 1;
   c.data_width = 16;
   c.num_fbs = 1;
@@ -542,17 +566,17 @@ inline bool begin(int hz = 44, int every = 1, bool presenter = true, bool bounce
   for (int i = 0; i < 16; i++) c.data_gpio_nums[i] = data[i];
   c.flags.fb_in_psram = 1;
   if (bounce) c.bounce_buffer_size_px = PW * BB_LINES;
-#if DIDI_7B || DIDI_VW43
+#if DIDI_7B || VW_BIG
   // โหมดขยายใน ISR: bounce 4 แถว (RAM ภายในน้อยลง) → เหลือ RAM ให้วาด 2 คอร์ได้
   if (isr7) c.bounce_buffer_size_px = PW * 4;
 #endif
-#if DIDI_7B || DIDI_VW43
+#if DIDI_7B || VW_BIG
   if (isr7) { c.flags.no_fb = 1; c.num_fbs = 0; }
 #else
   if (bounce && LCD_NOFB) { c.flags.no_fb = 1; c.num_fbs = 0; }
 #endif   // no_fb ห้ามตั้ง num_fbs   // 2 × 8 แถวใน RAM ภายใน (ทดสอบแล้ว: 16 แถว RAM ไม่พอวาด 2 คอร์ + ภาพเลื่อน)
   useBounce = bounce;
-#if DIDI_7B || DIDI_VW43
+#if DIDI_7B || VW_BIG
   noFb = isr7;
 #else
   noFb = bounce && LCD_NOFB;
@@ -581,7 +605,7 @@ inline bool begin(int hz = 44, int every = 1, bool presenter = true, bool bounce
   // (ถ้ารอ vsync ไดรเวอร์จะเติม bounce ช่วงบนของเฟรมถัดไปไปก่อนแล้ว → แถวบน ๆ เป็นภาพเก่า เห็นเป็นเส้นรอยต่อ)
 #if DIDI_7B
   if (noFb) cb.on_bounce_empty = onBounce7b;
-#elif DIDI_VW43
+#elif VW_BIG
   if (noFb) cb.on_bounce_empty = onBounceVw;
 #else
   if (noFb) cb.on_bounce_empty = onBounce;

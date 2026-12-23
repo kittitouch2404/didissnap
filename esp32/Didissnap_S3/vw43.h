@@ -1,4 +1,4 @@
-// vw43.h — อุปกรณ์บนบอร์ด VIEWE UEDX80480043E-WB-A / WB-B (ESP32-S3 N16R8, จอ RGB 4.3" 800x480)
+// vw43.h — อุปกรณ์บนบอร์ด VIEWE UEDX80480043E-WB-A / WB-B (ESP32-S3 N16R8, จอ RGB 4.3" 480x272 หรือ 800x480)
 //  ขาจาก BSP ของผู้ผลิต (viewesmart/bsp_uedx80480043_wb_a):
 //  - ไฟจอ GPIO2 (PWM, HIGH = ติด) — คุมใน lcd.h
 //  - ทัช GT911: SDA 19 · SCL 20 · RST 38 · INT ไม่ได้ต่อ (เลยเลือกที่อยู่ไม่ได้ → ลองทั้ง 0x5D / 0x14)
@@ -6,12 +6,17 @@
 #pragma once
 #include <Arduino.h>
 #include <Wire.h>
+#include "board.h"
 #include "soc/usb_serial_jtag_reg.h"
 
 namespace vw43 {
 
 static const int SDA = 19, SCL = 20, TP_RST = 38;
+#if VW43_800
 static const int SW = 800, SH = 480;  // พิกัดจอจริง
+#else
+static const int SW = 480, SH = 272;  // พิกัดจอจริง (จอ 480x272)
+#endif
 static uint8_t tpAddr = 0;
 static int xMax = SW, yMax = SH;      // ความละเอียดที่ GT911 ตั้งไว้ (อ่านจากชิป)
 static volatile bool down[2] = {false, false};   // ครึ่งขวา/ซ้ายที่กดอยู่ (ตอนเปิดเครื่อง: แตะเพื่อข้ามโลโก้)

@@ -51,7 +51,7 @@ jobs:
           cp out_7b/Didissnap_7B.ino.bin Didissnap_7B_app.bin
           (cd build7b && zip -qr ../Didissnap_7B_source.zip Didissnap_7B)
 
-      - name: Compile VIEWE 4.3" 800x480 (UEDX80480043E-WB)
+      - name: Compile VIEWE 4.3" (UEDX80480043E-WB, 480x272 panel)
         run: |
           rm -rf buildvw && mkdir -p buildvw/Didissnap_VW43
           cp -r esp32/Didissnap_S3/. buildvw/Didissnap_VW43/
@@ -97,7 +97,7 @@ jobs:
             Didissnap_S3_full.bin = จอ S3 4.3" แฟลชทั้งชิปที่ 0x0
             CYD_full.bin = จอ CYD 2.8" (ต่อ C3) แฟลชทั้งชิปที่ 0x0
             Didissnap_7B_full.bin = Waveshare ESP32-S3-Touch-LCD-7B แฟลชทั้งชิปที่ 0x0
-            Didissnap_VW43_full.bin = VIEWE UEDX80480043E-WB 4.3" 800x480 แฟลชทั้งชิปที่ 0x0 (เสียบช่อง UART)
+            Didissnap_VW43_full.bin = VIEWE UEDX80480043E-WB 4.3" จอ 480x272 แฟลชทั้งชิปที่ 0x0 (เสียบช่อง UART)
             *_app.bin = เฉพาะโปรแกรม (ที่ 0x10000)
           files: |
             Didissnap_S3_full.bin
