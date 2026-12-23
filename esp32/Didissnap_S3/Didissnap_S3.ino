@@ -390,17 +390,24 @@ void setup() {
   didinow::gwEcu = prefs.getInt("ecuType", 0) & 7;   // ชนิดรถ/กล่อง ECU ที่สั่ง Superlink
   menu::onEcu = onEcu;
   sp::reset();
-  if (prefs.getBytesLength("slotov") == sizeof(sp::ov)) prefs.getBytes("slotov", sp::ov, sizeof(sp::ov));
-  else if (prefs.getBytesLength("slotov") == (size_t)sp::NPG * 12) {   // แบบเก่า (12 ช่องต่อหน้า) → ย้ายมาแบบใหม่ ค่าที่ตั้งไว้ไม่หาย
-    uint8_t old[sp::NPG][12];
-    prefs.getBytes("slotov", old, sizeof(old));
-    for (int p = 0; p < sp::NPG; p++) memcpy(sp::ov[p], old[p], 12);
+  {
+    size_t n = prefs.getBytesLength("slotov");
+    if (n == sizeof(sp::ov)) prefs.getBytes("slotov", sp::ov, sizeof(sp::ov));
+    else if (n == 20 * 24 || n == 20 * 12) {         // แบบเก่า (20 หน้า · ลำดับหน้าเดิม) → ย้ายช่องให้ตรงหน้าใหม่ ค่าที่ตั้งไว้ไม่หาย
+      int per = n / 20;
+      uint8_t* old = (uint8_t*)malloc(n);
+      if (old) {
+        prefs.getBytes("slotov", old, n);
+        for (int p = 0; p < 20; p++) memcpy(sp::ov[didicfg::pageV4to5(p)], old + p * per, min(per, sp::MAXH));
+        free(old);
+      }
+    }
   }
   sp::onSave = onSlotSave;
   {                                                  // หน้า 17: สีกรอบ / แถบ+ตัวเลข / ซิงก์
-    uint8_t th[pages::A_NSET] = {0, 0, 1, 0, 0, 0, 0, 0};
+    uint8_t th[pages::A_NSET] = {0, 0, 1, 0, 0, 0, 0, 0, 0};
     size_t n = prefs.getBytesLength("anTh");
-    if (n == 3 || n == sizeof(th)) prefs.getBytes("anTh", th, n);
+    if (n == 3 || n == 8 || n == sizeof(th)) prefs.getBytes("anTh", th, n);
     memcpy(pages::aTh + 3, th + 3, pages::A_NSET - 3);
     pages::animeTheme(th[0], th[1], th[2]);
     pages::onAnimeSave = onAnimeSave;

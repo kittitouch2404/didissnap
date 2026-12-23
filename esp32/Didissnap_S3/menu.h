@@ -30,16 +30,16 @@ static const Item L_PAGES[] = {
     {"PAGE", "page", 0, pages::N - 1, 1, "Page shown now (also after restart)"},
     {"SHOW PAGES", nullptr, 0, 0, 0, "Turn pages on/off (off = buttons skip it)"},
     {"AUTO CYCLE", "autoCycle", 0, 120, 5, "Change page by itself every N seconds"},
-    {"P13 SPEED", "p13spd", 0, 1, 1, "Page 13: show speed at the top right"},
-    {"P13 SLOT 1", "p13a", 0, 0, 1, "Page 13 bottom row - value 1"},
-    {"P13 SLOT 2", "p13b", 0, 0, 1, "Page 13 bottom row - value 2"},
-    {"P13 SLOT 3", "p13c", 0, 0, 1, "Page 13 bottom row - value 3"},
-    {"P13 SLOT 4", "p13d", 0, 0, 1, "Page 13 bottom row - value 4"},
-    {"P14 STYLE", "lay14", 0, 1, 1, "Page 14: old top bar / same layout as page 13"},
-    {"P15 STYLE", "lay15", 0, 1, 1, "Page 15: old top bar / same layout as page 13"},
-    {"P16 STYLE", "lay16", 0, 1, 1, "Page 16: old top bar / same layout as page 13"},
-    {"P15 GIF BOX", "an15", 0, 1, 1, "Page 15: full-screen photo / GIF box like page 17"},
-    {"P16 GIF BOX", "an16", 0, 1, 1, "Page 16: pictures by rpm / GIF box like page 17"},
+    {"P16 SPEED", "p13spd", 0, 1, 1, "Page 16: show speed at the top right"},
+    {"P16 SLOT 1", "p13a", 0, 0, 1, "Page 16 bottom row - value 1"},
+    {"P16 SLOT 2", "p13b", 0, 0, 1, "Page 16 bottom row - value 2"},
+    {"P16 SLOT 3", "p13c", 0, 0, 1, "Page 16 bottom row - value 3"},
+    {"P16 SLOT 4", "p13d", 0, 0, 1, "Page 16 bottom row - value 4"},
+    {"P17 STYLE", "lay14", 0, 1, 1, "Page 17: old top bar / same layout as page 16"},
+    {"P18 STYLE", "lay15", 0, 1, 1, "Page 18: old top bar / same layout as page 16"},
+    {"P19 STYLE", "lay16", 0, 1, 1, "Page 19: old top bar / same layout as page 16"},
+    {"P18 GIF BOX", "an15", 0, 1, 1, "Page 18: full-screen photo / GIF box like page 20"},
+    {"P19 GIF BOX", "an16", 0, 1, 1, "Page 19: pictures by rpm / GIF box like page 20"},
     {"BACK", nullptr, 0, 0, 0, "Back to the menu"},
 };
 static const Item L_OBD[] = {
@@ -91,7 +91,7 @@ static const Item L_CAL[] = {
 #define PGI(n) {"", "pg" #n, 0, 1, 1, "ON = page in use   OFF = skipped by buttons / auto cycle"}
 static const Item L_PGON[] = {PGI(0), PGI(1), PGI(2), PGI(3), PGI(4), PGI(5), PGI(6), PGI(7),
                               PGI(8), PGI(9), PGI(10), PGI(11), PGI(12), PGI(13), PGI(14), PGI(15), PGI(16),
-                              PGI(17), PGI(18), PGI(19),
+                              PGI(17), PGI(18), PGI(19), PGI(20),
                               {"BACK", nullptr, 0, 0, 0, "Back to PAGES"}};
 enum { IC_SUN, IC_PAGES, IC_BT, IC_CAR, IC_RESET, IC_GEAR };
 struct Cat { const char* name; const Item* it; int n; int icon; };
@@ -201,7 +201,7 @@ inline void fmt(const Item& it, char* b, size_t n) {
   else if (!strcmp(it.key, "ectO") || !strcmp(it.key, "iatO")) snprintf(b, n, "%+d C", v);
   else if (!strcmp(it.key, "vOfs")) snprintf(b, n, "%+.1f V", v / 10.f);
   else if (!strcmp(it.key, "tps0") || !strcmp(it.key, "tps1")) snprintf(b, n, "raw %d %%", v);
-  else if (!strncmp(it.key, "lay1", 4)) snprintf(b, n, "%s", v ? "LIKE P13" : "TOP BAR");
+  else if (!strncmp(it.key, "lay1", 4)) snprintf(b, n, "%s", v ? "LIKE P16" : "TOP BAR");
   else if (!strcmp(it.key, "needle")) snprintf(b, n, "%s", pages::NEEDLE_NAMES[v % pages::N_NEEDLE]);
   else if (!strcmp(it.key, "ecuType")) snprintf(b, n, "%s", didinow::GW_ECU_NAME[v & 7]);
   else if (!strcmp(it.key, "obdBle")) { static const char* const OS[] = {"OFF", "ELM BLE", "SUPERLINK", "SL DEMO"}; snprintf(b, n, "%s", OS[v & 3]); }
@@ -496,8 +496,8 @@ inline bool colTap(int x, int y) {
   if (y >= CP_BY - 4 && y < CP_BY + 44) {
     if (x < CP_X + 174) colApply(f, a, !s);                   // เปิดซิงก์ = กรอบใช้สีเดียวกับแถบ
     else if (x >= CP_MX && x < CP_MX + CP_MW) {               // GIF ของหน้านี้: เดินตามรอบ ↔ เล่นวนเอง
-      int pg = didicfg::cfg.page;
-      if (pg >= pages::PG_PHOTO && pg <= pages::PG_ANIME) { pages::aTh[5 + pg - pages::PG_PHOTO] ^= 1; if (pages::onAnimeSave) pages::onAnimeSave(); }
+      int li = pages::aLoopIdx(didicfg::cfg.page);
+      if (li >= 0) { pages::aTh[li] ^= 1; if (pages::onAnimeSave) pages::onAnimeSave(); }
     } else if (x >= W - 18 - 120) colPick = false;
     return true;
   }

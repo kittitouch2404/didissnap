@@ -26,11 +26,12 @@ static const AThemeC A_THEMES[] = {{"PINK", 0xFF5CC4, 0x8C46E6}, {"BLUE", 0x3AA0
 static const int A_NTH = sizeof(A_THEMES) / sizeof(A_THEMES[0]);
 // [0] สีกรอบ · [1] สีแถบ+ตัวเลข · [2] 1 = ซิงก์ · [3] หน้า 15 แบบกรอบ GIF · [4] หน้า 16 แบบกรอบ GIF
 // [5..7] หน้า 15/16/17: GIF ในกรอบ 0 = เดินตามรอบ · 1 = เล่นวนเอง
-static const int A_NSET = 8;
-static uint8_t aTh[A_NSET] = {0, 0, 1, 0, 0, 0, 0, 0};
+static const int A_NSET = 9;                   // [8] หน้า 21 (Anime GIF 2): เดินตามรอบ / เล่นวนเอง
+static uint8_t aTh[A_NSET] = {0, 0, 1, 0, 0, 0, 0, 0, 0};
 // หน้านี้เป็นแบบกรอบ GIF ไหม: หน้า 17 เสมอ · หน้า 15 / 16 ตามเมนู PAGES > P15 / P16 ANIME
-inline bool isAnime(int page) { return page == PG_ANIME || (page == PG_PHOTO && aTh[3]) || (page == PG_RPM && aTh[4]); }
-inline bool aLoop(int page) { return page >= PG_PHOTO && page <= PG_ANIME && aTh[5 + page - PG_PHOTO]; }
+inline bool isAnime(int page) { return page == PG_ANIME || page == PG_ANIME2 || (page == PG_PHOTO && aTh[3]) || (page == PG_RPM && aTh[4]); }
+inline int aLoopIdx(int page) { return page >= PG_PHOTO && page <= PG_ANIME ? 5 + page - PG_PHOTO : page == PG_ANIME2 ? 8 : -1; }
+inline bool aLoop(int page) { int i = aLoopIdx(page); return i >= 0 && aTh[i]; }
 static void (*onAnimeSave)() = nullptr;
 static uint16_t qM = Q_PK, qV = Q_VIO, qOUT = Q_OUT, qSHD = Q_SHD, qOFF = Q_OFF, qLAB = Q_LAB, fM = Q_PK, fV = Q_VIO;
 inline void animeTheme(int frameT, int accT, int sync) {
@@ -102,7 +103,7 @@ inline void animeRelease() {
 #ifndef BG_HOST
 static const int AU_MAX = 36;                 // 36 x 84.6 KB ≈ 3 MB
 // didipics slot ของแต่ละหน้า: หน้า 15 = slot 2 (รูปเดียวกับแบบเต็มจอ) · หน้า 16 = slot 4 · หน้า 17 = slot 3
-inline int auSlot(int page) { return page == PG_PHOTO ? 2 : page == PG_RPM ? 4 : 3; }
+inline int auSlot(int page) { return page == PG_PHOTO ? 2 : page == PG_RPM ? 4 : page == PG_ANIME2 ? 5 : 3; }
 struct AuLoad {
   int st = 0;                                 // 0 ว่าง · 1 นับเฟรม · 2 ถอด · 3 เสร็จ · 4 ผิดพลาด
   String path;

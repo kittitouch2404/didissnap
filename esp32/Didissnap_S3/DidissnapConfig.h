@@ -39,7 +39,7 @@ struct Config {
   int picLay = 0;                                 // หน้า 14-16 แบบหน้า 13 (บิต 0 = หน้า 14, 1 = 15, 2 = 16)
   int needle = 0;                                 // แบบเข็ม (pages::NEEDLE_NAMES)
   int anim = 1;                                   // อนิเมชันเกจ (กวาดเข็มตอนเปิด สปริง ค้างค่าสูงสุด สี ไฟ shift)
-  int pgMask = 0xFFFFF;                            // หน้าที่เปิดใช้ (บิต 0 = หน้า 1) ปิดแล้วกดปุ่ม/สลับอัตโนมัติจะข้าม                                 // หน้า 13: โชว์ความเร็วมุมขวาบน (1 = เปิด)   // หน้ารูป (13): ค่าที่โชว์ในแถวล่าง 4 ช่อง (ลำดับใน SLOT_NAMES)
+  int pgMask = 0x1FFFFF;                            // หน้าที่เปิดใช้ (บิต 0 = หน้า 1) ปิดแล้วกดปุ่ม/สลับอัตโนมัติจะข้าม                                 // หน้า 13: โชว์ความเร็วมุมขวาบน (1 = เปิด)   // หน้ารูป (13): ค่าที่โชว์ในแถวล่าง 4 ช่อง (ลำดับใน SLOT_NAMES)
 };
 // ค่าที่เลือกโชว์ในช่องล่างของหน้า 13 ได้
 static const char* const SLOT_NAMES[] = {"COOLANT", "IAT", "BATT", "BOOST", "LOAD", "TPS", "MAF", "FUEL", "SPEED", "TRIP", "STFT", "AFR",
@@ -73,6 +73,17 @@ static uint32_t lastCycle = 0;
 static uint32_t saveAt = 0;     // บันทึกลงแฟลชทีหลัง (กดปุ่มรัว ๆ ไม่ต้องเขียนแฟลชทุกครั้ง → จอไม่สะดุด)
 
 // ------------------------------------------------------------------ เก็บ/โหลด
+// ลำดับหน้าเปลี่ยน (pgV 5): หน้าเดิม 0-11 คงที่ · 12-16 (Character … Anime GIF) → 15-19 · 17-19 (หน้าแต่งรถ) → 12-14
+inline int pageV4to5(int p) {
+  static const int8_t M[20] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 12, 13, 14};
+  return p >= 0 && p < 20 ? M[p] : 0;
+}
+inline uint32_t remapMask(uint32_t m) {
+  uint32_t r = 0;
+  for (int i = 0; i < 20; i++) if ((m >> i) & 1) r |= 1u << pageV4to5(i);
+  return r;
+}
+
 inline void load() {
   if (!prefs) return;
   cfg.maxRpm = constrain(prefs->getInt("maxRpm", cfg.maxRpm), 2000, 12000);
@@ -93,10 +104,14 @@ inline void load() {
   cfg.anim = prefs->getInt("anim", cfg.anim) ? 1 : 0;
   cfg.picLay = prefs->getInt("picLay", 0) & 7;
   cfg.needle = constrain(prefs->getInt("needle", cfg.needle), 0, 5);
-  cfg.pgMask = prefs->getInt("pgMask", cfg.pgMask) & 0xFFFFF;
+  cfg.pgMask = prefs->getInt("pgMask", cfg.pgMask) & 0x1FFFFF;
   if (prefs->getInt("pgV", 1) < 3) cfg.pgMask |= 0x10000;   // ตั้งค่าเก่า (16 หน้า) → เปิดหน้าใหม่ 17 ให้
   if (prefs->getInt("pgV", 1) < 4) cfg.pgMask |= 0xE0000;   // ตั้งค่าเก่า (17 หน้า) → เปิดหน้าใหม่ 18-20 ให้
-  if (!cfg.pgMask) cfg.pgMask = 0xFFFFF;
+  if (prefs->getInt("pgV", 1) < 5) {                         // ลำดับหน้าใหม่: หน้า 18-20 เดิมย้ายมาเป็น 13-15 · เพิ่มหน้า 21
+    cfg.pgMask = (int)remapMask(cfg.pgMask & 0xFFFFF) | (1 << 20);
+    cfg.page = pageV4to5(prefs->getInt("page", 0));
+  }
+  if (!cfg.pgMask) cfg.pgMask = 0x1FFFFF;
   cfg.p13b = constrain(prefs->getInt("p13b", cfg.p13b), 0, N_SLOTS - 1);
   cfg.p13c = constrain(prefs->getInt("p13c", cfg.p13c), 0, N_SLOTS - 1);
   cfg.p13d = constrain(prefs->getInt("p13d", cfg.p13d), 0, N_SLOTS - 1);
@@ -124,7 +139,7 @@ inline void save() {
   prefs->putInt("picLay", cfg.picLay);
   prefs->putInt("needle", cfg.needle);
   prefs->putInt("pgMask", cfg.pgMask);
-  prefs->putInt("pgV", 4);
+  prefs->putInt("pgV", 5);
   prefs->putInt("p13b", cfg.p13b);
   prefs->putInt("p13c", cfg.p13c);
   prefs->putInt("p13d", cfg.p13d);
@@ -357,14 +372,14 @@ button.o{background:none;border:1px solid #888;color:#ddd}
 <div class="row"><span>กลับจอ 180°</span><input type="checkbox" class="sw" id="flip"></div>
 <div class="row" id="needleR" style="display:none"><span>แบบเข็ม</span><select id="needle"><option value="0">CLASSIC</option><option value="1">TAPER</option><option value="2">GLOW</option><option value="3">SPORT</option><option value="4">ARROW</option><option value="5">BLADE 3D</option></select></div>
 <div class="row" id="animR" style="display:none"><span>อนิเมชันเกจ (กวาดเข็ม สปริง ค้างค่าสูงสุด ไฟ shift)</span><input type="checkbox" class="sw" id="anim"></div>
-<div class="row p13r" style="display:none"><span>หน้า 13 โชว์ความเร็ว</span><input type="checkbox" class="sw" id="p13spd"></div>
-<div class="row p13r" style="display:none"><span>หน้า 13 แถวล่าง ช่อง 1</span><select id="p13a"></select></div>
-<div class="row p13r" style="display:none"><span>หน้า 13 แถวล่าง ช่อง 2</span><select id="p13b"></select></div>
-<div class="row p13r" style="display:none"><span>หน้า 13 แถวล่าง ช่อง 3</span><select id="p13c"></select></div>
-<div class="row p13r" style="display:none"><span>หน้า 13 แถวล่าง ช่อง 4</span><select id="p13d"></select></div>
-<div class="row lay" style="display:none"><span>หน้า 14 แบบ</span><select id="lay14"><option value="0">แบบเดิม (แถบบน)</option><option value="1">แบบหน้า 13</option></select></div>
-<div class="row lay" style="display:none"><span>หน้า 15 แบบ</span><select id="lay15"><option value="0">แบบเดิม (แถบบน)</option><option value="1">แบบหน้า 13</option></select></div>
-<div class="row lay" style="display:none"><span>หน้า 16 แบบ</span><select id="lay16"><option value="0">แบบเดิม (แถบบน)</option><option value="1">แบบหน้า 13</option></select></div></section>
+<div class="row p13r" style="display:none"><span>หน้า 16 โชว์ความเร็ว</span><input type="checkbox" class="sw" id="p13spd"></div>
+<div class="row p13r" style="display:none"><span>หน้า 16 แถวล่าง ช่อง 1</span><select id="p13a"></select></div>
+<div class="row p13r" style="display:none"><span>หน้า 16 แถวล่าง ช่อง 2</span><select id="p13b"></select></div>
+<div class="row p13r" style="display:none"><span>หน้า 16 แถวล่าง ช่อง 3</span><select id="p13c"></select></div>
+<div class="row p13r" style="display:none"><span>หน้า 16 แถวล่าง ช่อง 4</span><select id="p13d"></select></div>
+<div class="row lay" style="display:none"><span>หน้า 17 แบบ</span><select id="lay14"><option value="0">แบบเดิม (แถบบน)</option><option value="1">แบบหน้า 16</option></select></div>
+<div class="row lay" style="display:none"><span>หน้า 18 แบบ</span><select id="lay15"><option value="0">แบบเดิม (แถบบน)</option><option value="1">แบบหน้า 16</option></select></div>
+<div class="row lay" style="display:none"><span>หน้า 19 แบบ</span><select id="lay16"><option value="0">แบบเดิม (แถบบน)</option><option value="1">แบบหน้า 16</option></select></div></section>
 <section><h3>รอบ / ความร้อน</h3>
 <div class="row"><span>Redline (rpm)</span><input type="number" id="maxRpm" min="2000" max="12000" step="250"></div>
 <div class="row"><span>เตือนน้ำที่ (°C)</span><input type="number" id="tempAlert" min="70" max="130"></div></section>
@@ -424,7 +439,7 @@ function fmtB(b){return b>1048576?(b/1048576).toFixed(1)+' MB':Math.round(b/1024
 function rp(j){if(!j||!j.ok){if(j&&j.err)msg('ผิดพลาด: '+j.err);return}P=j;$('picSec').style.display='';
 $('picFree').textContent='ใช้ไป '+fmtB(j.used)+' / '+fmtB(j.total)+' · '+j.pics.length+' รูป';$('picBar').style.width=(j.used/j.total*100)+'%';
 const opt=v=>'<option value="">— ไม่ใช้ —</option>'+j.pics.map(p=>`<option ${p.n==v?'selected':''}>${p.n}</option>`).join('');
-$('slots').innerHTML=[[1,'หน้า 14'],[2,'หน้า 15'],[4,'หน้า 16 (แบบกรอบ GIF)'],[3,'หน้า 17 Anime GIF']].filter(([i])=>i<j.slots.length).map(([i,pg])=>`<div class="row"><span>${pg}</span><select onchange="pa('pic_slot?slot=${i}&name='+this.value)">${opt(j.slots[i])}</select></div>`).join('');
+$('slots').innerHTML=[[1,'หน้า 17'],[2,'หน้า 18'],[4,'หน้า 19 (แบบกรอบ GIF)'],[3,'หน้า 20 Anime GIF'],[5,'หน้า 21 Anime GIF 2']].filter(([i])=>i<j.slots.length).map(([i,pg])=>`<div class="row"><span>${pg}</span><select onchange="pa('pic_slot?slot=${i}&name='+this.value)">${opt(j.slots[i])}</select></div>`).join('');
 $('pAuto').checked=!!j.auto;
 $('pics').innerHTML=j.pics.map((p,i)=>`<div class="pic"><img src="/pics/${p.n}" loading="lazy"><div class="t">${p.n}<br>${fmtB(p.s)}${j.auto?'':`<br>เริ่มที่ <input type="number" style="width:70px;padding:4px;font-size:13px" value="${p.rpm}" onchange="pa('pic_rpm?name=${p.n}&rpm='+this.value)"> rpm`}</div>
 <input type="checkbox" class="sw" title="ใช้ในหน้ารูปตามรอบ" ${p.on?'checked':''} onchange="pa('pic_rpm?name=${p.n}&on='+(this.checked?1:0))">

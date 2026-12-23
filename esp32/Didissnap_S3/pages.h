@@ -13,7 +13,7 @@
 namespace pages {
 using namespace gfx;
 
-static const int N = 20;
+static const int N = 21;
 static const char* const NAMES[N] = {"Bar graph", "Yellow box", "Race bar", "Half gauge",
 #if DIDI_VW43
                                      "Center",       // จอ VIEWE: หน้า 5 = Center (แทน Round gauge)
@@ -22,11 +22,12 @@ static const char* const NAMES[N] = {"Bar graph", "Yellow box", "Race bar", "Hal
 #endif
                                      "Strip",
                                      "Race dash", "Gear big", "Red stripe", "ECU", "Record", "OBD2 table",
-                                     "Character", "Car run", "Photo", "Pic by rpm", "Anime GIF",
-                                     "Green sweep", "Tile grid", "Night bar"};
+                                     "Green sweep", "Tile grid", "Night bar",
+                                     "Character", "Car run", "Photo", "Pic by rpm", "Anime GIF", "Anime GIF 2"};
 // หน้ารูป (ใช้ slot 0-2 ของรูปที่ส่งจากแอป) และหน้ารูปตามรอบ
-static const int PG_ANIME = 16;
-static const int PG_PIC = 12, PG_RUN = 13, PG_PHOTO = 14, PG_RPM = 15, PG_RECORD = 10;
+static const int PG_ANIME = 19, PG_ANIME2 = 20;   // หน้า 20 / 21: GIF ในกรอบ
+static const int PG_SWEEP = 12, PG_TILES = 13, PG_NIGHT = 14;   // หน้า 13-15 (ย้ายมาต่อหน้า 12)
+static const int PG_PIC = 15, PG_RUN = 16, PG_PHOTO = 17, PG_RPM = 18, PG_RECORD = 10;
 
 constexpr uint16_t ORG = rgb(0xFF7A00), YEL = rgb(0xFFC400), RD = rgb(0xFF2A2A), GR = rgb(0x00E05A),
                    BL = rgb(0x2E7BFF), WH = 0xFFFF, BK = 0x0000;
@@ -886,7 +887,7 @@ inline void p13Overlay() {
   shiftFlash();
 }
 // หน้า 14-16: แบบ 0 = แถบบนแบบเดิม · แบบ 1 = แบบหน้า 13 (ใช้ช่องค่า 4 ช่อง + SPEED ชุดเดียวกับหน้า 13)
-inline bool p13Style(int page) { return (didicfg::cfg.picLay >> (page - 13)) & 1; }
+inline bool p13Style(int page) { return (didicfg::cfg.picLay >> (page - PG_RUN)) & 1; }
 inline void pTop() {          // 14, 15, 16
   bool p13s = p13Style(didicfg::cfg.page);
   if (!bg::draw()) noPics(p13s);
@@ -978,7 +979,7 @@ inline void swCell(int idx, int def, int x, int y, int w, int h, float vs) {
   text(v.v, x + w - 6, y + h - (h - vs * .72f) / 2, vs, v.warn && blink() ? RD : WH, RIGHT, 800, true);
 }
 inline void pSweep() {
-  if (!stCopy(17)) swStatic();
+  if (!stCopy(PG_SWEEP)) swStatic();
   float f = rpmF(), red = redF();
   if (f > 0) {
     swBand(0, fminf(f, red), rgb(0xD4D4D4));
@@ -1021,7 +1022,7 @@ inline void tlTile(int idx, int def, int x, int y, int w, int h, float vs) {
   text(sp::name(m), x + w - 2, y + h + 14, 12, TL_BL, RIGHT, 900, true);
 }
 inline void pTiles() {
-  if (!stCopy(18)) tlStatic();
+  if (!stCopy(PG_TILES)) tlStatic();
   float f = rpmF(), red = redF();
   int bw = (int)(270 * clamp01(f));
   fill(25, 11, bw, 28, over() && blink() ? rgb(0xFF7070) : (f >= red ? rgb(0xFF2020) : rgb(0xE01010)));
@@ -1058,7 +1059,7 @@ inline void ntCell(int idx, int def, int x, int y) {
   text(v.unit, x + 116, y + 41, 11, rgb(0xBBBBBB), LEFT, 700);
 }
 inline void pNight() {
-  if (!stCopy(19)) ntStatic();
+  if (!stCopy(PG_NIGHT)) ntStatic();
   float f = clamp01(rpmF()), red = redF();
   int lit = (int)(f * NT_W);
   for (int x = 0; x < lit; x += 3) fill(NT_X0 + x, NT_Y, 2, NT_H, (float)x / NT_W >= red ? (over() && blink() ? rgb(0xFF8080) : rgb(0xFF4040)) : NT_BAR);
@@ -1076,9 +1077,9 @@ inline StFn stFnFor(int page) {
 #if DIDI_VW43
     case 4: return ctStatic;
 #endif
-    case 17: return swStatic;
-    case 18: return tlStatic;
-    case 19: return ntStatic;
+    case PG_SWEEP: return swStatic;
+    case PG_TILES: return tlStatic;
+    case PG_NIGHT: return ntStatic;
     default: return nullptr;
   }
 }
@@ -1117,13 +1118,13 @@ inline void draw(int p) {
     case 9: pages2::ecu(); dots(); shiftFlash(); break;
     case 10: pages2::record(); dots(); break;
     case 11: pages2::pids(); dots(); break;
-    case 12: p9(); break;
-    case 13: pTop(); break;
-    case 14: case 15: if (isAnime(p)) pAnime(); else pTop(); break;   // หน้า 15 / 16: เต็มจอ หรือแบบกรอบ GIF (เมนู)
-    case 16: pAnime(); break;
-    case 17: pSweep(); break;
-    case 18: pTiles(); break;
-    case 19: pNight(); break;
+    case PG_SWEEP: pSweep(); break;
+    case PG_TILES: pTiles(); break;
+    case PG_NIGHT: pNight(); break;
+    case PG_PIC: p9(); break;
+    case PG_RUN: pTop(); break;
+    case PG_PHOTO: case PG_RPM: if (isAnime(p)) pAnime(); else pTop(); break;   // หน้า 18 / 19: เต็มจอ หรือแบบกรอบ GIF (เมนู)
+    case PG_ANIME: case PG_ANIME2: pAnime(); break;
     default: p12(); break;
   }
 }
