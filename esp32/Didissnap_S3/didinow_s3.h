@@ -19,6 +19,11 @@ static volatile uint32_t rxCount = 0;
 static const uint8_t BCAST[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 // ---- รับค่าจาก C3 (Super Mini ที่ช่อง OBD)
 static bool gwOn = false, gwDemo = false;
+// ชนิดรถ/กล่องที่จอนี้สั่ง Superlink (เมนู OBD > ECU TYPE)
+//  0 = ตามที่ตั้งไว้ใน Superlink (ตั้งจากแอปได้ — จอไม่สั่งทับ) · 1 = รถ OBD ปกติ · 2 = หากล่องแต่งเอง
+//  3 = Link (Generic Dash) · 4 = MaxxECU · 5 = FuelTech FTCAN · 6 = Haltech · 7 = MoTeC Set 3
+static uint8_t gwEcu = 0;
+static const char* const GW_ECU_NAME[] = {"AS SUPERLINK", "CAR OBD", "ECU AUTO", "LINK", "MAXXECU", "FUELTECH", "HALTECH", "MOTEC"};
 static DidiNowGw gwPkt = {};
 static volatile uint32_t gwLast = 0, gwSeq = 0;
 static DidiNowDtc gwDtc = {};
@@ -225,7 +230,15 @@ inline bool gwIsDemo() { return gwHeard() && gwPkt.link == DN_LINK_DEMO; }
 inline void gwLoop() {
   if (!gwOn) return;
   uint32_t now = millis();
-  if (now - gwModeT > 3000) { gwModeT = now; gwCmd(gwDemo ? DN_CMD_MODE_DEMO : DN_CMD_MODE_AUTO, 0); }
+  if (now - gwModeT > 3000) {
+    gwModeT = now;
+    // เดิมส่ง MODE_AUTO ตลอด → Superlink ถูกดึงกลับไปถาม OBD ทุก 3 วิ (ตั้ง Link/MaxxECU/FuelTech จากแอปไว้ก็หลุด)
+    static const uint8_t EC[] = {0, DN_CMD_MODE_AUTO, DN_CMD_MODE_ECUAUTO, DN_CMD_MODE_LINK, DN_CMD_MODE_MAXX,
+                                 DN_CMD_MODE_FT, DN_CMD_MODE_HALTECH, DN_CMD_MODE_MOTEC};
+    uint8_t c = gwDemo ? DN_CMD_MODE_DEMO : EC[gwEcu & 7];
+    if (!c && gwIsDemo()) c = DN_CMD_MODE_AUTO;   // ตามที่ตั้งใน Superlink: แค่พาออกจากโหมดจำลอง
+    if (c) gwCmd(c, 0);                            // id 0 = Superlink ใช้ ID ค่าเริ่มต้น (Link 1000 · MaxxECU 0x520)
+  }
   static uint32_t calT = 0;
   if (now - calT > 200) { calT = now; gwCalSync(); }
   if (gwSeq == gwApplied) return;

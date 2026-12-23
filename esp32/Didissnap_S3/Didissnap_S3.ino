@@ -157,6 +157,7 @@ static void onBounce(int v) {
   restartAt = millis() + 1200;
 }
 static void onGamma(int v) { prefs.putInt("gam", v); }
+static void onEcu(int v) { prefs.putInt("ecuType", v); }
 static void onObd(int v) {
   prefs.putInt("obdBle", v & 3);
   menu::toast("RESTARTING...");
@@ -383,6 +384,8 @@ void setup() {
   // ตัวอ่าน OBD แบบ BLE (เริ่มหลังจองแรมจอ/วาดเสร็จ เพราะ Bluetooth ใช้ RAM ภายในเยอะ)
   menu::obdMode = prefs.getInt("obdBle", 2) & 3;   // 0 ปิด · 1 BLE · 2 C3 · 3 C3 จำลอง
   menu::onObd = onObd;
+  didinow::gwEcu = prefs.getInt("ecuType", 0) & 7;   // ชนิดรถ/กล่อง ECU ที่สั่ง Superlink
+  menu::onEcu = onEcu;
   menu::onObdForget = onObdForget;
   menu::onC3Pair = onC3Pair;
   menu::onC3Forget = onC3Forget;
