@@ -191,6 +191,26 @@ class Native {
     }
   }
 
+  /// Bluetooth ของแอนดรอยด์: {feature, le, adapter, on, sdk} · null = เช็กไม่ได้ (Windows / แอปเก่า)
+  static Future<Map<String, dynamic>?> btSysInfo() async {
+    if (Platform.isWindows) return null;
+    try {
+      final r = await m.invokeMethod<Map<dynamic, dynamic>>('btSysInfo');
+      return r?.map((k, v) => MapEntry('$k', v));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// เรียกหน้าต่างเปิด Bluetooth ของระบบ: 'perm' (ขอสิทธิ์ก่อน) · 'request' · 'settings' · 'all' · 'none'
+  static Future<String> btSysEnable() async {
+    try {
+      return (await m.invokeMethod<String>('btSysEnable')) ?? 'none';
+    } catch (_) {
+      return 'none';
+    }
+  }
+
   /// ขอสิทธิ์ GPS (true = มีสิทธิ์แล้ว)
   static Future<bool> gpsPermission() async {
     try {

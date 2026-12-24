@@ -3399,6 +3399,7 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
               ),
             ),
           ),
+          if (!kDesktop) const _SysBtRow(),   // เช็ก / เปิด Bluetooth ของแอนดรอยด์ (จอจีนบางรุ่นไม่มีให้แอป)
           if (s.c3Link == 3) ...[
             ComPortPicker(
               value: s.c3ComPort,
@@ -4174,6 +4175,90 @@ class _CarProfileTile extends StatelessWidget {
                 ),
         );
       },
+    );
+  }
+}
+
+/// Bluetooth ของแอนดรอยด์: บอกว่ามี / เปิดอยู่ / มี BLE ไหม + ปุ่มเรียกหน้าต่างเปิดของระบบ
+/// (ไอคอน Bluetooth บนแถบจอรถ = โมดูลโทรศัพท์ของจอ อาจไม่ใช่ตัวเดียวกับที่แอปใช้)
+class _SysBtRow extends StatefulWidget {
+  const _SysBtRow();
+  @override
+  State<_SysBtRow> createState() => _SysBtRowState();
+}
+
+class _SysBtRowState extends State<_SysBtRow> with WidgetsBindingObserver {
+  Map<String, dynamic>? _i;
+  String _last = '';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState st) {
+    if (st == AppLifecycleState.resumed) {
+      _load();
+      Future.delayed(const Duration(seconds: 2), _load);
+    }
+  }
+
+  Future<void> _load() async {
+    final i = await Native.btSysInfo();
+    if (mounted) setState(() => _i = i);
+  }
+
+  Future<void> _enable() async {
+    final how = await Native.btSysEnable();
+    if (!mounted) return;
+    setState(() => _last = switch (how) {
+          'perm' => 'อนุญาต "อุปกรณ์ใกล้เคียง / Bluetooth" ให้แอปก่อน แล้วกดปุ่มนี้อีกครั้ง',
+          'request' => '',
+          'settings' => 'เปิดหน้าตั้งค่า Bluetooth ของระบบแล้ว — ถ้ามีสวิตช์ Bluetooth ให้เปิด แล้วกดย้อนกลับ',
+          'all' => 'เปิดหน้าตั้งค่าเครื่องแล้ว — หาหัวข้อ Bluetooth ของแอนดรอยด์ ถ้าไม่มีแปลว่าจอนี้ไม่มีให้แอปใช้',
+          _ => 'จอนี้ไม่มีหน้าตั้งค่า Bluetooth ของระบบให้เปิด',
+        });
+    Future.delayed(const Duration(seconds: 2), _load);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final i = _i;
+    if (i == null) return const SizedBox.shrink();
+    final has = i['feature'] == true && i['adapter'] == true;
+    final on = i['on'] == true, le = i['le'] == true;
+    final (Color c, String msg) = !has
+        ? (Colors.redAccent, 'จอนี้ไม่มี Bluetooth ของแอนดรอยด์ให้แอปใช้ (Bluetooth บนแถบจอเป็นของโมดูลโทรศัพท์) → ใช้ช่องทาง WiFi')
+        : !on
+            ? (Colors.amber, 'Bluetooth ของแอนดรอยด์มี แต่ปิดอยู่ → กด "เปิด Bluetooth ของระบบ"')
+            : le
+                ? (Colors.greenAccent, 'Bluetooth ของแอนดรอยด์เปิดอยู่ · มี BLE — ใช้ช่องทาง Bluetooth BLE ได้')
+                : (Colors.amber, 'Bluetooth ของแอนดรอยด์เปิดอยู่ แต่ไม่มี BLE → ใช้ Bluetooth ธรรมดา (บอร์ด 30 ขา) หรือ WiFi');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.bluetooth, color: c, size: 20),
+          const SizedBox(width: 8),
+          Expanded(child: Text(msg, style: TextStyle(color: c, fontSize: 13))),
+          if (!on)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: OutlinedButton(onPressed: _enable, child: const Text('เปิด Bluetooth ของระบบ')),
+            ),
+          IconButton(tooltip: tr('เช็กใหม่'), onPressed: _load, icon: const Icon(Icons.refresh, size: 20)),
+        ]),
+        if (_last.isNotEmpty) Text(_last, style: const TextStyle(color: kGrey, fontSize: 12)),
+      ]),
     );
   }
 }

@@ -366,6 +366,51 @@ class MainActivity : FlutterActivity() {
                         result.success(false)
                     }
                 }
+                // Bluetooth ของแอนดรอยด์ (ไม่ใช่โมดูลโทรศัพท์ของจอ): มีไหม / เปิดอยู่ไหม / มี BLE ไหม
+                "btSysInfo" -> {
+                    val pm = packageManager
+                    val ad = try { (getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter } catch (e: Exception) { null }
+                    val on = try { ad?.isEnabled == true } catch (e: Exception) { false }
+                    result.success(mapOf(
+                        "feature" to pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH),
+                        "le" to pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE),
+                        "adapter" to (ad != null),
+                        "on" to on,
+                        "sdk" to Build.VERSION.SDK_INT,
+                    ))
+                }
+                // เรียกหน้าต่าง "เปิด Bluetooth" ของระบบ → ไม่ได้ = หน้าตั้งค่า Bluetooth → ไม่ได้ = ตั้งค่าเครื่อง
+                "btSysEnable" -> {
+                    var how = "none"
+                    val needPerm = Build.VERSION.SDK_INT >= 31 &&
+                        checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+                    if (needPerm) {
+                        try {
+                            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN), 7301)
+                            how = "perm"
+                        } catch (e: Exception) {}
+                    }
+                    val ad = try { (getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter } catch (e: Exception) { null }
+                    if (how == "none" && ad != null) {
+                        try {
+                            startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                            how = "request"
+                        } catch (e: Exception) {}
+                    }
+                    if (how == "none") {
+                        try {
+                            startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            how = "settings"
+                        } catch (e: Exception) {}
+                    }
+                    if (how == "none") {
+                        try {
+                            startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            how = "all"
+                        } catch (e: Exception) {}
+                    }
+                    result.success(how)
+                }
                 "openUrl" -> {
                     try {
                         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url") ?: "")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
