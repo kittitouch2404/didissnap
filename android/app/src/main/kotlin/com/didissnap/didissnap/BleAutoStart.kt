@@ -58,6 +58,23 @@ object BleAutoStart {
 
     @Volatile var lastErr = 0
     @Volatile var armed = false
+    /** แอปเปิดอยู่บนจอ = พักสแกนเด้งเข้าแอป (ไม่ต้องใช้ แอปหา Superlink เองอยู่แล้ว)
+     *  จอจีนบางรุ่นมีช่องสแกน BLE น้อย: สแกนซ้อน 3 ตัว → ระบบปฏิเสธ (รหัส 2) จนแอปหา Superlink ไม่เจอ */
+    @Volatile var paused = false
+
+    fun pauseFor(ctx: Context, p: Boolean) {
+        if (paused == p) return
+        paused = p
+        val app = ctx.applicationContext
+        if (p) {
+            try { scanner(app)?.stopScan(pi(app)) } catch (e: Exception) {}
+            armed = false
+            fgStop(app)
+        } else {
+            sync(app)
+            fgStart(app)
+        }
+    }
 
     /** เริ่ม/หยุดสแกนตามค่าตั้ง (เรียกซ้ำได้ · เรียกตอนเปิดแอป / บูต / ACC / Bluetooth เปิด) */
     @SuppressLint("MissingPermission")
@@ -68,6 +85,7 @@ object BleAutoStart {
         if (sc == null) { armed = false; return }
         try { sc.stopScan(pi(app)) } catch (e: Exception) {}
         armed = false
+        if (paused) return
         val p0 = Build.VERSION.SDK_INT >= 31 && !has(app, Manifest.permission.BLUETOOTH_SCAN)
         val p1 = Build.VERSION.SDK_INT < 31 && !has(app, Manifest.permission.ACCESS_FINE_LOCATION)
         if (!AutoStart.prefBool(app, "autoBle") || p0 || p1) return
@@ -108,6 +126,7 @@ object BleAutoStart {
     fun fgStart(ctx: Context) {
         val app = ctx.applicationContext
         fgStop(app)
+        if (paused) return
         if (!supported(app) || !AutoStart.prefBool(app, "autoBle") || missing(app).any { !it.contains("BACKGROUND") }) return
         val sc = scanner(app) ?: return
         val c = object : ScanCallback() {

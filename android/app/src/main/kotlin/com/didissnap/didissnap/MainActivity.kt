@@ -1233,8 +1233,14 @@ class MainActivity : FlutterActivity() {
     }
 
     // ---- บันทึกเหตุการณ์หน้าจอ (ไว้ดูว่าแอปโดนปิด / แบ่งจอหลุดตอนไหน)
+    override fun onStart() {
+        super.onStart()
+        BleAutoStart.pauseFor(this, true)    // แอปอยู่บนจอ: พักสแกนเด้งเข้าแอป ให้ช่องสแกน BLE กับการหา Superlink
+    }
+
     override fun onStop() {
         BleAutoStart.log(this, "แอปถูกซ่อน (onStop)" + (if (inMulti()) " · แบ่งจอ" else ""))
+        BleAutoStart.pauseFor(this, false)   // ออกจากจอ: กลับมาสแกนเด้งเข้าแอปตามค่าตั้ง
         super.onStop()
     }
 

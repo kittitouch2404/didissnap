@@ -188,6 +188,7 @@ class C3Ble(private val ctx: Context, private val onPacket: (ByteArray) -> Unit,
         }
         override fun onScanFailed(errorCode: Int) {
             scanning = false
+            misses++                                  // ระบบปฏิเสธ (เช่นรหัส 2 = ช่องสแกนเต็ม) → พักนานขึ้น
             onState("scan failed $errorCode")
             retry()
         }

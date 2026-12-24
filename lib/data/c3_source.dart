@@ -63,6 +63,8 @@ class C3Source implements CarSource {
   String _bleState = '';
   /// สแกนแบบไม่กรองรอบล่าสุดเห็นอุปกรณ์ BLE กี่ตัว (-1 = ยังไม่รู้) — โชว์ค้างไว้ระหว่างหารอบถัดไป
   int _bleSeen = -1;
+  /// รหัสสแกนล้มเหลวล่าสุดของระบบ (0 = ไม่มี) เช่น 2 = ระบบไม่ให้ลงทะเบียนสแกน (ช่องสแกน BLE ของจอเต็ม)
+  int _scanErr = 0;
   String _curAddr = '', _pairAddr = '';
   Timer? _authT;
   DateTime _connAt = DateTime.fromMillisecondsSinceEpoch(0), _anyRx = DateTime.fromMillisecondsSinceEpoch(0);
@@ -153,7 +155,12 @@ class C3Source implements CarSource {
         }
       }
       _bleState = e;
-      if (e.startsWith('no C3 in pairing mode|')) _bleSeen = int.tryParse(e.split('|').last) ?? -1;
+      if (e.startsWith('no C3 in pairing mode|')) {
+        _bleSeen = int.tryParse(e.split('|').last) ?? -1;
+        _scanErr = 0;
+      }
+      if (e.startsWith('scan failed ')) _scanErr = int.tryParse(e.substring(12)) ?? -1;
+      if (e == 'connected') _scanErr = 0;
       _status();
       return;
     }
@@ -470,7 +477,9 @@ class C3Source implements CarSource {
                   : _bleState == 'no C3 in pairing mode'
                       ? 'ไม่เจอ Superlink ที่รอจับคู่ — ถอดเสียบ Superlink ใหม่ หรือกด "เพิ่มจอใหม่" จากจอที่จับคู่แล้ว'
                       : hub.settings.c3PairAddr.isEmpty
-                          ? 'กำลังหา Superlink เพื่อจับคู่...${_bleSeen < 0 ? '' : _bleSeen == 0 ? ' · รอบก่อนจอสแกนไม่เห็นอุปกรณ์ Bluetooth เลย (ชิปของจออาจสแกน BLE ไม่ได้ → ใช้ WiFi)' : ' · รอบก่อนเห็นอุปกรณ์ Bluetooth $_bleSeen ตัว แต่ไม่มี Superlink'}'
+                          ? _scanErr != 0
+                              ? 'ระบบ Bluetooth ของจอไม่ให้แอปสแกน (รหัส $_scanErr) — ปิดแอปอื่นที่ใช้ Bluetooth / ปิดแล้วเปิด Bluetooth ของระบบใหม่ · ถ้ายังไม่ได้ ใช้ช่องทาง WiFi'
+                              : 'กำลังหา Superlink เพื่อจับคู่...${_bleSeen < 0 ? '' : _bleSeen == 0 ? ' · รอบก่อนจอสแกนไม่เห็นอุปกรณ์ Bluetooth เลย (ชิปของจออาจสแกน BLE ไม่ได้ → ใช้ WiFi)' : ' · รอบก่อนเห็นอุปกรณ์ Bluetooth $_bleSeen ตัว แต่ไม่มี Superlink'}'
                           : 'กำลังหา Superlink (${hub.settings.c3PairName.isEmpty ? hub.settings.c3PairAddr : hub.settings.c3PairName})...');
     }
   }
