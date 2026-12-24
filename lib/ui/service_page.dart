@@ -531,6 +531,19 @@ class _AdvancedState extends State<_Advanced> {
             ),
             const Divider(),
           ],
+          if (kLivelog && !kDesktop) ...[
+            Text(tr('หน้าจับเวลา'), style: TextStyle(fontWeight: FontWeight.w900, color: Ui.accent)),
+            SwitchListTile(
+              title: const Text('จับเวลารอบสนาม (GPS)'),
+              subtitle: const Text('เปิด = มีหน้าจอแข่ง (Lap Time / Predictive / Best) และโหมด "สนาม GPS" ในหน้าออกตัว · ปิด = เหลือแค่จับเวลาออกตัว'),
+              value: s.svcLapOn,
+              onChanged: (v) {
+                s.svcLapOn = v;
+                if (!v) widget.hub.lap.lapMode = false;
+              },
+            ),
+            const Divider(),
+          ],
           Text(tr('การเชื่อมต่อ'), style: TextStyle(fontWeight: FontWeight.w900, color: Ui.accent)),
           ListTile(
             title: const Text('เชื่อมต่อใหม่ทันที'),

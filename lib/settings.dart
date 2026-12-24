@@ -169,6 +169,11 @@ class AppSettings extends ChangeNotifier {
       ];
   void setPidScan(String car, Iterable<int> l) => _p.setString('pidscan_$car', [for (final e in l) e.toRadixString(16)].join(','));
   void clearPidScan(String car) => _p.remove('pidscan_$car');
+  /// โหมดเซอร์วิส (Didislivelog แอนดรอย): เปิดจับเวลารอบสนาม = จอแข่ง (lapdash) + โหมด "สนาม GPS" ในหน้าออกตัว
+  /// ค่าเริ่ม ปิด → เหลือแค่จับเวลาออกตัว
+  bool get svcLapOn => _b('svcLapOn', false);
+  set svcLapOn(bool v) => _setB('svcLapOn', v);
+  bool get lapHidden => kLivelog && !kDesktop && !svcLapOn;
   bool get svcJ2534Verbose => _b('svcJVerb', false);
   set svcJ2534Verbose(bool v) => _setB('svcJVerb', v);
 
@@ -1297,6 +1302,7 @@ class AppSettings extends ChangeNotifier {
       if (kLauncher && kLauncherNoPages.contains(p.$1)) continue;
       if (!kLivelog && (p.$1 == 'aimdark' || p.$1 == 'aimlight')) continue; // 2 หน้านี้มีเฉพาะ Didislivelog
       if (kPhone && p.$1 == 'lapdash') continue; // Didisdashboard (โทรศัพท์): ไม่มีจอแข่งจับเวลารอบ
+      if (lapHidden && p.$1 == 'lapdash') continue; // Didislivelog: จอแข่งซ่อนไว้ (เปิดได้ในโหมดเซอร์วิส)
       if (p.$1.startsWith('gif')) {
         if (done) continue;
         done = true;

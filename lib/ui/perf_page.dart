@@ -43,11 +43,12 @@ class _PerfPageState extends State<PerfPage> {
   @override
   Widget build(BuildContext context) {
     final lap = widget.hub.lap;
+    // Didisdashboard (โทรศัพท์): มีแค่จับเวลาออกตัว · Didislivelog: สนาม GPS ซ่อนไว้ เปิดได้ในโหมดเซอร์วิส
+    final lapOk = !kPhone && !widget.hub.settings.lapHidden;
     return Stack(children: [
-      // Didisdashboard (โทรศัพท์): มีแค่จับเวลาออกตัว (จับเวลารอบสนามอยู่ใน Didislivelog / Didi Launcher)
-      Positioned.fill(child: lap.lapMode && !kPhone ? LapView(hub: widget.hub) : _drag(context)),
+      Positioned.fill(child: lap.lapMode && lapOk ? LapView(hub: widget.hub) : _drag(context)),
       // สลับโหมด: ออกตัว | สนาม GPS
-      if (!kPhone)
+      if (lapOk)
       Positioned(
         top: 4,
         left: 0,

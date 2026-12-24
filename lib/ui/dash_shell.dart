@@ -164,7 +164,7 @@ class _DashShellState extends State<DashShell> {
     final on = widget.hub.lap.active;
     if (on == _lapOn) return;
     _lapOn = on;
-    if (!on || kDesktop || !widget.settings.lapDashAuto || !mounted) return;
+    if (!on || kDesktop || !widget.settings.lapDashAuto || widget.settings.lapHidden || !mounted) return;
     var i = _ids.indexOf(widget.settings.lapDashTarget);
     if (i < 0) i = _ids.indexOf('lapdash');
     if (i < 0) return;
