@@ -38,6 +38,8 @@ class C3Ble(private val ctx: Context, private val onPacket: (ByteArray) -> Unit,
     private val main = Handler(Looper.getMainLooper())
     private var running = false
     private var scanning = false
+    /** สแกนไม่เจอติดกันกี่รอบ → ผ่อนลง (จอรถชิป WiFi+BT ร่วมกัน: สแกนถี่ทั้งวันทำให้ WiFi / ทั้งเครื่องหน่วง) */
+    private var misses = 0
     private var gatt: BluetoothGatt? = null
     private var cmdC: BluetoothGattCharacteristic? = null
     var mtuNow = 23
@@ -51,6 +53,7 @@ class C3Ble(private val ctx: Context, private val onPacket: (ByteArray) -> Unit,
     fun start() {
         if (running) return
         running = true
+        misses = 0
         scan()
     }
 
@@ -194,7 +197,9 @@ class C3Ble(private val ctx: Context, private val onPacket: (ByteArray) -> Unit,
         if (sc == null) { onState("Bluetooth off"); retry(); return }
         onState("searching C3")
         val f = ScanFilter.Builder().setServiceUuid(ParcelUuid(SVC)).build()
-        val st = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+        // 3 รอบแรกสแกนเร็ว (หาเจอไว) · หลังจากนั้นโหมดประหยัด กันเครื่องหน่วงตอนไม่มี Superlink อยู่ใกล้ ๆ
+        val st = ScanSettings.Builder()
+            .setScanMode(if (misses < 3) ScanSettings.SCAN_MODE_LOW_LATENCY else ScanSettings.SCAN_MODE_BALANCED).build()
         try {
             seen.clear()
             sc.startScan(listOf(f), st, scanCb)
@@ -208,7 +213,7 @@ class C3Ble(private val ctx: Context, private val onPacket: (ByteArray) -> Unit,
                 }
             }, 3000)
             // ไม่เจอใน 8 วิ -> หยุดแล้วลองใหม่ (Android ไม่ชอบสแกนค้างนาน)
-            main.postDelayed({ if (scanning) { stopScan(); if (pairAddr == null) onState("no C3 in pairing mode"); retry() } }, 8000)
+            main.postDelayed({ if (scanning) { stopScan(); misses++; if (pairAddr == null) onState("no C3 in pairing mode"); retry() } }, 8000)
         } catch (e: Exception) {
             onState("scan error: ${e.message}")
             retry()
@@ -222,7 +227,9 @@ class C3Ble(private val ctx: Context, private val onPacket: (ByteArray) -> Unit,
     }
 
     private fun retry() {
-        if (running) main.postDelayed({ if (running && gatt == null && !scanning) scan() }, 2000)
+        // ไม่เจอหลายรอบ → พักนานขึ้น (2 วิ → 10 วิ → 20 วิ) · ต่อติดแล้วกลับมาเร็วเหมือนเดิม
+        val wait = when { misses < 3 -> 2000L; misses < 10 -> 10000L; else -> 20000L }
+        if (running) main.postDelayed({ if (running && gatt == null && !scanning) scan() }, wait)
     }
 
     private fun connect(d: BluetoothDevice) {
@@ -272,7 +279,7 @@ class C3Ble(private val ctx: Context, private val onPacket: (ByteArray) -> Unit,
                     g.writeDescriptor(d)
                 }
             }
-            main.post { onState("addr:${g.device.address}"); onState("connected") }
+            main.post { misses = 0; onState("addr:${g.device.address}"); onState("connected") }
         }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
