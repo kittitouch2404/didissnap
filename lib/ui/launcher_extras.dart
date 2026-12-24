@@ -243,7 +243,7 @@ class LnFrameBg extends StatelessWidget {
         if (path.toLowerCase().endsWith('.gif')) {
           // GIF: เล่นวน (ไม่เบลอ — เบลอทุกเฟรมหนักเกินจอรถ) · ถอดย่อตามขนาดกรอบ · หยุด / คืนแรมเองตอนหน้าหลักถูกบัง
           return Stack(fit: StackFit.expand, children: [
-            CachedGif(key: ValueKey(path), path: path, maxW: preview ? 240 : 480),
+            CachedGif(key: ValueKey(path), path: path, maxW: preview ? 240 : 640),
             ColoredBox(color: Colors.black.withValues(alpha: dim / 100)),
           ]);
         }
