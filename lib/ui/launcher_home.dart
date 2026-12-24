@@ -905,9 +905,11 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         ext = '.png';
       } else if (head.length >= 12 && String.fromCharCodes(head.sublist(0, 4)) == 'RIFF' && String.fromCharCodes(head.sublist(8, 12)) == 'WEBP') {
         ext = '.webp';
+      } else if (head.length >= 4 && String.fromCharCodes(head.sublist(0, 4)) == 'GIF8') {
+        ext = '.gif';   // พื้นหลังกรอบเป็น GIF ได้ (ถอดย่อตามขนาดกรอบ)
       }
       if (ext == null) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ใช้ได้เฉพาะรูป JPG / PNG / WEBP')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ใช้ได้เฉพาะรูป JPG / PNG / WEBP / GIF')));
         return null;
       }
       final docs = await getApplicationDocumentsDirectory();
@@ -1867,6 +1869,86 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     }
   }
 
+  /// ช่องเพลง: ใส่รูป / GIF เป็นพื้นหลัง (เลือก · ปรับความมืด · เอาออก)
+  Future<void> _musicBgSheet() async {
+    Future<void> pick() async {
+      final d = await _pickImg('lnfr_music_');
+      if (d == null) return;
+      final old = s.lnFrImg('music');
+      s.setLnFrImg('music', d);
+      s.setLnFrBg('music', 4);
+      if (old.isNotEmpty && old != d) {
+        try {
+          File(old).deleteSync();
+        } catch (_) {}
+      }
+      if (mounted) setState(() {});
+    }
+
+    if (s.lnFrBg('music') != 4) {
+      await pick();
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _panel,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('พื้นหลังช่องเพลง', style: _t(18, w: FontWeight.w500)),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 90,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: LnFrameBg(style: 4, path: s.lnFrImg('music'), dim: s.lnFrDim('music'), preview: true),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.image_outlined, color: _acc),
+                title: Text('เปลี่ยนรูป / GIF', style: _t(16)),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await pick();
+                },
+              ),
+              Row(children: [
+                const SizedBox(width: 16),
+                Text('ความมืด', style: _t(15, c: _mute)),
+                Expanded(
+                  child: Slider(
+                    value: s.lnFrDim('music').toDouble(),
+                    min: 0,
+                    max: 85,
+                    divisions: 17,
+                    activeColor: _acc,
+                    label: '${s.lnFrDim('music')}%',
+                    onChanged: (v) {
+                      s.setLnFrDim('music', v.round());
+                      set(() {});
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                ),
+              ]),
+              ListTile(
+                leading: const Icon(Icons.hide_image_outlined, color: _mute),
+                title: Text('เอาพื้นหลังออก', style: _t(16)),
+                onTap: () {
+                  s.setLnFrBg('music', 0);
+                  Navigator.pop(ctx);
+                  if (mounted) setState(() {});
+                },
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// ช่องเพลงเล็ก (แทนแอปใช้ประจำ): ชื่อเพลงเต็มแถว (ยาวเกิน = เลื่อนให้เห็นครบ) · ปุ่มกลับ · เล่น · ถัดไป อยู่แถวล่าง
   Widget _miniMusic() {
     final playing = _np['playing'] == true;
@@ -1874,7 +1956,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
           width: main ? sz + 10 : sz,
           height: main ? sz + 10 : sz,
           child: Material(
-            color: main ? _acc : Colors.transparent,
+            color: main ? _acc : (s.lnFrBg('music') != 0 ? const Color(0x99000000) : Colors.transparent),
             shape: CircleBorder(side: main ? BorderSide.none : const BorderSide(color: Color(0xFF333944))),
             child: InkWell(customBorder: const CircleBorder(), onTap: () => _media(key), child: Icon(ic, color: main ? Colors.black : _ink, size: main ? 30 : 24)),
           ),
@@ -1913,6 +1995,15 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
       const Spacer(),
       InkWell(
         borderRadius: BorderRadius.circular(8),
+        onTap: _musicBgSheet,
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Icon(s.lnFrBg('music') == 4 ? Icons.image_rounded : Icons.add_photo_alternate_outlined, color: _mute, size: 20),
+        ),
+      ),
+      const SizedBox(width: 6),
+      InkWell(
+        borderRadius: BorderRadius.circular(8),
         onTap: () => setState(() => s.lnFavMode = 0),
         child: Padding(
           padding: const EdgeInsets.all(4),
@@ -1924,10 +2015,12 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
         ),
       ),
     ]);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
-      decoration: _box,
-      child: LayoutBuilder(builder: (context, box) {
+    // พื้นหลังใช้ชุดเดียวกับ "กรอบเพลง" (รูป / GIF / ลาย) · ตั้งเร็วได้จากปุ่มรูปที่หัวช่อง
+    return _framed(
+      'music',
+      _box,
+      const EdgeInsets.fromLTRB(18, 12, 18, 12),
+      LayoutBuilder(builder: (context, box) {
         // สูงพอ: ชื่อเพลงเต็มแถว แล้วปุ่มลงไปแถวล่าง · เตี้ย: แถวเดียวแบบเดิม (ชื่อเพลงยังเลื่อนได้)
         final tall = box.maxHeight >= 150;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
 
+import 'cached_gif.dart';
 import 'gfx.dart';
 
 // ---------------------------------------------------------------- path จากสตริงแบบ SVG
@@ -239,6 +240,13 @@ class LnFrameBg extends StatelessWidget {
       case 4:
         final f = File(path);
         if (path.isEmpty || !f.existsSync()) return const ColoredBox(color: Color(0xFF0B0D11));
+        if (path.toLowerCase().endsWith('.gif')) {
+          // GIF: เล่นวน (ไม่เบลอ — เบลอทุกเฟรมหนักเกินจอรถ) · ถอดย่อตามขนาดกรอบ · หยุด / คืนแรมเองตอนหน้าหลักถูกบัง
+          return Stack(fit: StackFit.expand, children: [
+            CachedGif(key: ValueKey(path), path: path, maxW: preview ? 240 : 480),
+            ColoredBox(color: Colors.black.withValues(alpha: dim / 100)),
+          ]);
+        }
         return Stack(fit: StackFit.expand, children: [
           BlurredFileImage(path: path, w: preview ? 240 : 450, sigma: preview ? 1.5 : 3),
           ColoredBox(color: Colors.black.withValues(alpha: dim / 100)),
