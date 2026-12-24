@@ -29,12 +29,21 @@ static void sendUdp(uint32_t ip, uint16_t port, const uint8_t* d, int n) {
   udp.endPacket();
 }
 
+// บอร์ด ESP32-C3 (SuperMini ฯลฯ): ส่งแรงเต็ม 19.5 dBm แล้วสายอากาศบนบอร์ด / ไฟเลี้ยงรับไม่ไหว
+//  → ปล่อย WiFi แล้วเครื่องอื่นมองไม่เห็นชื่อ / ต่อไม่ติด · ลดเหลือ 8.5 dBm (พอสำหรับในรถ) · บอร์ด 30 ขาไม่ต้อง
+static void lowTx() {
+#if CONFIG_IDF_TARGET_ESP32C3
+  WiFi.setTxPower(WIFI_POWER_8_5dBm);
+#endif
+}
+
 static void connect() {
   if (!ssid.length()) return;
   if (apMode) {
     WiFi.mode(WIFI_AP);
     // ช่อง 6 · ไม่ซ่อนชื่อ · ต่อพร้อมกันได้ 4 เครื่อง · รหัส WPA2 (≥ 8 ตัว ตรวจตอนตั้ง)
     bool ok = WiFi.softAP(ssid.c_str(), pass.length() >= 8 ? pass.c_str() : nullptr, 6, 0, 4);
+    lowTx();
     started = true;
     lastTry = millis();
     Serial.printf("[wifi] AP '%s' %s · %s\n", ssid.c_str(), ok ? "up" : "FAILED", WiFi.softAPIP().toString().c_str());
@@ -44,6 +53,7 @@ static void connect() {
   WiFi.setSleep(true);            // ต้องเปิด modem sleep เมื่อใช้คู่กับ BLE
   WiFi.setAutoReconnect(true);
   WiFi.begin(ssid.c_str(), pass.c_str());
+  lowTx();
   started = true;
   lastTry = millis();
   Serial.printf("[wifi] connecting to '%s'\n", ssid.c_str());
