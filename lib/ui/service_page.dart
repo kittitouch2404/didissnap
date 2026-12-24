@@ -531,7 +531,7 @@ class _AdvancedState extends State<_Advanced> {
             ),
             const Divider(),
           ],
-          if (kLivelog && !kDesktop) ...[
+          if ((kLivelog || kLauncher) && !kDesktop) ...[
             Text(tr('หน้าจับเวลา'), style: TextStyle(fontWeight: FontWeight.w900, color: Ui.accent)),
             SwitchListTile(
               title: const Text('จับเวลารอบสนาม (GPS)'),

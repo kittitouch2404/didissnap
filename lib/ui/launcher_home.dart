@@ -382,7 +382,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
 
   /// ปุ่ม Lap → หน้าจับเวลารอบ (สนาม GPS) ตรง ๆ · ปิดหน้า Record ไว้ = เปิดหน้าจับเวลาแยก
   void _openLap() {
-    widget.hub.lap.lapMode = true;
+    widget.hub.lap.lapMode = !s.lapHidden;   // จับเวลารอบสนามซ่อนไว้ (โหมดเซอร์วิส) → เปิดหน้าออกตัวแทน
     if (s.pages.contains('perf')) {
       _openDash('perf');
       return;
