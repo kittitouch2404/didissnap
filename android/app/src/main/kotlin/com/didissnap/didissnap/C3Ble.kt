@@ -40,6 +40,10 @@ class C3Ble(private val ctx: Context, private val onPacket: (ByteArray) -> Unit,
     private var scanning = false
     /** สแกนไม่เจอติดกันกี่รอบ → ผ่อนลง (จอรถชิป WiFi+BT ร่วมกัน: สแกนถี่ทั้งวันทำให้ WiFi / ทั้งเครื่องหน่วง) */
     private var misses = 0
+    /** สแกนแบบไม่กรอง (คัดเองในแอป) สลับกับแบบกรอง: ชิป Bluetooth จอจีนบางรุ่นกรองตาม UUID แล้วไม่ส่งอะไรมาเลย */
+    private var raw = false
+    private var anyN = 0                       // รอบนี้เห็นอุปกรณ์ BLE กี่ตัว (ทุกยี่ห้อ) — ไว้บอกว่าชิปสแกนได้จริงไหม
+    private val anySeen = HashSet<String>()
     private var gatt: BluetoothGatt? = null
     private var cmdC: BluetoothGattCharacteristic? = null
     var mtuNow = 23
@@ -145,6 +149,15 @@ class C3Ble(private val ctx: Context, private val onPacket: (ByteArray) -> Unit,
         return if (m.size >= 3 && m[0] == 'D'.code.toByte() && m[1] == 'N'.code.toByte()) (m[2].toInt() and 1) else -1
     }
 
+    /** แบบไม่กรอง: เป็น Superlink ไหม (UUID บริการ / ข้อมูลผู้ผลิต "DN" / ชื่อ DIDI-...) */
+    private fun isOurs(r: ScanResult): Boolean {
+        val rec = r.scanRecord ?: return false
+        if (rec.serviceUuids?.any { it.uuid == SVC } == true) return true
+        if (openFlag(r) >= 0) return true
+        val n = rec.deviceName ?: try { r.device.name } catch (e: Exception) { null }
+        return n != null && n.startsWith("DIDI")
+    }
+
     private fun pickBest(): String? {
         val now = System.currentTimeMillis()
         var best: String? = null
@@ -162,6 +175,10 @@ class C3Ble(private val ctx: Context, private val onPacket: (ByteArray) -> Unit,
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             if (!scanning) return
             val a = result.device.address
+            if (raw) {
+                if (anySeen.add(a)) anyN++
+                if (!isOurs(result)) return
+            }
             val p = pairAddr
             if (p != null) {
                 if (!a.equals(p, true)) return          // จับคู่แล้ว: ต่อเฉพาะ C3 ตัวเดิม
@@ -202,7 +219,9 @@ class C3Ble(private val ctx: Context, private val onPacket: (ByteArray) -> Unit,
             .setScanMode(if (misses < 3) ScanSettings.SCAN_MODE_LOW_LATENCY else ScanSettings.SCAN_MODE_BALANCED).build()
         try {
             seen.clear()
-            sc.startScan(listOf(f), st, scanCb)
+            anySeen.clear()
+            anyN = 0
+            sc.startScan(if (raw) emptyList() else listOf(f), st, scanCb)
             scanning = true
             onState(if (pairAddr == null) "searching C3 (pairing)" else "searching C3")
             // ยังไม่จับคู่: ฟัง 3 วิ แล้วเลือก C3 ที่เปิดโหมดจับคู่ สัญญาณแรงสุด (= อยู่ในรถเรา)
@@ -213,7 +232,14 @@ class C3Ble(private val ctx: Context, private val onPacket: (ByteArray) -> Unit,
                 }
             }, 3000)
             // ไม่เจอใน 8 วิ -> หยุดแล้วลองใหม่ (Android ไม่ชอบสแกนค้างนาน)
-            main.postDelayed({ if (scanning) { stopScan(); misses++; if (pairAddr == null) onState("no C3 in pairing mode"); retry() } }, 8000)
+            main.postDelayed({
+                if (scanning) {
+                    stopScan(); misses++
+                    if (pairAddr == null) onState(if (raw) "no C3 in pairing mode|$anyN" else "no C3 in pairing mode")
+                    raw = !raw                       // รอบหน้าสลับแบบ (กรอง ↔ ไม่กรอง)
+                    retry()
+                }
+            }, 8000)
         } catch (e: Exception) {
             onState("scan error: ${e.message}")
             retry()
