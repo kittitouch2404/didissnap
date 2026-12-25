@@ -84,10 +84,10 @@ class C3Source implements CarSource {
     _tr = switch (hub.settings.c3Link) {
       1 => C3UdpLink(),
       2 => C3SppLink(hub.settings.c3SppAddr),
-      3 => C3SerialLink(hub.settings.c3ComPort),
+      3 => kDesktop ? C3SerialLink(hub.settings.c3ComPort) : C3AndroidUsbLink(),
       _ => kDesktop ? C3WinBleLink() : C3BleLink(),
     };
-    hub.c3ota.writer = (_tr is C3SppLink || _tr is C3SerialLink || _tr is C3WinBleLink) ? _tr.write : null; // OTA ทาง Bluetooth ธรรมดา ส่งผ่านช่องเดียวกัน
+    hub.c3ota.writer = (_tr is C3SppLink || _tr is C3SerialLink || _tr is C3WinBleLink || _tr is C3AndroidUsbLink) ? _tr.write : null; // OTA ทาง Bluetooth ธรรมดา ส่งผ่านช่องเดียวกัน
     _running = true;
     _run();
   }
@@ -456,6 +456,10 @@ class C3Source implements CarSource {
               ? 'กำลังต่อ Bluetooth ${hub.settings.c3SppName.isEmpty ? hub.settings.c3SppAddr : hub.settings.c3SppName}...'
               : _bleState.startsWith('spp failed')
               ? 'ต่อ Bluetooth ไม่ได้ — เสียบ Superlink อยู่ไหม? (บอร์ด 30 ขาเท่านั้น · รุ่น ESP32-C3 ใช้ Bluetooth ธรรมดาไม่ได้) จะลองใหม่เรื่อยๆ'
+              : _bleState == 'usb no device'
+              ? 'ไม่เจอสาย USB ของ Superlink — เสียบสายเข้าช่อง USB ของจอ (ช่องที่เสียบแฟลชไดรฟ์ได้) · Superlink ต้องมีไฟเลี้ยง'
+              : _bleState.startsWith('usb perm')
+              ? 'เจอ ${_bleState.substring(9)} แล้ว — กด "ตกลง / อนุญาต" ในหน้าต่างที่ขึ้นมา (ติ๊ก "ใช้เป็นค่าเริ่มต้น" จะไม่ถามอีก)'
               : _bleState == 'usb no port'
               ? 'ไม่เจอพอร์ต COM — เสียบสาย USB ของ Superlink (ติดตั้งไดรเวอร์ CP210x / CH340 ถ้าไม่ขึ้นใน Device Manager)'
               : _bleState.startsWith('usb opening')

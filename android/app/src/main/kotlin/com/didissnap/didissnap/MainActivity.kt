@@ -307,6 +307,19 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
                 "c3Write" -> result.success(c3?.write(call.argument<ByteArray>("b") ?: ByteArray(0)) ?: false)
+                "usbStart" -> {
+                    if (usbSer == null) usbSer = UsbSerial(this, { b -> usbSink?.success(b) }, { st -> usbSink?.success(st) })
+                    usbSer?.start()
+                    result.success(true)
+                }
+                "usbStop" -> { usbSer?.stop(); result.success(true) }
+                "usbWrite" -> {
+                    val u = usbSer
+                    val b = call.argument<ByteArray>("b") ?: ByteArray(0)
+                    if (u == null) result.success(false)
+                    else Thread { val ok = u.write(b); runOnUiThread { result.success(ok) } }.start()
+                }
+                "usbCurrent" -> result.success(usbSer?.current ?: "")
                 "c3WriteWait" -> {   // เขียนแล้วรอ C3 ตอบรับ (ใช้ส่งไฟล์เฟิร์มแวร์)
                     val c = c3
                     if (c == null) result.success(false)
@@ -610,6 +623,12 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        // สาย USB: ข้อมูลดิบ (ByteArray) + สถานะ (String)
+        EventChannel(messenger, "didissnap/usb").setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) { usbSink = events }
+            override fun onCancel(arguments: Any?) { usbSink = null }
+        })
+
         // C3 (BLE): แพ็กเก็ต (ByteArray) + สถานะ (String)
         EventChannel(messenger, "didissnap/c3").setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink?) { c3Sink = events }
@@ -661,6 +680,9 @@ class MainActivity : FlutterActivity() {
     private var c3: C3Ble? = null
     private var mcLock: android.net.wifi.WifiManager.MulticastLock? = null
     private var c3Sink: EventChannel.EventSink? = null
+    // สาย USB → Superlink (CDC / CP210x / CH340)
+    private var usbSer: UsbSerial? = null
+    private var usbSink: EventChannel.EventSink? = null
 
     // ---------------- เสียงเตือน ----------------
     private var player: android.media.MediaPlayer? = null

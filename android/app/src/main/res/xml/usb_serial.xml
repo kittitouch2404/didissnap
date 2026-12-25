@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- สาย USB ของ Superlink: ESP32-C3 (Espressif) · CP210x · CH340/CH341 -->
+<resources>
+    <usb-device vendor-id="12346" />
+    <usb-device vendor-id="4292" />
+    <usb-device vendor-id="6790" />
+</resources>

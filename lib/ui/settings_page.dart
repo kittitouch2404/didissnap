@@ -3390,6 +3390,7 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
                         ButtonSegment(value: 0, icon: Icon(Icons.bluetooth), label: Text('Bluetooth BLE')),
                         ButtonSegment(value: 2, icon: Icon(Icons.bluetooth_connected), label: Text('Bluetooth ธรรมดา')),
                         ButtonSegment(value: 1, icon: Icon(Icons.wifi), label: Text('WiFi (ฮอตสปอต)')),
+                        ButtonSegment(value: 3, icon: Icon(Icons.usb), label: Text('สาย USB')),
                       ],
                 selected: {s.c3Link},
                 onSelectionChanged: (v) {
@@ -3400,7 +3401,17 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
             ),
           ),
           if (!kDesktop) const _SysBtRow(),   // เช็ก / เปิด Bluetooth ของแอนดรอยด์ (จอจีนบางรุ่นไม่มีให้แอป)
-          if (s.c3Link == 3) ...[
+          if (s.c3Link == 3 && !kDesktop)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Text(
+                'เสียบสาย USB จาก Superlink เข้าช่อง USB ของจอ (ช่องที่เสียบแฟลชไดรฟ์ได้) · ไม่ต้องจับคู่ ไม่ใช้ Bluetooth / WiFi\n'
+                'รองรับ ESP32-C3 (USB ในตัว) และบอร์ด 30 ขา (CP210x / CH340) · เสียบครั้งแรกจอจะถามสิทธิ์ → ติ๊ก "ใช้เป็นค่าเริ่มต้น" แล้วกดตกลง\n'
+                'ต้องใช้เฟิร์มแวร์ Superlink 2026.12.02 ขึ้นไป',
+                style: TextStyle(color: kGrey, fontSize: 12),
+              ),
+            ),
+          if (s.c3Link == 3 && kDesktop) ...[
             ComPortPicker(
               value: s.c3ComPort,
               auto: true,

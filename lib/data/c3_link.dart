@@ -473,3 +473,122 @@ class C3SerialLink implements C3Link {
     current = '';
   }
 }
+
+/// สาย USB บนแอนดรอยด์ (จอเป็น USB host): Superlink ESP32-C3 / บอร์ด 30 ขา (CP210x / CH340)
+///  ไดรเวอร์อยู่ฝั่ง Kotlin (UsbSerial.kt) · แพ็กเก็ตเป็นบรรทัด "~base64" แบบเดียวกับ Windows
+///  ไม่ต้องจับคู่ (Superlink ถือว่าสายเสียบอยู่ = เจ้าของ)
+class C3AndroidUsbLink implements C3Link {
+  static const _ev = EventChannel('didissnap/usb');
+  static const _magic = 0x31444944;
+  final _ctrl = StreamController<dynamic>.broadcast();
+  StreamSubscription<dynamic>? _sub;
+  Timer? _t;
+  String _buf = '';
+  bool _run = false, _up = false, _gotPkt = false;
+  DateTime _openAt = DateTime.now(), _lastPkt = DateTime.now(), _lastPing = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// อุปกรณ์ที่ต่ออยู่ (โชว์ในหน้าตั้งค่า)
+  static String current = '';
+
+  @override
+  bool get isWifi => false;
+  @override
+  Stream<dynamic> get events => _ctrl.stream;
+
+  @override
+  Future<void> start(String pairAddr) async {
+    _run = true;
+    _sub = _ev.receiveBroadcastStream().listen(_onNative);
+    try {
+      await Native.m.invokeMethod('usbStart');
+    } catch (_) {
+      _ctrl.add('usb แอปเวอร์ชันนี้ยังไม่รองรับสาย USB');
+    }
+    _t = Timer.periodic(const Duration(milliseconds: 500), (_) => _tick());
+  }
+
+  void _onNative(dynamic e) {
+    if (!_run) return;
+    if (e is String) {
+      if (e == 'connected') {
+        _up = true;
+        _gotPkt = false;
+        _buf = '';
+        _openAt = DateTime.now();
+        _lastPing = DateTime.fromMillisecondsSinceEpoch(0);
+        Native.m.invokeMethod<String>('usbCurrent').then((v) => current = v ?? '').catchError((_) => '');
+      } else if (e == 'disconnected') {
+        _up = false;
+        current = '';
+      }
+      _ctrl.add(e);
+      return;
+    }
+    if (e is! Uint8List) return;
+    _buf += latin1.decode(e, allowInvalid: true);
+    var i = _buf.indexOf('\n');
+    while (i >= 0) {
+      final line = _buf.substring(0, i).trim();
+      _buf = _buf.substring(i + 1);
+      if (line.length > 1 && line.codeUnitAt(0) == 0x7E) {
+        try {
+          final b = Uint8List.fromList(base64.decode(line.substring(1)));
+          _gotPkt = true;
+          _lastPkt = DateTime.now();
+          _ctrl.add(b);
+        } catch (_) {}
+      }
+      i = _buf.indexOf('\n');
+    }
+    if (_buf.length > 4000) _buf = '';
+  }
+
+  void _tick() {
+    if (!_run || !_up) return;
+    final now = DateTime.now();
+    if (!_gotPkt && now.difference(_openAt).inMilliseconds > 5000) {
+      _openAt = now; // แจ้งซ้ำทุก 5 วิ (ยังส่ง ping ต่อ เผื่อ Superlink เพิ่งบูต)
+      _ctrl.add('usb ไม่มีข้อมูล $current');
+    }
+    if (_gotPkt && now.difference(_lastPkt).inSeconds > 6) {
+      _gotPkt = false;
+      _openAt = now;
+      _ctrl.add('usb $current เงียบ');
+    }
+    if (now.difference(_lastPing).inMilliseconds >= 1500) {
+      _lastPing = now;
+      final p = ByteData(8)
+        ..setUint32(0, _magic, Endian.little)
+        ..setUint8(4, 18); // ping ให้ Superlink รู้ว่าจอยังต่ออยู่ (เริ่ม / ส่งค่าต่อ)
+      write(p.buffer.asUint8List());
+    }
+  }
+
+  @override
+  Future<bool> write(Uint8List p) async {
+    if (!_up) return false;
+    try {
+      return await Native.m.invokeMethod<bool>('usbWrite', {'b': Uint8List.fromList(latin1.encode('~${base64.encode(p)}\n'))}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  void reject() {}
+
+  @override
+  void setPair(String addr) {}
+
+  @override
+  Future<void> stop() async {
+    _run = false;
+    _up = false;
+    current = '';
+    _t?.cancel();
+    await _sub?.cancel();
+    try {
+      await Native.m.invokeMethod('usbStop');
+    } catch (_) {}
+  }
+}

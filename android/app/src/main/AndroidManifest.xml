@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- สาย USB: Superlink เสียบเข้าจอ (USB host) -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <!-- WiFi: ESP32 / ELM327 WiFi -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -54,6 +56,11 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- เสียบสาย USB ของ Superlink → ถามครั้งเดียว ("ใช้เป็นค่าเริ่มต้น") แล้วได้สิทธิ์เองทุกครั้งที่เสียบ -->
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"/>
+            </intent-filter>
+            <meta-data android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" android:resource="@xml/usb_serial" />
         </activity>
         <!-- Didi Launcher: ทางเข้าปุ่ม Home (ส่งต่อไปหน้าหลักเดิม ไม่สร้างหน้าใหม่) · ตัว HOME filter ใส่ตอน build launcher -->
         <activity
