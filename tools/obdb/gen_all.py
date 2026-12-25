@@ -258,7 +258,8 @@ for repo in sorted(glob.glob(ROOT + '/Honda-*')):
         unit = UNIT.get(f.get('unit') or '', '')
         lo = f.get('min', 0); hi = f.get('max', 100)
         dec = 0 if (f.get('div', 1) == 1 and float(f.get('mul', 1)).is_integer()) else (1 if f.get('div', 1) <= 10 else 2)
-        cvtb = f['bix'] // 8 if ('Transmission' in s.get('path', '') and 'temperature' in s['name'].lower() and f['len'] == 8
+        nl = s['name'].lower()
+        cvtb = f['bix'] // 8 if (('transmission' in nl or 'cvt' in nl or 'atf' in nl) and 'temperature' in nl and f['len'] == 8
                                 and f.get('add') == -40 and f.get('mul', 1) == 1 and f.get('div', 1) == 1 and f['bix'] % 8 == 0) else -1
         items.append(dict(id=sid, cat=catOf(s), name=re.sub(r',\s*,', ',', s['name']), short=short(s['name']), unit=unit,
                           hdr='18DA' + c['hdr'][2:] + 'F1', cmd=cmd, f=fm, lo=lo, hi=hi, dec=dec, yset=set(yrs[sid]),
