@@ -9,7 +9,7 @@ import 'package:mqtt_client/mqtt_server_client.dart';
 import '../platform_info.dart';
 import 'app_log.dart';
 import 'hub.dart';
-import 'services.dart' show kGMetrics, metricOn, gInfo, DataLogger;
+import 'services.dart' show kGMetrics, metricOn, gInfoBase, DataLogger;
 
 // ======================================================================
 //  Telemetry: ส่งค่าสดจากรถไปที่พิทผ่านอินเทอร์เน็ต (MQTT)
@@ -286,7 +286,7 @@ class Telemetry extends ChangeNotifier {
         if (!metricOn(m, s)) continue;
         final x = m.get(d, s);
         if (x == null || !x.isFinite) continue;
-        v[gInfo(m, s).$1] = double.parse(x.toStringAsFixed(m.dec + 1));
+        v[gInfoBase(m, s).$1] = double.parse(x.toStringAsFixed(m.dec + 1));
       }
     }
     final j = <String, dynamic>{'t': DateTime.now().millisecondsSinceEpoch, 'v': v, 'cv': 2}; // cv = รุ่นคำสั่งพิทที่รถรองรับ

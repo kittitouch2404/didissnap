@@ -130,7 +130,7 @@ String? lnSymKind(String name, [String unit = '']) {
   final n = name.toUpperCase();
   if (n.contains('COOLANT') || n == 'ECT' || n.contains('WATER')) return 'coolant';
   if (n.contains('OIL') && (n.contains('PRESS') || unit == 'bar' || unit == 'kPa' || unit == 'psi')) return 'oilp';
-  if (n.contains('OIL') || n.contains('CVT TEMP')) return 'oilt';
+  if (n.contains('OIL') || n.contains('CVT TEMP') || n.contains('ATF') || (n.contains('TRAN') && n.contains('TEMP'))) return 'oilt';
   if (n.contains('VOLT') || n.contains('BATT')) return 'batt';
   if (n.contains('AFR') || n.contains('LAMBDA') || n.contains('O2')) return 'afr';
   if (n.contains('BOOST') || n == 'MAP') return 'boost';
@@ -146,7 +146,7 @@ int lnSymWarn(String name, double? v) {
   if (v == null) return 0;
   final n = name.toUpperCase();
   if (n.contains('COOLANT') || n == 'ECT') return v >= 108 ? 2 : v >= 102 ? 1 : 0;
-  if (n.contains('OIL') || n.contains('CVT TEMP')) return v >= 130 ? 2 : v >= 120 ? 1 : 0;
+  if (n.contains('OIL') || n.contains('CVT TEMP') || n.contains('ATF') || (n.contains('TRAN') && n.contains('TEMP'))) return v >= 130 ? 2 : v >= 120 ? 1 : 0;
   if (n.contains('VOLT') || n.contains('BATT')) return v < 11.5 ? 2 : v < 12.2 ? 1 : 0;
   if (n == 'IAT') return v >= 65 ? 2 : v >= 55 ? 1 : 0;
   return 0;

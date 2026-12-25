@@ -469,14 +469,14 @@ class _LiveDataPageState extends State<LiveDataPage> {
     final r = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('${tr('เปลี่ยนชื่อที่แสดง')} · ${gInfo(kGMetrics[i], s).$1}'),
+        title: Text('${tr('เปลี่ยนชื่อที่แสดง')} · ${gInfoBase(kGMetrics[i], s).$1}'),
         content: SizedBox(
           width: 360,
           child: TextField(
             controller: c,
             autofocus: true,
             maxLength: 40,
-            decoration: InputDecoration(hintText: gInfo(kGMetrics[i], s).$1, helperText: tr('ปล่อยว่าง = ใช้ชื่อเดิม')),
+            decoration: InputDecoration(hintText: gInfoBase(kGMetrics[i], s).$1, helperText: tr('ปล่อยว่าง = ใช้ชื่อเดิม')),
             onSubmitted: (v) => Navigator.pop(ctx, v),
           ),
         ),

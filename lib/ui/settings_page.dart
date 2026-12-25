@@ -559,6 +559,35 @@ class _UnitsSection extends StatelessWidget {
         onChanged: (v) => on(v ?? ''),
       );
 
+  int get _nRen => kGMetrics.where((m) => s.liveLabel(m.name).isNotEmpty).length;
+
+  /// ตั้งชื่อที่โชว์ของค่านี้ (ว่าง = กลับเป็นชื่อเดิม) · ใช้ร่วมกับ "เปลี่ยนชื่อที่แสดง" ในหน้า Live data
+  Future<void> _rename(BuildContext context, GMetric m) async {
+    final c = TextEditingController(text: s.liveLabel(m.name));
+    final r = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${tr('ชื่อที่โชว์')} · ${gInfoBase(m, s).$1}'),
+        content: SizedBox(
+          width: 360,
+          child: TextField(
+            controller: c,
+            autofocus: true,
+            maxLength: 24,
+            decoration: InputDecoration(hintText: gInfoBase(m, s).$1, helperText: tr('ปล่อยว่าง = ใช้ชื่อเดิม')),
+            onSubmitted: (v) => Navigator.pop(ctx, v),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, ''), child: Text(tr('ใช้ชื่อเดิม'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ยกเลิก')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('บันทึก')),
+        ],
+      ),
+    );
+    if (r != null) s.setLiveLabel(m.name, r.trim());
+  }
+
   @override
   Widget build(BuildContext context) {
     final metric = UCat.values.every((c) => s.unitCatOf(c).isEmpty) && s.unitOverrides.isEmpty;
@@ -634,6 +663,24 @@ class _UnitsSection extends StatelessWidget {
                     onChanged: (v) => s.setDecOverride(m.name, v == null || v < 0 ? null : v),
                   ),
                 ]),
+          ],
+        ),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: Text('${tr('ชื่อที่โชว์ (ตั้งเอง)')}${_nRen == 0 ? '' : ' ($_nRen)'}'),
+          subtitle: Text(tr('เปลี่ยนชื่อค่าที่โชว์บนหน้าปัด / Launcher / Live data / กราฟ เช่น CVT TEMP → ATF TEMP · ปล่อยว่าง = ชื่อเดิม'),
+              style: const TextStyle(fontSize: 12)),
+          children: [
+            for (final m in kGMetrics)
+              if (metricOn(m, s) || s.liveLabel(m.name).isNotEmpty)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(gInfo(m, s).$1, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: s.liveLabel(m.name).isEmpty ? null : Text('${tr('ชื่อเดิม')}: ${gInfoBase(m, s).$1}', style: const TextStyle(fontSize: 11.5)),
+                  trailing: const Icon(Icons.edit_outlined, size: 18),
+                  onTap: () => _rename(context, m),
+                ),
           ],
         ),
         Text(tr('ไฟล์ log / CSV / ค่าที่ส่งพิท ยังเก็บหน่วยเดิม · หน้าปัดแบบเข็ม / หน้าจูน ยังใช้หน่วยเดิม · MultiLog มีผลกับไฟล์ที่เปิดหลังเปลี่ยน'),

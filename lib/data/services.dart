@@ -135,7 +135,15 @@ int metricDec(GMetric m) {
 }
 
 /// ชื่อ / หน่วย / ช่วง ที่โชว์ (แปลงหน่วยตามที่ตั้งในหน้าหน่วยแล้ว) — ใช้แสดงผลเท่านั้น
+///  ชื่อ = ชื่อที่ผู้ใช้ตั้งเอง (หน้าหน่วย → ชื่อที่โชว์ / หน้า Live data) ถ้ามี · มีผลทุกหน้าที่โชว์ค่า
 (String, String, double, double) gInfo(GMetric m, AppSettings s) {
+  final r = gInfoBase(m, s);
+  final l = s.liveLabel(m.name).trim();
+  return l.isEmpty ? r : (l, r.$2, r.$3, r.$4);
+}
+
+/// เหมือน gInfo แต่ไม่ใช้ชื่อที่ตั้งเอง (ชื่อเดิม: ส่งพิท / ค้นคอลัมน์ / ช่องใส่ชื่อ)
+(String, String, double, double) gInfoBase(GMetric m, AppSettings s) {
   final r = gInfoRaw(m, s);
   final c = unitConv(m.name, r.$2, metricDec(m), s);
   if (c == null) return r;
