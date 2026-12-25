@@ -16,7 +16,7 @@ class AssistantAvatar extends StatelessWidget {
   const AssistantAvatar({super.key, required this.path, this.size = 64, this.light = false});
   final String path;
   final double size;
-  /// ธีมฟ้า-ขาว: กรอบขาว + วงแสงลอยเหนือหัว
+  /// ธีมฟ้า-ขาว: กรอบขาว
   final bool light;
   @override
   Widget build(BuildContext context) {
@@ -34,43 +34,13 @@ class AssistantAvatar extends StatelessWidget {
       child: Container(width: size, height: size, color: light ? const Color(0xFFDDEFFF) : const Color(0xFF2A2D34), alignment: Alignment.center, child: child),
     );
     if (!light) return pic;
-    return SizedBox(
-      width: size + 6,
-      height: size + 6 + size * 0.22,
-      child: Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
-        Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(size * 0.26),
-              border: Border.all(color: const Color(0xFF8FD3FF), width: 1.5)),
-          child: pic,
-        ),
-        Positioned(top: 0, child: CustomPaint(size: Size(size * 0.7, size * 0.2), painter: _HaloPainter())),
-      ]),
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(size * 0.26),
+          border: Border.all(color: const Color(0xFF8FD3FF), width: 1.5)),
+      child: pic,
     );
   }
-}
-
-/// วงแสงรูปวงรีลอยเหนือตัวละคร (วาดเอง)
-class _HaloPainter extends CustomPainter {
-  @override
-  void paint(Canvas c, Size s) {
-    final r = Rect.fromLTWH(0, 0, s.width, s.height);
-    c.drawOval(r.inflate(2), Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5
-      ..color = const Color(0x558FD3FF));
-    c.drawOval(r, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..color = const Color(0xFF6EC6FF));
-    c.drawOval(r.deflate(3), Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..color = const Color(0xFFFFB3D9));
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter old) => false;
 }
 
 /// กล่องข้อความผู้ช่วย (วางมุมซ้ายล่างเหนือทุกหน้า) · หายเองใน 8 วิ · แตะเพื่อปิด

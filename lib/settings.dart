@@ -1065,7 +1065,7 @@ class AppSettings extends ChangeNotifier {
   /// คำที่ผู้ช่วยใช้เรียกผู้ใช้ (น้ำเสียงผู้ช่วยนักเรียน / รุ่นพี่สายชิล)
   String get asCall => _s('asCall', 'เซนเซย์');
   set asCall(String v) => _setStrN('asCall', v);
-  /// หน้าตากล่องข้อความ: 0 มืด · 1 ฟ้า-ขาว (มีวงแสงเหนือตัวละคร)
+  /// หน้าตากล่องข้อความ: 0 มืด · 1 ฟ้า-ขาว
   int get asTheme => _i('asTheme', 0).clamp(0, 1);
   set asTheme(int v) => _setI('asTheme', v);
   int get asVol => _i('asVol', 90).clamp(0, 100);
