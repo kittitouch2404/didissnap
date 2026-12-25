@@ -380,9 +380,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
                 )
             else
             for (final t in SourceType.values)
-              if (t != SourceType.comElm && t != SourceType.j2534 &&
-                  // ELM327 Bluetooth / WiFi ซ่อนไว้ (เปิดในโหมดเซอร์วิส) · ถ้ากำลังใช้อยู่ยังโชว์ไว้
-                  !(s.elmHidden && (t == SourceType.btElm || t == SourceType.wifiElm) && s.source != t))
+              if (t != SourceType.comElm && t != SourceType.j2534)
               RadioListTile<SourceType>(
                 dense: true,
                 value: t,

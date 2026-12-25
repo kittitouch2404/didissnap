@@ -549,12 +549,6 @@ class _AdvancedState extends State<_Advanced> {
               value: s.svcAssistOn,
               onChanged: (v) => s.svcAssistOn = v,
             ),
-            SwitchListTile(
-              title: const Text('OBD2 ELM327 Bluetooth / WiFi'),
-              subtitle: const Text('เปิด = มีตัวเลือก ELM327 ในแหล่งข้อมูล · ปิด = ซ่อน (ถ้ากำลังใช้อยู่ยังโชว์ไว้)'),
-              value: s.svcElmOn,
-              onChanged: (v) => s.svcElmOn = v,
-            ),
             const Divider(),
           ],
           Text(tr('การเชื่อมต่อ'), style: TextStyle(fontWeight: FontWeight.w900, color: Ui.accent)),
