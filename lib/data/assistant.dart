@@ -79,7 +79,7 @@ class DriveAssistant {
 
   /// เรียกทุก ~1 วินาที (จาก DataHub)
   void tick(CarData d, bool conn) {
-    if (!s.asOn) {
+    if (!s.asOn || s.assistHidden) {
       _conn = conn;
       return;
     }

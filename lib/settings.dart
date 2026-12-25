@@ -174,6 +174,14 @@ class AppSettings extends ChangeNotifier {
   bool get svcLapOn => _b('svcLapOn', false);
   set svcLapOn(bool v) => _setB('svcLapOn', v);
   bool get lapHidden => (kLivelog || kLauncher) && !kDesktop && !svcLapOn;
+  /// โหมดเซอร์วิส (Didislivelog แอนดรอย / Didi Launcher): แหล่งข้อมูล OBD2 ELM327 Bluetooth / WiFi · ค่าเริ่ม ซ่อน
+  bool get svcElmOn => _b('svcElmOn', false);
+  set svcElmOn(bool v) => _setB('svcElmOn', v);
+  bool get elmHidden => (kLivelog || kLauncher) && !kDesktop && !svcElmOn;
+  /// โหมดเซอร์วิส: ผู้ช่วยเตือน (พูดภาษาไทย) · ค่าเริ่ม ซ่อน (ซ่อน = ไม่ทำงานด้วย)
+  bool get svcAssistOn => _b('svcAssistOn', false);
+  set svcAssistOn(bool v) => _setB('svcAssistOn', v);
+  bool get assistHidden => (kLivelog || kLauncher) && !kDesktop && !svcAssistOn;
   bool get svcJ2534Verbose => _b('svcJVerb', false);
   set svcJ2534Verbose(bool v) => _setB('svcJVerb', v);
 

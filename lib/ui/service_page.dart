@@ -542,6 +542,19 @@ class _AdvancedState extends State<_Advanced> {
                 if (!v) widget.hub.lap.lapMode = false;
               },
             ),
+            Text(tr('ฟีเจอร์เพิ่ม'), style: TextStyle(fontWeight: FontWeight.w900, color: Ui.accent)),
+            SwitchListTile(
+              title: const Text('ผู้ช่วยเตือน (พูดภาษาไทย)'),
+              subtitle: const Text('เปิด = มีเมนู "ผู้ช่วยเตือน" ในทริป / เตือน · ปิด = ซ่อนเมนูและหยุดพูดเตือน'),
+              value: s.svcAssistOn,
+              onChanged: (v) => s.svcAssistOn = v,
+            ),
+            SwitchListTile(
+              title: const Text('OBD2 ELM327 Bluetooth / WiFi'),
+              subtitle: const Text('เปิด = มีตัวเลือก ELM327 ในแหล่งข้อมูล · ปิด = ซ่อน (ถ้ากำลังใช้อยู่ยังโชว์ไว้)'),
+              value: s.svcElmOn,
+              onChanged: (v) => s.svcElmOn = v,
+            ),
             const Divider(),
           ],
           Text(tr('การเชื่อมต่อ'), style: TextStyle(fontWeight: FontWeight.w900, color: Ui.accent)),

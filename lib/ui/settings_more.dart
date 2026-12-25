@@ -61,7 +61,7 @@ class TripAlertTab extends StatelessWidget {
         ),
         _StepRow('เตือนทุก', s.oilEvery, 0, 20000, 500, (v) => s.oilEvery = v, fmt: (v) => v == 0 ? 'ปิด' : '$v km'),
         const _Header('เสียง/แถบเตือน'),
-        if (!kDesktop)
+        if (!kDesktop && !s.assistHidden)
           ListTile(
             leading: const Icon(Icons.support_agent),
             title: const Text('ผู้ช่วยเตือน (พูดภาษาไทย)'),
