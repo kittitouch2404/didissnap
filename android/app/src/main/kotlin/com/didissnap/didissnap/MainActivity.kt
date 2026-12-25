@@ -320,6 +320,15 @@ class MainActivity : FlutterActivity() {
                     else Thread { val ok = u.write(b); runOnUiThread { result.success(ok) } }.start()
                 }
                 "usbCurrent" -> result.success(usbSer?.current ?: "")
+                "ttsSpeak" -> {
+                    speaker.speak(call.argument<String>("text") ?: "",
+                        ((call.argument<Int>("rate") ?: 100) / 100f).coerceIn(0.5f, 2f),
+                        ((call.argument<Int>("vol") ?: 90) / 100f).coerceIn(0f, 1f))
+                    result.success(true)
+                }
+                "ttsStop" -> { speaker.stop(); result.success(true) }
+                "ttsStatus" -> result.success(speaker.check())
+                "ttsSettings" -> result.success(speaker.openSettings())
                 "c3WriteWait" -> {   // เขียนแล้วรอ C3 ตอบรับ (ใช้ส่งไฟล์เฟิร์มแวร์)
                     val c = c3
                     if (c == null) result.success(false)
@@ -682,6 +691,8 @@ class MainActivity : FlutterActivity() {
     private var c3Sink: EventChannel.EventSink? = null
     // สาย USB → Superlink (CDC / CP210x / CH340)
     private var usbSer: UsbSerial? = null
+    // ผู้ช่วยเตือน: เสียงอ่านภาษาไทย
+    private val speaker by lazy { Speaker(this) }
     private var usbSink: EventChannel.EventSink? = null
 
     // ---------------- เสียงเตือน ----------------

@@ -38,6 +38,7 @@ import '../settings.dart';
 import 'esp32_pics_ui.dart';
 import 'cvt_scan_page.dart';
 import 'obdb_preset_page.dart';
+import 'assistant_ui.dart';
 import 'paint_utils.dart';
 import '../data/pic_dash_cfg.dart';
 import 'shift_alert.dart';

@@ -109,6 +109,36 @@ class Native {
     } catch (_) {}
   }
 
+  /// ผู้ช่วยเตือน: พูดภาษาไทย (rate / vol เป็น %)
+  static Future<void> ttsSpeak(String text, {int rate = 100, int vol = 90}) async {
+    try {
+      await m.invokeMethod('ttsSpeak', {'text': text, 'rate': rate, 'vol': vol});
+    } catch (_) {}
+  }
+
+  static Future<void> ttsStop() async {
+    try {
+      await m.invokeMethod('ttsStop');
+    } catch (_) {}
+  }
+
+  /// 'init' · 'ok' (มีเสียงไทย) · 'no-thai' · 'none' · '' = ใช้ไม่ได้ (Windows / แอปเก่า)
+  static Future<String> ttsStatus() async {
+    try {
+      return await m.invokeMethod<String>('ttsStatus') ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  static Future<bool> ttsSettings() async {
+    try {
+      return await m.invokeMethod<bool>('ttsSettings') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> tone(int kind, int ms, int vol) async {
     try {
       await m.invokeMethod('tone', {'kind': kind, 'ms': ms, 'vol': vol});

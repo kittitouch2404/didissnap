@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../settings.dart';
+import 'assistant.dart';
 import 'c3_cal.dart';
 import 'peaks.dart';
 import 'c3_ota.dart';
@@ -72,6 +73,8 @@ class DataHub extends ChangeNotifier {
   }
 
   late final AlertEngine alerts = AlertEngine(settings);
+  /// ผู้ช่วยเตือน (พูดภาษาไทย + กล่องข้อความ)
+  late final DriveAssistant assistant = DriveAssistant(settings);
   late final GpsCal gps = GpsCal(settings, data);
   /// ค่าปรับ gain/offset ที่เก็บใน C3 (โหมด C3)
   final C3Cal c3cal = C3Cal();
@@ -101,6 +104,7 @@ class DataHub extends ChangeNotifier {
       settings.flushTrip();
     }
     alerts.tick(data, conn);
+    assistant.tick(data, conn);
     if (conn) peaks.tick(data, settings);
   }
 

@@ -1044,6 +1044,42 @@ class AppSettings extends ChangeNotifier {
     _p.setStringList('lnDock', l);
     notifyListeners();
   }
+  // ---------- ผู้ช่วยเตือน (พูดภาษาไทย + กล่องข้อความ) ----------
+  bool get asOn => _b('asOn', false);
+  set asOn(bool v) => _setB('asOn', v);
+  /// พูดออกเสียง (ปิด = โชว์แค่กล่องข้อความ)
+  bool get asVoice => _b('asVoice', true);
+  set asVoice(bool v) => _setB('asVoice', v);
+  /// น้ำเสียง: 0 สุภาพ · 1 เป็นกันเอง · 2 กวน ๆ
+  int get asStyle => _i('asStyle', 1).clamp(0, 2);
+  set asStyle(int v) => _setI('asStyle', v);
+  /// ลงท้าย: 0 ครับ · 1 ค่ะ · 2 ไม่มี
+  int get asEnd => _i('asEnd', 0).clamp(0, 2);
+  set asEnd(int v) => _setI('asEnd', v);
+  /// ความเร็วเสียงพูด % (50-200)
+  int get asRate => _i('asRate', 100).clamp(50, 200);
+  set asRate(int v) => _setI('asRate', v);
+  int get asVol => _i('asVol', 90).clamp(0, 100);
+  set asVol(int v) => _setI('asVol', v);
+  /// เตือนขับเร็วเกิน (km/h)
+  int get asSpeedKmh => _i('asSpeedKmh', 120);
+  set asSpeedKmh(int v) => _setI('asSpeedKmh', v);
+  /// เตือนพักหลังขับต่อเนื่อง (นาที) · 0 = ปิด
+  int get asRestMin => _i('asRestMin', 120);
+  set asRestMin(int v) => _setI('asRestMin', v);
+  /// เตือนน้ำมันเกียร์ / CVT ร้อน (°C)
+  int get asCvtHot => _i('asCvtHot', 105);
+  set asCvtHot(int v) => _setI('asCvtHot', v);
+  /// เรื่องที่ปิดไว้ (key คั่นด้วย ,)
+  bool asRule(String k) => !_s('asOff', '').split(',').contains(k);
+  void setAsRule(String k, bool on) {
+    final l = _s('asOff', '').split(',').where((e) => e.isNotEmpty && e != k).toList();
+    if (!on) l.add(k);
+    _setStrN('asOff', l.join(','));
+  }
+  /// รูป / GIF ตัวละครผู้ช่วย ('' = ไอคอน)
+  String get asPic => _s('asPic', '');
+  set asPic(String v) => _setStrN('asPic', v);
   String get lnMusic => _s('lnMusic', '');
   set lnMusic(String v) => _setStrN('lnMusic', v);
   void _setStrN(String k, String v) {

@@ -16,6 +16,7 @@ import 'data/key_sound.dart';
 import 'data/native.dart';
 import 'settings.dart';
 import 'data/updater.dart';
+import 'ui/assistant_ui.dart';
 import 'ui/mini_dash.dart';
 import 'ui/gfx.dart';
 import 'ui/boot_logo.dart';
@@ -223,7 +224,14 @@ class _DashAppState extends State<DashApp> {
       scrollBehavior: const MaterialScrollBehavior().copyWith(
           dragDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.trackpad, PointerDeviceKind.stylus}),
       builder: (context, child) {
-        final c = LangScope(child: child ?? const SizedBox());
+        final c0 = LangScope(child: child ?? const SizedBox());
+        // ผู้ช่วยเตือน: กล่องข้อความมุมซ้ายล่างเหนือทุกหน้า
+        final c = kDesktop
+            ? c0
+            : Stack(children: [
+                Positioned.fill(child: c0),
+                Positioned(left: 16, bottom: 16, child: AssistantBubble(as: widget.hub.assistant, settings: widget.settings)),
+              ]);
         if (!kDesktop || Ui.scale == 1) return c;
         // คอม: ขนาดตัวหนังสือทั้งโปรแกรม (ตั้งในหน้าตาโปรแกรม)
         return MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(Ui.scale)), child: c);

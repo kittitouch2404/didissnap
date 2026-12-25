@@ -61,6 +61,14 @@ class TripAlertTab extends StatelessWidget {
         ),
         _StepRow('เตือนทุก', s.oilEvery, 0, 20000, 500, (v) => s.oilEvery = v, fmt: (v) => v == 0 ? 'ปิด' : '$v km'),
         const _Header('เสียง/แถบเตือน'),
+        if (!kDesktop)
+          ListTile(
+            leading: const Icon(Icons.support_agent),
+            title: const Text('ผู้ช่วยเตือน (พูดภาษาไทย)'),
+            subtitle: Text(s.asOn ? 'เปิดอยู่ · ขับเร็ว / น้ำร้อน / ไดชาร์จ / พักรถ / สรุปทริป ...' : 'ปิดอยู่ · แตะเพื่อตั้งค่า'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AssistantPage(settings: s, as: hub.assistant))),
+          ),
         SwitchListTile(
           dense: true,
           title: Text('น้ำร้อน (≥ ${s.ectWarn} °C)'),
