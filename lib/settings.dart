@@ -1050,8 +1050,8 @@ class AppSettings extends ChangeNotifier {
   /// พูดออกเสียง (ปิด = โชว์แค่กล่องข้อความ)
   bool get asVoice => _b('asVoice', true);
   set asVoice(bool v) => _setB('asVoice', v);
-  /// น้ำเสียง: 0 สุภาพ · 1 เป็นกันเอง · 2 กวน ๆ
-  int get asStyle => _i('asStyle', 1).clamp(0, 2);
+  /// น้ำเสียง: 0 สุภาพ · 1 เป็นกันเอง · 2 กวน ๆ · 3 ผู้ช่วยนักเรียน (ร่าเริง) · 4 รุ่นพี่สายชิล (ง่วง ๆ)
+  int get asStyle => _i('asStyle', 1).clamp(0, 4);
   set asStyle(int v) => _setI('asStyle', v);
   /// ลงท้าย: 0 ครับ · 1 ค่ะ · 2 ไม่มี
   int get asEnd => _i('asEnd', 0).clamp(0, 2);
@@ -1059,6 +1059,15 @@ class AppSettings extends ChangeNotifier {
   /// ความเร็วเสียงพูด % (50-200)
   int get asRate => _i('asRate', 100).clamp(50, 200);
   set asRate(int v) => _setI('asRate', v);
+  /// ระดับเสียงพูด (สูง/ต่ำ) % (50-200)
+  int get asPitch => _i('asPitch', 100).clamp(50, 200);
+  set asPitch(int v) => _setI('asPitch', v);
+  /// คำที่ผู้ช่วยใช้เรียกผู้ใช้ (น้ำเสียงผู้ช่วยนักเรียน / รุ่นพี่สายชิล)
+  String get asCall => _s('asCall', 'เซนเซย์');
+  set asCall(String v) => _setStrN('asCall', v);
+  /// หน้าตากล่องข้อความ: 0 มืด · 1 ฟ้า-ขาว (มีวงแสงเหนือตัวละคร)
+  int get asTheme => _i('asTheme', 0).clamp(0, 1);
+  set asTheme(int v) => _setI('asTheme', v);
   int get asVol => _i('asVol', 90).clamp(0, 100);
   set asVol(int v) => _setI('asVol', v);
   /// เตือนขับเร็วเกิน (km/h)

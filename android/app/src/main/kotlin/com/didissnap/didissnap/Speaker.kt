@@ -16,7 +16,7 @@ class Speaker(private val ctx: Context) {
     private var tts: TextToSpeech? = null
     @Volatile var status = "init"
         private set
-    private var pending: Triple<String, Float, Float>? = null
+    private var pending: Pair<String, FloatArray>? = null
 
     private fun ensure() {
         if (tts != null) return
@@ -31,19 +31,20 @@ class Speaker(private val ctx: Context) {
                     .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             } catch (e: Exception) {}
-            pending?.let { (s, rate, vol) -> pending = null; speak(s, rate, vol) }
+            pending?.let { (s, a) -> pending = null; speak(s, a[0], a[1], a[2]) }
         }
     }
 
     fun check(): String { ensure(); return status }
 
-    fun speak(text: String, rate: Float, vol: Float) {
+    fun speak(text: String, rate: Float, vol: Float, pitch: Float = 1f) {
         ensure()
         val t = tts
-        if (t == null || status == "init") { pending = Triple(text, rate, vol); return }
+        if (t == null || status == "init") { pending = Pair(text, floatArrayOf(rate, vol, pitch)); return }
         if (status == "none") return
         try {
             t.setSpeechRate(rate)
+            t.setPitch(pitch)
             val b = Bundle()
             b.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, vol)
             t.speak(text, TextToSpeech.QUEUE_FLUSH, b, "as")

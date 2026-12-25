@@ -110,9 +110,9 @@ class Native {
   }
 
   /// ผู้ช่วยเตือน: พูดภาษาไทย (rate / vol เป็น %)
-  static Future<void> ttsSpeak(String text, {int rate = 100, int vol = 90}) async {
+  static Future<void> ttsSpeak(String text, {int rate = 100, int vol = 90, int pitch = 100}) async {
     try {
-      await m.invokeMethod('ttsSpeak', {'text': text, 'rate': rate, 'vol': vol});
+      await m.invokeMethod('ttsSpeak', {'text': text, 'rate': rate, 'vol': vol, 'pitch': pitch});
     } catch (_) {}
   }
 

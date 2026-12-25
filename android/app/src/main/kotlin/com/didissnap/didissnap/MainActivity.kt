@@ -323,7 +323,8 @@ class MainActivity : FlutterActivity() {
                 "ttsSpeak" -> {
                     speaker.speak(call.argument<String>("text") ?: "",
                         ((call.argument<Int>("rate") ?: 100) / 100f).coerceIn(0.5f, 2f),
-                        ((call.argument<Int>("vol") ?: 90) / 100f).coerceIn(0f, 1f))
+                        ((call.argument<Int>("vol") ?: 90) / 100f).coerceIn(0f, 1f),
+                        ((call.argument<Int>("pitch") ?: 100) / 100f).coerceIn(0.5f, 2f))
                     result.success(true)
                 }
                 "ttsStop" -> { speaker.stop(); result.success(true) }
