@@ -1067,6 +1067,9 @@ class AppSettings extends ChangeNotifier {
   set asCall(String v) => _setStrN('asCall', v);
   /// หน้าตากล่องข้อความ: 0 มืด · 1 ฟ้า-ขาว
   int get asTheme => _i('asTheme', 0).clamp(0, 1);
+  /// ขนาดรูปตัวละครข้างกล่องข้อความ (px)
+  int get asPicSize => _i('asPicSize', 120).clamp(60, 220);
+  set asPicSize(int v) => _setI('asPicSize', v);
   set asTheme(int v) => _setI('asTheme', v);
   int get asVol => _i('asVol', 90).clamp(0, 100);
   set asVol(int v) => _setI('asVol', v);

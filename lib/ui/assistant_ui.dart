@@ -104,7 +104,7 @@ class _AssistantBubbleState extends State<AssistantBubble> {
                 child: Material(
                   type: MaterialType.transparency,
                   child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    AssistantAvatar(path: widget.settings.asPic, size: 64, light: light),
+                    AssistantAvatar(path: widget.settings.asPic, size: widget.settings.asPicSize.toDouble(), light: light),
                     const SizedBox(width: 8),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 460),
@@ -255,6 +255,10 @@ class _AssistantPageState extends State<AssistantPage> {
               if (s.asPic.isNotEmpty) TextButton(onPressed: () => s.asPic = '', child: const Text('ใช้ไอคอน')),
             ]),
           ),
+          _step('ขนาดรูปตัวละคร', s.asPicSize, 60, 220, 10, (v) {
+            s.asPicSize = v;
+            widget.as.test();
+          }, (v) => '$v px'),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
