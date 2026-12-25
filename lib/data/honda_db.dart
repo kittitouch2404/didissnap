@@ -739,7 +739,7 @@ class HondaLive {
       if (ba != null && ba > -1.2 && ba < 4) return ba;
       final ss = s;
       if (ss != null) {
-        final k = stdSlotOf([for (var i = 0; i < 4; i++) ss.customPid(i)], 1);
+        final k = stdSlotOf([for (var i = 0; i < AppSettings.nCustom; i++) ss.customPid(i)], 1);
         final v = k >= 0 ? cd.custNow(k) : null;
         if (v != null && v > -1.2 && v < 4) return v;
       }

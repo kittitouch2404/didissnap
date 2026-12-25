@@ -1212,7 +1212,8 @@ class AppSettings extends ChangeNotifier {
   }
 
   // ---------- Custom PID 4 ช่อง (แบบ Torque) ----------
-  static const int nCustom = 4;
+  /// ช่อง Custom PID (1-4 เดิม + 5-12 ใหม่ · Superlink ต้องเฟิร์มแวร์ 2026.12.25 ขึ้นไปถึงจะถามช่อง 5-12)
+  static const int nCustom = 12;
   final Map<int, CustomPid> _cpCache = {};
   CustomPid customPid(int i) {
     final c = _cpCache[i];

@@ -100,7 +100,8 @@ class _Parser {
   }
 
   int _byte(String ch) {
-    final k = ch.codeUnitAt(0) - 65;
+    // A..Z = ไบต์ 0-25 · AA..AZ = 26-51 (แบบ Torque)
+    final k = ch.length == 2 && ch[0] == 'A' ? 26 + ch.codeUnitAt(1) - 65 : (ch.length == 1 ? ch.codeUnitAt(0) - 65 : -1);
     if (k < 0 || k >= b.length) throw const FormatException('byte');
     return b[k];
   }
@@ -121,8 +122,8 @@ class _Parser {
       if (e < 0) throw const FormatException('}');
       final inner = s.substring(i + 1, e).split(':');
       i = e + 1;
-      final bit = int.parse(inner[1]);
-      return ((_byte(inner[0]) >> bit) & 1).toDouble();
+      final bit = int.parse(inner[1].trim());
+      return ((_byte(inner[0].trim().toUpperCase()) >> bit) & 1).toDouble();
     }
     // ฟังก์ชัน: SIGNED(x) = มีเครื่องหมาย 8 บิต · S16(x) = 16 บิต (แปลงมาจาก Torque)
     final fn = RegExp(r'([A-Z][A-Z0-9]+)\(').matchAsPrefix(s, i);

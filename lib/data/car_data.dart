@@ -68,9 +68,10 @@ class CarData {
   double? lambda; // lambda จากเซนเซอร์ A/F (PID 34/24) -> AFR = lambda x stoich
   double? cvtTemp; // อุณหภูมิน้ำมันเกียร์ CVT °C (ทดลอง)
   /// Custom PID 4 ช่อง: ค่าล่าสุด / เวลาที่ได้ / คำตอบดิบ
-  final List<double?> cust = List<double?>.filled(4, null);
-  final List<DateTime> custAt = List<DateTime>.filled(4, DateTime.fromMillisecondsSinceEpoch(0));
-  final List<String> custRaw = List<String>.filled(4, '');
+  // Custom PID 1-12 (AppSettings.nCustom)
+  final List<double?> cust = List<double?>.filled(12, null);
+  final List<DateTime> custAt = List<DateTime>.filled(12, DateTime.fromMillisecondsSinceEpoch(0));
+  final List<String> custRaw = List<String>.filled(12, '');
   double? custNow(int k) =>
       cust[k] != null && DateTime.now().difference(custAt[k]).inSeconds < 5 ? cust[k] : null;
   /// ก้อนข้อมูล Honda ล่าสุด: DID → (คำตอบเริ่มที่ 62, เวลา)
@@ -182,7 +183,7 @@ class CarData {
     lambda = null;
     cvtTemp = null;
     oil = null;
-    for (var k = 0; k < 4; k++) {
+    for (var k = 0; k < cust.length; k++) {
       cust[k] = null;
     }
     timing = null;

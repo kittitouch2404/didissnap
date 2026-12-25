@@ -16,15 +16,16 @@ static float atom(P& p) {
   char c = p.c();
   if (!c) { p.err = true; return 0; }
   if (c == '(') { p.s++; float v = expr(p); if (p.c() != ')') p.err = true; else p.s++; return v; }
-  if (c == '{') {                                        // {A:7}
+  if (c == '{') {                                        // {A:7} · {AB:3} = ไบต์ 27 บิต 3
     p.s++;
     char L = toupper(p.c()); p.s++;
+    int k = L - 'A';
+    if (L == 'A' && isalpha((unsigned char)p.c())) { k = 26 + (toupper(p.c()) - 'A'); p.s++; }
     if (p.c() != ':') { p.err = true; return 0; }
     p.s++;
     int bit = strtol(p.s, (char**)&p.s, 10);
     if (p.c() != '}') { p.err = true; return 0; }
     p.s++;
-    int k = L - 'A';
     if (k < 0 || k >= p.n || bit < 0 || bit > 7) { p.err = true; return 0; }
     return (p.b[k] >> bit) & 1;
   }

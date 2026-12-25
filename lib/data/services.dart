@@ -95,6 +95,9 @@ final List<GMetric> kGMetrics = [
   // ---- ค่าเทอร์โบ / DI มาตรฐาน (ถามเองในลูปหลัก) · ต่อท้ายเสมอ
   for (final (n, u, lo, hi, dc) in kTurboStd)
     GMetric(n, u, lo, hi, dc, (d, s) => d.tv(n)),
+  // ---- Custom PID 5-12 · ต่อท้ายเสมอ (ดัชนีเดิมไม่เลื่อน)
+  for (var k = 4; k < AppSettings.nCustom; k++)
+    GMetric('CUSTOM ${k + 1}', '', 0, 100, 1, (d, s) => d.custNow(k), custom: k),
 ];
 
 /// ค่าเทอร์โบ / DI มาตรฐาน: (ชื่อ, หน่วย, ต่ำ, สูง, ทศนิยม) — ชื่อตรงกับ CarData.applyTurbo

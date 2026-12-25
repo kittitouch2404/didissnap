@@ -20,9 +20,9 @@
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.24"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.25"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.24"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.25"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -672,27 +672,27 @@ static bool blkMultiOff = false;         // กล่องไม่รับก
 //  กันจอหน่วงตอนสแกน: เดิมสแกนถามติดกันทั้งชุด ค่าหลักหยุดนิ่งจนสแกนเสร็จ
 #define FAST_PER_EXTRA 2
 // ---- Custom PID ที่ C3 ถามเอง (ตั้งจากแอป จำไว้ในตัว)
-static DidiNowCustSet cust[DN_NCUST] = {};
-static volatile float custV[DN_NCUST];
-static volatile uint32_t custT[DN_NCUST];
-static DidiNowCustRaw custRaw[DN_NCUST];
-static uint32_t custNext[DN_NCUST];   // เวลาที่จะถามช่องนี้ครั้งถัดไป
-static uint8_t custBad[DN_NCUST];     // ไม่ได้คำตอบติดกันกี่ครั้ง
-static volatile uint8_t custDirty = 0, custRawNew = 0;   // บิต = ช่องที่ต้องบันทึก / มีคำตอบดิบใหม่
+static DidiNowCustSet cust[DN_NCUST_ALL] = {};
+static volatile float custV[DN_NCUST_ALL];
+static volatile uint32_t custT[DN_NCUST_ALL];
+static DidiNowCustRaw custRaw[DN_NCUST_ALL];
+static uint32_t custNext[DN_NCUST_ALL];   // เวลาที่จะถามช่องนี้ครั้งถัดไป
+static uint8_t custBad[DN_NCUST_ALL];     // ไม่ได้คำตอบติดกันกี่ครั้ง
+static volatile uint16_t custDirty = 0, custRawNew = 0;   // บิต = ช่องที่ต้องบันทึก / มีคำตอบดิบใหม่
 static portMUX_TYPE custMux = portMUX_INITIALIZER_UNLOCKED;
 static void custLoad() {
-  for (int i = 0; i < DN_NCUST; i++) {
-    char k[6] = {'c', 'u', 's', (char)('0' + i), 0};
+  for (int i = 0; i < DN_NCUST_ALL; i++) {
+    char k[8]; snprintf(k, sizeof(k), "cus%d", i);
     if (prefs.getBytes(k, &cust[i], sizeof(cust[i])) != sizeof(cust[i]) || cust[i].magic != DIDINOW_MAGIC) memset(&cust[i], 0, sizeof(cust[i]));
     cust[i].fml[sizeof(cust[i].fml) - 1] = 0; cust[i].name[11] = 0; cust[i].unit[5] = 0;
   }
 }
 static void custSave() {
-  uint8_t d = custDirty;
+  uint16_t d = custDirty;
   if (!d) return;
   custDirty = 0;
-  for (int i = 0; i < DN_NCUST; i++) if (d & (1 << i)) {
-    char k[6] = {'c', 'u', 's', (char)('0' + i), 0};
+  for (int i = 0; i < DN_NCUST_ALL; i++) if (d & (1u << i)) {
+    char k[8]; snprintf(k, sizeof(k), "cus%d", i);
     DidiNowCustSet c;
     portENTER_CRITICAL(&custMux); c = cust[i]; portEXIT_CRITICAL(&custMux);
     prefs.putBytes(k, &c, sizeof(c));
@@ -947,7 +947,7 @@ static void gotCmd(const uint8_t* d, int n) {
   }
   if (c->type == DN_CUSTSET && n >= (int)sizeof(DidiNowCustSet)) {
     const DidiNowCustSet* cs = (const DidiNowCustSet*)d;
-    if (cs->slot >= DN_NCUST) return;
+    if (cs->slot >= DN_NCUST_ALL) return;
     portENTER_CRITICAL(&custMux);
     bool same = !memcmp(&cust[cs->slot], cs, sizeof(DidiNowCustSet));
     if (!same) {
@@ -956,7 +956,7 @@ static void gotCmd(const uint8_t* d, int n) {
       custT[cs->slot] = 0;
       custBad[cs->slot] = 0;
       custNext[cs->slot] = 0;
-      custDirty |= 1 << cs->slot;
+      custDirty |= 1u << cs->slot;
     }
     portEXIT_CRITICAL(&custMux);
   }
@@ -1014,13 +1014,17 @@ static void sendCust(uint32_t now) {
     tv = now;
     DidiNowCust m = {};
     m.magic = DIDINOW_MAGIC; m.type = DN_CUST;
-    for (int i = 0; i < DN_NCUST; i++) {
+    for (int i = 0; i < DN_NCUST_ALL; i++) {
       if (!cust[i].on) continue;
-      m.on |= 1 << i;
-      if (demo) { m.v[i] = (i == 4 ? 72 : 40 + i * 15) + sinf(now / 2000.f + i) * 3; m.have |= 1 << i; continue; }
-      if (custT[i] && now - custT[i] < 5000) { m.v[i] = i == 4 ? calc(DC_CVT, custV[i]) : custV[i]; m.have |= 1 << i; }
+      bool hi = i >= DN_NCUST;
+      uint8_t b = 1 << (hi ? i - DN_NCUST : i);
+      float v = NAN;
+      if (demo) v = (i == 4 ? 72 : 40 + i * 9) + sinf(now / 2000.f + i) * 3;
+      else if (custT[i] && now - custT[i] < 5000) v = i == 4 ? calc(DC_CVT, custV[i]) : custV[i];
+      if (hi) { m.on2 |= b; if (!isnan(v)) { m.v2[i - DN_NCUST] = v; m.have2 |= b; } }
+      else { m.on |= b; if (!isnan(v)) { m.v[i] = v; m.have |= b; } }
     }
-    if (m.on) tx(&m, sizeof(m));
+    if (m.on || m.on2) tx(&m, sizeof(m));
   }
   if (now - ti >= 600) {
     ti = now;
@@ -1031,7 +1035,8 @@ static void sendCust(uint32_t now) {
     memcpy(m.name, cust[si].name, sizeof(m.name)); memcpy(m.unit, cust[si].unit, sizeof(m.unit));
     portEXIT_CRITICAL(&custMux);
     tx(&m, sizeof(m));
-    si = (si + 1) % DN_NCUST;
+    // ข้ามช่องเพิ่มที่ปิดอยู่ (ไม่ให้ชื่อช่องที่ใช้จริงมาช้า)
+    do si = (si + 1) % DN_NCUST_ALL; while (si >= DN_NCUST && !cust[si].on);
   }
   static uint32_t tc = 0;
   if (now - tc >= 2000 || calDirty) {   // ค่าปรับปัจจุบัน → ทุกจอ (เมนูของจอ/แอปโชว์ค่าตรงกัน)
@@ -1041,8 +1046,8 @@ static void sendCust(uint32_t now) {
     m.magic = DIDINOW_MAGIC; m.type = DN_CAL; m.set = 0;
     tx(&m, sizeof(m));
   }
-  uint8_t nr = custRawNew;
-  for (int i = 0; i < DN_NCUST && nr; i++) if (nr & (1 << i)) { custRawNew &= ~(1 << i); tx(&custRaw[i], sizeof(custRaw[i])); break; }
+  uint16_t nr = custRawNew;
+  for (int i = 0; i < DN_NCUST_ALL && nr; i++) if (nr & (1u << i)) { custRawNew &= ~(1u << i); tx(&custRaw[i], sizeof(custRaw[i])); break; }
 }
 static void sendCar() {
   DidiNowCar m = {};
@@ -1071,9 +1076,9 @@ static uint32_t hdrOf(uint16_t h) { return (h & 0xFF00) == 0xF000 ? (0x18DA00F1U
 static bool pollCust() {   // คืน true = รอบนี้ถามรถไปแล้ว
   static int ci = 0;
   uint32_t now = millis();
-  for (int g = 0; g < DN_NCUST; g++) {
+  for (int g = 0; g < DN_NCUST_ALL; g++) {
     int i = ci;
-    ci = (ci + 1) % DN_NCUST;
+    ci = (ci + 1) % DN_NCUST_ALL;
     DidiNowCustSet c;
     portENTER_CRITICAL(&custMux); c = cust[i]; portEXIT_CRITICAL(&custMux);
     if (!c.on || c.len < 1 || c.len > 7) { custBad[i] = 0; custNext[i] = 0; continue; }
@@ -1081,20 +1086,25 @@ static bool pollCust() {   // คืน true = รอบนี้ถามรถ
     if ((int32_t)(now - custNext[i]) < 0) continue;
     DidiNowCustRaw r = {};
     r.magic = DIDINOW_MAGIC; r.type = DN_CUSTRAW; r.slot = i;
+    // คำตอบยาวได้ถึง 64 ไบต์ (ค่าที่อยู่ท้ายก้อน เช่น AZ) · ส่งให้แอปดูแค่ 48 ไบต์แรก
+    static uint8_t rb[64];
+    int rn;
     if (dnIsCan(proto)) {
       uint32_t to = c.hdr ? hdrOf(c.hdr) : canobd::defTx();
-      r.n = canobd::requestTo(to, c.data, c.len, r.data, sizeof(r.data), 150);
+      rn = canobd::requestTo(to, c.data, c.len, rb, sizeof(rb), 150);
     } else if (c.hdr && c.hdr != 0x7DF && c.hdr != 0x7E0) {
-      r.n = -2;
+      rn = -2;
     } else {
-      r.n = ask(c.data, c.len, r.data, sizeof(r.data), 250, true);
+      rn = ask(c.data, c.len, rb, sizeof(rb), 250, true);
     }
-    if (r.n < -2) r.n = -1;
+    if (rn < -2) rn = -1;
+    r.n = rn > (int)sizeof(r.data) ? (int)sizeof(r.data) : rn;
+    if (rn > 0) memcpy(r.data, rb, r.n);
     bool ok = false;
     // ข้อมูล = หลัง SID+0x40 และ echo ของคำสั่ง (เหมือน parseUds ในแอป)
-    if (r.n > c.len && r.data[0] == (uint8_t)(c.data[0] + 0x40) && !memcmp(r.data + 1, c.data + 1, c.len - 1)) {
+    if (rn > c.len && rb[0] == (uint8_t)(c.data[0] + 0x40) && !memcmp(rb + 1, c.data + 1, c.len - 1)) {
       float v;
-      if (custeval::eval(c.fml, r.data + c.len, r.n - c.len, &v)) { custV[i] = v; custT[i] = millis(); ok = true; }
+      if (custeval::eval(c.fml, rb + c.len, rn - c.len, &v)) { custV[i] = v; custT[i] = millis(); ok = true; }
     }
     if (ok) { custBad[i] = 0; custNext[i] = millis() + (i == 4 ? 900 : 400); }
     else {
@@ -1103,7 +1113,7 @@ static bool pollCust() {   // คืน true = รอบนี้ถามรถ
       custNext[i] = millis() + wait;
     }
     custRaw[i] = r;
-    custRawNew |= 1 << i;
+    custRawNew |= 1u << i;
     return true;
   }
   return false;

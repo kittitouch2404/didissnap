@@ -153,11 +153,13 @@ struct __attribute__((packed)) DidiNowRawRes {
 // ---------------------------------------------------------------- Custom PID ที่ C3 ถามเอง (โชว์ได้ทุกจอ)
 // ช่อง 0-3 = CUSTOM 1-4, ช่อง 4 = CVT TEMP · ตั้งจากแอป (C3 จำไว้ในตัว ใช้ได้แม้ไม่เปิดแอป)
 #define DN_NCUST 5
+// ช่องเพิ่ม 5-12 = CUSTOM 5-12 (เฉพาะ Superlink รุ่นใหม่ · จอรุ่นเก่าไม่สนใจช่องที่เกินเอง)
+#define DN_NCUST_ALL 13
 // แอป -> C3: ตั้งค่าช่อง
 struct __attribute__((packed)) DidiNowCustSet {
   uint32_t magic;
   uint8_t type;       // DN_CUSTSET
-  uint8_t slot;       // 0-4
+  uint8_t slot;       // 0-4 (Superlink ใหม่: 0-12)
   uint8_t on;         // 0 = ปิดช่องนี้
   uint8_t len;        // จำนวนไบต์คำสั่ง (1-7)
   uint16_t hdr;       // CAN ID ที่ถาม (0 = เครื่องยนต์)
@@ -176,6 +178,11 @@ struct __attribute__((packed)) DidiNowCust {
   uint8_t on;         // บิต i = ช่อง i เปิดใช้
   uint8_t pad;
   float v[DN_NCUST];
+  // ต่อท้าย (จอรุ่นเก่าอ่านแค่ส่วนบน): ช่อง 5-12
+  uint8_t have2;      // บิต i = ช่อง 5+i มีค่าสด
+  uint8_t on2;        // บิต i = ช่อง 5+i เปิดใช้
+  uint16_t pad2;
+  float v2[DN_NCUST_ALL - DN_NCUST];
 };
 // C3 -> ทุกจอ: ชื่อ/หน่วย/ช่วงของช่อง (วนทีละช่อง)
 struct __attribute__((packed)) DidiNowCustInfo {

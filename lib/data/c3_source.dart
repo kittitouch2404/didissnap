@@ -12,6 +12,7 @@ import 'c3_cal.dart';
 import 'custom_pid.dart';
 import 'c3_winble.dart';
 import '../platform_info.dart';
+import '../settings.dart' show AppSettings;
 import 'c3_link.dart';
 import 'elm_source.dart';
 import 'hub.dart';
@@ -811,14 +812,17 @@ class C3Source implements CarSource {
   List<Uint8List> _cfgPkts() {
     final s = _hub!.settings;
     final out = <Uint8List>[];
-    for (var k = 0; k < 4; k++) {
+    // ช่องใน Superlink: 0-3 = CUSTOM 1-4 · 4 = CVT TEMP · 5-12 = CUSTOM 5-12 (เฟิร์มแวร์ 2026.12.25 ขึ้นไป · ตัวเก่าไม่สนช่อง 5 ขึ้นไป)
+    for (var k = 0; k < AppSettings.nCustom; k++) {
+      if (k == 4) {
+        final h = encodeHdr(s.cvtHdr);
+        out.add(_custPkt(4, s.cvtTempOn && s.cvtReq.length >= 4 && h != null, h ?? 0, s.cvtReq, 0, 40,
+            120, 'CVT TEMP', 'C', _cvtFml(s.cvtFml, s.cvtByte)));
+      }
       final c = s.customPid(k);
-      out.add(_custPkt(k, c.valid, encodeHdr(c.hdr) ?? 0, c.cmd, c.dec, c.lo, c.hi,
+      out.add(_custPkt(_slotOf(k), c.valid, encodeHdr(c.hdr) ?? 0, c.cmd, c.dec, c.lo, c.hi,
           c.label, c.unit, c.formula));
     }
-    final h = encodeHdr(s.cvtHdr);
-    out.add(_custPkt(4, s.cvtTempOn && s.cvtReq.length >= 4 && h != null, h ?? 0, s.cvtReq, 0, 40,
-        120, 'CVT TEMP', 'C', _cvtFml(s.cvtFml, s.cvtByte)));
     // ก้อนข้อมูล Honda ที่ต้องถามวน (จากค่าที่เลือกในหน้าสแกน) · ว่าง = หยุดถาม
     //  ถี่สุด (0) ต้องเฟิร์มแวร์ 2026.12.06a ขึ้นไป (สลับกับ OBD 1:1) · ตัวเก่า gap 0 = ถามแต่ก้อน รอบ/ความเร็วหยุด → ใช้ 50 ms แทน
     final fw = (_hub?.c3ota.fwVer ?? '').split(' ').last;
@@ -846,20 +850,36 @@ class C3Source implements CarSource {
     }
   }
 
+  /// CUSTOM k (0-11) → ช่องใน Superlink (ข้ามช่อง 4 = CVT TEMP)
+  static int _slotOf(int k) => k < 4 ? k : k + 1;
+
+  /// ช่องใน Superlink → CUSTOM k (-1 = CVT TEMP)
+  static int _custOf(int slot) => slot < 4 ? slot : (slot == 4 ? -1 : slot - 1);
+
   void _custVals(ByteData b) {
     final d = _hub?.data;
     if (d == null) return;
-    final have = b.getUint8(5);
     final now = DateTime.now();
-    for (var k = 0; k < 5; k++) {
-      if ((have >> k) & 1 == 0) continue;
-      final v = b.getFloat32(8 + k * 4, Endian.little);
-      if (k < 4) {
-        d.cust[k] = v;
-        d.custAt[k] = now;
-      } else {
+    void put(int slot, double v) {
+      final k = _custOf(slot);
+      if (k < 0) {
         d.cvtTemp = v;
         d.cvtAt = now;
+      } else if (k < d.cust.length) {
+        d.cust[k] = v;
+        d.custAt[k] = now;
+      }
+    }
+
+    final have = b.getUint8(5);
+    for (var i = 0; i < 5; i++) {
+      if ((have >> i) & 1 != 0) put(i, b.getFloat32(8 + i * 4, Endian.little));
+    }
+    // ส่วนต่อท้าย (เฟิร์มแวร์ 2026.12.25+): ช่อง 5-12
+    if (b.lengthInBytes >= 64) {
+      final have2 = b.getUint8(28);
+      for (var i = 0; i < 8; i++) {
+        if ((have2 >> i) & 1 != 0) put(5 + i, b.getFloat32(32 + i * 4, Endian.little));
       }
     }
   }
@@ -874,10 +894,11 @@ class C3Source implements CarSource {
         : n <= 0
             ? 'NO DATA'
             : [for (var i = 0; i < n && 7 + i < e.length; i++) e[7 + i].toRadixString(16).padLeft(2, '0').toUpperCase()].join();
-    if (slot < 4) {
-      d.custRaw[slot] = txt;
-    } else if (slot == 4) {
+    final k = _custOf(slot);
+    if (k < 0) {
       d.cvtRaw = txt;
+    } else if (k < d.custRaw.length) {
+      d.custRaw[k] = txt;
     }
   }
 

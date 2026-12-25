@@ -13,6 +13,7 @@ import 'honda_db.dart';
 import 'hub.dart';
 import 'native.dart';
 import 'pids.dart';
+import '../settings.dart' show AppSettings;
 import '../i18n.dart' show tr;
 import 'winserial.dart';
 
@@ -668,13 +669,13 @@ class ElmSource implements CarSource {
         // Custom PID: วนทีละช่องทุก ~8 รอบ (ช่องที่ใช้ header อื่น = CAN เท่านั้น)
         if (++cpc >= 8) {
           cpc = 0;
-          for (var k = 0; k < 4; k++) {
-            final idx = (cpi + k) % 4;
+          for (var k = 0; k < AppSettings.nCustom; k++) {
+            final idx = (cpi + k) % AppSettings.nCustom;
             final c = cs.customPid(idx);
             final h = CustomPid.cleanHex(c.hdr);
             if (!c.valid || (h.isNotEmpty && h != '7DF' && !_isCan)) continue;
             if ((h.isEmpty || h == '7DF') && _tNative.any((p) => CustomPid.cleanHex(c.cmd) == '01$p')) continue; // ได้จากค่าปกติแล้ว
-            order.add('C$idx');
+            order.add('Q$idx');
             cpi = idx + 1;
             break;
           }
@@ -724,7 +725,7 @@ class ElmSource implements CarSource {
     }
     if (p == 'CT') return _pollCvt(ses, d);
     if (p == 'H') return _pollBlk(ses);
-    if (p.length == 2 && p[0] == 'C') return _pollCustom(ses, d, int.parse(p[1]));
+    if (p.length >= 2 && p[0] == 'Q') return _pollCustom(ses, d, int.parse(p.substring(1)));
     if (p == 'RV') {
       final r = await _x(() => ses.cmd('ATRV'));
       final m = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(r);
@@ -990,7 +991,7 @@ class ElmSource implements CarSource {
   void _mirrorCustom(String p, List<int> b, CarData d) {
     final s = _hub?.settings;
     if (s == null) return;
-    for (var k = 0; k < 4; k++) {
+    for (var k = 0; k < AppSettings.nCustom; k++) {
       final c = s.customPid(k);
       final h = CustomPid.cleanHex(c.hdr);
       if (!c.valid || (h.isNotEmpty && h != '7DF') || CustomPid.cleanHex(c.cmd) != '01$p') continue;

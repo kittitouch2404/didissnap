@@ -16,7 +16,7 @@ import '../i18n.dart';
 import '../platform_info.dart';
 import '../settings.dart';
 import 'ui_theme.dart';
-import 'obdb_preset_page.dart' show ObdbCreditView;
+import 'obdb_preset_page.dart' show ObdbCreditView, ObdbPresetView;
 
 // ======================================================================
 //  โหมดเซอร์วิส (ต้องใส่รหัส) — สำหรับช่าง / คนดูแล
@@ -131,7 +131,7 @@ class _ServicePageState extends State<ServicePage> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 7,
+      length: kToyota ? 7 : 8,
       child: Scaffold(
         backgroundColor: Ui.bg,
         appBar: AppBar(
@@ -144,6 +144,7 @@ class _ServicePageState extends State<ServicePage> {
             Tab(text: tr('แจ้งปัญหา')),
             Tab(text: tr('ขั้นสูง')),
             Tab(text: tr('ซีเรียล')),
+            if (!kToyota) Tab(text: tr('พรีเซ็ต Honda')),
             Tab(text: tr('เครดิตข้อมูล')),
           ]),
         ),
@@ -154,6 +155,7 @@ class _ServicePageState extends State<ServicePage> {
           _Support(hub: hub),
           _Advanced(hub: hub),
           _Serial(hub: hub),
+          if (!kToyota) ListenableBuilder(listenable: s, builder: (_, __) => ObdbPresetView(settings: s)),
           const ObdbCreditView(),
         ]),
       ),

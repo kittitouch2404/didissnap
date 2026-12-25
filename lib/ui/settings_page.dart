@@ -2769,24 +2769,9 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
           ),
         ),
       ),
-      if (!kToyota)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.directions_car_outlined),
-              label: const Text('พรีเซ็ตรถ Honda (OBDb) · น้ำมันเกียร์ / เกียร์ / น้ำมันเครื่อง'),
-              onPressed: () async {
-                await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ObdbPresetPage(settings: widget.s)));
-                if (mounted) setState(() {});
-              },
-            ),
-          ),
-        ),
-      const _Hint('เลือกโชว์ได้ในช่องขวาของหน้า GIF (CUSTOM 1-4) และส่งต่อให้จอ CYD ด้วย\n'
+      const _Hint('ช่อง 1-4 โชว์ได้ในช่องขวาของหน้า GIF และส่งต่อให้จอ CYD ด้วย · ช่อง 5-12 ใช้ในหน้าปัด / Live data / กราฟ / log (Superlink ต้องอัปเดตเฟิร์มแวร์ 2026.12.25 ขึ้นไป)\n'
           'ตัวอย่าง: น้ำมันเครื่อง 015C สูตร A-40 · องศาไฟ 010E สูตร A/2-64 · แรงดันเซนเซอร์ A/F 0134 สูตร (C*256+D)/256-128\n'
-          'ไฟล์ Torque: หาได้จากเว็บ/กลุ่มรถรุ่นนั้น (ค้น "torque pid csv" + รุ่นรถ) → เลือกค่าที่อยากได้ใส่ช่อง 1-4'),
+          'ไฟล์ Torque: หาได้จากเว็บ/กลุ่มรถรุ่นนั้น (ค้น "torque pid csv" + รุ่นรถ) → เลือกค่าที่อยากได้ใส่ช่อง 1-12'),
       ]),
     ]);
   }
@@ -2934,7 +2919,7 @@ class _CustomPidSectionState extends State<_CustomPidSection> {
       ),
       const _Hint('Knock retard / หัวฉีด / Injector duty / VTEC / VTC อ่านด้วยคำสั่งเฉพาะ Honda (UDS 22) ผ่าน Superlink\n'
           'ใช้ได้กับรุ่นที่กล่องคุยผ่าน CAN (ปี 2006 ขึ้นไป) · ถ้าขึ้น -- ตลอด กด Auto scan หรือลองเปลี่ยน ECU เป็น 11 / 0E\n'
-          'ค่าจะไปอยู่ใน Custom PID 1-4 ด้านล่าง → เลือกโชว์ในหน้า Live data / ตาราง Live data / กราฟได้'),
+          'ค่าจะไปอยู่ใน Custom PID 1-12 ด้านล่าง → เลือกโชว์ในหน้า Live data / ตาราง Live data / กราฟได้'),
     ]);
   }
 
