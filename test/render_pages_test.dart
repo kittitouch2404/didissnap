@@ -129,8 +129,12 @@ void main() {
       final dir = Directory.systemTemp.createTempSync('a3d');
       final picked = File('${dir.path}/picked')..writeAsStringSync('$head${'x' * 100}');
       final reply = Completer<String?>();
+      final calls = <String>[];
       final mm = t.binding.defaultBinaryMessenger;
-      mm.setMockMethodCallHandler(const MethodChannel('didissnap/native'), (c) async => c.method == 'pickFile' ? reply.future : null);
+      mm.setMockMethodCallHandler(const MethodChannel('didissnap/native'), (c) async {
+        calls.add(c.method);
+        return c.method == 'pickFile' ? reply.future : null;
+      });
       mm.setMockMethodCallHandler(const MethodChannel('didissnap/avatar'), (c) async => null);
       mm.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (c) async => dir.path);
       final hub = DataHub(s);
@@ -146,10 +150,11 @@ void main() {
         await t.binding.setSurfaceSize(z);
         await t.pump(const Duration(milliseconds: 100));
       }
+      expect(calls, contains('pickFile'));
       reply.complete(picked.path);
-      for (var i = 0; i < 10; i++) {
-        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
-        await t.pump(const Duration(milliseconds: 50));
+      for (var i = 0; i < 60; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await t.pump(const Duration(milliseconds: 30));
       }
       expect(s.a3dPath.isNotEmpty, ok);
       expect(find.byType(SnackBar), ok ? findsNothing : findsOneWidget);
