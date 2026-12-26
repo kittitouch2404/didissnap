@@ -37,7 +37,7 @@ void main() {
     return m;
   }
 
-  for (final (a, fr) in const [('assets/t1.vrm', 0), ('assets/t1.vrm', 2), ('assets/t0.vrm', 0), ('assets/t0.vrm', 1), ('assets/fox.glb', 0)]) {
+  for (final (a, fr) in const [('assets/t1.vrm', 0), ('assets/t1.vrm', 2), ('assets/t0.vrm', 0), ('assets/t0.vrm', 1), ('assets/t2.vrm', 0), ('assets/t2.vrm', 1), ('assets/t2.vrm', 2), ('assets/fox.glb', 0)]) {
     testWidgets('$a $fr', (t) async {
       final m = await run(t, a, fr);
       expect(m['state'], 'ok', reason: '${m['msg']}');

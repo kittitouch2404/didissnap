@@ -84,7 +84,7 @@ public class AvatarPlugin implements FlutterPlugin, MethodChannel.MethodCallHand
                 if (v != null) {
                     if (Boolean.TRUE.equals(c.argument("cover"))) v.wantCover = true;
                     m.put("state", v.state); m.put("msg", v.msg); m.put("fps", (double) v.realFps);
-                    m.put("title", v.title); m.put("author", v.author); m.put("cover", v.cover);
+                    m.put("title", v.title); m.put("author", v.author); m.put("cover", v.cover); m.put("box", v.coverBox);
                     m.put("morphs", v.nMorph); m.put("bones", v.nBone); m.put("chains", v.nChain);
                     if (v.state.equals("err")) mark("");
                 }

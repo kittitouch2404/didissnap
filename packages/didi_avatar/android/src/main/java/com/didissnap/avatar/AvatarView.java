@@ -53,6 +53,7 @@ final class AvatarView {
     volatile String state = "loading", msg = "";
     volatile float realFps = 0;
     volatile int cover = -1, nMorph = 0, nBone = 0, nChain = 0;
+    volatile String coverBox = "";
     volatile String title = "", author = "";
     volatile boolean wantCover = false;
 
@@ -439,8 +440,19 @@ final class AvatarView {
     private void readCover() {
         final ByteBuffer b = ByteBuffer.allocateDirect(w * hgt * 4);
         renderer.readPixels(0, 0, w, hgt, new Texture.PixelBufferDescriptor(b, Texture.Format.RGBA, Texture.Type.UBYTE, 1, 0, 0, 0, h, () -> {
-            int c = 0, all = w * hgt;
-            for (int i = 0; i < all; i++) if ((b.get(i * 4 + 3) & 255) > 128) c++;
+            int c = 0, all = w * hgt, x0 = w, x1 = 0, y0 = hgt, y1 = 0;
+            long r = 0, g = 0, bl = 0;
+            for (int i = 0; i < all; i++) {
+                if ((b.get(i * 4 + 3) & 255) <= 128) continue;
+                c++;
+                r += b.get(i * 4) & 255; g += b.get(i * 4 + 1) & 255; bl += b.get(i * 4 + 2) & 255;
+                int x = i % w, y = hgt - 1 - i / w; // แถวแรกคือล่างสุดของภาพ
+                if (x < x0) x0 = x;
+                if (x > x1) x1 = x;
+                if (y < y0) y0 = y;
+                if (y > y1) y1 = y;
+            }
+            if (c > 0) coverBox = (100 * x0 / w) + "," + (100 * y0 / hgt) + "," + (100 * x1 / w) + "," + (100 * y1 / hgt) + " rgb " + r / c + "," + g / c + "," + bl / c;
             cover = (int) (100L * c / all);
         }));
     }
