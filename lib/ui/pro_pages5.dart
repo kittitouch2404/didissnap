@@ -245,7 +245,7 @@ class OrangeSweepPainter extends CustomPainter {
     drawText(c, fmt(f.rpm), _ctr + const Offset(-50, 114), size: 52, weight: FontWeight.w400, family: _digit,
         color: f.atRedline && blink ? _rd : _txt, anchor: Alignment.centerLeft);
     if (f.gear.isNotEmpty && f.gear != '-') {
-      drawText(c, f.gear, _ctr + const Offset(0, -98), size: 30, weight: FontWeight.w400, family: _digit, color: _or, anchor: Alignment.center);
+      drawText(c, f.gear, _ctr + const Offset(0, -94), size: 28, weight: FontWeight.w400, family: _digit, color: _or, anchor: Alignment.center);
     }
 
     // ---- PEAK / TOP
