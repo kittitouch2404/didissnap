@@ -75,7 +75,7 @@ void main() {
     final steps = <EspStep>[];
     Future<void> go(EspImage i) async {
       final sw = Stopwatch()..start();
-      await EspFlasher(p, onStep: (a, _) => steps.isEmpty || steps.last != a ? steps.add(a) : null, log: (l) => stdout.writeln('FLASH $l')).run(i);
+      await EspFlasher(p, fast: int.parse(Platform.environment['QEMU_BAUD'] ?? '115200'), onStep: (a, _) => steps.isEmpty || steps.last != a ? steps.add(a) : null, log: (l) => stdout.writeln('FLASH $l')).run(i);
       stdout.writeln('FLASH ${i.kind.name} ok ${sw.elapsedMilliseconds}ms');
     }
 
