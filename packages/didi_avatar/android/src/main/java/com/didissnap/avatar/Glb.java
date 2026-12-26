@@ -234,7 +234,7 @@ final class Glb {
     }
 
     void write(File f) throws IOException {
-        byte[] j = json.toString().getBytes("UTF-8");
+        byte[] j = plain(json.toString()).getBytes("UTF-8");
         int jp = (4 - j.length % 4) % 4, bp = (4 - bin.length % 4) % 4;
         File t = new File(f.getPath() + ".tmp");
         try (FileOutputStream o = new FileOutputStream(t)) {
@@ -255,4 +255,18 @@ final class Glb {
     /** PNG 1x1 (แทนภาพที่ไม่ได้ใช้) */
     private static final byte[] ONE = android.util.Base64.decode(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", android.util.Base64.DEFAULT);
+
+    /** JSONObject ของ Android เขียน "/" เป็น "\\/" — ตัวโหลด glTF ไม่แปลงกลับ (image/png กลายเป็นชนิดที่ไม่รู้จัก) */
+    private static String plain(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\\' && i + 1 < s.length()) {
+                char n = s.charAt(++i);
+                if (n != '/') b.append(c);
+                b.append(n);
+            } else b.append(c);
+        }
+        return b.toString();
+    }
 }
