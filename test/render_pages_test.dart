@@ -1,6 +1,7 @@
 // ภาพตัวอย่างหน้าเกจ / เมนู (CI: flutter test --update-goldens test/render_pages_test.dart → test/goldens/*.png)
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +16,7 @@ import 'package:didissnap/settings.dart';
 import 'package:didissnap/ui/anime_pages.dart';
 import 'package:didissnap/ui/avatar3d_acts.dart';
 import 'package:didissnap/ui/cvt_svc_card.dart';
+import 'package:didissnap/ui/cyd_flash_page.dart';
 import 'package:didissnap/ui/obdb_preset_page.dart';
 import 'package:didissnap/ui/settings_page.dart' show kCvtPresets;
 import 'package:didissnap/ui/live.dart';
@@ -315,6 +317,59 @@ void main() {
     expect((s.cvtHdr, s.cvtReq), ('18DA0EF1', '222301'));
     expect(cvtSvcStatus(on: true, temp: 71, ageS: 1, raw: '62 23 01', connected: true), '71 °C');
     expect(cvtSvcStatus(on: true, temp: null, ageS: 99, raw: '7F 22 31', connected: true), contains('ไม่รองรับ'));
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    hub.dispose();
+    await t.pump(const Duration(seconds: 20));
+  });
+
+  testWidgets('cyd_flash_page', (t) async {
+    final s = await settings();
+    final calls = <String>[];
+    var devs = <Map<String, Object>>[];
+    final mm = t.binding.defaultBinaryMessenger;
+    mm.setMockMethodCallHandler(Native.m, (c) async {
+      calls.add(c.method);
+      return switch (c.method) { 'flashList' => devs, 'flashOpen' => 'มีแอปอื่นใช้บอร์ดนี้อยู่', 'flashClose' => true, _ => null };
+    });
+    addTearDown(() => mm.setMockMethodCallHandler(Native.m, null));
+    final hub = DataHub(s);
+    await shot(t, 'cyd_flash', CydFlashPage(hub: hub));
+    expect(find.text('ยังไม่เจอบอร์ด'), findsOneWidget);
+    expect(t.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    devs = [{'id': '/dev/1', 'label': 'CH340 (1A86:7523)', 'perm': true}];
+    await t.pump(const Duration(milliseconds: 1100));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('CH340'), findsOneWidget);
+    // เลือกไฟล์ของชิปอื่น → บอกเหตุผล · ไฟล์ถูก → เริ่มได้ และเปิดพอร์ตไม่ได้ต้องแจ้ง
+    final dir = Directory.systemTemp.createTempSync('cyd');
+    Future<void> pick(int chip) async {
+      final b = Uint8List(0x2000);
+      b[0] = 0xE9;
+      b[12] = chip;
+      b.setAll(32, const [0x32, 0x54, 0xCD, 0xAB]);
+      final f = File('${dir.path}/f$chip.bin')..writeAsBytesSync(b);
+      Native.pickFileMock = () async => f.path;
+      await t.tap(find.byIcon(Icons.file_open_outlined));
+      for (var i = 0; i < 15; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await t.pump(const Duration(milliseconds: 30));
+      }
+    }
+
+    addTearDown(() => Native.pickFileMock = null);
+    await pick(9);
+    expect(find.textContaining('ESP32-S3'), findsOneWidget);
+    await pick(0);
+    expect(find.textContaining('เก็บค่าในจอ'), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, 'เริ่มอัปโหลด'));
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(find.widgetWithText(FilledButton, 'เริ่ม'));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(calls, containsAll(['flashOpen', 'flashClose']));
+    expect(find.text('มีแอปอื่นใช้บอร์ดนี้อยู่'), findsOneWidget);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     hub.dispose();
