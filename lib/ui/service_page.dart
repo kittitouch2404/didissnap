@@ -562,6 +562,12 @@ class _AdvancedState extends State<_Advanced> {
               onChanged: (v) => s.svcOrangeOn = v,
             ),
             SwitchListTile(
+              title: const Text('หน้าเกจอนิเมะ (ตัวละคร / มังงะ)'),
+              subtitle: const Text('เปิด = มี 2 หน้าเกจอนิเมะในรายการหน้าปัด · กดค้างที่ตัวละครเพื่อใส่รูปและเลือกลูกเล่น · ปิด = ซ่อน (รูปที่ใส่ไว้ไม่หาย)'),
+              value: s.svcAnimeOn,
+              onChanged: (v) => s.svcAnimeOn = v,
+            ),
+            SwitchListTile(
               title: const Text('เมนูแบบการ์ด (GAUGES / TOOLS)'),
               subtitle: const Text('เปิด = ปุ่ม MENU เปิดเมนูการ์ดเลื่อน (สลับกลับเป็นแบบรายการได้ที่มุมขวาบน) · ปิด = เมนูรายการเดิม'),
               value: s.svcCarouselOn,

@@ -38,6 +38,8 @@ class CarouselItem {
     'six' => ('SIX', 'ARC', Icons.apps),
     'osweep' => ('RACE', 'SWEEP', Icons.speed),
     'ohud' => ('HUD', 'HEAD-UP', Icons.center_focus_strong_outlined),
+    'avn' => ('ANIME', 'CHARACTER', Icons.face_retouching_natural),
+    'amanga' => ('MANGA', 'COMIC', Icons.auto_stories_outlined),
     'laptach' => ('LAP', 'TACH', Icons.timer_outlined),
     'perf' => ('RECORD', '0-100 · 1/4', Icons.timer),
     'pids' => ('PIDS', 'TABLE', Icons.table_rows_outlined),

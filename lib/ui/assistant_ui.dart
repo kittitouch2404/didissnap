@@ -45,6 +45,8 @@ class AssistantAvatar extends StatelessWidget {
 
 /// กล่องข้อความผู้ช่วย (วางมุมซ้ายล่างเหนือทุกหน้า) · หายเองใน 8 วิ · แตะเพื่อปิด
 class AssistantBubble extends StatefulWidget {
+  /// หน้าเกจที่มีกล่องข้อความเองกำลังโชว์อยู่ (หน้าอนิเมะ) → ไม่ต้องขึ้นกล่องมุมจอซ้ำ
+  static bool hidden = false;
   const AssistantBubble({super.key, required this.as, required this.settings});
   final DriveAssistant as;
   final AppSettings settings;
@@ -71,7 +73,7 @@ class _AssistantBubbleState extends State<AssistantBubble> {
 
   void _on() {
     final m = widget.as.msg.value;
-    if (m == null || !mounted) return;
+    if (m == null || !mounted || AssistantBubble.hidden) return;
     setState(() => _m = m);
     _hide?.cancel();
     _hide = Timer(Duration(seconds: m.$2 >= 2 ? 12 : 8), () {

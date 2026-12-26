@@ -51,6 +51,7 @@ import 'telemetry_ui.dart' show showTeleSettings;
 import '../data/log_transfer.dart';
 import 'ui_theme.dart';
 import 'menu_carousel.dart';
+import 'anime_pages.dart' show AnimeSetupPage;
 import 'pro_pages5.dart' show kFxList, kFxAll;
 
 part 'settings_more.dart';
@@ -852,6 +853,18 @@ class _DisplayTabState extends State<DisplayTab> {
             ]),
           ),
           const _Hint('จอรถหน่วงหรือกระตุก ลองปิด "เส้นความเร็วตอนเร่ง" กับ "นีออนเรืองแสง" ก่อน'),
+          ],
+          if (s.svcAnimeOn) ...[
+          const _Header('หน้าเกจอนิเมะ'),
+          for (final (id, t) in const [('avn', 'ตัวละคร + กล่องข้อความ'), ('amanga', 'หน้ามังงะ')])
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.add_photo_alternate_outlined),
+              title: Text(t),
+              subtitle: const Text('ใส่รูป · ตำแหน่ง · ลูกเล่น · สี'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AnimeSetupPage(id: id, hub: widget.hub))),
+            ),
           ],
           const _Header('หน่วย (แสดงผล)'),
           _UnitsSection(s: s),

@@ -31,6 +31,8 @@ const List<(String, String)> kPages = [
   ('six', 'Six arc (6 เกจครึ่งวง · กดค้างเลือกค่า)'),
   ('osweep', 'Race sweep ดำส้ม (แถบรอบโค้ง + ความเร็วกลาง + 6 ช่อง · กดค้างเลือกค่า)'),
   ('ohud', 'HUD ดำส้ม (ความเร็วใหญ่ + แถบรอบ + สเกลเลื่อน + 4 ช่อง · กดค้างเลือกค่า)'),
+  ('avn', 'อนิเมะ: ตัวละครเปลี่ยนสีหน้า + กล่องข้อความ (กดค้างที่ตัวละคร = ใส่รูป)'),
+  ('amanga', 'อนิเมะ: หน้ามังงะ (กดค้างที่ตัวละคร = ใส่รูป)'),
   ('laptach', 'Lap tach (เกจสนาม: เกียร์ใหญ่ + เวลารอบ + delta)'),
   ('perf', 'Record (จับเวลาออกตัว 0-100, 1/4 ไมล์)'),
   ('pids', 'ตารางค่า OBD2 ทั้งหมด'),
@@ -184,6 +186,36 @@ class AppSettings extends ChangeNotifier {
   /// หน้าเกจดำส้ม (Race sweep / HUD) + ลูกเล่น — ปกติซ่อน เปิดได้ในโหมดเซอร์วิส
   bool get svcOrangeOn => _b('svcOrangeOn', false);
   set svcOrangeOn(bool v) => _setB('svcOrangeOn', v);
+
+  /// หน้าเกจอนิเมะ (ตัวละคร + กล่องข้อความ / มังงะ) — ปกติซ่อน เปิดได้ในโหมดเซอร์วิส
+  bool get svcAnimeOn => _b('svcAnimeOn', false);
+  set svcAnimeOn(bool v) => _setB('svcAnimeOn', v);
+  /// รูปที่ใส่เอง (คีย์ใน kAnPics) · '' = ไม่มี
+  String anPic(String k) => _s('anPic_$k', '');
+  void setAnPic(String k, String v) => _setStrN('anPic_$k', v);
+  /// ตำแหน่ง / ขนาดตัวละคร แยกแต่ละหน้า
+  int anX(String page) => _i('anX_$page', 0);
+  int anY(String page) => _i('anY_$page', 0);
+  int anScale(String page) => _i('anS_$page', 100);
+  void setAnPos(String page, int x, int y, int scale) {
+    _p.setInt('anX_$page', x);
+    _p.setInt('anY_$page', y);
+    _setI('anS_$page', scale);
+  }
+  int get anBgY => _i('anBgY', 50).clamp(0, 100);
+  set anBgY(int v) => _setI('anBgY', v);
+  int get anDim => _i('anDim', 15).clamp(0, 80);
+  set anDim(int v) => _setI('anDim', v);
+  /// ลูกเล่นหน้าอนิเมะ (บิต kAn* ใน anime_pages.dart)
+  int get anFx => _i('anFx', 31);
+  set anFx(int v) => _setI('anFx', v);
+  int get anColor => _i('anColor', 0xFFFF7A00);
+  set anColor(int v) => _setI('anColor', v);
+  /// หน้ามังงะ: 0 ตามเวลา · 1 พื้นขาว · 2 พื้นดำ
+  int get anMgInk => _i('anMgInk', 0);
+  set anMgInk(int v) => _setI('anMgInk', v);
+  bool get anMgGray => _b('anMgGray', true);
+  set anMgGray(bool v) => _setB('anMgGray', v);
 
   /// เมนูแบบการ์ด (GAUGES / TOOLS) — ปกติปิด เปิดได้ในโหมดเซอร์วิส
   bool get svcCarouselOn => _b('svcCarouselOn', false);
@@ -1367,6 +1399,7 @@ class AppSettings extends ChangeNotifier {
       if (!kLivelog && (p.$1 == 'aimdark' || p.$1 == 'aimlight')) continue; // 2 หน้านี้มีเฉพาะ Didislivelog
       if (kPhone && p.$1 == 'lapdash') continue; // Didisdashboard (โทรศัพท์): ไม่มีจอแข่งจับเวลารอบ
       if (lapHidden && p.$1 == 'lapdash') continue; // Didislivelog / Didi Launcher: จอแข่งซ่อนไว้ (เปิดได้ในโหมดเซอร์วิส)
+      if (!svcAnimeOn && (p.$1 == 'avn' || p.$1 == 'amanga')) continue; // หน้าอนิเมะ: ซ่อนไว้ (เปิดได้ในโหมดเซอร์วิส)
       if (!svcOrangeOn && (p.$1 == 'osweep' || p.$1 == 'ohud')) continue; // หน้าเกจดำส้ม: ซ่อนไว้ (เปิดได้ในโหมดเซอร์วิส)
       if (p.$1.startsWith('gif')) {
         if (done) continue;

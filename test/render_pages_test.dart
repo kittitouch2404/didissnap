@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:didissnap/data/hub.dart' show LinkState;
 import 'package:didissnap/settings.dart';
+import 'package:didissnap/ui/anime_pages.dart';
 import 'package:didissnap/ui/live.dart';
 import 'package:didissnap/ui/menu_carousel.dart';
 import 'package:didissnap/ui/pro_pages5.dart';
@@ -60,6 +61,24 @@ void main() {
   testWidgets('ohud', (t) async {
     final s = await settings();
     await shot(t, 'ohud', CustomPaint(painter: OrangeHudPainter(frame(s, 5140)), child: const SizedBox.expand()));
+  });
+  for (final tod in [0, 1, 2]) {
+    testWidgets('anime_$tod', (t) async {
+      final s = await settings();
+      await shot(t, 'avn_$tod', CustomPaint(painter: AnimeVnPainter(frame(s, 5140), AnimeState()..accel = 10, timeOf: tod), child: const SizedBox.expand()));
+      expect(t.takeException(), isNull);
+      await shot(t, 'manga_$tod', CustomPaint(painter: AnimeMangaPainter(frame(s, 7140), AnimeState()..accel = 10, timeOf: tod), child: const SizedBox.expand()));
+      expect(t.takeException(), isNull);
+    });
+  }
+  testWidgets('anime_box', (t) async {
+    final s = await settings();
+    final st = AnimeState()
+      ..box = 1
+      ..msg = ('น้ำร้อน 108 องศาแล้วนะคะ จอดพักก่อนดีกว่าค่ะ', 2, 1)
+      ..msgAt = DateTime.now();
+    await shot(t, 'avn_box', CustomPaint(painter: AnimeVnPainter(frame(s, 3000), st, timeOf: 1), child: const SizedBox.expand()));
+    expect(t.takeException(), isNull);
   });
   testWidgets('menu', (t) async {
     final items = [
