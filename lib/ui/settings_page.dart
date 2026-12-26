@@ -1112,7 +1112,7 @@ class _DisplayTabState extends State<DisplayTab> {
                 label: const Text('นำเข้าสกิน (.zip)'),
                 onPressed: () async {
                   final path = await Native.pickFile(mime: 'application/zip');
-                  if (path == null || !context.mounted) return;
+                  if (path == null) return;
                   try {
                     final name = await SkinStore.importZip(path, s);
                     if (context.mounted) _snack(context, 'นำเข้า "$name" แล้ว — ปัดไปหน้าสุดท้ายเพื่อดู');

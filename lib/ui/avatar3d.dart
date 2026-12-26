@@ -268,19 +268,32 @@ class _Avatar3dOptionsState extends State<Avatar3dOptions> {
   AppSettings get s => widget.hub.settings;
   bool _busy = false;
 
-  void _say(String t) {
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
-  }
-
+  /// ตัวเลือกไฟล์ของมือถือเปิดแนวตั้ง → หน้านี้อาจถูกสร้างใหม่ระหว่างเลือก (mounted = false)
+  ///  ห้ามทิ้งไฟล์ที่เลือกเพราะเหตุนั้น: บันทึกลงค่าตั้งเสมอ และแจ้งผลผ่าน messenger ที่จำไว้ก่อนเปิด
   Future<void> _pick() async {
+    final msg = ScaffoldMessenger.maybeOf(context);
+    void say(String t) {
+      if (msg != null && msg.mounted) msg.showSnackBar(SnackBar(content: Text(t), duration: const Duration(seconds: 6)));
+    }
+
     final src = await Native.pickFile();
-    if (src == null || !mounted) return;
-    setState(() => _busy = true);
+    if (src == null) {
+      final info = await Native.pickInfo();
+      if (info.contains('· ok')) say('อ่านไฟล์ที่เลือกไม่ได้ ลองย้ายไฟล์มาไว้ในโฟลเดอร์ดาวน์โหลดของเครื่องก่อน');
+      return;
+    }
+    if (mounted) setState(() => _busy = true);
     try {
       final f = File(src);
-      final head = await f.openRead(0, 4).fold<List<int>>([], (a, b) => a..addAll(b));
-      if (head.length < 4 || String.fromCharCodes(head) != 'glTF') {
-        _say('ไฟล์นี้ไม่ใช่โมเดล ใช้ได้เฉพาะ .vrm หรือ .glb');
+      final head = await f.openRead(0, 20).fold<List<int>>([], (a, b) => a..addAll(b));
+      final h = String.fromCharCodes(head);
+      if (!h.startsWith('glTF')) {
+        AppLog.i('โมเดล 3D: ไฟล์ไม่ใช่ glTF (${await f.length()} ไบต์)');
+        say(h.toLowerCase().startsWith('pmx') || h.startsWith('Pmd') || h.startsWith('Kaydara')
+            ? 'ข้างในเป็นไฟล์ ${h.startsWith('Kaydara') ? 'FBX' : 'MMD (.pmx)'} เปลี่ยนนามสกุลอย่างเดียวใช้ไม่ได้ ต้องเป็น .vrm หรือ .glb จริง'
+            : h.startsWith('PK')
+                ? 'เป็นไฟล์ zip ต้องแตกไฟล์ก่อน แล้วเลือก .vrm หรือ .glb'
+                : 'ไฟล์นี้ไม่ใช่โมเดล ใช้ได้เฉพาะ .vrm หรือ .glb');
         return;
       }
       final docs = await getApplicationDocumentsDirectory();
@@ -288,14 +301,16 @@ class _Avatar3dOptionsState extends State<Avatar3dOptions> {
       await f.copy(dst);
       final old = s.a3dPath;
       s.a3dPath = dst;
+      AppLog.i('โมเดล 3D: ใส่ไฟล์แล้ว ${(await f.length()) ~/ 1024} KB');
       for (final x in [src, old]) {
         if (x.isEmpty) continue;
         try {
           File(x).deleteSync();
         } catch (_) {}
       }
-    } catch (_) {
-      _say('คัดลอกไฟล์โมเดลไม่ได้ (พื้นที่เต็มหรือเปล่า)');
+    } catch (e) {
+      AppLog.i('โมเดล 3D: คัดลอกไม่ได้ $e');
+      say('คัดลอกไฟล์โมเดลไม่ได้ (พื้นที่เต็มหรือเปล่า)');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

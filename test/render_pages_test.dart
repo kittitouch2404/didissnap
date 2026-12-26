@@ -1,4 +1,5 @@
 // ภาพตัวอย่างหน้าเกจ / เมนู (CI: flutter test --update-goldens test/render_pages_test.dart → test/goldens/*.png)
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -6,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:didissnap/data/hub.dart' show LinkState;
+import 'package:didissnap/data/hub.dart' show DataHub, LinkState;
 import 'package:didissnap/settings.dart';
 import 'package:didissnap/ui/anime_pages.dart';
 import 'package:didissnap/ui/live.dart';
@@ -120,4 +121,41 @@ void main() {
             subtitle: 'Superlink ● · 1.1.32',
             header: const Icon(Icons.view_list)));
   });
+
+  // ตัวเลือกไฟล์ของมือถือเปิดแนวตั้ง → หน้าตั้งค่าสลับแนวระหว่างเลือก: ไฟล์ที่เลือกต้องไม่หาย
+  for (final (name, head, ok) in const [('vrm', 'glTF', true), ('pmx', 'Pmx ', false)]) {
+    testWidgets('a3d_pick_rotate_$name', (t) async {
+      final s = await settings();
+      final dir = Directory.systemTemp.createTempSync('a3d');
+      final picked = File('${dir.path}/picked')..writeAsStringSync('$head${'x' * 100}');
+      final reply = Completer<String?>();
+      final mm = t.binding.defaultBinaryMessenger;
+      mm.setMockMethodCallHandler(const MethodChannel('didissnap/native'), (c) async => c.method == 'pickFile' ? reply.future : null);
+      mm.setMockMethodCallHandler(const MethodChannel('didissnap/avatar'), (c) async => null);
+      mm.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (c) async => dir.path);
+      final hub = DataHub(s);
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(1280, 590);
+      await t.binding.setSurfaceSize(const Size(1280, 590));
+      await t.pumpWidget(MaterialApp(theme: ThemeData.dark(), home: AnimeSetupPage(id: 'a3d', hub: hub)));
+      await t.pump(const Duration(milliseconds: 100));
+      await t.tap(find.byIcon(Icons.view_in_ar_outlined).first);
+      await t.pump(const Duration(milliseconds: 100));
+      for (final z in const [Size(590, 1280), Size(1280, 590)]) {
+        t.view.physicalSize = z;
+        await t.binding.setSurfaceSize(z);
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      reply.complete(picked.path);
+      for (var i = 0; i < 10; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      expect(s.a3dPath.isNotEmpty, ok);
+      expect(find.byType(SnackBar), ok ? findsNothing : findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      hub.dispose();
+      await t.pump(const Duration(seconds: 10));
+    });
+  }
 }

@@ -292,9 +292,21 @@ class Native {
       });
     }
     try {
-      return await m.invokeMethod<String>('pickFile', {'mime': mime});
+      final r = await m.invokeMethod<String>('pickFile', {'mime': mime});
+      if (r == null) AppLog.i('เลือกไฟล์ ($mime): ไม่ได้ไฟล์ · ${await pickInfo()}');
+      return r;
     } catch (_) {
       return null;
+    }
+  }
+
+  /// ตัวเลือกไฟล์ครั้งล่าสุดตอบอะไรกลับมา (มี "· ok" = ผู้ใช้เลือกไฟล์แล้ว)
+  static Future<String> pickInfo() async {
+    if (_desk) return '';
+    try {
+      return await m.invokeMethod<String>('pickInfo') ?? '';
+    } catch (_) {
+      return '';
     }
   }
 

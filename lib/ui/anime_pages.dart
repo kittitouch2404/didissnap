@@ -1047,6 +1047,7 @@ class _AnimeSetupPageState extends State<AnimeSetupPage> {
   AppSettings get s => widget.hub.settings;
   String get id => widget.id;
   double _s0 = 100, _x = 0, _y = 0;
+  final _listKey = GlobalKey();   // สลับแนวตั้ง/แนวนอนแล้วใช้รายการเดิม ไม่สร้างใหม่ (เลือกไฟล์ค้างอยู่ไม่หลุด)
 
   void _del(String path) {
     if (path.isEmpty) return;
@@ -1278,9 +1279,9 @@ class _AnimeSetupPageState extends State<AnimeSetupPage> {
           builder: (context, box) => box.maxWidth > box.maxHeight
               ? Row(children: [
                   Expanded(child: Padding(padding: const EdgeInsets.all(12), child: preview)),
-                  Expanded(child: list),
+                  Expanded(child: KeyedSubtree(key: _listKey, child: list)),
                 ])
-              : Column(children: [preview, Expanded(child: list)]),
+              : Column(children: [preview, Expanded(child: KeyedSubtree(key: _listKey, child: list))]),
         ),
       ),
     );
