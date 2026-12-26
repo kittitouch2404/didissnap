@@ -16,6 +16,7 @@ import '../i18n.dart';
 import '../platform_info.dart';
 import '../settings.dart';
 import 'anime_pages.dart' show AnimeSetupPage;
+import 'avatar3d_acts.dart' show A3dActsPage;
 import 'ui_theme.dart';
 import 'obdb_preset_page.dart' show ObdbCreditView, ObdbPresetView;
 
@@ -569,6 +570,15 @@ class _AdvancedState extends State<_Advanced> {
               onChanged: (v) => s.svcAnimeOn = v,
             ),
             // ตั้งค่าได้จากตรงนี้เลย ไม่ต้องออกไปหาในหน้าปัด
+            if (s.svcAnimeOn && kLauncher)
+              ListTile(
+                contentPadding: const EdgeInsets.only(left: 32, right: 16),
+                leading: Icon(Icons.accessibility_new, color: Ui.accent),
+                title: const Text('ท่าทางตัวละคร 3D'),
+                subtitle: const Text('เปิด / ปิดทีละท่า · ลองดูท่า · ใส่ไฟล์ท่า .vrma'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => A3dActsPage(hub: widget.hub))),
+              ),
             if (s.svcAnimeOn)
               for (final (id, name) in [if (kLauncher) ('a3d', 'ตัวละคร 3D (.vrm)'), ('avn', 'ตัวละคร + กล่องข้อความ'), ('amanga', 'หน้ามังงะ')])
                 ListTile(

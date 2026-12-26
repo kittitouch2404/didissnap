@@ -84,7 +84,7 @@ public class AvatarPlugin implements FlutterPlugin, MethodChannel.MethodCallHand
                 if (v != null) {
                     if (Boolean.TRUE.equals(c.argument("cover"))) v.wantCover = true;
                     m.put("state", v.state); m.put("msg", v.msg); m.put("fps", (double) v.realFps);
-                    m.put("title", v.title); m.put("author", v.author); m.put("cover", v.cover); m.put("box", v.coverBox);
+                    m.put("title", v.title); m.put("author", v.author); m.put("cover", v.cover); m.put("box", v.coverBox); m.put("motion", v.motionMsg);
                     m.put("morphs", v.nMorph); m.put("bones", v.nBone); m.put("chains", v.nChain);
                     if (v.state.equals("err")) mark("");
                 }
@@ -103,6 +103,12 @@ public class AvatarPlugin implements FlutterPlugin, MethodChannel.MethodCallHand
     private static void set(AvatarView v, MethodCall c) {
         String m = c.argument("mood");
         if (m != null) v.mood = m;
+        String a = c.argument("act"), bs = c.argument("base"), mo = c.argument("motion");
+        if (a != null) v.act = a;
+        if (bs != null) v.base = bs;
+        if (mo != null) v.motionPath = mo;
+        v.ax = f(c, "ax", v.ax);
+        v.ay = f(c, "ay", v.ay);
         v.lean = f(c, "lean", v.lean);
         v.talk = f(c, "talk", v.talk);
         v.scale = f(c, "scale", v.scale);

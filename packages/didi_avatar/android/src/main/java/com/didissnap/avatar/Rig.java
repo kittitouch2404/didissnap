@@ -132,7 +132,9 @@ final class Rig {
         if (hb != null) for (int i = 0; i < hb.length(); i++) {
             JSONObject o = hb.optJSONObject(i);
             int x = o.optInt("node", -1);
-            if (x >= 0 && x < n) bone.put(o.optString("bone"), x);
+            // ข้อนิ้วโป้ง VRM 0 เรียกคนละชื่อกับ VRM 1
+            String nm = o.optString("bone").replace("ThumbProximal", "ThumbMetacarpal").replace("ThumbIntermediate", "ThumbProximal");
+            if (x >= 0 && x < n) bone.put(nm, x);
         }
         JSONObject bm = v.optJSONObject("blendShapeMaster");
         JSONArray gr = bm == null ? null : bm.optJSONArray("blendShapeGroups");

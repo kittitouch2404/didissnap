@@ -11,6 +11,7 @@ import 'package:didissnap/data/hub.dart' show DataHub, LinkState;
 import 'package:didissnap/data/native.dart';
 import 'package:didissnap/settings.dart';
 import 'package:didissnap/ui/anime_pages.dart';
+import 'package:didissnap/ui/avatar3d_acts.dart';
 import 'package:didissnap/ui/live.dart';
 import 'package:didissnap/ui/menu_carousel.dart';
 import 'package:didissnap/ui/pro_pages5.dart';
@@ -165,4 +166,120 @@ void main() {
       await t.pump(const Duration(seconds: 20));   // DataHub มีตัวจับเวลา 15 วิ
     });
   }
+
+  // ---- ตัวกำกับท่าของตัวละคร 3D
+  group('acts', () {
+    late AppSettings s;
+    late ActDirector d;
+    late AnimeState st;
+    var time = 0.0;
+    setUp(() async {
+      s = await settings();
+      d = ActDirector(seed: 3);
+      st = AnimeState();
+      time = 0;
+      ActDirector.greeted = null;
+    });
+    // เดินเวลา sec วินาที คืนท่าที่เจอทั้งหมดตามลำดับ (ไม่ซ้ำติดกัน)
+    List<String> run(double sec, {double rpm = 850, double speed = 0, double ect = 88, double volt = 14.2, bool on = true, bool talk = false, bool record = false}) {
+      final l = <String>[];
+      final end = time + sec;
+      while (time < end) {
+        time += 0.05;
+        final f = Frame(s: s, link: LinkState.connected, time: time, rpm: rpm, speed: speed, gear: '3', ect: ect, iat: 34, volt: volt, tps: 10, afr: 14);
+        st.tick(f);
+        final o = d.next(f, st, on: on, talking: talk, record: record, slot: (m) => a3dSlotOf(s, m));
+        record = false;
+        final n = o.act.isEmpty ? (o.base.isEmpty ? '-' : o.base) : o.act;
+        if (l.isEmpty || l.last != n) l.add(n);
+      }
+      return l;
+    }
+
+    test('ติดเครื่อง = โบกมือครั้งเดียว · ดับ = โบกลา', () {
+      expect(run(4.5), ['-', 'wave', '-']);
+      expect(run(3, speed: 40), contains('wheel'));
+      expect(run(3, on: false, rpm: 0, speed: 40), contains('bye'));
+      ActDirector.greeted = DateTime.now();
+      d = ActDirector();
+      st = AnimeState();
+      expect(run(4), isNot(contains('wave'))); // ปัดหน้าไปมา ไม่ทักซ้ำ
+    });
+    test('ร้อน: ชี้ช่องก่อน แล้วพัดสลับปาดเหงื่อ', () {
+      ActDirector.greeted = DateTime.now();
+      run(2, speed: 60);
+      final l = run(20, speed: 60, ect: 115);
+      expect(l.take(3), ['point', 'fan', 'wipe']);
+      s.a3dActs &= ~kActPoint;
+      expect(run(20, speed: 60, ect: 115), isNot(contains('point')));
+    });
+    test('redline = ห้าม · ไฟต่ำ = ชี้ · พูด · สถิติ', () {
+      ActDirector.greeted = DateTime.now();
+      run(2, speed: 60);
+      expect(run(1, speed: 60, rpm: s.redline + 50.0).last, 'stop');
+      expect(run(4, speed: 60).last, 'wheel');
+      expect(run(5, speed: 60, volt: 11.2), contains('point'));
+      run(3, speed: 60);
+      expect(run(1, speed: 60, talk: true).last, 'talk');
+      expect(run(1, speed: 60, record: true).last, 'cheer');
+    });
+    test('จอด: ท่าว่างสุ่มไม่ซ้ำติดกัน → 3 นาทีหลับ → ออกรถสะดุ้งตื่น', () {
+      ActDirector.greeted = DateTime.now();
+      final l = run(170).where((a) => a != '-').toList();
+      expect(l.length, greaterThan(6));
+      for (var i = 1; i < l.length; i++) {
+        expect(l[i] != l[i - 1], true);
+      }
+      expect(run(20).last, 'nap');
+      expect(run(1, speed: 20), contains('wake'));
+      expect(run(2, speed: 20).last, 'wheel');
+    });
+    test('แตะ · ปิดท่า · เต้น', () {
+      ActDirector.greeted = DateTime.now();
+      run(1);
+      d.touch(true, s);
+      expect(run(1).last, 'pat');
+      s.a3dActs = 0;
+      d.touch(true, s);
+      expect(run(200).toSet(), {'pat', '-'});
+      s.a3dActs = kActMotion;
+      expect(run(3).last, 'dance');
+      s.a3dMotion = '/x.vrma';
+      expect(run(1).last, 'motion');
+      expect(run(3, speed: 40).last, '-');
+    });
+    test('สถิติ / ไฟล์ท่า', () {
+      expect(ActDirector.isRecord([{'0-100': 9.0}, {'0-100': 9.5}]), true);
+      expect(ActDirector.isRecord([{'0-100': 9.6}, {'0-100': 9.5}]), false);
+      List<int> glb(String j) => [...'glTF'.codeUnits, 2, 0, 0, 0, 0, 0, 0, 0, j.length, 0, 0, 0, ...'JSON'.codeUnits, ...j.codeUnits];
+      expect(vrmaProblem(glb('{"extensions":{"VRMC_vrm_animation":{}}}')), isNull);
+      expect(vrmaProblem(glb('{"extensions":{"VRMC_vrm":{}}}')), contains('ตัวละคร'));
+      expect(vrmaProblem([1, 2, 3]), isNotNull);
+    });
+  });
+  testWidgets('a3d_acts_page', (t) async {
+    final s = await settings();
+    s.a3dPath = '/none.vrm';
+    final sent = <Map<Object?, Object?>>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('didissnap/avatar'), (c) async {
+      if (c.method == 'open') return 1;
+      if (c.method == 'info') return {'state': 'ok', 'title': 'Test', 'motion': ''};
+      if (c.method == 'set') sent.add(c.arguments as Map);
+      return null;
+    });
+    final hub = DataHub(s);
+    await shot(t, 'a3d_acts', A3dActsPage(hub: hub));
+    await t.tap(find.byIcon(Icons.play_circle_outline).at(1));
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(sent.last['act'], 'punch');
+    await t.tap(find.byType(Switch).first);
+    await t.pump();
+    expect(s.a3dActs & kActWheel, 0);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    hub.dispose();
+    await t.pump(const Duration(seconds: 20));
+  });
 }

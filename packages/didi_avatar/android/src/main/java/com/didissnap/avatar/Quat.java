@@ -45,6 +45,39 @@ final class Quat {
         return l < 1e-8f ? new float[]{0, 1, 0} : new float[]{v[0] / l, v[1] / l, v[2] / l};
     }
 
+    static float[] sub(float[] a, float[] b) { return new float[]{a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
+
+    static float dot(float[] a, float[] b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+    static float len(float[] a) { return (float) Math.sqrt(dot(a, a)); }
+
+    static float[] cross(float[] a, float[] b) {
+        return new float[]{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+    }
+
+    /** การหมุนที่พาแกน X → x และแกน Y → ใกล้ y ที่สุด (ตั้งฉากกับ x) */
+    static float[] frame(float[] x, float[] y) {
+        x = vnorm(x);
+        float d = dot(x, y);
+        float[] u = {y[0] - d * x[0], y[1] - d * x[1], y[2] - d * x[2]};
+        if (len(u) < 1e-3f) u = Math.abs(x[1]) < 0.9f ? new float[]{-x[1] * x[0], 1 - x[1] * x[1], -x[1] * x[2]} : new float[]{1 - x[0] * x[0], -x[0] * x[1], -x[0] * x[2]};
+        u = vnorm(u);
+        float[] z = cross(x, u);
+        // เมทริกซ์ [x u z] → ควอเทอร์เนียน
+        float m00 = x[0], m10 = x[1], m20 = x[2], m01 = u[0], m11 = u[1], m21 = u[2], m02 = z[0], m12 = z[1], m22 = z[2], tr = m00 + m11 + m22, s;
+        if (tr > 0) { s = (float) Math.sqrt(tr + 1) * 2; return norm(new float[]{(m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, s / 4}); }
+        if (m00 > m11 && m00 > m22) { s = (float) Math.sqrt(1 + m00 - m11 - m22) * 2; return norm(new float[]{s / 4, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s}); }
+        if (m11 > m22) { s = (float) Math.sqrt(1 + m11 - m00 - m22) * 2; return norm(new float[]{(m01 + m10) / s, s / 4, (m12 + m21) / s, (m02 - m20) / s}); }
+        s = (float) Math.sqrt(1 + m22 - m00 - m11) * 2;
+        return norm(new float[]{(m02 + m20) / s, (m12 + m21) / s, s / 4, (m10 - m01) / s});
+    }
+
+    /** ผสมสองการหมุน (ทางสั้น) */
+    static float[] mix(float[] a, float[] b, float k) {
+        float d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3], s = d < 0 ? -k : k, r = 1 - k;
+        return norm(new float[]{a[0] * r + b[0] * s, a[1] * r + b[1] * s, a[2] * r + b[2] * s, a[3] * r + b[3] * s});
+    }
+
     /** การหมุนที่พาทิศ a ไปทิศ b */
     static float[] fromTo(float[] a, float[] b) {
         a = vnorm(a); b = vnorm(b);

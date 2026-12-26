@@ -212,6 +212,14 @@ class AppSettings extends ChangeNotifier {
   set a3dQ(int v) => _setI('a3dQ', v);
   int get a3dFps => _i('a3dFps', 24).clamp(10, 60);
   set a3dFps(int v) => _setI('a3dFps', v);
+  /// ท่าทางตัวละคร 3D ที่เปิดใช้ (บิตใน avatar3d_acts.dart) · ค่าเริ่ม = ทุกท่ายกเว้นเต้น / ไฟล์ท่า
+  int get a3dActs => _i('a3dActs', 0x7FF);
+  set a3dActs(int v) => _setI('a3dActs', v);
+  /// ไฟล์ท่าทาง .vrma ที่ใส่เอง · เล่นตอนไหน 0 เฉพาะตอนจอด 1 ตลอดเวลา
+  String get a3dMotion => _s('a3dMotion', '');
+  set a3dMotion(String v) => _setStrN('a3dMotion', v);
+  int get a3dMotionWhen => _i('a3dMotionWhen', 0).clamp(0, 1);
+  set a3dMotionWhen(int v) => _setI('a3dMotionWhen', v);
   int get anBgY => _i('anBgY', 50).clamp(0, 100);
   set anBgY(int v) => _setI('anBgY', v);
   int get anDim => _i('anDim', 15).clamp(0, 80);

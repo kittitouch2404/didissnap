@@ -16,6 +16,7 @@ import '../i18n.dart';
 import '../settings.dart';
 import 'anime_pages.dart';
 import 'assistant_ui.dart' show AssistantBubble;
+import 'avatar3d_acts.dart';
 import 'live.dart';
 import 'paint_utils.dart';
 import 'ui_theme.dart';
@@ -29,6 +30,14 @@ class Avatar3d {
   /// ข้อมูลโมเดลล่าสุด (โชว์ในหน้าตั้งค่า)
   static final info = ValueNotifier<Map<String, dynamic>>(const {});
 
+  /// ปุ่ม "ลอง" ในหน้าท่าทาง: ทำท่านี้ในตัวอย่างสักพัก
+  static String trying = '';
+  static DateTime tryUntil = DateTime.fromMillisecondsSinceEpoch(0);
+  static void tryAct(String a, {int sec = 0}) {
+    trying = a;
+    tryUntil = DateTime.now().add(Duration(seconds: sec > 0 ? sec : a == 'nap' || a == 'motion' ? 8 : 4));
+  }
+
   static Future<Map<String, dynamic>> query({bool cover = false}) async {
     try {
       final m = await ch.invokeMapMethod<String, dynamic>('info', {'cover': cover}) ?? const <String, dynamic>{};
@@ -41,15 +50,19 @@ class Avatar3d {
 }
 
 class Anime3dPage extends StatefulWidget {
-  const Anime3dPage({super.key, required this.hub, this.preview = false});
+  const Anime3dPage({super.key, required this.hub, this.preview = false, this.still = false});
   final DataHub hub;
   final bool preview;
+  /// ตัวอย่างแบบอยู่นิ่ง (หน้าท่าทาง): ทำเฉพาะท่าที่กดลอง
+  final bool still;
   @override
   State<Anime3dPage> createState() => _Anime3dPageState();
 }
 
 class _Anime3dPageState extends State<Anime3dPage> {
   final st = AnimeState();
+  final _dir = ActDirector();
+  ActOut _act = const ActOut('');
   AppSettings get s => widget.hub.settings;
 
   int? _tex;
@@ -158,16 +171,62 @@ class _Anime3dPageState extends State<Anime3dPage> {
     });
   }
 
+  double get _scale => s.anScale('a3d') / 100 * (s.anBar == 4 && s.a3dFrame != 1 ? 0.84 : 1.0);
+
+  bool get _talking => DateTime.now().isBefore(Native.ttsUntil) || (st.msg != null && DateTime.now().difference(st.msgAt).inMilliseconds < 2500);
+
+  /// ท่าที่ต้องทำตอนนี้ · true = เปลี่ยนท่า (ส่งทันที ไม่รอรอบ)
+  bool _direct(Frame f) {
+    final old = _act;
+    if (widget.preview && DateTime.now().isBefore(Avatar3d.tryUntil)) {
+      final a = Avatar3d.trying;
+      final slot = a == 'point' ? a3dSlotOf(s, 'COOLANT') ?? const Rect.fromLTRB(20, 218, 270, 288) : Rect.zero;
+      _act = switch (a) {
+        'wheel' => const ActOut('', base: 'wheel'),
+        'motion' => ActOut(s.a3dMotion.isEmpty ? 'dance' : 'motion'),
+        'point' => ActOut('point', ax: (slot.center.dx - 500) / 480, ay: (170 - slot.center.dy) / 230),
+        _ => ActOut(a),
+      };
+    } else if (widget.still) {
+      _act = const ActOut('');
+    } else {
+      final h = widget.hub.perf.history;
+      var rec = false;
+      if (!widget.preview && h.isNotEmpty && h.first.at != ActDirector.cheered && DateTime.now().difference(h.first.at).inSeconds < 25) {
+        ActDirector.cheered = h.first.at;
+        rec = ActDirector.isRecord([for (final r in h) r.times]);
+      }
+      _act = _dir.next(f, st, on: !widget.preview && f.link == LinkState.connected && f.rpm > 350, talking: _talking, record: rec, slot: (m) => a3dSlotOf(s, m));
+    }
+    return old.act != _act.act || old.base != _act.base;
+  }
+
+  /// แตะตัวละคร: หัว = ลูบหัว · ตัว = โบกมือ
+  void _touch(Offset p) {
+    if (_tex == null || widget.preview) return;
+    final k = math.min(_size.width / kVW, _size.height / kVH);
+    if (k <= 0) return;
+    final x = (p.dx - _size.width / 2) / k - s.anX('a3d'), z = _scale;
+    // เท้า / เอวยืนบนขอบล่างจอ → วัดจากล่างขึ้นบน (0 = ล่าง 1 = หัว)
+    final up = ((_size.height - p.dy) / k + s.anY('a3d')) / (_size.height / k) / z;
+    if (x.abs() > 170 * z || up > 1.02 || up < 0) return;
+    _dir.touch(up > const [0.55, 0.80, 0.0][s.a3dFrame], s);
+  }
+
   Map<String, Object> _args(Frame? f) {
     final w = _size.width <= 0 ? 1000.0 : _size.width, h = _size.height <= 0 ? 460.0 : _size.height;
     final k = math.min(w / kVW, h / kVH);
-    final talk = DateTime.now().isBefore(Native.ttsUntil) || (st.msg != null && DateTime.now().difference(st.msgAt).inMilliseconds < 2500);
     return {
-      'mood': st.mood,
+      'mood': widget.still ? 'ok' : st.mood,
+      'act': _act.act,
+      'base': _act.base,
+      'ax': _act.ax,
+      'ay': _act.ay,
+      'motion': s.a3dMotion,
       // เอนตามแรงเร่ง / เบรก: ±12 km/h ต่อวินาที = สุด
       'lean': f == null ? 0.0 : clampD(st.accel / 12, -1, 1),
-      'talk': talk ? 1.0 : 0.0,
-      'scale': s.anScale('a3d') / 100 * (s.anBar == 4 && s.a3dFrame != 1 ? 0.84 : 1.0),
+      'talk': _talking || (widget.still && _act.act == 'talk') ? 1.0 : 0.0,
+      'scale': _scale,
       'x': s.anX('a3d').toDouble(),
       'y': s.anY('a3d').toDouble(),
       'uh': h / k,
@@ -204,7 +263,7 @@ class _Anime3dPageState extends State<Anime3dPage> {
     }
     if (_tex == null) return;
     final now = DateTime.now();
-    if (now.difference(_sent).inMilliseconds < 90) return;
+    if (!_direct(f) && now.difference(_sent).inMilliseconds < 90) return;
     _sent = now;
     Avatar3d.ch.invokeMethod<void>('set', _args(f)).catchError((_) {});
   }
@@ -224,19 +283,25 @@ class _Anime3dPageState extends State<Anime3dPage> {
   @override
   Widget build(BuildContext context) => GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onTap: widget.preview
+        onTapUp: widget.preview
             ? null
-            : () {
+            : (d) {
                 if (st.box > 0.5) {
                   st.closeMsg();
                   Native.ttsStop();
+                } else {
+                  _touch(d.localPosition);
                 }
               },
         child: LayoutBuilder(
           builder: (_, box) => LiveBuilder(
             hub: widget.hub,
             builder: (_, f0) {
-              final f = widget.preview && f0.link != LinkState.connected ? animeDemoFrame(f0) : f0;
+              final f = widget.still
+                  ? Frame(s: f0.s, link: f0.link, time: f0.time, rpm: 850, speed: 0, gear: 'N', ect: 88, iat: 34, volt: 14.2, tps: 0, afr: 14.7)
+                  : widget.preview && f0.link != LinkState.connected
+                      ? animeDemoFrame(f0)
+                      : f0;
               _sync(f, box.biggest);
               final back = AnimeVnPainter(f, st, page: 'a3d', layer: 1), front = AnimeVnPainter(f, st, page: 'a3d', layer: 2);
               final k = math.min(box.maxWidth / kVW, box.maxHeight / kVH);

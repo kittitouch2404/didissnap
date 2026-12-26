@@ -38,22 +38,21 @@ import java.nio.channels.FileChannel;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 
 /** ตัวละคร 3D หนึ่งตัว วาดลง SurfaceTexture ของ Flutter ในเธรดของตัวเอง (ไม่กวนหน้าจอหลัก) */
 final class AvatarView {
     private static final String TAG = "DidiAvatar";
 
     // ---- ค่าที่ Flutter ส่งมา
-    volatile String mood = "ok";
-    volatile float lean = 0, scale = 1, px = 0, py = 0, talk = 0, unitsH = 460;
+    volatile String mood = "ok", act = "", base = "", motionPath = "";
+    volatile float ax = 0, ay = 0, lean = 0, scale = 1, px = 0, py = 0, talk = 0, unitsH = 460;
     volatile int frame = 0, fps = 24;
     volatile long lastSet = SystemClock.uptimeMillis();
     // ---- สถานะที่ Flutter ถาม
     volatile String state = "loading", msg = "";
     volatile float realFps = 0;
     volatile int cover = -1, nMorph = 0, nBone = 0, nChain = 0;
-    volatile String coverBox = "";
+    volatile String coverBox = "", motionMsg = "";
     volatile String title = "", author = "";
     volatile boolean wantCover = false;
 
@@ -190,7 +189,6 @@ final class AvatarView {
         RenderableManager rm = engine.getRenderableManager();
         ent = new int[rig.n];
         ti = new int[rig.n];
-        rot = new float[rig.n][];
         for (int i = 0; i < rig.n; i++) {
             ent[i] = asset.getFirstEntityByName("n" + i);
             ti[i] = ent[i] == 0 ? 0 : tm.getInstance(ent[i]);
@@ -209,9 +207,6 @@ final class AvatarView {
         }
         nBone = rig.bone.size();
         nChain = rig.chains.size();
-        chA = new float[nChain][4];
-        chP = new float[nChain];
-        for (int i = 0; i < nChain; i++) chP[i] = rnd.nextFloat() * 6.28f;
         float[] c = asset.getBoundingBox().getCenter(), e = asset.getBoundingBox().getHalfExtent();
         top = c[1] + e[1];
         bot = c[1] - e[1];
@@ -225,135 +220,68 @@ final class AvatarView {
         } else {
             headY = top; hipY = bot;
         }
-        armPose();
+        pose = new Pose(rig, top, bot);
     }
 
-    // ------------------------------------------------------------------ ท่าทาง
+    // ------------------------------------------------------------------ ท่าทาง (คำนวณใน Pose)
     private int[] ent, ti;
-    private float[][] rot;              // หมุนเพิ่ม (แกนโลก) ของ node ที่ขยับรอบนี้
+    private Pose pose;
     private final Map<Integer, float[]> morph = new HashMap<>();
-    private final Map<Integer, float[]> fixed = new HashMap<>();
-    private final Map<String, Float> ex = new HashMap<>();
-    private float[][] chA; private float[] chP;
     private float top, bot, cx, cz, half, headY, hipY;
-    private final Random rnd = new Random(5);
-    private float t = 0, blinkAt = 2.5f, leanS = 0, leanV = 0, prevYaw = 0, prevLean = 0;
+    private float t = 0;
     private long last;
     private int frames = 0;
     private float fpsT = 0, okT = 0;
     private boolean goodSent = false;
     private final float[] m4 = new float[16];
+    private String motionOf = "";
 
-    /** แขนจากท่ากางแขน → ห้อยข้างตัว */
-    private void armPose() {
-        for (String side : new String[]{"left", "right"}) {
-            Integer u = rig.bone.get(side + "UpperArm"), l = rig.bone.get(side + "LowerArm"), hd = rig.bone.get(side + "Hand");
-            if (u == null || l == null) continue;
-            float[] a = rig.wp[u], b = rig.wp[l];
-            float[] d = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
-            float sx = d[0] >= 0 ? 1 : -1;
-            fixed.put(u, Quat.fromTo(d, new float[]{sx * 0.27f, -0.96f, rig.front * 0.03f}));
-            if (hd != null) {
-                float[] q = rig.wp[hd];
-                float[] f = Quat.vnorm(new float[]{q[0] - b[0], q[1] - b[1], q[2] - b[2]});
-                fixed.put(l, Quat.fromTo(f, new float[]{f[0], f[1], f[2] + rig.front * 0.28f}));
-            }
+    /** ไฟล์ท่าทางเปลี่ยน → อ่านใหม่ (ในเธรดวาด) */
+    private void motionFile() {
+        String p = motionPath;
+        if (p.equals(motionOf)) return;
+        motionOf = p;
+        pose.motion = null;
+        motionMsg = "";
+        if (p.isEmpty()) return;
+        try {
+            Glb g = Glb.read(new File(p));
+            Motion m = Motion.from(g.json, g.bin);
+            pose.motion = m;
+            motionMsg = String.format(java.util.Locale.US, "ok %.1f %d", m.dur, m.bones());
+        } catch (Throwable e) {
+            Log.w(TAG, "vrma", e);
+            motionMsg = e.getMessage() == null ? "อ่านไฟล์ท่าทางไม่ได้" : e.getMessage();
         }
     }
-
-    private void add(String bone, float x, float y, float z) {
-        Integer i = rig.bone.get(bone);
-        if (i != null) turn(i, x, y, z);
-    }
-
-    private void turn(int i, float x, float y, float z) {
-        float[] q = Quat.euler(x, y, z);
-        rot[i] = rot[i] == null ? q : Quat.mul(q, rot[i]);
-    }
-
-    private float ease(String k, float to, float dt, float speed) {
-        Float v = ex.get(k);
-        float a = v == null ? 0 : v;
-        a += (to - a) * Math.min(1, dt * speed);
-        ex.put(k, a);
-        return a;
-    }
-
-    private static float sin(double x) { return (float) Math.sin(x); }
 
     private void pose(float dt) {
-        java.util.Arrays.fill(rot, null);
-        final float f = rig.front, d2r = 0.0174533f;
-        for (Map.Entry<Integer, float[]> e : fixed.entrySet()) rot[e.getKey()] = e.getValue();
-        // เอนตัวตามแรงเร่ง (สปริง: เด้งกลับนิดหน่อย)
-        leanV += ((lean - leanS) * 40 - leanV * 7) * dt;
-        leanS += leanV * dt;
-        final String md = mood;
-        float breath = sin(t * 1.75);
-        float pitch = -f * leanS * 11 * d2r;                       // + = เอนหลัง
-        float yaw = (6 * sin(t * 0.37) + 3 * sin(t * 0.83 + 1)) * d2r;
-        float nod = 2.2f * sin(t * 0.53) * d2r, roll = 2.4f * sin(t * 0.41 + 2) * d2r;
-        float shy = 0;
-        if (md.equals("red")) { yaw += sin(t * 31) * 1.6f * d2r; nod += sin(t * 27) * 1.2f * d2r; }
-        if (md.equals("hot")) { shy = 9 * d2r; roll += 3 * d2r * sin(t * 1.3); }
-        if (md.equals("idle")) { yaw *= 1.5f; roll *= 1.6f; }
-        add("spine", pitch * 0.5f + f * 0.5f * breath * d2r, 0, 0.6f * d2r * sin(t * 0.6));
-        add("chest", pitch * 0.5f - f * 1.2f * breath * d2r, yaw * 0.15f, 0);
-        add("neck", -pitch * 0.4f + f * (nod + shy) * 0.4f, yaw * 0.35f, roll * 0.4f);
-        add("head", -pitch * 0.3f + f * (nod + shy) * 0.6f, yaw * 0.65f, roll * 0.6f);
-        add("leftUpperArm", 0, 0, 0.8f * breath * d2r * f);
-        add("rightUpperArm", 0, 0, -0.8f * breath * d2r * f);
-        // ผม / ผ้า: แกว่งเบา ๆ + เหวี่ยงตามการหันหัวและการเอน
-        float vy = dt > 0 ? (yaw - prevYaw) / dt : 0, vl = dt > 0 ? (leanS - prevLean) / dt : 0;
-        prevYaw = yaw; prevLean = leanS;
-        for (int i = 0; i < nChain; i++) {
-            float[] a = chA[i];                                    // มุมหน้าหลัง, ความเร็ว, มุมซ้ายขวา, ความเร็ว
-            float tx = -f * (vl * 0.10f + leanS * 0.12f), tz = -vy * 0.35f;
-            a[1] += ((tx - a[0]) * 55 - a[1] * 5) * dt; a[0] += a[1] * dt;
-            a[3] += ((tz - a[2]) * 55 - a[3] * 5) * dt; a[2] += a[3] * dt;
-            a[0] = Math.max(-0.5f, Math.min(0.5f, a[0])); a[2] = Math.max(-0.5f, Math.min(0.5f, a[2]));
-            int[] c = rig.chains.get(i);
-            for (int k = 0; k < c.length; k++) {
-                float g = k == 0 ? 0.35f : 0.7f;
-                turn(c[k], g * a[0] + 0.012f * sin(t * 1.9 + chP[i] - k * 0.7), 0, g * a[2] + 0.014f * sin(t * 1.4 + chP[i] * 1.7 - k * 0.7));
-            }
-        }
+        final Pose p = pose;
+        motionFile();
+        p.mood = mood; p.act = act; p.base = base; p.lean = lean; p.talk = talk; p.ax = ax; p.ay = ay;
+        p.ceil = frame == 2 ? Float.MAX_VALUE : top + (top - bot) * 0.015f;
+        p.step(dt);
         TransformManager tm = engine.getTransformManager();
         tm.openLocalTransformTransaction();
+        Integer hb = rig.bone.get("hips");
         for (int i = 0; i < rig.n; i++) {
-            if (rot[i] == null || ti[i] == 0) continue;
-            float[] q = rig.r[i];
-            float[] p = rig.parent[i] < 0 ? Quat.id() : rig.wr[rig.parent[i]];
-            q = Quat.norm(Quat.mul(Quat.mul(Quat.inv(p), Quat.mul(rot[i], p)), q));
-            Quat.mat(rig.t[i], q, rig.s[i], m4);
+            boolean hip = hb != null && hb == i;
+            float[] w = p.rot[i];
+            if (w == null && !hip || ti[i] == 0) continue;
+            float[] pr = rig.parent[i] < 0 ? Quat.id() : rig.wr[rig.parent[i]], q = rig.r[i], tr = rig.t[i];
+            if (w != null) q = Quat.norm(Quat.mul(Quat.mul(Quat.inv(pr), Quat.mul(w, pr)), q));
+            if (hip) {
+                float[] d = Quat.rot(Quat.inv(pr), p.hip);
+                tr = new float[]{tr[0] + d[0], tr[1] + d[1], tr[2] + d[2]};
+            }
+            Quat.mat(tr, q, rig.s[i], m4);
             tm.setTransform(ti[i], m4);
         }
         tm.commitLocalTransformTransaction();
         asset.getInstance().getAnimator().updateBoneMatrices();
-        face(dt, md);
-    }
-
-    private void face(float dt, String md) {
         if (morph.isEmpty()) return;
-        float bl = 0;
-        if (t > blinkAt) {
-            float x = (t - blinkAt) / 0.18f;
-            if (x >= 1) blinkAt = t + 1.8f + rnd.nextFloat() * 3.4f;
-            else bl = 1 - Math.abs(2 * x - 1);
-        }
-        boolean red = md.equals("red"), hot = md.equals("hot"), go = md.equals("go"), idle = md.equals("idle");
-        float happy = ease("happy", go ? 0.75f : 0, dt, 6);
-        float relax = ease("relaxed", idle ? 0.6f : (!red && !hot && !go ? 0.18f : 0), dt, 3);
-        boolean hasSur = rig.expr.containsKey("surprised");
-        float sur = ease("surprised", red ? 1 : 0, dt, 10);
-        float ang = ease("angry", red && !hasSur ? 0.7f : 0, dt, 10);
-        float sad = ease("sad", hot ? 0.85f : 0, dt, 4);
-        float aa = talk > 0 ? (0.25f + 0.55f * Math.abs(sin(t * 10.5) * sin(t * 6.1 + 1))) : 0;
-        float mouth = ease("aa", aa, dt, 22);
         for (float[] a : morph.values()) java.util.Arrays.fill(a, 0);
-        mix("happy", happy); mix("relaxed", relax); mix("surprised", sur); mix("angry", ang); mix("sad", sad);
-        mix("aa", mouth * (1 - 0.5f * happy));
-        mix("blink", bl * (1 - 0.8f * happy));
+        for (Map.Entry<String, Float> e : p.face.entrySet()) mix(e.getKey(), e.getValue());
         RenderableManager rm = engine.getRenderableManager();
         for (Map.Entry<Integer, float[]> e : morph.entrySet()) {
             int ri = rm.getInstance(ent[e.getKey()]);
@@ -362,7 +290,6 @@ final class AvatarView {
     }
 
     private void mix(String k, float v) {
-        if (v < 0.002f) return;
         List<float[]> l = rig.expr.get(k);
         if (l == null) return;
         for (float[] b : l) {
