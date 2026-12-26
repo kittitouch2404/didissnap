@@ -562,8 +562,8 @@ class _AdvancedState extends State<_Advanced> {
               onChanged: (v) => s.svcOrangeOn = v,
             ),
             SwitchListTile(
-              title: const Text('หน้าเกจอนิเมะ (ตัวละคร / มังงะ)'),
-              subtitle: const Text('เปิด = มี 2 หน้าเกจอนิเมะในรายการหน้าปัด · กดค้างที่ตัวละครเพื่อใส่รูปและเลือกลูกเล่น · ปิด = ซ่อน (รูปที่ใส่ไว้ไม่หาย)'),
+              title: const Text('หน้าเกจอนิเมะ (ตัวละคร / 3D / มังงะ)'),
+              subtitle: const Text('เปิด = มีหน้าเกจอนิเมะในรายการหน้าปัด · กดค้างที่ตัวละครเพื่อใส่รูป / โมเดล และเลือกลูกเล่น · ปิด = ซ่อน (ของที่ใส่ไว้ไม่หาย)'),
               value: s.svcAnimeOn,
               onChanged: (v) => s.svcAnimeOn = v,
             ),

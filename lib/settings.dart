@@ -32,6 +32,7 @@ const List<(String, String)> kPages = [
   ('osweep', 'Race sweep ดำส้ม (แถบรอบโค้ง + ความเร็วกลาง + 6 ช่อง · กดค้างเลือกค่า)'),
   ('ohud', 'HUD ดำส้ม (ความเร็วใหญ่ + แถบรอบ + สเกลเลื่อน + 4 ช่อง · กดค้างเลือกค่า)'),
   ('avn', 'อนิเมะ: ตัวละครเปลี่ยนสีหน้า + กล่องข้อความ (กดค้างที่ตัวละคร = ใส่รูป)'),
+  ('a3d', 'อนิเมะ 3D: ตัวละครโมเดล .vrm (กดค้างที่ตัวละคร = เลือกโมเดล)'),
   ('amanga', 'อนิเมะ: หน้ามังงะ (กดค้างที่ตัวละคร = ใส่รูป)'),
   ('laptach', 'Lap tach (เกจสนาม: เกียร์ใหญ่ + เวลารอบ + delta)'),
   ('perf', 'Record (จับเวลาออกตัว 0-100, 1/4 ไมล์)'),
@@ -202,6 +203,15 @@ class AppSettings extends ChangeNotifier {
     _p.setInt('anY_$page', y);
     _setI('anS_$page', scale);
   }
+  /// หน้าอนิเมะ 3D: ไฟล์โมเดล (.vrm / .glb) · มุมกล้อง 0 ครึ่งตัว 1 เต็มตัว 2 ใบหน้า · ความละเอียด 0 เบา 1 กลาง 2 สวย · เฟรมต่อวินาที
+  String get a3dPath => _s('a3dPath', '');
+  set a3dPath(String v) => _setStrN('a3dPath', v);
+  int get a3dFrame => _i('a3dFrame', 0).clamp(0, 2);
+  set a3dFrame(int v) => _setI('a3dFrame', v);
+  int get a3dQ => _i('a3dQ', 0).clamp(0, 2);
+  set a3dQ(int v) => _setI('a3dQ', v);
+  int get a3dFps => _i('a3dFps', 24).clamp(10, 60);
+  set a3dFps(int v) => _setI('a3dFps', v);
   int get anBgY => _i('anBgY', 50).clamp(0, 100);
   set anBgY(int v) => _setI('anBgY', v);
   int get anDim => _i('anDim', 15).clamp(0, 80);
@@ -1403,7 +1413,8 @@ class AppSettings extends ChangeNotifier {
       if (!kLivelog && (p.$1 == 'aimdark' || p.$1 == 'aimlight')) continue; // 2 หน้านี้มีเฉพาะ Didislivelog
       if (kPhone && p.$1 == 'lapdash') continue; // Didisdashboard (โทรศัพท์): ไม่มีจอแข่งจับเวลารอบ
       if (lapHidden && p.$1 == 'lapdash') continue; // Didislivelog / Didi Launcher: จอแข่งซ่อนไว้ (เปิดได้ในโหมดเซอร์วิส)
-      if (!svcAnimeOn && (p.$1 == 'avn' || p.$1 == 'amanga')) continue; // หน้าอนิเมะ: ซ่อนไว้ (เปิดได้ในโหมดเซอร์วิส)
+      if (p.$1 == 'a3d' && !kLauncher) continue; // ตัวเรนเดอร์ 3D มีเฉพาะใน Didi Launcher
+      if (!svcAnimeOn && (p.$1 == 'avn' || p.$1 == 'amanga' || p.$1 == 'a3d')) continue; // หน้าอนิเมะ: ซ่อนไว้ (เปิดได้ในโหมดเซอร์วิส)
       if (!svcOrangeOn && (p.$1 == 'osweep' || p.$1 == 'ohud')) continue; // หน้าเกจดำส้ม: ซ่อนไว้ (เปิดได้ในโหมดเซอร์วิส)
       if (p.$1.startsWith('gif')) {
         if (done) continue;

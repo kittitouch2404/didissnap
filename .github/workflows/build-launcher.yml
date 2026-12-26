@@ -31,6 +31,14 @@ jobs:
       - name: Create missing project files
         run: flutter create --org com.didissnap --platforms android --project-name didissnap .
 
+      # ตัวละคร 3D (Google Filament) มีเฉพาะ Didi Launcher — แอปอื่นไม่ต้องแบกไฟล์เพิ่ม
+      - name: Add 3D avatar plugin
+        run: |
+          flutter pub add didi_avatar --path packages/didi_avatar
+          printf '\nandroid {\n    packaging {\n        jniLibs {\n            excludes += listOf("lib/x86/**")\n        }\n    }\n}\n' > /tmp/pk.kts
+          f=android/app/build.gradle.kts
+          if [ -f "$f" ]; then cat /tmp/pk.kts >> "$f"; else sed 's/listOf("lib\/x86\/\*\*")/["lib\/x86\/**"]/' /tmp/pk.kts >> android/app/build.gradle; fi
+
       - run: flutter pub get
 
       # แยกแอป: package / ชื่อแอปใหม่ / เป็นหน้าหลัก (HOME) ได้

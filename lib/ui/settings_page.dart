@@ -856,12 +856,12 @@ class _DisplayTabState extends State<DisplayTab> {
           ],
           if (s.svcAnimeOn) ...[
           const _Header('หน้าเกจอนิเมะ'),
-          for (final (id, t) in const [('avn', 'ตัวละคร + กล่องข้อความ'), ('amanga', 'หน้ามังงะ')])
+          for (final (id, t) in const [('avn', 'ตัวละคร + กล่องข้อความ'), if (kLauncher) ('a3d', 'ตัวละคร 3D (.vrm)'), ('amanga', 'หน้ามังงะ')])
             ListTile(
               dense: true,
               leading: const Icon(Icons.add_photo_alternate_outlined),
               title: Text(t),
-              subtitle: const Text('ใส่รูป · ตำแหน่ง · ลูกเล่น · สี'),
+              subtitle: Text(id == 'a3d' ? 'เลือกโมเดล · มุมกล้อง · ลูกเล่น · สี' : 'ใส่รูป · ตำแหน่ง · ลูกเล่น · สี'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AnimeSetupPage(id: id, hub: widget.hub))),
             ),

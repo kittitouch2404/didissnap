@@ -1,0 +1,352 @@
+// avatar3d.dart — หน้าเกจอนิเมะ 3D: โมเดล .vrm / .glb ที่ผู้ใช้เลือกเอง ยืนอยู่ในหน้าเกจ
+//  ตัววาด 3D อยู่ฝั่ง Android (packages/didi_avatar · Google Filament) → ส่งภาพมาทาง Texture
+//  ชั้น: ฉาก (Flutter) → โมเดล (Texture พื้นใส) → ช่องค่า / แถบ / กล่องข้อความ (Flutter)
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../data/app_log.dart';
+import '../data/hub.dart';
+import '../data/native.dart';
+import '../i18n.dart';
+import '../settings.dart';
+import 'anime_pages.dart';
+import 'assistant_ui.dart' show AssistantBubble;
+import 'live.dart';
+import 'paint_utils.dart';
+import 'ui_theme.dart';
+
+class Avatar3d {
+  static const ch = MethodChannel('didissnap/avatar');
+
+  /// หน้าที่ใช้ตัวเรนเดอร์อยู่ (เปิดได้ทีละตัว: หน้าเกจ กับตัวอย่างในหน้าตั้งค่า)
+  static Object? owner;
+
+  /// ข้อมูลโมเดลล่าสุด (โชว์ในหน้าตั้งค่า)
+  static final info = ValueNotifier<Map<String, dynamic>>(const {});
+
+  static Future<Map<String, dynamic>> query({bool cover = false}) async {
+    try {
+      final m = await ch.invokeMapMethod<String, dynamic>('info', {'cover': cover}) ?? const <String, dynamic>{};
+      info.value = m;
+      return m;
+    } catch (_) {
+      return const {};
+    }
+  }
+}
+
+class Anime3dPage extends StatefulWidget {
+  const Anime3dPage({super.key, required this.hub, this.preview = false});
+  final DataHub hub;
+  final bool preview;
+  @override
+  State<Anime3dPage> createState() => _Anime3dPageState();
+}
+
+class _Anime3dPageState extends State<Anime3dPage> {
+  final st = AnimeState();
+  AppSettings get s => widget.hub.settings;
+
+  int? _tex;
+  String _key = ''; // ค่าที่เปิดโมเดลไว้ (ไฟล์ · ขนาด · คุณภาพ)
+  String _err = '';
+  bool _guard = false, _loading = false, _cur = true;
+  Size _size = Size.zero;
+  DateTime _sent = DateTime.fromMillisecondsSinceEpoch(0);
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.preview) widget.hub.assistant.msg.addListener(_onMsg);
+  }
+
+  void _onMsg() {
+    st.msg = widget.hub.assistant.msg.value;
+    st.msgAt = DateTime.now();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cur = ModalRoute.of(context)?.isCurrent ?? true;
+    if (!widget.preview) AssistantBubble.hidden = _cur;
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    if (!widget.preview) {
+      widget.hub.assistant.msg.removeListener(_onMsg);
+      AssistantBubble.hidden = false;
+    }
+    if (identical(Avatar3d.owner, this)) {
+      Avatar3d.owner = null;
+      Avatar3d.ch.invokeMethod<void>('close').catchError((_) {});
+    }
+    st.pics.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open(String key, Size sz, {bool force = false}) async {
+    _key = key;
+    _err = '';
+    _guard = false;
+    _loading = true;
+    _tex = null;
+    Avatar3d.owner = this;
+    final q = [0.6, 0.85, 1.15][s.a3dQ];
+    try {
+      final id = await Avatar3d.ch.invokeMethod<int>('open', {
+            'path': s.a3dPath,
+            'force': force,
+            'w': (sz.width * q).round().clamp(64, 1920),
+            'h': (sz.height * q).round().clamp(64, 1080),
+            'tex': [512, 1024, 2048][s.a3dQ],
+            'msaa': s.a3dQ >= 1,
+            ..._args(null),
+          }) ??
+          -1;
+      if (!mounted || !identical(Avatar3d.owner, this)) return;
+      setState(() {
+        if (id == -2) {
+          _guard = true;
+          _loading = false;
+        } else if (id < 0) {
+          _err = 'ไม่พบไฟล์โมเดล ลองเลือกใหม่';
+          _loading = false;
+        } else {
+          _tex = id;
+        }
+      });
+      if (id >= 0) _watch();
+    } catch (e) {
+      AppLog.e('โมเดล 3D เปิดไม่ได้', e);
+      if (mounted) {
+        setState(() {
+          _err = 'แอปตัวนี้ไม่มีตัวเรนเดอร์ 3D';
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  void _watch() {
+    _poll?.cancel();
+    _poll = Timer.periodic(const Duration(milliseconds: 700), (_) async {
+      if (!identical(Avatar3d.owner, this)) return;
+      final m = await Avatar3d.query();
+      if (!mounted || !identical(Avatar3d.owner, this)) return;
+      final state = m['state'];
+      if (state == 'ok' && _loading) {
+        AppLog.i('โมเดล 3D: ${m['title']} · กระดูก ${m['bones']} · สีหน้า ${m['morphs']} · ผม ${m['chains']}');
+        setState(() => _loading = false);
+      } else if (state == 'err' && _err.isEmpty) {
+        AppLog.i('โมเดล 3D ผิดพลาด: ${m['msg']}');
+        setState(() {
+          _err = '${m['msg']}';
+          _loading = false;
+          _tex = null;
+        });
+        _poll?.cancel();
+      }
+    });
+  }
+
+  Map<String, Object> _args(Frame? f) {
+    final w = _size.width <= 0 ? 1000.0 : _size.width, h = _size.height <= 0 ? 460.0 : _size.height;
+    final k = math.min(w / kVW, h / kVH);
+    final talk = DateTime.now().isBefore(Native.ttsUntil) || (st.msg != null && DateTime.now().difference(st.msgAt).inMilliseconds < 2500);
+    return {
+      'mood': st.mood,
+      // เอนตามแรงเร่ง / เบรก: ±12 km/h ต่อวินาที = สุด
+      'lean': f == null ? 0.0 : clampD(st.accel / 12, -1, 1),
+      'talk': talk ? 1.0 : 0.0,
+      'scale': s.anScale('a3d') / 100 * (s.anBar == 4 && s.a3dFrame != 1 ? 0.84 : 1.0),
+      'x': s.anX('a3d').toDouble(),
+      'y': s.anY('a3d').toDouble(),
+      'uh': h / k,
+      'frame': s.a3dFrame,
+      'fps': s.a3dFps,
+    };
+  }
+
+  void _sync(Frame f, Size sz) {
+    _size = sz;
+    final path = s.a3dPath;
+    final key = '$path|${s.a3dQ}|${sz.width.round()}x${sz.height.round()}';
+    if (path.isEmpty || !_cur) {
+      if (_tex != null || _key.isNotEmpty) {
+        // ออกไปเมนูอื่น: ปล่อยตัวเรนเดอร์ (ตัวอย่างในหน้าตั้งค่าจะใช้ต่อ)
+        if (path.isEmpty || !identical(Avatar3d.owner, this)) {
+          _tex = null;
+          _key = '';
+        }
+      }
+      if (path.isEmpty && identical(Avatar3d.owner, this)) {
+        Avatar3d.owner = null;
+        Avatar3d.ch.invokeMethod<void>('close').catchError((_) {});
+      }
+      return;
+    }
+    if (key != _key || !identical(Avatar3d.owner, this)) {
+      if (sz.width < 50 || sz.height < 50) return;
+      _key = key;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _key == key) _open(key, sz);
+      });
+      return;
+    }
+    if (_tex == null) return;
+    final now = DateTime.now();
+    if (now.difference(_sent).inMilliseconds < 90) return;
+    _sent = now;
+    Avatar3d.ch.invokeMethod<void>('set', _args(f)).catchError((_) {});
+  }
+
+  Widget _note(String t, {String? btn, VoidCallback? on}) => Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 420),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: const Color(0xE6151210), borderRadius: BorderRadius.circular(12)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(t, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, height: 1.4)),
+            if (btn != null) TextButton(onPressed: on, child: Text(btn)),
+          ]),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: widget.preview
+            ? null
+            : () {
+                if (st.box > 0.5) {
+                  st.closeMsg();
+                  Native.ttsStop();
+                }
+              },
+        child: LayoutBuilder(
+          builder: (_, box) => LiveBuilder(
+            hub: widget.hub,
+            builder: (_, f0) {
+              final f = widget.preview && f0.link != LinkState.connected ? animeDemoFrame(f0) : f0;
+              _sync(f, box.biggest);
+              final back = AnimeVnPainter(f, st, page: 'a3d', layer: 1), front = AnimeVnPainter(f, st, page: 'a3d', layer: 2);
+              final k = math.min(box.maxWidth / kVW, box.maxHeight / kVH);
+              return Stack(fit: StackFit.expand, children: [
+                CustomPaint(painter: back, child: const SizedBox.expand()),
+                if (_tex != null && !_loading)
+                  Transform.translate(offset: back.shake * k, child: Texture(textureId: _tex!, filterQuality: FilterQuality.medium)),
+                CustomPaint(painter: front, child: const SizedBox.expand()),
+                if (_loading) _note('กำลังโหลดโมเดล… ครั้งแรกอาจนานเป็นนาที'),
+                if (_guard)
+                  _note('ครั้งก่อนแอปปิดไปตอนกำลังโหลดโมเดลนี้\nโมเดลอาจหนักเกินไปสำหรับจอนี้', btn: 'ลองโหลดอีกครั้ง', on: () => _open(_key, _size, force: true)),
+                if (_err.isNotEmpty) _note(_err),
+              ]);
+            },
+          ),
+        ),
+      );
+}
+
+/// ตัวเลือกของโมเดล (ในหน้าตั้งค่าอนิเมะ 3D)
+class Avatar3dOptions extends StatefulWidget {
+  const Avatar3dOptions({super.key, required this.hub});
+  final DataHub hub;
+  @override
+  State<Avatar3dOptions> createState() => _Avatar3dOptionsState();
+}
+
+class _Avatar3dOptionsState extends State<Avatar3dOptions> {
+  AppSettings get s => widget.hub.settings;
+  bool _busy = false;
+
+  void _say(String t) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+  }
+
+  Future<void> _pick() async {
+    final src = await Native.pickFile();
+    if (src == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final f = File(src);
+      final head = await f.openRead(0, 4).fold<List<int>>([], (a, b) => a..addAll(b));
+      if (head.length < 4 || String.fromCharCodes(head) != 'glTF') {
+        _say('ไฟล์นี้ไม่ใช่โมเดล ใช้ได้เฉพาะ .vrm หรือ .glb');
+        return;
+      }
+      final docs = await getApplicationDocumentsDirectory();
+      final dst = '${docs.path}/avatar_${DateTime.now().millisecondsSinceEpoch}.glb';
+      await f.copy(dst);
+      final old = s.a3dPath;
+      s.a3dPath = dst;
+      for (final x in [src, old]) {
+        if (x.isEmpty) continue;
+        try {
+          File(x).deleteSync();
+        } catch (_) {}
+      }
+    } catch (_) {
+      _say('คัดลอกไฟล์โมเดลไม่ได้ (พื้นที่เต็มหรือเปล่า)');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _clear() {
+    final old = s.a3dPath;
+    s.a3dPath = '';
+    try {
+      if (old.isNotEmpty) File(old).deleteSync();
+    } catch (_) {}
+    setState(() {});
+  }
+
+  Widget _head(String t) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+        child: Text(t, style: TextStyle(color: Ui.accent, fontWeight: FontWeight.w800, fontSize: 15)),
+      );
+
+  Widget _chips(List<(int, String)> l, int cur, ValueChanged<int> on) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        child: Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final (v, n) in l) ChoiceChip(label: Text(n), selected: cur == v, onSelected: (_) => setState(() => on(v))),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _head('โมเดล 3D'),
+        ValueListenableBuilder<Map<String, dynamic>>(
+          valueListenable: Avatar3d.info,
+          builder: (_, m, __) => ListTile(
+            leading: const Icon(Icons.view_in_ar_outlined),
+            title: Text(s.a3dPath.isEmpty ? 'เลือกไฟล์ .vrm / .glb' : ('${m['title'] ?? ''}'.isEmpty ? 'โมเดลที่เลือกไว้' : '${m['title']}')),
+            subtitle: s.a3dPath.isEmpty
+                ? Text('ทำเองฟรีได้ด้วย VRoid Studio · เก็บไว้ในเครื่องนี้เท่านั้น', style: TextStyle(color: Ui.text3, fontSize: 12))
+                : Text('${'${m['author'] ?? ''}'.isEmpty ? '' : 'โดย ${m['author']} · '}วาดได้ ${((m['fps'] as num?) ?? 0).toStringAsFixed(0)} ภาพ/วินาที',
+                    style: TextStyle(color: Ui.text3, fontSize: 12)),
+            trailing: _busy
+                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                : s.a3dPath.isEmpty
+                    ? null
+                    : IconButton(icon: const Icon(Icons.delete_outline), onPressed: _clear),
+            onTap: _busy ? null : _pick,
+          ),
+        ),
+        _head('มุมกล้อง'),
+        _chips(const [(0, 'ครึ่งตัว'), (1, 'เต็มตัว'), (2, 'ใบหน้า')], s.a3dFrame, (v) => s.a3dFrame = v),
+        _head('ความละเอียด (ภาพสวยขึ้น = หนักขึ้น)'),
+        _chips(const [(0, 'เบา'), (1, 'กลาง'), (2, 'สวย')], s.a3dQ, (v) => s.a3dQ = v),
+        _head('ความลื่น'),
+        _chips(const [(15, '15 ภาพ/วินาที'), (24, '24'), (30, '30'), (60, '60')], s.a3dFps, (v) => s.a3dFps = v),
+      ]);
+}

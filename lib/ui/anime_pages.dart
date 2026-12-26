@@ -15,6 +15,7 @@ import '../data/native.dart';
 import '../i18n.dart';
 import '../settings.dart';
 import 'assistant_ui.dart' show AssistantBubble;
+import 'avatar3d.dart';
 import 'cached_gif.dart';
 import 'dash_slots.dart';
 import 'gfx.dart';
@@ -46,6 +47,12 @@ const kAnList = [
 
 /// ช่องรูปของแต่ละหน้า (คีย์, ชื่อ)
 const kAnPics = {
+  'a3d': [
+    ('vn_run', 'ตัวจิ๋ววิ่ง (แถบรอบ)'),
+    ('vn_bg', 'ฉากหลัง (กลางวัน)'),
+    ('vn_bgE', 'ฉากหลัง (เย็น)'),
+    ('vn_bgN', 'ฉากหลัง (กลางคืน)'),
+  ],
   'avn': [
     ('vn_ok', 'ขับปกติ (รูปหลัก)'),
     ('vn_idle', 'จอดนิ่ง'),
@@ -84,6 +91,16 @@ const kAnColKeys = [
 
 /// ช่องค่าที่เปลี่ยนได้ (หมายเลขใน DashSlots, ชื่อ, ค่าเดิม)
 const kAnSlots = {
+  'a3d': [
+    (7, 'แถบ', 'RPM'),
+    (4, 'ช่องใหญ่ซ้าย', 'ความเร็ว'),
+    (5, 'ช่องใหญ่ขวา · บน', 'RPM'),
+    (6, 'ช่องใหญ่ขวา · ล่าง', 'GEAR'),
+    (0, 'ช่องเล็กซ้าย · บน', 'TEMP'),
+    (1, 'ช่องเล็กซ้าย · ล่าง', 'BATT'),
+    (2, 'ช่องเล็กขวา · บน', 'IAT'),
+    (3, 'ช่องเล็กขวา · ล่าง', 'TPS'),
+  ],
   'avn': [
     (7, 'แถบ', 'RPM'),
     (4, 'ช่องใหญ่ซ้าย', 'ความเร็ว'),
@@ -243,7 +260,9 @@ class AnimeState {
 // ตัวช่วยวาดร่วม
 // ---------------------------------------------------------------------------
 abstract class _AnimePainter extends CustomPainter {
-  _AnimePainter(this.f, this.st, this.page, {this.timeOf});
+  _AnimePainter(this.f, this.st, this.page, {this.timeOf, this.layer = 0});
+  /// 0 = วาดทั้งหมด · 1 = เฉพาะหลังตัวละคร · 2 = เฉพาะหน้าตัวละคร (หน้า 3D มีโมเดลคั่นกลาง)
+  final int layer;
   final Frame f;
   final AnimeState st;
   final String page;
@@ -303,9 +322,11 @@ abstract class _AnimePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    DashSlots.begin(page, size);
-    st.pics.begin();
-    st.tick(f);
+    if (layer != 2) {
+      DashSlots.begin(page, size);
+      st.pics.begin();
+      st.tick(f);
+    }
     final k = math.min(size.width / kVW, size.height / kVH);
     final ox = (size.width - kVW * k) / 2, oy = (size.height - kVH * k) / 2;
     canvas.save();
@@ -314,7 +335,7 @@ abstract class _AnimePainter extends CustomPainter {
     canvas.scale(k);
     draw(canvas, Rect.fromLTRB(-ox / k, -oy / k, kVW + ox / k, kVH + oy / k));
     canvas.restore();
-    st.pics.end();
+    if (layer != 1) st.pics.end();
   }
 
   @override
@@ -379,7 +400,7 @@ abstract class _AnimePainter extends CustomPainter {
   }
 
   /// ยังไม่ใส่รูป: เงาคน + บอกวิธีใส่
-  void ghost(Canvas c, double cx, double bottom, double h, Color body, Color line, Color text) {
+  void ghost(Canvas c, double cx, double bottom, double h, Color body, Color line, Color text, {String hint = 'กดค้างเพื่อใส่รูป'}) {
     final k = h / 400, y = bottom - h;
     final br = fx & kAnBreath != 0 ? math.sin(f.time * math.pi * 2 / 3.6) * 2 : 0.0;
     final p = Path()
@@ -393,7 +414,7 @@ abstract class _AnimePainter extends CustomPainter {
       ..close();
     c.drawPath(p, _fill(body));
     c.drawPath(p, _stroke(line, 2.5));
-    drawText(c, 'กดค้างเพื่อใส่รูป', Offset(cx, y + 290 * k), size: 22, family: _thai, color: text, anchor: Alignment.center);
+    drawText(c, hint, Offset(cx, y + 290 * k), size: 22, family: _thai, color: text, anchor: Alignment.center);
   }
 
   /// เส้นสปีดพุ่งจากขอบเข้าหากลาง (สลับรูปแบบ 14 ครั้ง/วิ แบบอนิเมะ)
@@ -489,7 +510,7 @@ ui.Image _cityImg(int tod) => _city.putIfAbsent(tod, () {
 // avn: ตัวละคร + กล่องข้อความ
 // ===========================================================================
 class AnimeVnPainter extends _AnimePainter {
-  AnimeVnPainter(Frame f, AnimeState st, {int? timeOf}) : super(f, st, 'avn', timeOf: timeOf);
+  AnimeVnPainter(Frame f, AnimeState st, {int? timeOf, String page = 'avn', int layer = 0}) : super(f, st, page, timeOf: timeOf, layer: layer);
 
   // ตัวจิ๋ววิ่งสูงกว่าแถบอื่น → ยกกล่องขึ้น
   Rect get boxR => s.anBar == 3 ? const Rect.fromLTRB(20, 288, 980, 384) : const Rect.fromLTRB(20, 304, 980, 414);
@@ -688,6 +709,7 @@ class AnimeVnPainter extends _AnimePainter {
     // ---- ส่วนที่สั่นได้: ฉาก · เส้น · ตัวละคร · กรอบ
     c.save();
     c.translate(shake.dx, shake.dy);
+    if (layer != 2) {
     final wide = full.inflate(6);
     _bg(c, wide);
     final k = rush;
@@ -699,7 +721,9 @@ class AnimeVnPainter extends _AnimePainter {
       _barArc(c);
       c.restore();
     }
+    }
     final ch = arc ? 355.0 : 430.0;
+    if (layer == 0) {
     // เรียกทุกรูปไว้ก่อน (โหลดค้างในแรม) → เปลี่ยนสีหน้าแล้วไม่กะพริบ
     for (final m in _moods) {
       st.pics.get(s.anPic('vn_$m'), 720, f.time);
@@ -718,6 +742,13 @@ class AnimeVnPainter extends _AnimePainter {
       } else {
         chara(c, img, 500, full.bottom, ch);
       }
+    }
+    }
+    if (layer == 1) {
+      // หน้า 3D ที่ยังไม่เลือกโมเดล
+      if (s.a3dPath.isEmpty) ghost(c, 500, full.bottom, ch - 25, const Color(0xE0140F0C), acc, _txt, hint: 'กดค้างเพื่อเลือกโมเดล 3D');
+      c.restore();
+      return;
     }
     for (final r in const [pSpd, pRpm, p0, p1, p2, p3]) {
       _panel(c, r);
@@ -932,6 +963,12 @@ class AnimeMangaPainter extends _AnimePainter {
 // ===========================================================================
 // ตัวหน้า (ใช้ทั้งหน้าปัดจริง และตัวอย่างในหน้าใส่รูป)
 // ===========================================================================
+/// ตัวอย่างในหน้าใส่รูปตอนยังไม่ต่อรถ: ค่าจำลองวิ่งขึ้นลง
+Frame animeDemoFrame(Frame f) {
+  final x = math.sin(f.time * 0.8);
+  return Frame(s: f.s, link: f.link, time: f.time, rpm: f.maxRpm * (0.52 + 0.44 * x), speed: 62 + 12 * x, gear: '3', ect: 88, iat: 34, volt: 14.2, tps: 45, afr: 14.6);
+}
+
 class AnimePage extends StatefulWidget {
   const AnimePage({super.key, required this.id, required this.hub, this.preview = false});
   final String id;
@@ -945,12 +982,6 @@ class _AnimePageState extends State<AnimePage> {
   final st = AnimeState();
 
   bool get _vn => widget.id == 'avn' && !widget.preview;
-
-  /// ตัวอย่างในหน้าใส่รูปตอนยังไม่ต่อรถ: ค่าจำลองวิ่งขึ้นลง
-  Frame _demo(Frame f) {
-    final x = math.sin(f.time * 0.8);
-    return Frame(s: f.s, link: f.link, time: f.time, rpm: f.maxRpm * (0.52 + 0.44 * x), speed: 62 + 12 * x, gear: '3', ect: 88, iat: 34, volt: 14.2, tps: 45, afr: 14.6);
-  }
 
   @override
   void initState() {
@@ -994,7 +1025,7 @@ class _AnimePageState extends State<AnimePage> {
         child: LiveBuilder(
           hub: widget.hub,
           builder: (_, f0) {
-            final f = widget.preview && f0.link != LinkState.connected ? _demo(f0) : f0;
+            final f = widget.preview && f0.link != LinkState.connected ? animeDemoFrame(f0) : f0;
             return CustomPaint(painter: widget.id == 'avn' ? AnimeVnPainter(f, st) : AnimeMangaPainter(f, st), child: const SizedBox.expand());
           },
         ),
@@ -1148,7 +1179,7 @@ class _AnimeSetupPageState extends State<AnimeSetupPage> {
                 s.setAnPos(id, _x.round().clamp(-500, 500), _y.round().clamp(-400, 400), (_s0 * d.scale).round().clamp(30, 300));
               });
             },
-            child: AnimePage(id: id, hub: widget.hub, preview: true),
+            child: id == 'a3d' ? Anime3dPage(hub: widget.hub, preview: true) : AnimePage(id: id, hub: widget.hub, preview: true),
           );
         }),
       ),
@@ -1156,7 +1187,8 @@ class _AnimeSetupPageState extends State<AnimeSetupPage> {
       Text(widget.hub.state == LinkState.connected ? 'ลากตัวละครเพื่อย้าย · กาง 2 นิ้วเพื่อย่อ/ขยาย' : 'ลากตัวละครเพื่อย้าย · กาง 2 นิ้วเพื่อย่อ/ขยาย · ตัวเลขเป็นค่าจำลอง', style: TextStyle(color: Ui.text3, fontSize: 12.5)),
     ]);
     final list = ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-      if (id == 'avn') ...[
+      if (id == 'a3d') ...[Avatar3dOptions(hub: widget.hub)],
+      if (id != 'amanga') ...[
         _head('แถบ'),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
@@ -1178,7 +1210,9 @@ class _AnimeSetupPageState extends State<AnimeSetupPage> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
         child: Text(
-            id == 'avn'
+            id == 'a3d'
+                ? 'ใช้ฉากชุดเดียวกับหน้าตัวละคร · ไม่ใส่ = ฉากเมืองที่แอปวาด'
+                : id == 'avn'
                 ? 'ตัวละคร: PNG พื้นหลังใสสวยที่สุด · ใส่ไม่ครบ 5 รูปได้ ช่องที่ว่างใช้ "ขับปกติ" แทน · ให้ตัวละครอยู่ตำแหน่ง/ขนาดเดียวกันทุกรูป\nฉากหลัง: ไม่ใส่ = ฉากเมืองที่แอปวาด · ไม่ใส่เย็น/กลางคืน = ใช้รูปกลางวันแล้วปรับสีให้'
                 : 'ตัวละคร: PNG พื้นหลังใสสวยที่สุด · ไม่ใส่ฉากหลัง = ลายสกรีน',
             style: TextStyle(color: Ui.text3, fontSize: 12.5)),
@@ -1195,7 +1229,7 @@ class _AnimeSetupPageState extends State<AnimeSetupPage> {
       ),
       _head('ฉากหลัง'),
       _slider('เลื่อนฉากขึ้น / ลง', s.anBgY, 0, 100, (v) => s.anBgY = v, unit: '%'),
-      if (id == 'avn') _slider('ทำฉากให้มืด', s.anDim, 0, 80, (v) => s.anDim = v, unit: '%'),
+      if (id != 'amanga') _slider('ทำฉากให้มืด', s.anDim, 0, 80, (v) => s.anDim = v, unit: '%'),
       if (id == 'amanga') ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
@@ -1211,7 +1245,7 @@ class _AnimeSetupPageState extends State<AnimeSetupPage> {
           onChanged: (v) => setState(() => s.anMgGray = v),
         ),
       ],
-      _head('ลูกเล่น (ใช้ทั้ง 2 หน้า)'),
+      _head('ลูกเล่น (ใช้ร่วมกันทุกหน้าอนิเมะ)'),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
         child: Wrap(spacing: 8, runSpacing: 8, children: [
@@ -1224,7 +1258,7 @@ class _AnimeSetupPageState extends State<AnimeSetupPage> {
         ]),
       ),
       _head('สี'),
-      for (final (k, n) in id == 'avn' ? kAnColKeys : kAnColKeys.take(4)) _colRow(k, n),
+      for (final (k, n) in id == 'amanga' ? kAnColKeys.take(4) : kAnColKeys) _colRow(k, n),
       Align(
         alignment: Alignment.centerLeft,
         child: TextButton(
@@ -1238,7 +1272,7 @@ class _AnimeSetupPageState extends State<AnimeSetupPage> {
     ]);
     return Scaffold(
       backgroundColor: Ui.bg,
-      appBar: AppBar(backgroundColor: Ui.panel, title: Text(id == 'avn' ? 'อนิเมะ: ตัวละคร + กล่องข้อความ' : 'อนิเมะ: หน้ามังงะ')),
+      appBar: AppBar(backgroundColor: Ui.panel, title: Text(id == 'a3d' ? 'อนิเมะ 3D' : id == 'avn' ? 'อนิเมะ: ตัวละคร + กล่องข้อความ' : 'อนิเมะ: หน้ามังงะ')),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) => box.maxWidth > box.maxHeight

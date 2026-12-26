@@ -1,0 +1,16 @@
+name: didi_avatar
+description: ตัวละคร 3D (.vrm / .glb) ในหน้าเกจ — ฝั่ง Android ใช้ Google Filament (Apache-2.0) · ใส่เฉพาะตอน build Didi Launcher
+version: 0.1.0
+publish_to: 'none'
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+  flutter: '>=3.10.0'
+dependencies:
+  flutter:
+    sdk: flutter
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.didissnap.avatar
+        pluginClass: AvatarPlugin

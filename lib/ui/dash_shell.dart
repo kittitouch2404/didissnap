@@ -21,6 +21,7 @@ import 'pro_pages3.dart';
 import 'pro_pages4.dart';
 import 'pro_pages5.dart';
 import 'anime_pages.dart';
+import 'avatar3d.dart';
 import 'perf_page.dart';
 import 'pids_page.dart';
 import 'race_dash.dart';
@@ -421,7 +422,7 @@ class _DashShellState extends State<DashShell> {
             await _pickPicSlot(i);
             return;
           }
-          if ((id == 'avn' || id == 'amanga') && i >= kAnimePicSlot) {
+          if ((id == 'avn' || id == 'amanga' || id == 'a3d') && i >= kAnimePicSlot) {
             await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AnimeSetupPage(id: id, hub: widget.hub)));
             return;
           }
@@ -489,6 +490,7 @@ class _DashShellState extends State<DashShell> {
       'six' => paint((f) => SixArcPainter(f)),
       'osweep' => paint((f) => OrangeSweepPainter(f)),
       'ohud' => paint((f) => OrangeHudPainter(f)),
+      'a3d' => _slotTap(id, Anime3dPage(key: ValueKey(id), hub: hub)),
       'avn' || 'amanga' => _slotTap(id, AnimePage(key: ValueKey(id), id: id, hub: hub)),
       'laptach' => paint((f) => LapTachPainter(f, hub.lap)),
       'perf' => PerfPage(key: ValueKey(id), hub: hub),

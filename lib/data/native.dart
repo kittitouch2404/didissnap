@@ -110,13 +110,18 @@ class Native {
   }
 
   /// ผู้ช่วยเตือน: พูดภาษาไทย (rate / vol เป็น %)
+  /// ประมาณเวลาที่เสียงพูดจะจบ (ใช้ขยับปากตัวละคร 3D)
+  static DateTime ttsUntil = DateTime.fromMillisecondsSinceEpoch(0);
+
   static Future<void> ttsSpeak(String text, {int rate = 100, int vol = 90, int pitch = 100}) async {
+    ttsUntil = DateTime.now().add(Duration(milliseconds: 300 + text.length * 7200 ~/ (rate < 30 ? 30 : rate)));
     try {
       await m.invokeMethod('ttsSpeak', {'text': text, 'rate': rate, 'vol': vol, 'pitch': pitch});
     } catch (_) {}
   }
 
   static Future<void> ttsStop() async {
+    ttsUntil = DateTime.fromMillisecondsSinceEpoch(0);
     try {
       await m.invokeMethod('ttsStop');
     } catch (_) {}
