@@ -81,6 +81,16 @@ void main() {
       });
     }
   }
+  testWidgets('anime_setup_colors', (t) async {
+    final s = await settings();
+    s.setAnCol('avn', 'main', 0xFF4FB8FF);
+    s.setAnCol('avn', 'bar', 0xFFFF6FB5);
+    s.setAnCol('avn', 'num', 0xFFFFE34D);
+    s.setAnCol('amanga', 'main', 0xFFFF6FB5);
+    await shot(t, 'avn_col', CustomPaint(painter: AnimeVnPainter(frame(s, 5140), AnimeState(), timeOf: 2), child: const SizedBox.expand()));
+    await shot(t, 'manga_col', CustomPaint(painter: AnimeMangaPainter(frame(s, 5140), AnimeState(), timeOf: 0), child: const SizedBox.expand()));
+    expect(t.takeException(), isNull);
+  });
   testWidgets('anime_box', (t) async {
     final s = await settings();
     final st = AnimeState()

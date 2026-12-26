@@ -18,6 +18,7 @@ import 'assistant_ui.dart' show AssistantBubble;
 import 'cached_gif.dart';
 import 'dash_slots.dart';
 import 'gfx.dart';
+import 'lap_dash.dart' show pickDashValue;
 import 'live.dart';
 import 'paint_utils.dart';
 import 'ui_theme.dart';
@@ -71,7 +72,42 @@ const kAnBars = [
   (0, 'ช่องสี่เหลี่ยม'),
 ];
 
-const kAnColors = [0xFFFF7A00, 0xFFFF2A3A, 0xFFFF6FB5, 0xFFB78CFF, 0xFF4FB8FF, 0xFF4FE3C1, 0xFF7CE35A, 0xFFFFC93A];
+/// สีที่ปรับได้ (คีย์, ชื่อ) · 4 ตัวแรกใช้ทั้ง 2 หน้า
+const kAnColKeys = [
+  ('main', 'สีหลัก (กรอบ / หน่วย)'),
+  ('bar0', 'แถบ: สีต้น'),
+  ('bar', 'แถบ: สีปลาย'),
+  ('red', 'โซนแดง / เตือน'),
+  ('num', 'ตัวเลข'),
+  ('box', 'พื้นช่องค่า'),
+];
+
+/// ช่องค่าที่เปลี่ยนได้ (หมายเลขใน DashSlots, ชื่อ, ค่าเดิม)
+const kAnSlots = {
+  'avn': [
+    (7, 'แถบ', 'RPM'),
+    (4, 'ช่องใหญ่ซ้าย', 'ความเร็ว'),
+    (5, 'ช่องใหญ่ขวา · บน', 'RPM'),
+    (6, 'ช่องใหญ่ขวา · ล่าง', 'GEAR'),
+    (0, 'ช่องเล็กซ้าย · บน', 'TEMP'),
+    (1, 'ช่องเล็กซ้าย · ล่าง', 'BATT'),
+    (2, 'ช่องเล็กขวา · บน', 'IAT'),
+    (3, 'ช่องเล็กขวา · ล่าง', 'TPS'),
+  ],
+  'amanga': [
+    (4, 'แถบ', 'RPM'),
+    (3, 'เลขใหญ่', 'ความเร็ว'),
+    (5, 'ช่องกลางล่าง', 'GEAR'),
+    (0, 'ช่องขวา · 1', 'TEMP'),
+    (1, 'ช่องขวา · 2', 'BATT'),
+    (2, 'ช่องขวา · 3', 'AFR'),
+  ],
+};
+
+const kAnColors = [
+  0xFFFF7A00, 0xFFFFB020, 0xFFFFE34D, 0xFF7CE35A, 0xFF4FE3C1, 0xFF4FB8FF, 0xFF3D6BFF, 0xFFB78CFF,
+  0xFFFF6FB5, 0xFFFF2A3A, 0xFFFFFFFF, 0xFFA0A0A0, 0xFF0A0807, 0xFF141A2E, 0xFF2A1022, 0xFF102018,
+];
 
 Paint _fill(Color c) => Paint()..color = c;
 Paint _stroke(Color c, double w) => Paint()
@@ -145,6 +181,7 @@ class AnimeState {
   String mood = 'ok', prevMood = 'ok';
   double moodAt = -9;
   double box = 0; // กล่องข้อความ 0..1
+  double bar = 0, dt = 0; // แถบ (ค่าอื่นที่ไม่ใช่รอบ) · เวลาต่อเฟรม
 
   // ข้อความจากผู้ช่วย
   AssistMsg? msg;
@@ -154,6 +191,7 @@ class AnimeState {
   void tick(Frame f) {
     final dt = lastT < 0 || f.time < lastT ? 0.0 : math.min(0.2, f.time - lastT);
     lastT = f.time;
+    this.dt = dt;
     if (dt > 0) {
       dist = (dist + f.speed / 3.6 * dt) % 1e6;
       final a = (f.speed - prevSpeed) / dt;
@@ -213,7 +251,52 @@ abstract class _AnimePainter extends CustomPainter {
 
   AppSettings get s => f.s;
   int get fx => gfxLite.value ? s.anFx & kAnTime : s.anFx;
-  Color get acc => Color(s.anColor);
+  /// สีที่ตั้งเอง (0 = อัตโนมัติ)
+  Color _col(String k, Color d) {
+    final v = s.anCol(page, k);
+    return v == 0 ? d : Color(v);
+  }
+
+  Color get acc => _col('main', const Color(0xFFFF7A00));
+  Color get cRed => _col('red', _rd);
+  Color get cBar => _col('bar', acc);
+  Color get cBar0 => _col('bar0', Color.lerp(cBar, const Color(0xFFFFE08A), 0.55)!);
+
+  // ---- ค่าที่แถบแสดง (ปกติ = รอบเครื่อง · กดค้างที่แถบ = เปลี่ยน)
+  double _fr = 0, _red = 1.01;
+  bool _hot = false, _barRpm = true;
+  String _barLab = 'RPM';
+  /// ขีดบนแถบ (ตำแหน่ง 0..1, ข้อความ, อยู่ในโซนแดง)
+  List<(double, String, bool)> _ticks = const [];
+
+  void barInit(int i, Rect r) {
+    final v = DashSlots.v(f, i, r, 'RPM', 'rpm', fmt(f.rpm), frac: clampD(f.rpm / f.maxRpm, 0, 1));
+    _barLab = v.labelUnit;
+    _barRpm = !v.over || (DashSlots.hub?.settings.pageSlot(page, i) == 'm:RPM');
+    if (_barRpm) {
+      _fr = clampD(f.rpm / f.maxRpm, 0, 1);
+      _red = clampD(f.redline / f.maxRpm, 0.05, 1);
+      _hot = f.atRedline;
+      _ticks = [for (var k = 0; k <= f.maxRpm; k += 1000) (k / f.maxRpm, '${k ~/ 1000}', k >= f.redline)];
+      return;
+    }
+    // ค่าอื่น: ทำให้ลื่น (ค่าจากรถมาเป็นจังหวะ) · ไม่มีโซนแดง
+    st.bar += ((v.frac ?? 0) - st.bar) * math.min(1, st.dt * 10);
+    _fr = clampD(st.bar, 0, 1);
+    _red = 1.01;
+    _hot = false;
+    final lo = double.tryParse(v.lo ?? '') ?? 0, hi = double.tryParse(v.hi ?? '') ?? 100;
+    final dec = (hi - lo) < 10 ? 1 : 0;
+    _ticks = [for (var k = 0; k <= 5; k++) (k / 5, (lo + (hi - lo) * k / 5).toStringAsFixed(dec), false)];
+  }
+
+  bool get _blinkOn => (f.time * 8).floor().isEven;
+
+  /// สีแถบที่ตำแหน่ง t (ต้นแถบ → ปลายแถบ → แดง)
+  Color _barCol(double t) => t >= _red ? cRed : Color.lerp(cBar0, cBar, clampD(t / _red, 0, 1))!;
+
+  /// ย่อตัวหนังสือให้พอดีความกว้าง
+  double _fit(String v, double size, double maxW) => math.min(size, maxW / (math.max(1, v.length) * 0.66));
   int get tod => fx & kAnTime == 0 ? 0 : (timeOf ?? anTimeOf(DateTime.now()));
 
   void draw(Canvas c, Rect full);
@@ -411,12 +494,8 @@ class AnimeVnPainter extends _AnimePainter {
   // ตัวจิ๋ววิ่งสูงกว่าแถบอื่น → ยกกล่องขึ้น
   Rect get boxR => s.anBar == 3 ? const Rect.fromLTRB(20, 288, 980, 384) : const Rect.fromLTRB(20, 304, 980, 414);
 
-  double get _fr => clampD(f.rpm / f.maxRpm, 0, 1);
-  double get _red => clampD(f.redline / f.maxRpm, 0.05, 1);
-  bool get _blinkOn => (f.time * 8).floor().isEven;
-
-  /// สีแถบที่ตำแหน่ง t (อ่อน → สีหลัก → แดง)
-  Color _barCol(double t) => t >= _red ? _rd : Color.lerp(Color.lerp(acc, const Color(0xFFFFE08A), 0.55), acc, t / _red)!;
+  Color get cNum => _col('num', _txt);
+  Color get cBox => _col('box', const Color(0xFF0A0807));
 
   /// วงโค้งหลังตัวละคร (ครึ่งบน ไม่โดนกล่องข้อความ)
   void _barArc(Canvas c) {
@@ -425,8 +504,8 @@ class AnimeVnPainter extends _AnimePainter {
     const n = 48;
     final box = Rect.fromCircle(center: ctr, radius: rad);
     c.drawArc(box, a0 - 0.02, sw + 0.04, false, _stroke(const Color(0xB0080605), 30));
-    final all = f.atRedline;
-    if (_fr > 0) c.drawArc(box, a0, sw * _fr, false, _stroke((all ? _rd : acc).withValues(alpha: 0.28), 34));
+    final all = _hot;
+    if (_fr > 0) c.drawArc(box, a0, sw * _fr, false, _stroke((all ? cRed : cBar).withValues(alpha: 0.28), 34));
     const seg = sw / n;
     final p = Paint()
       ..style = PaintingStyle.stroke
@@ -434,14 +513,13 @@ class AnimeVnPainter extends _AnimePainter {
     for (var i = 0; i < n; i++) {
       final x = (i + 0.5) / n;
       final on = x < _fr;
-      p.color = on ? (all ? (_blinkOn ? _rd : const Color(0xFF7A1010)) : _barCol(x)) : _barCol(x).withValues(alpha: 0.2);
+      p.color = on ? (all ? (_blinkOn ? cRed : cRed.withValues(alpha: 0.35)) : _barCol(x)) : _barCol(x).withValues(alpha: 0.2);
       c.drawArc(box, a0 + i * seg + seg * 0.12, seg * 0.76, false, p);
     }
-    final kk = f.maxRpm ~/ 1000;
-    for (var i = 0; i <= kk; i++) {
-      final a = a0 + sw * (i * 1000 / f.maxRpm);
-      drawText(c, '$i', ctr + Offset(math.cos(a), math.sin(a)) * (rad + 24), size: 21, family: _font,
-          color: i * 1000 >= f.redline ? _rd : _txt, anchor: Alignment.center, outline: const Color(0xC0080605), outlineWidth: 4);
+    for (final (x, label, red) in _ticks) {
+      final a = a0 + sw * x;
+      drawText(c, label, ctr + Offset(math.cos(a), math.sin(a)) * (rad + 24), size: 21, family: _font,
+          color: red ? cRed : _txt, anchor: Alignment.center, outline: const Color(0xC0080605), outlineWidth: 4);
     }
   }
 
@@ -451,8 +529,8 @@ class AnimeVnPainter extends _AnimePainter {
     c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(16, y - 15, 984, y + 15), const Radius.circular(15)), _fill(const Color(0xC0080605)));
     for (var i = 0; i < n; i++) {
       // ช่วงไฟเต็มที่ redline (ชนกันกลางจอ = ถึงรอบ)
-      final on = f.atRedline ? _blinkOn : (i + 0.5) / n < _fr / _red;
-      final base = f.atRedline || i >= n - 3 ? _rd : _barCol((i + 0.5) / n * _red * 0.99);
+      final on = _hot ? _blinkOn : (i + 0.5) / n < _fr / math.min(1, _red);
+      final base = _hot || (_barRpm && i >= n - 3) ? cRed : _barCol((i + 0.5) / n * _red * 0.99);
       for (final x in [36 + i * 29.8, 964 - i * 29.8]) {
         if (on) c.drawCircle(Offset(x, y), 14, _fill(base.withValues(alpha: 0.28)));
         c.drawCircle(Offset(x, y), 9.5, _fill(on ? base : base.withValues(alpha: 0.18)));
@@ -470,19 +548,19 @@ class AnimeVnPainter extends _AnimePainter {
       ..lineTo(x0 + a * w + k * (y1 - yb) / (y1 - y0), yb)
       ..close();
     c.drawPath(bar(0, 1), _fill(const Color(0xD0120C09)));
-    c.drawPath(bar(_red, 1), _fill(_rd.withValues(alpha: 0.28)));
+    if (_barRpm) c.drawPath(bar(_red, 1), _fill(cRed.withValues(alpha: 0.28)));
     if (_fr > 0.002) {
-      final hot = f.atRedline && _blinkOn;
+      final hot = _hot && _blinkOn;
       c.drawPath(
           bar(0, _fr),
           hot
-              ? _fill(_rd)
-              : (Paint()..shader = ui.Gradient.linear(const Offset(x0, 0), const Offset(x0 + w, 0), [_barCol(0), acc, _rd], [0, _red * 0.75, 1])));
+              ? _fill(cRed)
+              : (Paint()..shader = ui.Gradient.linear(const Offset(x0, 0), const Offset(x0 + w, 0), [cBar0, cBar, _barRpm ? cRed : cBar], [0, math.min(0.98, _red * 0.75), 1])));
       c.drawPath(bar(0, _fr, y0 + 3, y0 + 9), _fill(const Color(0x66FFFFFF)));
       c.drawPath(bar(math.max(0, _fr - 0.006), _fr), _fill(const Color(0xFFFFFAEE)));
     }
-    for (var i = 1000; i < f.maxRpm; i += 1000) {
-      final x = i / f.maxRpm;
+    for (final (x, _, _) in _ticks) {
+      if (x <= 0 || x >= 0.99) continue;
       c.drawPath(bar(x, x + 0.002, y1 - 9, y1), _fill(const Color(0xAA000000)));
     }
     c.drawPath(bar(0, 1), _stroke(_txt, 3));
@@ -493,14 +571,15 @@ class AnimeVnPainter extends _AnimePainter {
     const x0 = 40.0, w = 890.0, y = 444.0;
     c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(16, y - 14, 984, y + 12), const Radius.circular(10)), _fill(const Color(0xB0080605)));
     c.drawLine(const Offset(x0, y), const Offset(x0 + w, y), _stroke(const Color(0xFF9A8672), 4));
-    c.drawLine(Offset(x0 + w * _red, y), const Offset(x0 + w, y), _stroke(_rd, 5));
-    for (var i = 1000; i < f.maxRpm; i += 1000) {
-      final x = x0 + w * i / f.maxRpm;
-      c.drawLine(Offset(x, y - 7), Offset(x, y), _stroke(i >= f.redline ? _rd : const Color(0xFF9A8672), 2));
+    if (_barRpm) c.drawLine(Offset(x0 + w * _red, y), const Offset(x0 + w, y), _stroke(cRed, 5));
+    for (final (tx, _, red) in _ticks) {
+      if (tx <= 0 || tx >= 0.99) continue;
+      final x = x0 + w * tx;
+      c.drawLine(Offset(x, y - 7), Offset(x, y), _stroke(red ? cRed : const Color(0xFF9A8672), 2));
     }
-    drawText(c, 'GOAL', const Offset(978, y - 1), size: 17, family: _font, color: _rd, anchor: Alignment.centerRight);
+    drawText(c, 'GOAL', const Offset(978, y - 1), size: 17, family: _font, color: cRed, anchor: Alignment.centerRight);
     final x = x0 + w * _fr;
-    final run = f.rpm > 300;
+    final run = f.rpm > 300 || _fr > 0.03;
     final step = (0.6 + _fr * 1.6) * f.time; // ก้าว/วิ เร็วขึ้นตามรอบ
     final ph = step * 2 * math.pi * 1.6;
     // ฝุ่น / เส้นลมด้านหลัง
@@ -544,7 +623,7 @@ class AnimeVnPainter extends _AnimePainter {
     final lit = (_fr * n).round();
     c.drawRect(const Rect.fromLTRB(16, y - 4, 984, y + h + 4), _fill(const Color(0xB0080605)));
     for (var i = 0; i < n; i++) {
-      final col = (i + 0.5) / n >= _red ? _rd : acc;
+      final col = (i + 0.5) / n >= _red ? cRed : _barCol((i + 0.5) / n);
       c.drawRect(Rect.fromLTWH(x0 + i * seg, y, seg - 3, h), _fill(i < lit ? col : col.withValues(alpha: 0.16)));
     }
   }
@@ -584,14 +663,14 @@ class AnimeVnPainter extends _AnimePainter {
 
   void _panel(Canvas c, Rect r) {
     final rr = RRect.fromRectAndRadius(r, const Radius.circular(12));
-    c.drawRRect(rr, _fill(const Color(0xC40A0807)));
+    c.drawRRect(rr, _fill(cBox.withValues(alpha: 0.77)));
     c.drawRRect(rr, _stroke(acc.withValues(alpha: 0.75), 2));
   }
 
   void _val(Canvas c, Rect r, SlotV v, {bool warn = false}) {
     drawText(c, v.label, Offset(r.left + 14, r.center.dy), size: 22, family: _font, color: _lab, anchor: Alignment.centerLeft);
     drawText(c, v.unit, Offset(r.right - 12, r.center.dy + 6), size: 19, family: _font, color: _lab, anchor: Alignment.centerRight);
-    drawText(c, v.value, Offset(r.right - (v.unit.isEmpty ? 14 : 48), r.center.dy), size: 38, weight: FontWeight.w400, family: _digit, color: warn ? _rd : _txt,
+    drawText(c, v.value, Offset(r.right - (v.unit.isEmpty ? 14 : 48), r.center.dy), size: _fit(v.value, 38, 120), weight: FontWeight.w400, family: _digit, color: warn ? cRed : cNum,
         anchor: Alignment.centerRight);
   }
 
@@ -603,6 +682,9 @@ class AnimeVnPainter extends _AnimePainter {
     DashSlots.reg(kAnimePicSlot + 1, full, stage: true); // ฉาก
     DashSlots.reg(kAnimePicSlot, const Rect.fromLTRB(290, 40, 710, 460), stage: true); // ตัวละคร
 
+    final arc = s.anBar == 4;
+    barInit(7, arc ? const Rect.fromLTRB(330, 50, 670, 116) : Rect.fromLTRB(16, s.anBar == 3 ? 384 : 416, 984, 460));
+
     // ---- ส่วนที่สั่นได้: ฉาก · เส้น · ตัวละคร · กรอบ
     c.save();
     c.translate(shake.dx, shake.dy);
@@ -611,7 +693,6 @@ class AnimeVnPainter extends _AnimePainter {
     final k = rush;
     speedLines(c, wide, const Offset(500, 210), Color.lerp(acc, Colors.white, 0.55)!.withValues(alpha: 0.75 * k), k);
     // วงโค้ง: อยู่หลังตัวละคร และไม่สั่นตาม (อ่านรอบได้) · ย่อตัวละครให้พอดีในวง
-    final arc = s.anBar == 4;
     if (arc) {
       c.save();
       c.translate(-shake.dx, -shake.dy);
@@ -644,14 +725,18 @@ class AnimeVnPainter extends _AnimePainter {
     c.restore();
 
     // ---- ตัวเลข (อยู่นิ่งเสมอ)
-    drawText(c, fmt(f.speed), pSpd.center + const Offset(0, -14), size: 104, weight: FontWeight.w400, family: _digit, color: _txt, anchor: Alignment.center,
+    //  ช่องใหญ่ก็กดค้างเปลี่ยนค่าได้: 4 = ซ้าย · 5 = ขวาบน · 6 = ขวาล่าง
+    final a = DashSlots.v(f, 4, pSpd, '', 'km/h', fmt(f.speed));
+    drawText(c, a.value, pSpd.center + const Offset(0, -14), size: _fit(a.value, 104, 232), weight: FontWeight.w400, family: _digit, color: cNum, anchor: Alignment.center,
         shadow: acc.withValues(alpha: 0.65), shadowOffset: const Offset(0, 4));
-    drawText(c, 'km/h', pSpd.center + const Offset(0, 56), size: 25, family: _font, color: acc, anchor: Alignment.center);
-    final hotR = f.atRedline && (f.time * 8).floor().isEven;
-    drawText(c, fmt(f.rpm), pRpm.center + const Offset(0, -38), size: 62, weight: FontWeight.w400, family: _digit, color: hotR ? _rd : _txt, anchor: Alignment.center);
-    drawText(c, 'RPM', pRpm.center + const Offset(0, 8), size: 22, family: _font, color: acc, anchor: Alignment.center);
-    drawText(c, 'GEAR', pRpm.center + const Offset(-14, 48), size: 22, family: _font, color: _lab, anchor: Alignment.centerRight);
-    drawText(c, f.gear.isEmpty ? '-' : f.gear, pRpm.center + const Offset(6, 48), size: 44, weight: FontWeight.w400, family: _digit, color: _txt, anchor: Alignment.centerLeft);
+    drawText(c, a.over ? a.labelUnit : a.unit, pSpd.center + const Offset(0, 56), size: 25, family: _font, color: acc, anchor: Alignment.center);
+    final b = DashSlots.v(f, 5, const Rect.fromLTRB(730, 46, 980, 146), 'RPM', '', fmt(f.rpm));
+    final hotR = !b.over && f.atRedline && _blinkOn;
+    drawText(c, b.value, pRpm.center + const Offset(0, -38), size: _fit(b.value, 62, 226), weight: FontWeight.w400, family: _digit, color: hotR ? cRed : cNum, anchor: Alignment.center);
+    drawText(c, b.labelUnit, pRpm.center + const Offset(0, 8), size: 22, family: _font, color: acc, anchor: Alignment.center);
+    final g = DashSlots.v(f, 6, const Rect.fromLTRB(730, 148, 980, 206), 'GEAR', '', f.gear.isEmpty ? '-' : f.gear);
+    drawText(c, g.labelUnit, pRpm.center + const Offset(-14, 48), size: _fit(g.labelUnit, 22, 150), family: _font, color: _lab, anchor: Alignment.centerRight);
+    drawText(c, g.value, pRpm.center + const Offset(6, 48), size: _fit(g.value, 44, 112), weight: FontWeight.w400, family: _digit, color: cNum, anchor: Alignment.centerLeft);
     final v0 = slot(0, p0, 'TEMP', '°C', f.ect, 0), v1 = slot(1, p1, 'BATT', 'V', f.volt, 1);
     final v2 = slot(2, p2, 'IAT', '°C', f.iat, 0), v3 = slot(3, p3, 'TPS', '%', f.tps, 0);
     _val(c, p0, v0, warn: !v0.over && f.ectHot);
@@ -670,6 +755,11 @@ class AnimeVnPainter extends _AnimePainter {
       case 3:
         _barRunner(c);
     }
+    // แถบแสดงค่าอื่นที่ไม่ใช่รอบ → บอกชื่อค่าไว้
+    if (!_barRpm) {
+      final at = arc ? const Offset(500, 58) : Offset(500, s.anBar == 3 ? 404 : 408);
+      drawText(c, _barLab, at, size: 20, family: _font, color: acc, anchor: Alignment.center, outline: const Color(0xC0080605), outlineWidth: 5);
+    }
 
     _dialog(c);
   }
@@ -679,7 +769,7 @@ class AnimeVnPainter extends _AnimePainter {
     if (b <= 0.01) return;
     final m = st.message(f);
     final lv = m?.$2 ?? 0;
-    final col = lv >= 2 ? _rd : acc;
+    final col = lv >= 2 ? cRed : acc;
     c.save();
     c.translate(0, (1 - b) * 170);
     final rr = RRect.fromRectAndRadius(boxR, const Radius.circular(14));
@@ -795,27 +885,32 @@ class AnimeMangaPainter extends _AnimePainter {
     panel(_e, () {});
 
     // ---- ตัวเลข (อยู่นิ่ง)
-    final sp = fmt(f.speed);
-    drawText(c, sp, const Offset(298, 156), size: 168, weight: FontWeight.w400, family: _digit, color: ink, anchor: Alignment.center,
+    //  กดค้างเปลี่ยนค่าได้: 3 = เลขใหญ่ · 4 = แถบ · 5 = เกียร์
+    final a = DashSlots.v(f, 3, const Rect.fromLTRB(60, 60, 540, 280), '', 'km/h', fmt(f.speed));
+    final sp = a.value, sz = _fit(sp, 168, 470);
+    drawText(c, sp, const Offset(298, 156), size: sz, weight: FontWeight.w400, family: _digit, color: ink, anchor: Alignment.center,
         outline: paper, outlineWidth: 14);
-    drawText(c, sp, const Offset(304, 161), size: 168, weight: FontWeight.w400, family: _digit, color: acc, anchor: Alignment.center);
-    drawText(c, sp, const Offset(298, 156), size: 168, weight: FontWeight.w400, family: _digit, color: ink, anchor: Alignment.center);
-    drawText(c, 'km/h', const Offset(300, 262), size: 28, family: _font, color: ink, anchor: Alignment.center, outline: paper, outlineWidth: 8);
+    drawText(c, sp, const Offset(304, 161), size: sz, weight: FontWeight.w400, family: _digit, color: acc, anchor: Alignment.center);
+    drawText(c, sp, const Offset(298, 156), size: sz, weight: FontWeight.w400, family: _digit, color: ink, anchor: Alignment.center);
+    drawText(c, a.over ? a.labelUnit : a.unit, const Offset(300, 262), size: 28, family: _font, color: ink, anchor: Alignment.center, outline: paper, outlineWidth: 8);
 
-    // แถบรอบไล่ความสูง
-    final hotR = f.atRedline && (f.time * 8).floor().isEven;
-    drawText(c, '${fmt(f.rpm)} rpm', const Offset(34, 336), size: 36, weight: FontWeight.w400, family: _digit, color: hotR ? _rd : const Color(0xFFF7F1EA), anchor: Alignment.centerLeft);
+    // แถบไล่ความสูง
+    const barR = Rect.fromLTRB(12, 306, 490, 448);
+    barInit(4, barR);
+    final bv = DashSlots.v(f, 4, barR, '', 'rpm', fmt(f.rpm));
+    drawText(c, bv.over ? '${bv.label} ${bv.value} ${bv.unit}' : '${bv.value} rpm', const Offset(34, 336), size: 36, weight: FontWeight.w400, family: _digit,
+        color: _hot && _blinkOn ? cRed : const Color(0xFFF7F1EA), anchor: Alignment.centerLeft);
     const n = 26;
-    final lit = (clampD(f.rpm / f.maxRpm, 0, 1) * n).round();
+    final lit = (_fr * n).round();
     for (var i = 0; i < n; i++) {
-      final red = (i + 0.5) / n >= f.redline / f.maxRpm;
       final x = 34 + i * 16.6, h = 20 + i * 2.6;
-      final col = red ? _rd : acc;
+      final col = _barCol((i + 0.5) / n);
       c.drawPath(_poly([Offset(x + 4, 434 - h), Offset(x + 16, 434 - h), Offset(x + 12, 434), Offset(x, 434)]), _fill(i < lit ? col : col.withValues(alpha: 0.2)));
     }
 
-    drawText(c, 'GEAR', const Offset(608, 328), size: 22, family: _font, color: ink, anchor: Alignment.center);
-    drawText(c, f.gear.isEmpty ? '-' : f.gear, const Offset(608, 392), size: 92, weight: FontWeight.w400, family: _digit, color: ink, anchor: Alignment.center);
+    final g = DashSlots.v(f, 5, const Rect.fromLTRB(512, 306, 706, 448), 'GEAR', '', f.gear.isEmpty ? '-' : f.gear);
+    drawText(c, g.labelUnit, const Offset(608, 328), size: _fit(g.labelUnit, 22, 170), family: _font, color: ink, anchor: Alignment.center);
+    drawText(c, g.value, const Offset(608, 392), size: _fit(g.value, 92, 160), weight: FontWeight.w400, family: _digit, color: ink, anchor: Alignment.center);
 
     const defs = [Rect.fromLTRB(746, 312, 980, 355), Rect.fromLTRB(746, 356, 980, 399), Rect.fromLTRB(746, 400, 980, 443)];
     final v = [
@@ -827,7 +922,7 @@ class AnimeMangaPainter extends _AnimePainter {
       final r = defs[i];
       final warn = !v[i].over && ((i == 0 && f.ectHot) || (i == 1 && (f.volt ?? 13) < 11.8));
       drawText(c, v[i].label, Offset(r.left + 8, r.center.dy), size: 24, family: _font, color: ink.withValues(alpha: 0.65), anchor: Alignment.centerLeft);
-      drawText(c, v[i].value, Offset(r.right - 38, r.center.dy), size: 33, weight: FontWeight.w400, family: _digit, color: warn ? _rd : ink, anchor: Alignment.centerRight);
+      drawText(c, v[i].value, Offset(r.right - 38, r.center.dy), size: _fit(v[i].value, 33, 110), weight: FontWeight.w400, family: _digit, color: warn ? cRed : ink, anchor: Alignment.centerRight);
       drawText(c, v[i].unit, Offset(r.right - 4, r.center.dy + 5), size: 18, family: _font, color: ink.withValues(alpha: 0.65), anchor: Alignment.centerRight);
       if (i < 2) c.drawLine(Offset(r.left + 6, r.bottom), Offset(r.right - 4, r.bottom), _stroke(ink.withValues(alpha: 0.22), 1.5));
     }
@@ -968,6 +1063,50 @@ class _AnimeSetupPageState extends State<AnimeSetupPage> {
         ]),
       );
 
+  /// สีที่จะโชว์ในช่องตัวอย่าง (อัตโนมัติ = คิดจากสีหลัก)
+  Color _colNow(String k) {
+    final v = s.anCol(id, k);
+    if (v != 0) return Color(v);
+    return switch (k) {
+      'main' => const Color(0xFFFF7A00),
+      'bar' => _colNow('main'),
+      'bar0' => Color.lerp(_colNow('bar'), const Color(0xFFFFE08A), 0.55)!,
+      'red' => _rd,
+      'num' => _txt,
+      _ => const Color(0xFF0A0807),
+    };
+  }
+
+  Widget _colRow(String k, String name) => ListTile(
+        dense: true,
+        leading: Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(color: _colNow(k), shape: BoxShape.circle, border: Border.all(color: Colors.white38, width: 1.5)),
+        ),
+        title: Text(name),
+        subtitle: s.anCol(id, k) == 0 ? Text('อัตโนมัติ', style: TextStyle(color: Ui.text3, fontSize: 12)) : null,
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () async {
+          final v = await showDialog<int>(context: context, builder: (_) => _ColorDialog(name, _colNow(k)));
+          if (v != null) setState(() => s.setAnCol(id, k, v));
+        },
+      );
+
+  /// ค่าที่แต่ละช่องแสดง (เหมือนกดค้างที่ช่องในหน้าปัด)
+  Widget _slotRow(int i, String name, String def) {
+    final cur = s.pageSlot(id, i);
+    return ListTile(
+      dense: true,
+      title: Text(name),
+      trailing: Text(cur.isEmpty ? tr(def) : cur.startsWith('m:') ? cur.substring(2) : cur, style: TextStyle(color: cur.isEmpty ? Ui.text3 : Ui.accent)),
+      onTap: () async {
+        final p = await pickDashValue(context, widget.hub, cur, reset: true);
+        if (p != null) setState(() => s.setPageSlot(id, i, p));
+      },
+    );
+  }
+
   Widget _picRow(String key, String name) {
     final p = s.anPic(key);
     final has = p.isNotEmpty && File(p).existsSync();
@@ -1018,7 +1157,7 @@ class _AnimeSetupPageState extends State<AnimeSetupPage> {
     ]);
     final list = ListView(padding: const EdgeInsets.only(bottom: 24), children: [
       if (id == 'avn') ...[
-        _head('แถบรอบเครื่อง'),
+        _head('แถบ'),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
           child: Wrap(spacing: 8, runSpacing: 8, children: [
@@ -1044,6 +1183,8 @@ class _AnimeSetupPageState extends State<AnimeSetupPage> {
                 : 'ตัวละคร: PNG พื้นหลังใสสวยที่สุด · ไม่ใส่ฉากหลัง = ลายสกรีน',
             style: TextStyle(color: Ui.text3, fontSize: 12.5)),
       ),
+      _head('ค่าที่แสดง'),
+      for (final (i, n, d) in kAnSlots[id]!) _slotRow(i, n, d),
       _head('ตำแหน่งตัวละคร'),
       _slider('ขนาด', s.anScale(id), 30, 300, (v) => s.setAnPos(id, s.anX(id), s.anY(id), v), unit: '%'),
       _slider('ซ้าย / ขวา', s.anX(id), -500, 500, (v) => s.setAnPos(id, v, s.anY(id), s.anScale(id))),
@@ -1082,21 +1223,17 @@ class _AnimeSetupPageState extends State<AnimeSetupPage> {
             ),
         ]),
       ),
-      _head('สีหลัก'),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-        child: Wrap(spacing: 10, runSpacing: 10, children: [
-          for (final v in kAnColors)
-            GestureDetector(
-              onTap: () => setState(() => s.anColor = v),
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                    color: Color(v), shape: BoxShape.circle, border: Border.all(color: s.anColor == v ? Colors.white : Colors.transparent, width: 3)),
-              ),
-            ),
-        ]),
+      _head('สี'),
+      for (final (k, n) in id == 'avn' ? kAnColKeys : kAnColKeys.take(4)) _colRow(k, n),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+            onPressed: () => setState(() {
+                  for (final (k, _) in kAnColKeys) {
+                    s.setAnCol(id, k, 0);
+                  }
+                }),
+            child: const Text('คืนสีเดิมทั้งหมด')),
       ),
     ]);
     return Scaffold(
@@ -1114,4 +1251,55 @@ class _AnimeSetupPageState extends State<AnimeSetupPage> {
       ),
     );
   }
+}
+
+/// เลือกสี: ช่องสีสำเร็จ + เลื่อนปรับเอง · คืน ARGB · 0 = อัตโนมัติ · null = ยกเลิก
+class _ColorDialog extends StatefulWidget {
+  const _ColorDialog(this.name, this.cur);
+  final String name;
+  final Color cur;
+  @override
+  State<_ColorDialog> createState() => _ColorDialogState();
+}
+
+class _ColorDialogState extends State<_ColorDialog> {
+  late HSVColor _h = HSVColor.fromColor(widget.cur);
+
+  Widget _bar(String t, double v, double max, ValueChanged<double> on) => Row(children: [
+        SizedBox(width: 74, child: Text(t, style: const TextStyle(fontSize: 13))),
+        Expanded(child: Slider(value: v.clamp(0, max), max: max, activeColor: _h.toColor(), onChanged: (x) => setState(() => on(x)))),
+      ]);
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Row(children: [
+          Container(width: 34, height: 34, decoration: BoxDecoration(color: _h.toColor(), shape: BoxShape.circle, border: Border.all(color: Colors.white54, width: 2))),
+          const SizedBox(width: 12),
+          Expanded(child: Text(widget.name)),
+        ]),
+        content: SizedBox(
+          width: 400,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Wrap(spacing: 9, runSpacing: 9, children: [
+                for (final v in kAnColors)
+                  InkWell(
+                    onTap: () => setState(() => _h = HSVColor.fromColor(Color(v))),
+                    child: Container(
+                        width: 40, height: 40, decoration: BoxDecoration(color: Color(v), shape: BoxShape.circle, border: Border.all(color: Colors.white30, width: 1.5))),
+                  ),
+              ]),
+              const SizedBox(height: 10),
+              _bar('เฉดสี', _h.hue, 359, (x) => _h = _h.withHue(x)),
+              _bar('ความเข้ม', _h.saturation, 1, (x) => _h = _h.withSaturation(x)),
+              _bar('ความสว่าง', _h.value, 1, (x) => _h = _h.withValue(x)),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, 0), child: const Text('อัตโนมัติ')),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('ยกเลิก')),
+          FilledButton(onPressed: () => Navigator.pop(context, _h.withAlpha(1).toColor().toARGB32()), child: const Text('ใช้สีนี้')),
+        ],
+      );
 }

@@ -212,8 +212,9 @@ class AppSettings extends ChangeNotifier {
   /// แถบรอบหน้าตัวละคร: 0 ช่อง · 1 ไฟไล่เข้ากลาง · 2 หลอดพลัง · 3 ตัวจิ๋ววิ่ง · 4 วงโค้งหลังตัวละคร
   int get anBar => _i('anBar', 4).clamp(0, 4);
   set anBar(int v) => _setI('anBar', v);
-  int get anColor => _i('anColor', 0xFFFF7A00);
-  set anColor(int v) => _setI('anColor', v);
+  /// สีของหน้าอนิเมะ แยกแต่ละหน้า (คีย์ kAnColKeys) · 0 = อัตโนมัติ
+  int anCol(String page, String k) => _i('anC_${page}_$k', 0);
+  void setAnCol(String page, String k, int v) => _setI('anC_${page}_$k', v);
   /// หน้ามังงะ: 0 ตามเวลา · 1 พื้นขาว · 2 พื้นดำ
   int get anMgInk => _i('anMgInk', 0);
   set anMgInk(int v) => _setI('anMgInk', v);
