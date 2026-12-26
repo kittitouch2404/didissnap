@@ -553,6 +553,25 @@ class _AdvancedState extends State<_Advanced> {
             ),
             const Divider(),
           ],
+          if (!kDesktop) ...[
+            Text(tr('หน้าตาเพิ่ม (ทดลอง)'), style: TextStyle(fontWeight: FontWeight.w900, color: Ui.accent)),
+            SwitchListTile(
+              title: const Text('หน้าเกจดำส้ม (Race sweep / HUD) + ลูกเล่น'),
+              subtitle: const Text('เปิด = มี 2 หน้าเกจใหม่ในรายการหน้าปัด และเมนู "ลูกเล่นหน้าเกจดำส้ม" ใน หน้าปัด (เลือกลูกเล่นทีละอย่าง) · ปิด = ซ่อนทั้งหมด'),
+              value: s.svcOrangeOn,
+              onChanged: (v) => s.svcOrangeOn = v,
+            ),
+            SwitchListTile(
+              title: const Text('เมนูแบบการ์ด (GAUGES / TOOLS)'),
+              subtitle: const Text('เปิด = ปุ่ม MENU เปิดเมนูการ์ดเลื่อน (สลับกลับเป็นแบบรายการได้ที่มุมขวาบน) · ปิด = เมนูรายการเดิม'),
+              value: s.svcCarouselOn,
+              onChanged: (v) {
+                s.svcCarouselOn = v;
+                if (v) s.menuCarousel = true;
+              },
+            ),
+            const Divider(),
+          ],
           Text(tr('การเชื่อมต่อ'), style: TextStyle(fontWeight: FontWeight.w900, color: Ui.accent)),
           ListTile(
             title: const Text('เชื่อมต่อใหม่ทันที'),

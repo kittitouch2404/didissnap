@@ -180,6 +180,15 @@ class AppSettings extends ChangeNotifier {
   bool get svcAssistOn => _b('svcAssistOn', false);
   set svcAssistOn(bool v) => _setB('svcAssistOn', v);
   bool get assistHidden => (kLivelog || kLauncher) && !kDesktop && !svcAssistOn;
+
+  /// หน้าเกจดำส้ม (Race sweep / HUD) + ลูกเล่น — ปกติซ่อน เปิดได้ในโหมดเซอร์วิส
+  bool get svcOrangeOn => _b('svcOrangeOn', false);
+  set svcOrangeOn(bool v) => _setB('svcOrangeOn', v);
+
+  /// เมนูแบบการ์ด (GAUGES / TOOLS) — ปกติปิด เปิดได้ในโหมดเซอร์วิส
+  bool get svcCarouselOn => _b('svcCarouselOn', false);
+  set svcCarouselOn(bool v) => _setB('svcCarouselOn', v);
+  bool get carouselOn => !kDesktop && svcCarouselOn && menuCarousel;
   bool get svcJ2534Verbose => _b('svcJVerb', false);
   set svcJ2534Verbose(bool v) => _setB('svcJVerb', v);
 
@@ -1358,6 +1367,7 @@ class AppSettings extends ChangeNotifier {
       if (!kLivelog && (p.$1 == 'aimdark' || p.$1 == 'aimlight')) continue; // 2 หน้านี้มีเฉพาะ Didislivelog
       if (kPhone && p.$1 == 'lapdash') continue; // Didisdashboard (โทรศัพท์): ไม่มีจอแข่งจับเวลารอบ
       if (lapHidden && p.$1 == 'lapdash') continue; // Didislivelog / Didi Launcher: จอแข่งซ่อนไว้ (เปิดได้ในโหมดเซอร์วิส)
+      if (!svcOrangeOn && (p.$1 == 'osweep' || p.$1 == 'ohud')) continue; // หน้าเกจดำส้ม: ซ่อนไว้ (เปิดได้ในโหมดเซอร์วิส)
       if (p.$1.startsWith('gif')) {
         if (done) continue;
         done = true;

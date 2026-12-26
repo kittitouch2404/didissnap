@@ -831,6 +831,7 @@ class _DisplayTabState extends State<DisplayTab> {
               (v) => s.afrStoich10 = v,
               fmt: (v) => (v / 10).toStringAsFixed(1)),
           ],
+          if (s.svcOrangeOn) ...[
           const _Header('ลูกเล่นหน้าเกจดำส้ม (Race sweep / HUD)'),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
@@ -851,6 +852,7 @@ class _DisplayTabState extends State<DisplayTab> {
             ]),
           ),
           const _Hint('จอรถหน่วงหรือกระตุก ลองปิด "เส้นความเร็วตอนเร่ง" กับ "นีออนเรืองแสง" ก่อน'),
+          ],
           const _Header('หน่วย (แสดงผล)'),
           _UnitsSection(s: s),
           SwitchListTile(

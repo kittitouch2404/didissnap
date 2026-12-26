@@ -297,7 +297,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
               hub.updater.hasNew ? Icons.new_releases_outlined : Icons.system_update_alt, _toolsDialog),
         ];
         final small = <(String, VoidCallback)>[
-          if (!kDesktop) ('เมนูแบบการ์ด', () => s.menuCarousel = true),
+          if (!kDesktop && s.svcCarouselOn) ('เมนูแบบการ์ด', () => s.menuCarousel = true),
           if (kLivelog) ('ตั้งค่าครั้งแรก', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LivelogSetupPage(hub: hub)))),
           if (!kDesktop) ('ส่ง log ไปคอม', () => showExportLogs(context)),
           if ((kLivelog || kLauncher) && !kToyota) ('สแกนค่า Honda', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HondaScanPage(hub: hub)))),
@@ -307,7 +307,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
           ('คู่มือ', () => Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) => Theme(data: _menuTheme(Color(s.menuColor)), child: const HelpPage())))),
         ];
-        if (!kDesktop && s.menuCarousel) return _carousel(a, conn, src, cards, small.where((b) => b.$1 != 'เมนูแบบการ์ด').toList());
+        if (s.carouselOn) return _carousel(a, conn, src, cards, small.where((b) => b.$1 != 'เมนูแบบการ์ด').toList());
         return Theme(
           data: _menuTheme(a),
           child: Scaffold(
