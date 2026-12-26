@@ -281,7 +281,9 @@ class Native {
   }
 
   /// เลือกไฟล์ใดก็ได้ -> path ไฟล์ที่ก๊อปไว้ใน cache
+  static Future<String?> Function()? pickFileMock;   // เทสเท่านั้น
   static Future<String?> pickFile({String mime = '*/*'}) async {
+    if (pickFileMock != null) return pickFileMock!();
     if (_desk) {
       return _deskPick(switch (mime) {
         'image/*' => const ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'],

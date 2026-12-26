@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:didissnap/data/hub.dart' show DataHub, LinkState;
+import 'package:didissnap/data/native.dart';
 import 'package:didissnap/settings.dart';
 import 'package:didissnap/ui/anime_pages.dart';
 import 'package:didissnap/ui/live.dart';
@@ -131,10 +132,11 @@ void main() {
       final reply = Completer<String?>();
       final calls = <String>[];
       final mm = t.binding.defaultBinaryMessenger;
-      mm.setMockMethodCallHandler(const MethodChannel('didissnap/native'), (c) async {
-        calls.add(c.method);
-        return c.method == 'pickFile' ? reply.future : null;
-      });
+      Native.pickFileMock = () {
+        calls.add('pickFile');
+        return reply.future;
+      };
+      addTearDown(() => Native.pickFileMock = null);
       mm.setMockMethodCallHandler(const MethodChannel('didissnap/avatar'), (c) async => null);
       mm.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (c) async => dir.path);
       final hub = DataHub(s);
