@@ -36,6 +36,11 @@ object AutoStart {
     private var lastAuto = 0L
     private val h = Handler(Looper.getMainLooper())
 
+    /** ห้ามเปิดแอปเองจนถึงเวลานี้ (กำลังติดตั้งอัปเดต: หน้าติดตั้งต้องไม่โดนแอปเด้งทับ) */
+    @Volatile var holdUntil = 0L
+    fun hold(ms: Long) { holdUntil = SystemClock.elapsedRealtime() + ms }
+    val holding: Boolean get() = SystemClock.elapsedRealtime() < holdUntil
+
     /**
      * จอรถยนต์ (ACC on / ตื่นจากโหมดหลับ): ระบบจอมักเปิดแอปเดิม/หน้า Home ทับตามหลัง
      * จึงเปิดแอปหลังรอ 2.5 วินาที และถ้ายังไม่ขึ้นมาข้างหน้า ลองซ้ำอีกครั้งที่ 8 วินาที
@@ -68,6 +73,7 @@ object AutoStart {
     }
 
     fun launch(ctx: Context, reason: String): Boolean {
+        if (holding) return false
         val i = Intent(ctx, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
             putExtra("autoStartReason", reason)

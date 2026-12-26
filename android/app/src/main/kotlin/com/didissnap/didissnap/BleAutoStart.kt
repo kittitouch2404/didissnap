@@ -71,6 +71,12 @@ object BleAutoStart {
             armed = false
             fgStop(app)
         } else {
+            // ช่วงที่แอปอยู่หน้าจอ เราไม่ได้สแกน แต่แอปต่อ Superlink อยู่ = ถือว่าเห็นต่อเนื่อง
+            //  (ไม่งั้นพอสลับไปแอปอื่น / หน้าติดตั้งอัปเดต → นึกว่า "เจอ Superlink ใหม่" แล้วเด้งแอปกลับมาทับทันที)
+            try {
+                app.getSharedPreferences(P, Context.MODE_PRIVATE).edit()
+                    .putLong("seen", SystemClock.elapsedRealtime()).putInt("run", -2).apply()
+            } catch (e: Exception) {}
             sync(app)
             fgStart(app)
         }

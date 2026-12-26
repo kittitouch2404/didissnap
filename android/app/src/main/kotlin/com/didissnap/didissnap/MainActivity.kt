@@ -379,6 +379,7 @@ class MainActivity : FlutterActivity() {
                         } else {
                             val f = java.io.File(call.argument<String>("path") ?: "")
                             val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", f)
+                            AutoStart.hold(180000)   // 3 นาที: ห้ามเด้งเข้าแอปเอง (BLE / ACC) ทับหน้าติดตั้ง
                             startActivity(Intent(Intent.ACTION_VIEW).apply {
                                 setDataAndType(uri, "application/vnd.android.package-archive")
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
