@@ -51,6 +51,7 @@ const kAnPics = {
     ('vn_go', 'กำลังเร่ง'),
     ('vn_red', 'ถึง redline'),
     ('vn_hot', 'น้ำร้อน / เกียร์ร้อน'),
+    ('vn_run', 'ตัวจิ๋ววิ่ง (แถบรอบ)'),
     ('vn_bg', 'ฉากหลัง (กลางวัน)'),
     ('vn_bgE', 'ฉากหลัง (เย็น)'),
     ('vn_bgN', 'ฉากหลัง (กลางคืน)'),
@@ -60,6 +61,15 @@ const kAnPics = {
     ('mg_bg', 'ฉากหลังช่องตัวละคร'),
   ],
 };
+
+/// แถบรอบหน้าตัวละคร (ค่าใน AppSettings.anBar, ชื่อ)
+const kAnBars = [
+  (4, 'วงโค้งหลังตัวละคร'),
+  (2, 'หลอดพลังแบบเกม'),
+  (1, 'ไฟไล่เข้ากลาง'),
+  (3, 'ตัวจิ๋ววิ่ง'),
+  (0, 'ช่องสี่เหลี่ยม'),
+];
 
 const kAnColors = [0xFFFF7A00, 0xFFFF2A3A, 0xFFFF6FB5, 0xFFB78CFF, 0xFF4FB8FF, 0xFF4FE3C1, 0xFF7CE35A, 0xFFFFC93A];
 
@@ -398,7 +408,146 @@ ui.Image _cityImg(int tod) => _city.putIfAbsent(tod, () {
 class AnimeVnPainter extends _AnimePainter {
   AnimeVnPainter(Frame f, AnimeState st, {int? timeOf}) : super(f, st, 'avn', timeOf: timeOf);
 
-  static const boxR = Rect.fromLTRB(20, 304, 980, 414);
+  // ตัวจิ๋ววิ่งสูงกว่าแถบอื่น → ยกกล่องขึ้น
+  Rect get boxR => s.anBar == 3 ? const Rect.fromLTRB(20, 288, 980, 384) : const Rect.fromLTRB(20, 304, 980, 414);
+
+  double get _fr => clampD(f.rpm / f.maxRpm, 0, 1);
+  double get _red => clampD(f.redline / f.maxRpm, 0.05, 1);
+  bool get _blinkOn => (f.time * 8).floor().isEven;
+
+  /// สีแถบที่ตำแหน่ง t (อ่อน → สีหลัก → แดง)
+  Color _barCol(double t) => t >= _red ? _rd : Color.lerp(Color.lerp(acc, const Color(0xFFFFE08A), 0.55), acc, t / _red)!;
+
+  /// วงโค้งหลังตัวละคร (ครึ่งบน ไม่โดนกล่องข้อความ)
+  void _barArc(Canvas c) {
+    const ctr = Offset(500, 262);
+    const rad = 184.0, a0 = 172 * math.pi / 180, sw = 196 * math.pi / 180;
+    const n = 48;
+    final box = Rect.fromCircle(center: ctr, radius: rad);
+    c.drawArc(box, a0 - 0.02, sw + 0.04, false, _stroke(const Color(0xB0080605), 30));
+    final all = f.atRedline;
+    if (_fr > 0) c.drawArc(box, a0, sw * _fr, false, _stroke((all ? _rd : acc).withValues(alpha: 0.28), 34));
+    const seg = sw / n;
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 20;
+    for (var i = 0; i < n; i++) {
+      final x = (i + 0.5) / n;
+      final on = x < _fr;
+      p.color = on ? (all ? (_blinkOn ? _rd : const Color(0xFF7A1010)) : _barCol(x)) : _barCol(x).withValues(alpha: 0.2);
+      c.drawArc(box, a0 + i * seg + seg * 0.12, seg * 0.76, false, p);
+    }
+    final kk = f.maxRpm ~/ 1000;
+    for (var i = 0; i <= kk; i++) {
+      final a = a0 + sw * (i * 1000 / f.maxRpm);
+      drawText(c, '$i', ctr + Offset(math.cos(a), math.sin(a)) * (rad + 24), size: 21, family: _font,
+          color: i * 1000 >= f.redline ? _rd : _txt, anchor: Alignment.center, outline: const Color(0xC0080605), outlineWidth: 4);
+    }
+  }
+
+  /// ไฟไล่จากสองข้างเข้ากลาง (ถึง redline = กะพริบแดงทั้งแถว)
+  void _barLeds(Canvas c) {
+    const n = 16, y = 434.0;
+    c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(16, y - 15, 984, y + 15), const Radius.circular(15)), _fill(const Color(0xC0080605)));
+    for (var i = 0; i < n; i++) {
+      // ช่วงไฟเต็มที่ redline (ชนกันกลางจอ = ถึงรอบ)
+      final on = f.atRedline ? _blinkOn : (i + 0.5) / n < _fr / _red;
+      final base = f.atRedline || i >= n - 3 ? _rd : _barCol((i + 0.5) / n * _red * 0.99);
+      for (final x in [36 + i * 29.8, 964 - i * 29.8]) {
+        if (on) c.drawCircle(Offset(x, y), 14, _fill(base.withValues(alpha: 0.28)));
+        c.drawCircle(Offset(x, y), 9.5, _fill(on ? base : base.withValues(alpha: 0.18)));
+      }
+    }
+  }
+
+  /// หลอดพลังแบบเกม
+  void _barGame(Canvas c) {
+    const x0 = 28.0, w = 928.0, y0 = 420.0, y1 = 448.0, k = 14.0;
+    Path bar(double a, double b, [double ya = y0, double yb = y1]) => Path()
+      ..moveTo(x0 + a * w + k * (y1 - ya) / (y1 - y0), ya)
+      ..lineTo(x0 + b * w + k * (y1 - ya) / (y1 - y0), ya)
+      ..lineTo(x0 + b * w + k * (y1 - yb) / (y1 - y0), yb)
+      ..lineTo(x0 + a * w + k * (y1 - yb) / (y1 - y0), yb)
+      ..close();
+    c.drawPath(bar(0, 1), _fill(const Color(0xD0120C09)));
+    c.drawPath(bar(_red, 1), _fill(_rd.withValues(alpha: 0.28)));
+    if (_fr > 0.002) {
+      final hot = f.atRedline && _blinkOn;
+      c.drawPath(
+          bar(0, _fr),
+          hot
+              ? _fill(_rd)
+              : (Paint()..shader = ui.Gradient.linear(const Offset(x0, 0), const Offset(x0 + w, 0), [_barCol(0), acc, _rd], [0, _red * 0.75, 1])));
+      c.drawPath(bar(0, _fr, y0 + 3, y0 + 9), _fill(const Color(0x66FFFFFF)));
+      c.drawPath(bar(math.max(0, _fr - 0.006), _fr), _fill(const Color(0xFFFFFAEE)));
+    }
+    for (var i = 1000; i < f.maxRpm; i += 1000) {
+      final x = i / f.maxRpm;
+      c.drawPath(bar(x, x + 0.002, y1 - 9, y1), _fill(const Color(0xAA000000)));
+    }
+    c.drawPath(bar(0, 1), _stroke(_txt, 3));
+  }
+
+  /// ตัวจิ๋ววิ่งไปหาเส้น GOAL
+  void _barRunner(Canvas c) {
+    const x0 = 40.0, w = 890.0, y = 444.0;
+    c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(16, y - 14, 984, y + 12), const Radius.circular(10)), _fill(const Color(0xB0080605)));
+    c.drawLine(const Offset(x0, y), const Offset(x0 + w, y), _stroke(const Color(0xFF9A8672), 4));
+    c.drawLine(Offset(x0 + w * _red, y), const Offset(x0 + w, y), _stroke(_rd, 5));
+    for (var i = 1000; i < f.maxRpm; i += 1000) {
+      final x = x0 + w * i / f.maxRpm;
+      c.drawLine(Offset(x, y - 7), Offset(x, y), _stroke(i >= f.redline ? _rd : const Color(0xFF9A8672), 2));
+    }
+    drawText(c, 'GOAL', const Offset(978, y - 1), size: 17, family: _font, color: _rd, anchor: Alignment.centerRight);
+    final x = x0 + w * _fr;
+    final run = f.rpm > 300;
+    final step = (0.6 + _fr * 1.6) * f.time; // ก้าว/วิ เร็วขึ้นตามรอบ
+    final ph = step * 2 * math.pi * 1.6;
+    // ฝุ่น / เส้นลมด้านหลัง
+    if (run) {
+      for (var i = 0; i < 9; i++) {
+        final u = (step * 1.7 + i * 0.37) % 1;
+        final len = 14 + 34 * _fr, xx = x - 26 - u * (60 + 200 * _fr);
+        if (xx - len < x0) continue;
+        c.drawLine(Offset(xx, y - 9 - (i % 3) * 13), Offset(xx - len, y - 9 - (i % 3) * 13), _stroke(acc.withValues(alpha: 0.7 * (1 - u)), 3));
+      }
+    }
+    final hop = run ? math.sin(ph).abs() * 5 : 0.0;
+    final img = st.pics.get(s.anPic('vn_run'), 200, f.time);
+    if (img != null) {
+      const h = 60.0;
+      final iw = h * img.width / img.height;
+      c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromLTWH(x - iw / 2, y - h - hop, iw, h),
+          Paint()..filterQuality = FilterQuality.medium);
+      return;
+    }
+    // ยังไม่ใส่รูป: คนวิ่งแบบง่าย ๆ
+    final leg = Paint()
+      ..color = _txt
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 6;
+    final hip = Offset(x, y - 20 - hop), sho = Offset(x + (run ? 5 : 0), y - 38 - hop);
+    final a = run ? math.sin(ph) : 0.18;
+    for (final d in [a, -a]) {
+      c.drawLine(hip, hip + Offset(13 * d, 17), leg);
+      c.drawLine(sho, sho + Offset(-11 * d, 12), leg..strokeWidth = 5);
+    }
+    c.drawLine(hip, sho, _stroke(acc, 11)..strokeCap = StrokeCap.round);
+    c.drawCircle(sho + const Offset(2, -13), 9, _fill(_txt));
+  }
+
+  /// ช่องสี่เหลี่ยม
+  void _barBlocks(Canvas c) {
+    const n = 60, x0 = 20.0, y = 426.0, h = 14.0;
+    const seg = 960 / n;
+    final lit = (_fr * n).round();
+    c.drawRect(const Rect.fromLTRB(16, y - 4, 984, y + h + 4), _fill(const Color(0xB0080605)));
+    for (var i = 0; i < n; i++) {
+      final col = (i + 0.5) / n >= _red ? _rd : acc;
+      c.drawRect(Rect.fromLTWH(x0 + i * seg, y, seg - 3, h), _fill(i < lit ? col : col.withValues(alpha: 0.16)));
+    }
+  }
 
   static const _moods = ['ok', 'idle', 'go', 'red', 'hot'];
   bool get _hasPic => _moods.any((m) => s.anPic('vn_$m').isNotEmpty);
@@ -461,6 +610,15 @@ class AnimeVnPainter extends _AnimePainter {
     _bg(c, wide);
     final k = rush;
     speedLines(c, wide, const Offset(500, 210), Color.lerp(acc, Colors.white, 0.55)!.withValues(alpha: 0.75 * k), k);
+    // วงโค้ง: อยู่หลังตัวละคร และไม่สั่นตาม (อ่านรอบได้) · ย่อตัวละครให้พอดีในวง
+    final arc = s.anBar == 4;
+    if (arc) {
+      c.save();
+      c.translate(-shake.dx, -shake.dy);
+      _barArc(c);
+      c.restore();
+    }
+    final ch = arc ? 355.0 : 430.0;
     // เรียกทุกรูปไว้ก่อน (โหลดค้างในแรม) → เปลี่ยนสีหน้าแล้วไม่กะพริบ
     for (final m in _moods) {
       st.pics.get(s.anPic('vn_$m'), 720, f.time);
@@ -469,15 +627,15 @@ class AnimeVnPainter extends _AnimePainter {
     if (img == null && _hasPic) {
       // กำลังโหลดรูป
     } else if (img == null) {
-      ghost(c, 500 + s.anX(page).toDouble(), full.bottom + s.anY(page), 400.0 * s.anScale(page) / 100, const Color(0xE0140F0C), acc, _txt);
+      ghost(c, 500 + s.anX(page).toDouble(), full.bottom + s.anY(page), (ch - 25) * s.anScale(page) / 100, const Color(0xE0140F0C), acc, _txt);
     } else {
       final x = clampD((f.time - st.moodAt) / 0.18, 0, 1);
       final old = x < 1 && f.time >= st.moodAt ? _face(st.prevMood) : null;
       if (old != null && !identical(old, img)) {
-        chara(c, old, 500, full.bottom, 430);
-        chara(c, img, 500, full.bottom, 430, alpha: x);
+        chara(c, old, 500, full.bottom, ch);
+        chara(c, img, 500, full.bottom, ch, alpha: x);
       } else {
-        chara(c, img, 500, full.bottom, 430);
+        chara(c, img, 500, full.bottom, ch);
       }
     }
     for (final r in const [pSpd, pRpm, p0, p1, p2, p3]) {
@@ -501,15 +659,16 @@ class AnimeVnPainter extends _AnimePainter {
     _val(c, p2, v2);
     _val(c, p3, v3);
 
-    // ---- แถบรอบล่างจอ
-    const n = 60, x0 = 20.0, y = 426.0, h = 14.0;
-    const seg = 960 / n;
-    final lit = (clampD(f.rpm / f.maxRpm, 0, 1) * n).round();
-    c.drawRect(const Rect.fromLTRB(16, y - 4, 984, y + h + 4), _fill(const Color(0xB0080605)));
-    for (var i = 0; i < n; i++) {
-      final red = (i + 0.5) / n >= f.redline / f.maxRpm;
-      final col = red ? _rd : acc;
-      c.drawRect(Rect.fromLTWH(x0 + i * seg, y, seg - 3, h), _fill(i < lit ? col : col.withValues(alpha: 0.16)));
+    // ---- แถบรอบล่างจอ (วงโค้งวาดไว้หลังตัวละครแล้ว)
+    switch (s.anBar) {
+      case 0:
+        _barBlocks(c);
+      case 1:
+        _barLeds(c);
+      case 2:
+        _barGame(c);
+      case 3:
+        _barRunner(c);
     }
 
     _dialog(c);
@@ -692,6 +851,12 @@ class _AnimePageState extends State<AnimePage> {
 
   bool get _vn => widget.id == 'avn' && !widget.preview;
 
+  /// ตัวอย่างในหน้าใส่รูปตอนยังไม่ต่อรถ: ค่าจำลองวิ่งขึ้นลง
+  Frame _demo(Frame f) {
+    final x = math.sin(f.time * 0.8);
+    return Frame(s: f.s, link: f.link, time: f.time, rpm: f.maxRpm * (0.52 + 0.44 * x), speed: 62 + 12 * x, gear: '3', ect: 88, iat: 34, volt: 14.2, tps: 45, afr: 14.6);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -733,8 +898,10 @@ class _AnimePageState extends State<AnimePage> {
               },
         child: LiveBuilder(
           hub: widget.hub,
-          builder: (_, f) => CustomPaint(
-              painter: widget.id == 'avn' ? AnimeVnPainter(f, st) : AnimeMangaPainter(f, st), child: const SizedBox.expand()),
+          builder: (_, f0) {
+            final f = widget.preview && f0.link != LinkState.connected ? _demo(f0) : f0;
+            return CustomPaint(painter: widget.id == 'avn' ? AnimeVnPainter(f, st) : AnimeMangaPainter(f, st), child: const SizedBox.expand());
+          },
         ),
       );
 }
@@ -847,11 +1014,28 @@ class _AnimeSetupPageState extends State<AnimeSetupPage> {
         }),
       ),
       const SizedBox(height: 8),
-      Text('ลากตัวละครเพื่อย้าย · กาง 2 นิ้วเพื่อย่อ/ขยาย', style: TextStyle(color: Ui.text3, fontSize: 12.5)),
+      Text(widget.hub.state == LinkState.connected ? 'ลากตัวละครเพื่อย้าย · กาง 2 นิ้วเพื่อย่อ/ขยาย' : 'ลากตัวละครเพื่อย้าย · กาง 2 นิ้วเพื่อย่อ/ขยาย · ตัวเลขเป็นค่าจำลอง', style: TextStyle(color: Ui.text3, fontSize: 12.5)),
     ]);
     final list = ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+      if (id == 'avn') ...[
+        _head('แถบรอบเครื่อง'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final (v, n) in kAnBars)
+              ChoiceChip(label: Text(n), selected: s.anBar == v, onSelected: (_) => setState(() => s.anBar = v)),
+          ]),
+        ),
+        if (s.anBar == 3)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+            child: Text('ใส่รูปตัวจิ๋วได้ที่ "ตัวจิ๋ววิ่ง (แถบรอบ)" ด้านล่าง · GIF ท่าวิ่งหันขวาสวยที่สุด · ไม่ใส่ = คนวิ่งที่แอปวาด',
+                style: TextStyle(color: Ui.text3, fontSize: 12.5)),
+          ),
+      ],
       _head('รูปที่ใส่เอง'),
-      for (final (k, n) in pics) _picRow(k, n),
+      for (final (k, n) in pics)
+        if (k != 'vn_run' || s.anBar == 3) _picRow(k, n),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
         child: Text(

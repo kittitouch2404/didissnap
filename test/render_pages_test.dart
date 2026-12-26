@@ -71,6 +71,16 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+  for (final bar in [0, 1, 2, 3, 4]) {
+    for (final rpm in [0.0, 5140.0, 7600.0]) {
+      testWidgets('anime_bar_${bar}_$rpm', (t) async {
+        final s = await settings();
+        s.anBar = bar;
+        await shot(t, 'avn_bar${bar}_${rpm.round()}', CustomPaint(painter: AnimeVnPainter(frame(s, rpm), AnimeState(), timeOf: 1), child: const SizedBox.expand()));
+        expect(t.takeException(), isNull);
+      });
+    }
+  }
   testWidgets('anime_box', (t) async {
     final s = await settings();
     final st = AnimeState()

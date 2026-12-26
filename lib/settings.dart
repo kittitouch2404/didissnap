@@ -209,6 +209,9 @@ class AppSettings extends ChangeNotifier {
   /// ลูกเล่นหน้าอนิเมะ (บิต kAn* ใน anime_pages.dart)
   int get anFx => _i('anFx', 31);
   set anFx(int v) => _setI('anFx', v);
+  /// แถบรอบหน้าตัวละคร: 0 ช่อง · 1 ไฟไล่เข้ากลาง · 2 หลอดพลัง · 3 ตัวจิ๋ววิ่ง · 4 วงโค้งหลังตัวละคร
+  int get anBar => _i('anBar', 4).clamp(0, 4);
+  set anBar(int v) => _setI('anBar', v);
   int get anColor => _i('anColor', 0xFFFF7A00);
   set anColor(int v) => _setI('anColor', v);
   /// หน้ามังงะ: 0 ตามเวลา · 1 พื้นขาว · 2 พื้นดำ
