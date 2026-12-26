@@ -55,7 +55,7 @@ class C3Source implements CarSource {
   late final C3Link _tr; // BLE หรือ WiFi (ตามที่ตั้ง)
   static const int _magic = 0x31444944; // "DID1"
   static const _proto = ['search', 'DEMO', 'CAN 500k', 'CAN 250k', 'K ISO9141', 'K KWP fast', 'K KWP slow', 'CAN 500k 29bit', 'CAN 250k 29bit',
-      'Link ECU 1M', 'Link ECU 500k', 'MaxxECU 500k', 'MaxxECU 1M', 'FuelTech FTCAN', 'Haltech 1M', 'MoTeC 1M', 'MoTeC 500k'];
+      'Link ECU 1M', 'Link ECU 500k', 'MaxxECU 500k', 'MaxxECU 1M', 'FuelTech FTCAN', 'Haltech 1M', 'MoTeC 1M', 'MoTeC 500k', 'Honda ROM CN2'];
 
   DataHub? _hub;
   StreamSubscription<dynamic>? _sub;

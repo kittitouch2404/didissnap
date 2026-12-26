@@ -19,10 +19,20 @@
 //  ESP32-C3 SuperMini (Board: ESP32C3 Dev Module) = BLE (+ WiFi)
 //  ESP32 รุ่นแรก DevKit / NodeMCU 30 ขา (Board: ESP32 Dev Module · Partition: Minimal SPIFFS 1.9MB APP with OTA)
 //    = Bluetooth ธรรมดา + BLE (+ WiFi เปิด/ปิดได้) สำหรับจอแอนดรอยด์จีนที่ไม่มี BLE ให้แอป
-#if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.25"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+// ---- กล่อง ROM Honda OBD1 (CN2 datalog) แทน OBD2 ----
+//  1 = บอร์ดนี้ต่อกล่อง ROM (P28/P30 ชิปแล้ว ฯลฯ) ทางช่อง CN2 อย่างเดียว ไม่ต้องมีวงจร K-line / CAN (ดู romcn2.h)
+//  ⚠ อัปเดตเฟิร์มแวร์จากแอปด้วยไฟล์ c3-latest จะกลับเป็นโหมด OBD2 — ใช้ไฟล์ที่บิลด์เองจากชุดนี้
+#define ROM_CN2 0
+#define ROM_O2_ADC 0    // ROM: 1 = อ่าน O2 เดิม (แบบแคบ) จากสายตรง ขา D14 กล่อง -> [10k] -> GPIO0 (แทนค่าจากกล่อง · ปิดสาย Wideband)
+#if ROM_CN2
+#define FW_SUFFIX " rom"
 #else
-#define FW_VER "c3 2026.12.25"   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_SUFFIX ""
+#endif
+#if CONFIG_IDF_TARGET_ESP32
+#define FW_VER "sl 2026.12.26" FW_SUFFIX   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#else
+#define FW_VER "c3 2026.12.26" FW_SUFFIX   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -45,6 +55,9 @@
 #include "custeval.h"
 #include "canobd.h"
 #include "kline.h"
+#if ROM_CN2
+#include "romcn2.h"
+#endif
 #include "esp_sleep.h"
 #include "driver/gpio.h"
 
@@ -78,7 +91,11 @@
 // ---- Wideband AFR แยก (กล่อง AEM X-Series / UEGO สายอนาล็อก 0-5V) ----
 //  สายขาว (Analog +) ──[10k]──┬── PIN_WB ──[10k]── GND ── สายน้ำตาล (Analog −) ต่อ GND ของบอร์ดด้วย
 //  แบ่งครึ่ง 5V → 2.5V (ADC รับได้) · ไม่ต่อสาย = อ่านได้ ~0V → ส่ง "ไม่มีค่า" (แอปไม่โชว์ WB AFR)
+#if ROM_CN2 && ROM_O2_ADC
+#define USE_WB 0        // ขา Wideband ใช้รับ O2 แคบแทน
+#else
 #define USE_WB 1
+#endif
 #if IS_ESP32
 #define PIN_WB 34       // ESP32 30 ขา: GPIO34 (ขาอ่านอย่างเดียว ADC1)
 #else
@@ -95,8 +112,13 @@
 #define WAKE_S 20           // หลับแล้วตื่นมาเช็กแบตทุก ๆ (วินาที)
 #define WAKE_LOWBAT_S 300   // แบตต่ำ: ตื่นเช็กห่างขึ้น
 #define WAKE_NOVBAT_S 60    // ไม่ได้ต่อสายวัดแบต: ตื่นมาลองเรียกรถทุก ๆ (วินาที)
+#if ROM_CN2
+#define USE_CAN 0       // ROM: ไม่มีวงจร CAN / K-line
+#define USE_KLINE 0
+#else
 #define USE_CAN 1
 #define USE_KLINE 1
+#endif
 
 static Preferences prefs;
 static bool demo = false;
@@ -1748,6 +1770,60 @@ static void sendTurbo(uint32_t now) {
   tx(&m, sizeof(m));
 }
 
+#if ROM_CN2
+// ---------------------------------------------------------------- กล่อง ROM (CN2): ต่อ / อ่านเฟรม / แปลงเป็นค่าเดียวกับ OBD2
+static void romLoop() {
+  static uint32_t lastTry = 0;
+  static int fl = 0;
+  static float afrF = 14.7f;
+  if (rescanWant) { rescanWant = false; romcn2::forget(); carLink = DN_LINK_WAIT; proto = DN_P_NONE; lastTry = 0; Serial.println("[rom] rescan (from app)"); }
+  if (pendCmd == DN_CMD_DTC_READ || pendCmd == DN_CMD_DTC_CLEAR) {   // OBD1 ไม่มีรหัส OBD2 (ดูไฟ CEL กะพริบแทน)
+    uint8_t c = pendCmd; uint16_t id = pendId; pendCmd = 0;
+    char codes[16][6];
+    sendDtc(c, id, true, codes, 0);
+  }
+  if (rawPending) { rawPending = false; }
+  if (carLink != DN_LINK_OK) {
+    if (lastTry && millis() - lastTry < 1500) { vTaskDelay(pdMS_TO_TICKS(20)); return; }
+    lastTry = millis();
+    setDiag(romcn2::proto ? "ROM: connecting ECU (CN2)" : "ROM: scanning CN2 38400");
+    if (!romcn2::link()) {
+      setDiag(romcn2::echo ? "ROM: echo - cut J12 / check RX-TX" : "ROM: no answer - key ON? CN2 wiring?");
+      return;
+    }
+    carLink = DN_LINK_OK; proto = DN_P_ROM; fails = 0; fl = 0; lastOk = millis(); rtcProto = proto;
+    char m[59]; snprintf(m, sizeof(m), "ROM: %s", romcn2::NAME[romcn2::proto]); setDiag(m);
+  }
+  romcn2::Vals v;
+  if (romcn2::read(v)) {
+    uint32_t now = millis();
+    R.rpm = v.rpm < 0 ? 0 : v.rpm; R.rpmT = now;
+    if (v.spd >= 0) R.spd = v.spd;
+    if (!isnan(v.ect)) R.ect = v.ect;
+    if (!isnan(v.iat)) R.iat = v.iat;
+    if (!isnan(v.batt) && !vbat) R.volt = v.batt;
+    if (!isnan(v.map)) { R.map = v.map; R.load = constrain(v.map / 101.3f * 100.0f, 0.0f, 150.0f); }   // LOAD = MAP / บรรยากาศ
+    if (!isnan(v.tps)) R.tps = v.tps;
+    if (!isnan(v.ign)) R.timing = v.ign;
+    float o2v = v.o2;
+#if ROM_O2_ADC
+    o2v = analogReadMilliVolts(PIN_WB) / 1000.0f;
+#endif
+    if (!isnan(o2v) && R.rpm > 300) {                // O2 แคบ -> AFR โดยประมาณ (กรองให้อ่านง่าย)
+      afrF = afrF * 0.85f + romcn2::nbAfr(o2v) * 0.15f;
+      R.afr = afrF; R.afrMode = 3;
+    }
+    answers++; lastOk = now; fl = 0;
+  } else {
+    romcn2::lost();
+    if (++fl >= 4 || !romcn2::reconnect()) {
+      fl = 0; carLink = DN_LINK_WAIT; proto = DN_P_NONE; R.rpm = 0; R.rpmT = millis();
+      setDiag("ROM: ECU lost");
+    }
+  }
+  vTaskDelay(pdMS_TO_TICKS(2));
+}
+#endif
 static void obdTask(void*) {
   static const uint8_t SLOW[] = {0x05, 0x0F, 0x0B, 0x10, 0x2F, 0x06, 0x42, 0x0E, 0x5C, 0x67, 0x68, 0x59, 0x6F, 0x52, 0x61, 0x62};   // 59-62 = เทอร์โบ/DI (ถามเฉพาะรถที่รองรับ)   // ค่าช้า (ความเร็ว/โหลดย้ายไปชุดเร็วแล้ว)
   int slow = 0;
@@ -1770,6 +1846,9 @@ static void obdTask(void*) {
       continue;
     }
     if (demo) { handleRaw(); vTaskDelay(pdMS_TO_TICKS(100)); continue; }
+#if ROM_CN2
+    romLoop(); continue;                         // กล่อง ROM: อ่านทาง CN2 อย่างเดียว
+#endif
     if (linkMode) { linkLoop(); continue; }   // Link ECU: ฟังอย่างเดียว ไม่ถาม OBD
     if (rawPending && pendRaw.hdr == DN_HK_HDR) { handleHk(); continue; }   // Honda K-Line (สแกนตาราง)
     if (hkUntil) {                                                            // คุยแบบ Honda อยู่: หยุดถาม OBD
@@ -1860,14 +1939,26 @@ void setup() {
   calLoad();
   canRx = prefs.getInt("canrx", PIN_CAN_RX);
   if (canRx != PIN_CAN_RX && (canRx != 3 || IS_ESP32)) canRx = PIN_CAN_RX;
+#if ROM_CN2
+  kline::begin(PIN_K_RX, PIN_K_TX);            // จำขาไว้ (ใช้ตอนหลับ: ดึงขา TX ค้างไว้ HIGH)
+  romcn2::begin(PIN_K_RX, PIN_K_TX, &prefs);   // CN2: GPIO20 รับจากกล่อง · GPIO21 ส่งไปกล่อง
+#else
   kline::begin(PIN_K_RX, PIN_K_TX);
+#endif
+#if ROM_CN2 && ROM_O2_ADC
+  analogSetPinAttenuation(PIN_WB, ADC_11db);
+#endif
   if (USE_VBAT) analogSetPinAttenuation(PIN_VBAT, ADC_11db);
   if (USE_WB) analogSetPinAttenuation(PIN_WB, ADC_11db);   // ไม่วัดแบต → GPIO3 ว่าง (ใช้เป็นขา CAN RX ได้)
   vbat = readVbat();
   // ตื่นจากหลับ (ไม่มีสายวัดแบต): ยังไม่เปิด WiFi — ลองเรียกรถรอบเดียวก่อน ไม่ตอบ = หลับต่อทันที
   if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER && !vbat && !demo) {
     bool ok = false;
-    if (linkMode && ecuKind != 4) ok = linkConnect();
+    if (ROM_CN2) {
+#if ROM_CN2
+      ok = romcn2::link();
+#endif
+    } else if (linkMode && ecuKind != 4) ok = linkConnect();
     else if (rtcProto == DN_P_ISO9141 || rtcProto == DN_P_KWPSLOW) ok = tryK(false, true);
     else if (rtcProto == DN_P_KWPFAST) ok = tryK(true);
     else if (rtcProto == DN_P_CAN500 || rtcProto == DN_P_CAN500X) ok = tryCan(500000, DN_P_CAN500, DN_P_CAN500X);
@@ -1875,8 +1966,8 @@ void setup() {
     else ok = connect();
     Serial.printf("[wake] car %s\n", ok ? "found" : "not found -> sleep");
     if (!ok && !usbHost()) deepSleep(WAKE_NOVBAT_S);
-    if (ok && !linkMode) carIdentify();
-    if (ok) { carLink = DN_LINK_OK; fails = 0; lastOk = millis(); }
+    if (ok && !linkMode && !ROM_CN2) carIdentify();
+    if (ok) { carLink = DN_LINK_OK; fails = 0; lastOk = millis(); if (ROM_CN2) proto = DN_P_ROM; }
   }
 #if USE_BLE
   c3ble::onCmd = gotCmd;
