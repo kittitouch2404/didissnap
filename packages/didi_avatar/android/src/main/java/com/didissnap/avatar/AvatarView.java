@@ -446,7 +446,7 @@ final class AvatarView {
                 if ((b.get(i * 4 + 3) & 255) <= 128) continue;
                 c++;
                 r += b.get(i * 4) & 255; g += b.get(i * 4 + 1) & 255; bl += b.get(i * 4 + 2) & 255;
-                int x = i % w, y = hgt - 1 - i / w; // แถวแรกคือล่างสุดของภาพ
+                int x = i % w, y = i / w; // แถวแรกคือบนสุดของภาพ
                 if (x < x0) x0 = x;
                 if (x > x1) x1 = x;
                 if (y < y0) y0 = y;
