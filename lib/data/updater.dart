@@ -302,10 +302,44 @@ class Updater extends ChangeNotifier {
     }
   }
 
+  /// ไฟล์เฟิร์มแวร์จอล่าสุด (release screens-latest) · คืน (ไฟล์, วันที่บิลด์) · null = โหลดไม่ได้
+  Future<(Uint8List, String)?> downloadScreen(String name) async {
+    await _ensureCtx();
+    final c = _client();
+    await _netOpen();
+    String url = '', at = '';
+    try {
+      final rq = await c.getUrl(Uri.parse('${_apiRel}screens-latest')).timeout(const Duration(seconds: 20));
+      rq.headers.set('Accept', 'application/vnd.github+json');
+      _auth(rq);
+      final rs = await rq.close().timeout(const Duration(seconds: 25));
+      final body = await rs.transform(utf8.decoder).join().timeout(const Duration(seconds: 25));
+      if (rs.statusCode != 200) throw Exception('HTTP ${rs.statusCode}');
+      for (final a in ((jsonDecode(body) as Map)['assets'] as List? ?? [])) {
+        if ('${a['name']}' == name) {
+          url = '${a['url']}';
+          at = '${a['updated_at'] ?? ''}'.split('T').first;
+        }
+      }
+    } catch (e) {
+      AppLog.e('เช็กเฟิร์มแวร์จอไม่ได้', e);
+    } finally {
+      c.close(force: true);
+      await _netClose();
+    }
+    if (url.isEmpty) return null;
+    final b = await _download(url);
+    return b == null ? null : (b, at);
+  }
+
   /// โหลดไฟล์เฟิร์มแวร์ C3 ล่าสุด (สำหรับอัปเดตผ่าน Bluetooth)
   Future<Uint8List?> downloadC3() async {
     if (c3Asset.isEmpty) await checkC3(force: true);
     if (c3Asset.isEmpty) return null;
+    return _download(c3Asset);
+  }
+
+  Future<Uint8List?> _download(String asset) async {
     await _ensureCtx();
     await _netOpen();
     try {
@@ -313,7 +347,7 @@ class Updater extends ChangeNotifier {
       for (var t = 1; t <= 3; t++) {
         final c = _client()..autoUncompress = false;
         try {
-          final rq = await c.getUrl(Uri.parse(c3Asset)).timeout(const Duration(seconds: 20));
+          final rq = await c.getUrl(Uri.parse(asset)).timeout(const Duration(seconds: 20));
           rq.followRedirects = false;
           rq.headers.set('Accept', 'application/octet-stream');
           _auth(rq);
@@ -333,7 +367,7 @@ class Updater extends ChangeNotifier {
           }
           return Uint8List.fromList(b);
         } catch (e) {
-          AppLog.e('โหลดเฟิร์มแวร์ Superlink ไม่ได้ (ครั้งที่ $t)', e);
+          AppLog.e('โหลดเฟิร์มแวร์ไม่ได้ (ครั้งที่ $t)', e);
           if (t < 3) await Future<void>.delayed(Duration(seconds: 2 * t));
         } finally {
           c.close(force: true);

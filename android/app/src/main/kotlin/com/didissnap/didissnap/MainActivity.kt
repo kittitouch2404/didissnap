@@ -320,6 +320,24 @@ class MainActivity : FlutterActivity() {
                     else Thread { val ok = u.write(b); runOnUiThread { result.success(ok) } }.start()
                 }
                 "usbCurrent" -> result.success(usbSer?.current ?: "")
+                // อัปโหลดเฟิร์มแวร์จอ CYD ผ่านสาย USB
+                "flashList" -> result.success(flashPort().list())
+                "flashAsk" -> { flashPort().ask(call.argument<String>("id") ?: ""); result.success(true) }
+                "flashOpen", "flashWrite", "flashLines", "flashBaud", "flashClose" -> {
+                    val p = flashPort()
+                    flashExec.execute {
+                        val r: Any = try {
+                            when (call.method) {
+                                "flashOpen" -> p.open(call.argument<String>("id") ?: "")
+                                "flashWrite" -> p.write(call.argument<ByteArray>("b") ?: ByteArray(0))
+                                "flashLines" -> p.lines(call.argument<Boolean>("dtr") == true, call.argument<Boolean>("rts") == true)
+                                "flashBaud" -> p.baud(call.argument<Int>("v") ?: 115200)
+                                else -> { p.close(); true }
+                            }
+                        } catch (e: Exception) { if (call.method == "flashOpen") "${e.message}" else false }
+                        runOnUiThread { result.success(r) }
+                    }
+                }
                 "ttsSpeak" -> {
                     speaker.speak(call.argument<String>("text") ?: "",
                         ((call.argument<Int>("rate") ?: 100) / 100f).coerceIn(0.5f, 2f),
@@ -640,6 +658,11 @@ class MainActivity : FlutterActivity() {
             override fun onCancel(arguments: Any?) { usbSink = null }
         })
 
+        EventChannel(messenger, "didissnap/usbflash").setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) { flashSink = events }
+            override fun onCancel(arguments: Any?) { flashSink = null }
+        })
+
         // C3 (BLE): แพ็กเก็ต (ByteArray) + สถานะ (String)
         EventChannel(messenger, "didissnap/c3").setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink?) { c3Sink = events }
@@ -693,6 +716,11 @@ class MainActivity : FlutterActivity() {
     private var c3Sink: EventChannel.EventSink? = null
     // สาย USB → Superlink (CDC / CP210x / CH340)
     private var usbSer: UsbSerial? = null
+    private var flashSink: EventChannel.EventSink? = null
+    private var flashP: UsbFlashPort? = null
+    private val flashExec by lazy { Executors.newSingleThreadExecutor() }
+    private fun flashPort(): UsbFlashPort =
+        flashP ?: UsbFlashPort(this, { b -> flashSink?.success(b) }, { flashSink?.success("gone") }).also { flashP = it }
     // ผู้ช่วยเตือน: เสียงอ่านภาษาไทย
     private val speaker by lazy { Speaker(this) }
     private var usbSink: EventChannel.EventSink? = null

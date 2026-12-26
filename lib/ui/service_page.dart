@@ -18,6 +18,7 @@ import '../settings.dart';
 import 'anime_pages.dart' show AnimeSetupPage;
 import 'avatar3d_acts.dart' show A3dActsPage;
 import 'cvt_svc_card.dart';
+import 'cyd_flash_page.dart' show CydFlashPage;
 import 'ui_theme.dart';
 import 'obdb_preset_page.dart' show ObdbCreditView, ObdbPresetView;
 
@@ -553,6 +554,17 @@ class _AdvancedState extends State<_Advanced> {
               subtitle: const Text('เปิด = มีเมนู "ผู้ช่วยเตือน" ในทริป / เตือน · ปิด = ซ่อนเมนูและหยุดพูดเตือน'),
               value: s.svcAssistOn,
               onChanged: (v) => s.svcAssistOn = v,
+            ),
+            const Divider(),
+          ],
+          if (kLauncher && !kDesktop) ...[
+            Text(tr('จอเสริม'), style: TextStyle(fontWeight: FontWeight.w900, color: Ui.accent)),
+            ListTile(
+              leading: Icon(Icons.usb, color: Ui.accent),
+              title: const Text('อัปโหลดเฟิร์มแวร์จอ CYD 2.8"'),
+              subtitle: const Text('เสียบสาย USB จากจอ CYD เข้าเครื่องนี้ · โหลดตัวล่าสุดให้ หรือเลือกไฟล์ .bin เอง'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CydFlashPage(hub: widget.hub))),
             ),
             const Divider(),
           ],
