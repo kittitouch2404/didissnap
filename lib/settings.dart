@@ -1618,6 +1618,10 @@ class AppSettings extends ChangeNotifier {
   set langEn(bool v) => _setB('langEn', v);
 
   // ---------- สีเมนู (Racing HUD) ----------
+  /// ลูกเล่นหน้าเกจดำส้ม (บิต kFx* ใน pro_pages5.dart) · ค่าเริ่มต้น = เปิดทุกอย่าง
+  int get fxFlags => _i('fxFlags', 511);
+  set fxFlags(int v) => _setI('fxFlags', v);
+
   /// เมนูแบบการ์ดเลื่อน (GAUGES / TOOLS) · false = แบบรายการเดิม
   bool get menuCarousel => _b('menuCarousel', true);
   set menuCarousel(bool v) => _setB('menuCarousel', v);

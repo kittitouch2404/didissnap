@@ -51,6 +51,7 @@ import 'telemetry_ui.dart' show showTeleSettings;
 import '../data/log_transfer.dart';
 import 'ui_theme.dart';
 import 'menu_carousel.dart';
+import 'pro_pages5.dart' show kFxList, kFxAll;
 
 part 'settings_more.dart';
 part 'menu_hud.dart';
@@ -830,6 +831,26 @@ class _DisplayTabState extends State<DisplayTab> {
               (v) => s.afrStoich10 = v,
               fmt: (v) => (v / 10).toStringAsFixed(1)),
           ],
+          const _Header('ลูกเล่นหน้าเกจดำส้ม (Race sweep / HUD)'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final (bit, name) in kFxList)
+                FilterChip(
+                  label: Text(name),
+                  selected: s.fxFlags & bit != 0,
+                  onSelected: (v) => s.fxFlags = v ? s.fxFlags | bit : s.fxFlags & ~bit,
+                ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(children: [
+              TextButton(onPressed: () => s.fxFlags = kFxAll, child: const Text('เปิดทั้งหมด')),
+              TextButton(onPressed: () => s.fxFlags = 0, child: const Text('ปิดทั้งหมด (ประหยัดเครื่อง)')),
+            ]),
+          ),
+          const _Hint('จอรถหน่วงหรือกระตุก ลองปิด "เส้นความเร็วตอนเร่ง" กับ "นีออนเรืองแสง" ก่อน'),
           const _Header('หน่วย (แสดงผล)'),
           _UnitsSection(s: s),
           SwitchListTile(

@@ -37,6 +37,141 @@ bool _blink(Frame f) => (f.time * 8).floor().isEven;
 Color _ramp(double t) => Color.lerp(_am, _or, clampD(t, 0, 1))!;
 
 // ---------------------------------------------------------------------------
+// ลูกเล่น (เลือกเปิด/ปิดได้ใน หน้าปัด → ลูกเล่นหน้าเกจดำส้ม) · บิตใน AppSettings.fxFlags
+// ---------------------------------------------------------------------------
+const kFxFloor = 1, kFxTint = 2, kFxGlow = 4, kFxDepth = 8, kFxSpark = 16, kFxSweep = 32, kFxEdge = 64, kFxStreak = 128, kFxPulse = 256;
+const kFxAll = 511;
+
+/// รายการลูกเล่น (บิต, ชื่อ) — ใช้ในหน้าตั้งค่า
+const kFxList = [
+  (kFxFloor, 'พื้นสนามเลื่อนตามความเร็ว'),
+  (kFxTint, 'สีพื้นแดงขึ้นตามรอบ'),
+  (kFxGlow, 'นีออนเรืองแสง (ตัวเลข / แถบรอบ)'),
+  (kFxDepth, 'ช่องค่ามีมิติ (เงา + ขอบสว่าง)'),
+  (kFxSpark, 'ประกายที่ปลายแถบรอบ'),
+  (kFxSweep, 'กวาดแถบรอบตอนเปิดหน้า'),
+  (kFxEdge, 'ขอบจอแดงตอนถึงรอบ'),
+  (kFxStreak, 'เส้นความเร็วตอนเร่ง'),
+  (kFxPulse, 'ช่องเตือนเรืองแดงเป็นจังหวะ'),
+];
+
+/// สถานะที่ต้องจำข้ามเฟรม (แยกต่อหน้า)
+class _FxState {
+  double lastT = -1, phase = 0, prevSpeed = 0, accel = 0;
+}
+
+final _fxs = <String, _FxState>{};
+
+/// อัปเดตระยะพื้นสนาม + อัตราเร่ง (km/h ต่อวินาที, กรองแล้ว)
+_FxState _fxTick(String page, Frame f) {
+  final st = _fxs.putIfAbsent(page, _FxState.new);
+  final dt = st.lastT < 0 || f.time < st.lastT ? 0.0 : math.min(0.2, f.time - st.lastT);
+  st.lastT = f.time;
+  if (dt > 0) {
+    st.phase = (st.phase + f.speed / 3.6 * dt / 6) % 1000; // เส้นพื้นทุก ๆ 6 ม.
+    final a = (f.speed - st.prevSpeed) / dt;
+    st.accel += (a - st.accel) * math.min(1, dt * 3);
+  }
+  st.prevSpeed = f.speed;
+  return st;
+}
+
+/// รอบที่ใช้วาดแถบ: ช่วงแรกหลังเปิดหน้า = กวาดไปสุดแล้วกลับ
+double _sweepRpm(Frame f, int fx) {
+  if (fx & kFxSweep == 0 || f.time > 1.6) return f.rpm;
+  final x = f.time / 0.8;
+  final e = x <= 1 ? x * x * (3 - 2 * x) : 1 - math.pow(x - 1, 2) * (3 - 2 * (x - 1));
+  return math.max(f.rpm, f.maxRpm * clampD(e.toDouble(), 0, 1));
+}
+
+/// ตัวเลขเรืองแสง: ขอบฟุ้ง 2 ชั้น (ไม่ใช้เบลอ = เบาเครื่อง) แล้วค่อยตัวจริง
+void _glowText(Canvas c, String s, Offset at, double size, Color col, Color glow, {bool italic = false, bool on = true}) {
+  if (on) {
+    for (final (w, a) in [(size * 0.16, 0.10), (size * 0.08, 0.22)]) {
+      drawText(c, s, at, size: size, weight: FontWeight.w400, italic: italic, family: _digit, color: const Color(0x00000000),
+          anchor: Alignment.center, outline: glow.withValues(alpha: a), outlineWidth: w);
+    }
+  }
+  drawText(c, s, at, size: size, weight: FontWeight.w400, italic: italic, family: _digit, color: col, anchor: Alignment.center,
+      shadow: on ? null : const Color(0xAAFF7A00), shadowOffset: const Offset(0, 5));
+}
+
+/// ประกายดาว 4 แฉก
+void _spark(Canvas c, Offset o, double t, Color col) {
+  final k = 0.75 + 0.25 * math.sin(t * 9);
+  c.drawCircle(o, 30 * k, Paint()..shader = ui.Gradient.radial(o, 30 * k, [col.withValues(alpha: 0.55), col.withValues(alpha: 0)]));
+  final p = _fill(const Color(0xFFFFF6EA));
+  for (final (dx, dy, l) in [(1.0, 0.0, 26.0), (0.0, 1.0, 26.0), (0.7, 0.7, 10.0), (0.7, -0.7, 10.0)]) {
+    final d = Offset(dx, dy), n = Offset(-dy, dx);
+    final path = Path()
+      ..moveTo((o + d * l * k).dx, (o + d * l * k).dy)
+      ..lineTo((o + n * 2).dx, (o + n * 2).dy)
+      ..lineTo((o - d * l * k).dx, (o - d * l * k).dy)
+      ..lineTo((o - n * 2).dx, (o - n * 2).dy)
+      ..close();
+    c.drawPath(path, p);
+  }
+}
+
+/// สีพื้นตามรอบ (ดำอมส้ม → แดง)
+void _tint(Canvas c, double fr, Offset ctr) {
+  final col = Color.lerp(_or, _rd, clampD((fr - 0.5) * 2, 0, 1))!;
+  final a = 0.05 + 0.30 * fr * fr;
+  c.drawRect(const Rect.fromLTWH(0, 0, kVW, kVH),
+      Paint()..shader = ui.Gradient.radial(ctr, 560, [col.withValues(alpha: a), col.withValues(alpha: a * 0.25)]));
+}
+
+/// พื้นสนามแบบมุมมอง เส้นขวางเลื่อนเข้าหาตามระยะที่วิ่ง
+void _floorGrid(Canvas c, Rect r, Offset vp, double phase, {double alpha = 0.19}) {
+  c.save();
+  c.clipRect(r);
+  final ln = _stroke(_or.withValues(alpha: alpha), 1);
+  for (var i = -12; i <= 12; i++) {
+    final x = r.center.dx + i * r.width / 11;
+    final t = (r.top - vp.dy) / (r.bottom - vp.dy);
+    c.drawLine(Offset(vp.dx + (x - vp.dx) * t, r.top), Offset(x, r.bottom), ln);
+  }
+  const n = 7;
+  final fr = phase - phase.floor();
+  for (var k = 0; k < n; k++) {
+    final z = (k + fr) / n;
+    final y = r.top + r.height * math.pow(z, 1.8);
+    c.drawLine(Offset(r.left, y), Offset(r.right, y), _stroke(_or.withValues(alpha: alpha * (0.4 + z)), 1));
+  }
+  c.restore();
+}
+
+/// เส้นความเร็วพุ่งออกจากกลาง (แรงตามอัตราเร่ง)
+void _streaks(Canvas c, Offset ctr, double accel, double t) {
+  final k = clampD((accel - 3) / 12, 0, 1);
+  if (k <= 0) return;
+  for (var i = 0; i < 22; i++) {
+    final a = i * math.pi * 2 / 22 + (i.isOdd ? 0.09 : -0.05);
+    final u = (t * 1.6 + i * 0.377) % 1;
+    final r0 = 150 + u * 420;
+    final p = Paint()
+      ..strokeWidth = 2 + 2 * u
+      ..strokeCap = StrokeCap.round
+      ..color = Color.lerp(_am, Colors.white, u)!.withValues(alpha: k * 0.55 * (1 - u * 0.6));
+    c.drawLine(_pol(ctr, a, r0), _pol(ctr, a, r0 + 40 + 60 * u), p);
+  }
+}
+
+/// ขอบจอเรืองแดง (ถึง redline)
+void _edgeGlow(Canvas c, bool on) {
+  if (!on) return;
+  const w = 34.0;
+  for (final (r, b, e) in const [
+    (Rect.fromLTWH(0, 0, kVW, w), Alignment.topCenter, Alignment.bottomCenter),
+    (Rect.fromLTWH(0, kVH - w, kVW, w), Alignment.bottomCenter, Alignment.topCenter),
+    (Rect.fromLTWH(0, 0, w, kVH), Alignment.centerLeft, Alignment.centerRight),
+    (Rect.fromLTWH(kVW - w, 0, w, kVH), Alignment.centerRight, Alignment.centerLeft),
+  ]) {
+    c.drawRect(r, Paint()..shader = LinearGradient(begin: b, end: e, colors: const [Color(0xCCFF2A3A), Color(0x00FF2A3A)]).createShader(r));
+  }
+}
+
+// ---------------------------------------------------------------------------
 // พื้นหลัง: ดำ + ลายรังผึ้งจาง ๆ + ขอบมุม (วาดครั้งเดียว)
 // ---------------------------------------------------------------------------
 ui.Picture? _bgPic;
@@ -81,7 +216,8 @@ ui.Picture _bg() {
 // ---------------------------------------------------------------------------
 // ช่องค่า: ตัดมุมซ้ายบน · ขีดเฉียงส้ม · มุมวงเล็บ · ค่าใหญ่ชิดขวา · แถบช่องเล็กด้านล่าง
 // ---------------------------------------------------------------------------
-void _tile(Canvas c, Rect r, SlotV v, {bool warn = false, bool blink = false, double big = 58, Color? valColor}) {
+void _tile(Canvas c, Rect r, SlotV v,
+    {bool warn = false, bool blink = false, double big = 58, Color? valColor, bool depth = false, double pulse = -1}) {
   const cut = 16.0;
   final shape = Path()
     ..moveTo(r.left + cut, r.top)
@@ -90,6 +226,12 @@ void _tile(Canvas c, Rect r, SlotV v, {bool warn = false, bool blink = false, do
     ..lineTo(r.left, r.bottom)
     ..lineTo(r.left, r.top + cut)
     ..close();
+  if (depth) c.drawPath(shape.shift(const Offset(0, 7)), _fill(const Color(0xB0000000)));
+  // ช่องเตือน: ขอบเรืองแดงเป็นจังหวะ
+  if (warn && pulse >= 0) {
+    c.drawPath(shape, _stroke(_rd.withValues(alpha: 0.18 + 0.22 * pulse), 8 + 10 * pulse));
+    c.drawPath(shape, _fill(_rd.withValues(alpha: 0.06 + 0.10 * pulse)));
+  }
   c.drawPath(
       shape,
       Paint()
@@ -102,6 +244,7 @@ void _tile(Canvas c, Rect r, SlotV v, {bool warn = false, bool blink = false, do
         ..strokeWidth = 1.8
         ..shader = ui.Gradient.linear(r.topLeft, r.bottomRight,
             hot ? [_rd, _rd] : [_or, const Color(0xFF5A3210), const Color(0xFF8A4A12)], hot ? null : [0, 0.55, 1]));
+  if (depth) c.drawLine(Offset(r.left + cut + 2, r.top + 2), Offset(r.right - 2, r.top + 2), _stroke(const Color(0x40FFE0C0), 1.5));
   // ขีดเฉียงมุมตัด
   c.drawLine(Offset(r.left + 6, r.top + cut + 2), Offset(r.left + cut + 2, r.top + 6), _stroke(warn ? _rd : _or, 3));
   // วงเล็บมุมขวาบน / ซ้ายล่าง
@@ -180,10 +323,18 @@ class OrangeSweepPainter extends CustomPainter {
 
   void _draw(Canvas c) {
     c.drawPicture(_bg());
+    final fx = f.s.fxFlags;
+    final st = _fxTick('osweep', f);
     final blink = _blink(f);
+    final pulse = fx & kFxPulse != 0 ? 0.5 + 0.5 * math.sin(f.time * 6) : -1.0;
     final maxR = f.maxRpm.toDouble();
-    final fr = clampD(f.rpm / maxR, 0, 1);
+    final fr = clampD(_sweepRpm(f, fx) / maxR, 0, 1);
     final red = clampD(f.redline / maxR, 0, 1);
+    final glow = fx & kFxGlow != 0;
+
+    if (fx & kFxTint != 0) _tint(c, clampD(f.rpm / maxR, 0, 1), _ctr);
+    if (fx & kFxFloor != 0) _floorGrid(c, const Rect.fromLTRB(290, 318, 710, 460), const Offset(500, 240), st.phase, alpha: 0.16);
+    if (fx & kFxStreak != 0) _streaks(c, _ctr, st.accel, f.time);
 
     // ---- ช่องซ้าย / ขวา
     final tiles = <(Rect, SlotV, bool)>[
@@ -195,7 +346,7 @@ class OrangeSweepPainter extends CustomPainter {
       (_tr(2), _slot(f, 5, _tr(2), 'IGN', 'deg', f.timing, 1, -10, 50), false),
     ];
     for (final (r, v, w) in tiles) {
-      _tile(c, r, v, warn: !v.over && w, blink: blink, valColor: !v.over && v.label == 'AFR' ? _am : null);
+      _tile(c, r, v, warn: !v.over && w, blink: blink, valColor: !v.over && v.label == 'AFR' ? _am : null, depth: fx & kFxDepth != 0, pulse: pulse);
     }
 
     // ---- แสงหลังตัวเลข
@@ -208,6 +359,13 @@ class OrangeSweepPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = _rOut - _rIn;
     final arcR = Rect.fromCircle(center: _ctr, radius: (_rOut + _rIn) / 2);
+    // แสงฟุ้งใต้ช่องที่ติด
+    if (glow && lit > 0) {
+      final gc = f.atRedline ? _rd : (fr >= red ? _rd : _or);
+      final sw = _sw * math.min(lit, _n) / _n;
+      c.drawArc(arcR, _a0, sw, false, _stroke(gc.withValues(alpha: 0.10), _rOut - _rIn + 26));
+      c.drawArc(arcR, _a0, sw, false, _stroke(gc.withValues(alpha: 0.16), _rOut - _rIn + 12));
+    }
     for (var k = 0; k < _n; k++) {
       final t = (k + 0.5) / _n;
       final inRed = t >= red;
@@ -236,10 +394,10 @@ class OrangeSweepPainter extends CustomPainter {
     final innerR = Rect.fromCircle(center: _ctr, radius: _rIn - 6);
     c.drawArc(innerR, _a0, _sw, false, _stroke(const Color(0xFF1E1712), 3));
     if (fr > 0) c.drawArc(innerR, _a0, _sw * fr, false, _stroke(f.atRedline ? _rd : const Color(0xFFFF5A1F), 3));
+    if (fx & kFxSpark != 0 && fr > 0.02) _spark(c, _pol(_ctr, _a0 + _sw * fr, (_rOut + _rIn) / 2), f.time, fr >= red ? _rd : _am);
 
     // ---- ความเร็ว + รอบ
-    drawText(c, fmt(f.speed), _ctr + const Offset(0, -12), size: 124, weight: FontWeight.w400, italic: true, family: _digit,
-        color: const Color(0xFFFFF1E4), anchor: Alignment.center, shadow: const Color(0xAAFF7A00), shadowOffset: const Offset(0, 5));
+    _glowText(c, fmt(f.speed), _ctr + const Offset(0, -12), 124, const Color(0xFFFFF1E4), _or, italic: true, on: glow);
     drawText(c, 'km/h', _ctr + const Offset(0, 62), size: 26, weight: FontWeight.w700, color: _or, family: _font, anchor: Alignment.center, letterSpacing: 1);
     drawText(c, 'RPM', _ctr + const Offset(-62, 116), size: 22, weight: FontWeight.w700, color: _dim, family: _font, anchor: Alignment.centerRight);
     drawText(c, fmt(f.rpm), _ctr + const Offset(-50, 114), size: 52, weight: FontWeight.w400, family: _digit,
@@ -263,6 +421,7 @@ class OrangeSweepPainter extends CustomPainter {
     drawText(c, fmt(pk), Offset(pr.left + 88, pr.center.dy), size: 28, weight: FontWeight.w400, color: _am, family: _digit, anchor: Alignment.centerLeft);
     drawText(c, 'TOP', Offset(pr.left + 196, pr.center.dy), size: 22, weight: FontWeight.w700, color: _dim, family: _font, anchor: Alignment.centerLeft);
     drawText(c, fmt(top), Offset(pr.left + 244, pr.center.dy), size: 28, weight: FontWeight.w400, color: _am, family: _digit, anchor: Alignment.centerLeft);
+    _edgeGlow(c, fx & kFxEdge != 0 && f.atRedline && blink);
   }
 
   @override
@@ -294,7 +453,6 @@ ui.Picture _floor() {
     c.drawLine(Offset(170, y), Offset(830, y), ln);
   }
   c.restore();
-  c.drawLine(const Offset(170, top), const Offset(830, top), _stroke(const Color(0x66FF2A3A), 1.5));
   return _floorPic = rec.endRecording();
 }
 
@@ -313,16 +471,33 @@ class OrangeHudPainter extends CustomPainter {
 
   void _draw(Canvas c) {
     c.drawPicture(_bg());
-    c.drawPicture(_floor());
+    final fx = f.s.fxFlags;
+    final st = _fxTick('ohud', f);
     final blink = _blink(f);
+    final pulse = fx & kFxPulse != 0 ? 0.5 + 0.5 * math.sin(f.time * 6) : -1.0;
     final maxR = f.maxRpm.toDouble();
-    final fr = clampD(f.rpm / maxR, 0, 1);
+    final fr = clampD(_sweepRpm(f, fx) / maxR, 0, 1);
     final red = clampD(f.redline / maxR, 0, 1);
+    final glow = fx & kFxGlow != 0;
+    if (fx & kFxTint != 0) _tint(c, clampD(f.rpm / maxR, 0, 1), const Offset(500, 205));
+    if (fx & kFxFloor != 0) {
+      _floorGrid(c, const Rect.fromLTRB(170, 262, 830, 342), const Offset(500, 160), st.phase);
+    } else {
+      c.drawPicture(_floor());
+    }
+    c.drawLine(const Offset(170, 262), const Offset(830, 262), _stroke(const Color(0x66FF2A3A), 1.5));
+    if (fx & kFxStreak != 0) _streaks(c, const Offset(500, 205), st.accel, f.time);
 
     // ---- แถบรอบด้านบน (ช่องเอียง)
     const n = 48, x0 = 40.0, x1 = 960.0, y0 = 16.0, bh = 26.0;
     final seg = (x1 - x0) / n;
     final lit = (fr * n).ceil();
+    if (glow && lit > 0) {
+      final gc = f.atRedline || fr >= red ? _rd : _or;
+      final gw = math.min(lit, n) * seg;
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x0 - 6, y0 - 6, gw + 8, bh + 12), const Radius.circular(8)), _fill(gc.withValues(alpha: 0.12)));
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x0 - 2, y0 - 2, gw, bh + 4), const Radius.circular(4)), _fill(gc.withValues(alpha: 0.16)));
+    }
     for (var k = 0; k < n; k++) {
       final t = (k + 0.5) / n;
       final inRed = t >= red;
@@ -341,6 +516,7 @@ class OrangeHudPainter extends CustomPainter {
               : (inRed ? _offRed : _off)));
     }
     c.drawLine(Offset(x0 + (x1 - x0) * red, y0 + bh + 6), Offset(x1, y0 + bh + 6), _stroke(_rd, 3));
+    if (fx & kFxSpark != 0 && fr > 0.02) _spark(c, Offset(x0 + (x1 - x0) * fr - 4, y0 + bh / 2), f.time, fr >= red ? _rd : _am);
     drawText(c, fmt(f.rpm), const Offset(44, 58), size: 32, weight: FontWeight.w400, family: _digit, color: f.atRedline && blink ? _rd : _txt);
     drawText(c, 'RPM', const Offset(44 + 96, 66), size: 22, weight: FontWeight.w700, family: _font, color: _dim);
     if (f.gear.isNotEmpty && f.gear != '-') {
@@ -356,8 +532,7 @@ class OrangeHudPainter extends CustomPainter {
       c.drawLine(Offset(x, y), Offset(x + 26 * sx, y), bp);
       c.drawLine(Offset(x, y), Offset(x, y + 26 * sy), bp);
     }
-    drawText(c, fmt(f.speed), box.center + const Offset(0, -6), size: 196, weight: FontWeight.w400, italic: true, family: _digit,
-        color: const Color(0xFFFFF1E4), anchor: Alignment.center, shadow: const Color(0xAAFF7A00), shadowOffset: const Offset(0, 6));
+    _glowText(c, fmt(f.speed), box.center + const Offset(0, -6), 196, const Color(0xFFFFF1E4), _or, italic: true, on: glow);
     final kb = Rect.fromCenter(center: Offset(box.center.dx, box.bottom + 2), width: 120, height: 28);
     c.drawRect(kb, _fill(const Color(0xFF0A0807)));
     drawText(c, 'KM/H', kb.center, size: 24, weight: FontWeight.w700, family: _font, color: _or, anchor: Alignment.center, letterSpacing: 3);
@@ -376,8 +551,9 @@ class OrangeHudPainter extends CustomPainter {
       (_tile4(3), _slot(f, 3, _tile4(3), 'BATT', 'V', f.volt, 1, 10, 16), (f.volt ?? 13) < 11.8),
     ];
     for (final (r, v, w) in tiles) {
-      _tile(c, r, v, warn: !v.over && w, blink: blink, big: 64, valColor: !v.over && v.label == 'AFR' ? _am : null);
+      _tile(c, r, v, warn: !v.over && w, blink: blink, big: 64, valColor: !v.over && v.label == 'AFR' ? _am : null, depth: fx & kFxDepth != 0, pulse: pulse);
     }
+    _edgeGlow(c, fx & kFxEdge != 0 && f.atRedline && blink);
   }
 
   /// สเกลแนวตั้งที่เลื่อนตามค่า + ป้ายชี้ค่า
