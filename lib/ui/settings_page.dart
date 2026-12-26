@@ -2479,14 +2479,19 @@ class CvtPreset {
   }
 }
 
-/// ค่า Honda จากฐานข้อมูล OBDb (github.com/OBDb) + Torque — กล่องเกียร์ 0x1D / 0x1E โหมด 22
+/// ค่า Honda จากฐานข้อมูล OBDb (github.com/OBDb) + Torque — กล่องเกียร์ 0x1D / 0x1E (GK CVT รวมอยู่ในกล่องเครื่อง 0x0E) โหมด 22
 /// ยังไม่ได้ยืนยันกับรถทุกรุ่น: ใช้ปุ่ม "ลองค่าที่รู้จัก" ในหน้าค้นหาเพื่อดูว่าคันนี้ตอบตัวไหน
 const List<CvtPreset> kCvtPresets = [
   // ปีในวงเล็บ = มีรถจริงตอบในชุดทดสอบของ OBDb (ดูรายละเอียด + ตัวอย่างใน "พรีเซ็ตรถ Honda (OBDb)")
+  CvtPreset('Honda CVT · 0E 2301 (Jazz / Fit GK CVT 2018–2019 · มีคำตอบจากรถจริง)', '18DA0EF1', '222301', 26, 0),
   CvtPreset('Honda CVT · 1E 2301 (Civic 2016–2026 FC/FK/FE · OBDb ยืนยัน)', '18DA1EF1', '222301', 26, 0),
-  CvtPreset('Honda · 1D 2201 (Civic FD 08–11, Accord, CR-V · OBDb ยืนยัน · Jazz/City GK ยังไม่ยืนยัน)', '18DA1DF1', '222201', 26, 0),
+  CvtPreset('Honda · 1D 2201 (Civic FD 08–11, Accord, CR-V, Jazz GE 2013 · OBDb ยืนยัน)', '18DA1DF1', '222201', 26, 0),
   CvtPreset('Honda · 1E 2201 (Accord 2018 · OBDb ยืนยัน)', '18DA1EF1', '222201', 26, 0),
   CvtPreset('Honda · 1E 3083 (Odyssey / Pilot · OBDb ยืนยัน)', '18DA1EF1', '223083', 14, 0),
+  // จากรายการ X-Gauge ของ ScanGauge (หมวด Honda-Acura CANLF)
+  CvtPreset('Honda CVT · EF A220 (ScanGauge)', '18DAEFF1', '22A220', 26, 0),
+  CvtPreset('Honda เกียร์ออโต้ · EF 8220 (ScanGauge)', '18DAEFF1', '228220', 26, 0),
+  CvtPreset('Honda เกียร์ออโต้ · EF 9023 (ScanGauge)', '18DAEFF1', '229023', 14, 0),
 ];
 
 const List<String> kCvtFormulas = [

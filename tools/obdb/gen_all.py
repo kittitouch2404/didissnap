@@ -283,6 +283,20 @@ for repo in sorted(glob.glob(ROOT + '/Honda-*')):
 title = {'Honda-Fit': 'Jazz / Fit', 'Honda-Jazz': 'Jazz (ยุโรป)'}
 order = ['Honda-Civic', 'Honda-City', 'Honda-Fit', 'Honda-Jazz', 'Honda-HR-V', 'Honda-Brio', 'Honda-Accord', 'Honda-CR-V',
          'Honda-ZR-V', 'Honda-CR-Z', 'Honda-Insight', 'Honda-Odyssey', 'Honda-Pilot']
+# ก้อน 222301 ของกล่องเครื่อง+เกียร์ (0E) — OBDb มีแค่คำตอบดิบ เราถอดเอง:
+#  อุณหภูมิ = ไบต์ 26 − 40 (แปรผกผันกับแรงดันเซ็นเซอร์ไบต์ 25 เป็นเส้นเดียวกันทั้ง 2 คัน) · รอบพูลเลย์ตามที่ผู้ใช้ HR-V ถอดไว้ (hrvforum.com 15834)
+#  ยืนยัน: อัตราทดที่คำนวณได้ 2.56 → 0.46 ตรงสเปก CVT ของ Fit GK (2.526–0.408)
+def _cvt0e(sid, name, short, unit, f, lo, hi, dec, ex, cvt=-1):
+    return {'id': sid, 'cat': 'เกียร์', 'name': name, 'short': short, 'unit': unit, 'hdr': '18DA0EF1', 'cmd': '222301', 'f': f, 'lo': lo, 'hi': hi,
+            'dec': dec, 'years': '2018–2019', 'gen': 'GK CVT', 'ex': (2018, ex), 'nex': 18, 'vary': True, 'cvt': cvt}
+for rn, items in cars:
+    if rn == 'Honda-Fit':
+        items += [
+            _cvt0e('FIT_CVTF_T_0E', 'CVT fluid temperature (CVTF)', 'CVTF TEMP', 'C', 'AA-40', -40, 160, 0, 65, 26),
+            _cvt0e('FIT_CVT_RATIO_0E', 'CVT ratio (actual, from pulleys)', 'CVT RATIO', '', '(J*256+K)/(L*256+M)', 0.3, 3, 2, 0.98),
+            _cvt0e('FIT_CVT_IN_0E', 'CVT drive pulley speed', 'CVT IN RPM', 'rpm', 'J*256+K', 0, 8000, 0, 1502),
+            _cvt0e('FIT_CVT_OUT_0E', 'CVT driven pulley speed', 'CVT OUT RPM', 'rpm', 'L*256+M', 0, 12000, 0, 1527),
+        ]
 cars.sort(key=lambda c: order.index(c[0]) if c[0] in order else 99)
 o = ['''// obdb_presets.dart — สร้างอัตโนมัติด้วย tools/obdb/gen_all.py (ห้ามแก้มือ)
 // ค่าเฉพาะ Honda ทุกค่าที่มีรถจริงตอบในชุดทดสอบของ OBDb (https://github.com/OBDb)

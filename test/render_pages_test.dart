@@ -8,10 +8,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:didissnap/data/hub.dart' show DataHub, LinkState;
+import 'package:didissnap/data/custom_pid.dart' show encodeHdr, evalFormula;
 import 'package:didissnap/data/native.dart';
+import 'package:didissnap/data/obdb_presets.dart';
 import 'package:didissnap/settings.dart';
 import 'package:didissnap/ui/anime_pages.dart';
 import 'package:didissnap/ui/avatar3d_acts.dart';
+import 'package:didissnap/ui/settings_page.dart' show kCvtPresets;
 import 'package:didissnap/ui/live.dart';
 import 'package:didissnap/ui/menu_carousel.dart';
 import 'package:didissnap/ui/pro_pages5.dart';
@@ -281,5 +284,20 @@ void main() {
     await t.pumpWidget(const SizedBox());
     hub.dispose();
     await t.pump(const Duration(seconds: 20));
+  });
+
+  test('CVTF ของ Jazz/Fit GK: ถอดคำตอบจริงของรถ', () {
+    // 18DA0EF1 · 222301 · ข้อมูลหลัง 62 23 01 (OBDb Honda-Fit 2018: วิ่ง 31 กม./ชม. เกียร์ร้อน 65 °C)
+    const raw = '9E7FEF601F000005E205DE05F73C4A6D22532A29778D5F00643E698F00754D';
+    final b = [for (var i = 0; i < raw.length; i += 2) int.parse(raw.substring(i, i + 2), radix: 16)];
+    final car = kObdbCars.firstWhere((c) => c.repo == 'Honda-Fit');
+    double v(String id) => evalFormula(car.sigs.firstWhere((s) => s.id == id).formula, b)!;
+    expect(v('FIT_CVTF_T_0E'), 65);
+    expect(v('FIT_CVT_IN_0E'), 1502);
+    expect(v('FIT_CVT_OUT_0E'), 1527);
+    expect(v('FIT_CVT_RATIO_0E'), closeTo(0.98, 0.01));
+    final p = kCvtPresets.first;
+    expect((p.hdr, p.req, b[p.byte] - 40), ('18DA0EF1', '222301', 65));
+    expect(encodeHdr(p.hdr), 0xF00E);
   });
 }

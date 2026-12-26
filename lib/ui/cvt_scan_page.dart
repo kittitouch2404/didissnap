@@ -38,15 +38,17 @@ class CvtScanPage extends StatefulWidget {
 
 class _CvtScanPageState extends State<CvtScanPage> {
   static const _hdrs = [
+    ('เครื่อง + CVT · Jazz/City GK', '18DA0EF1'),
     ('กล่องเกียร์ · Honda 29 บิต', '18DA1EF1'),
     ('กล่องเกียร์ 1D · Honda 29 บิต', '18DA1DF1'),
     ('กล่องเกียร์ · 11 บิต', '7E1'),
     ('เครื่องยนต์ · Honda 29 บิต', '18DA10F1'),
     ('เครื่องยนต์ · 11 บิต', '7E0'),
+    ('เกตเวย์ · Honda 29 บิต', '18DAEFF1'),
   ];
-  static const _ranges22 = ['2200-22FF', '2300-23FF', '3000-30FF', '0000-00FF', '0100-01FF', '1000-10FF', '1100-11FF', '1F00-1FFF', '2000-20FF', 'F400-F4FF'];
+  static const _ranges22 = ['2300-23FF', '2200-22FF', '3000-30FF', '0000-00FF', '0100-01FF', '1000-10FF', '1100-11FF', '1F00-1FFF', '2000-20FF', 'F400-F4FF'];
 
-  final _hdr = TextEditingController(text: '18DA1EF1');
+  final _hdr = TextEditingController(text: '18DA0EF1');
   final _from = TextEditingController(text: '0000');
   final _to = TextEditingController(text: '00FF');
   int _mode = 0x22;
@@ -195,6 +197,21 @@ class _CvtScanPageState extends State<CvtScanPage> {
         }
       }
       if (mounted) setState(() => _knownRes.add((p, res)));
+    }
+    // ไม่เจอที่กล่องประจำ → ลองคำสั่งเดียวกันกับกล่องอื่นที่มีในรถ Honda
+    if (!_knownRes.any((x) => x.$2.contains('✓'))) {
+      for (final (cmd, byte) in const [('222301', 26), ('222201', 26), ('223083', 14)]) {
+        for (final a in const ['0E', '10', '11', '1D', '1E', 'EF']) {
+          if (!mounted) return;
+          final hdr = '18DA${a}F1';
+          if (kCvtPresets.any((p) => p.hdr == hdr && p.req == cmd)) continue;
+          final r = await _ask(encodeHdr(hdr)!, cmd);
+          if (r == null || r.length <= byte) continue;
+          final v = r[byte] - 40;
+          final res = v >= -30 && v <= 150 ? 'ได้ $v °C ✓' : 'ได้ $v °C (ค่าแปลก)';
+          if (mounted) setState(() => _knownRes.add((CvtPreset('Honda · $a ${cmd.substring(2)}', hdr, cmd, byte, 0), res)));
+        }
+      }
     }
     if (mounted) setState(() => _known = false);
   }
