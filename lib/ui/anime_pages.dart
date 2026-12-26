@@ -93,7 +93,8 @@ class AnimePics {
     _used.add(k);
     var g = _m[k];
     if (g == null || g.disposed) {
-      g = loadGifFrames(path, maxW)..users++;
+      g = loadGifFrames(path, maxW);
+      g.users++;
       _m[k] = g;
     }
     final n = g.frames.length;
