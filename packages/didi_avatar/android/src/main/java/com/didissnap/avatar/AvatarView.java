@@ -151,8 +151,8 @@ final class AvatarView {
         grading = new ColorGrading.Builder().toneMapper(new ToneMapper.Linear()).build(engine);
         view.setColorGrading(grading);
         Renderer.ClearOptions co = renderer.getClearOptions();
-        co.setClear(true);
-        co.setClearColor(0, 0, 0, 0);
+        co.clear = true;
+        co.clearColor = new double[]{0, 0, 0, 0};
         renderer.setClearOptions(co);
         st.setDefaultBufferSize(w, hgt);
         surface = new Surface(st);
@@ -356,7 +356,7 @@ final class AvatarView {
         RenderableManager rm = engine.getRenderableManager();
         for (Map.Entry<Integer, float[]> e : morph.entrySet()) {
             int ri = rm.getInstance(ent[e.getKey()]);
-            if (ri != 0) rm.setMorphWeights(ri, e.getValue());
+            if (ri != 0) rm.setMorphWeights(ri, e.getValue(), 0);
         }
     }
 
@@ -438,7 +438,7 @@ final class AvatarView {
     /** นับพิกเซลที่มีตัวละคร (ใช้ทดสอบว่าวาดออกจริง) → cover = % ของภาพ */
     private void readCover() {
         final ByteBuffer b = ByteBuffer.allocateDirect(w * hgt * 4);
-        renderer.readPixels(0, 0, w, hgt, new Texture.PixelBufferDescriptor(b, Texture.Format.RGBA, Texture.Type.UBYTE, h, () -> {
+        renderer.readPixels(0, 0, w, hgt, new Texture.PixelBufferDescriptor(b, Texture.Format.RGBA, Texture.Type.UBYTE, 1, 0, 0, 0, h, () -> {
             int c = 0, all = w * hgt;
             for (int i = 0; i < all; i++) if ((b.get(i * 4 + 3) & 255) > 128) c++;
             cover = (int) (100L * c / all);
