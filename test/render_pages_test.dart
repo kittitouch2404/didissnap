@@ -162,7 +162,7 @@ void main() {
       expect(find.byType(SnackBar), ok ? findsNothing : findsOneWidget);
       await t.pumpWidget(const SizedBox());
       hub.dispose();
-      await t.pump(const Duration(seconds: 10));
+      await t.pump(const Duration(seconds: 20));   // DataHub มีตัวจับเวลา 15 วิ
     });
   }
 }
