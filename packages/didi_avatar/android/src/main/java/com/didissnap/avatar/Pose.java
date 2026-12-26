@@ -250,7 +250,7 @@ final class Pose {
                 bt[SUR] = 1; bt[HP] = -8; bt[PIT] = -7; bt[HOP] = x < .22f ? .035f : 0; qt[HY] = x < .7f ? 6 * s(x * 30) : 0;
                 break;
             case "pat":              // แตะหัว: หลับตายิ้ม
-                if (arm) for (Arm m : arms) m.set(-.22f, -.20f, .46f, .9f, -.7f, -.2f, -.45f, .85f, .10f, -.5f, 0, -1, .45f);
+                if (arm) for (Arm m : arms) m.set(-.08f, -.20f, .46f, .9f, -.7f, -.2f, -.45f, .85f, .10f, -.5f, 0, -1, .45f);
                 bt[HAPPY] = 1; bt[HP] = 7; bt[HR] = 5; qt[HR] = 5 * s(x * 6); qt[ROL] = 1.6f * s(x * 6);
                 break;
             case "talk":             // พูดพร้อมผายมือสลับข้าง

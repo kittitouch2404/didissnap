@@ -3,7 +3,6 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' show Rect;
 
 import 'package:flutter/material.dart' hide Text;
 import 'package:path_provider/path_provider.dart';
