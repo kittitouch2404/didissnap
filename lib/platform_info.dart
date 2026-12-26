@@ -30,4 +30,4 @@ const String kDlFolder = kToyota ? 'Didislivelog_T' : kLivelog ? 'Didislivelog' 
 /// หน้าปัดที่ Didi Launcher ไม่ใช้ (เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph)
 const kLauncherNoPages = {'round', 'sweep', 'yellow', 'bars'};
 
-const kLivelogNoPages = {'race', 'round', 'sweep', 'arc', 'yellow', 'bars', 'redstripe', 'ecu', 'center', 'twin', 'six', 'laptach', 'picture', 'graph'};
+const kLivelogNoPages = {'race', 'round', 'sweep', 'arc', 'yellow', 'bars', 'redstripe', 'ecu', 'center', 'twin', 'six', 'osweep', 'ohud', 'laptach', 'picture', 'graph'};

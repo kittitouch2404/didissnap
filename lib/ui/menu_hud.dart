@@ -17,9 +17,12 @@ ThemeData _menuTheme(Color a) => ThemeData(
     );
 
 class HudMenuPage extends StatefulWidget {
-  const HudMenuPage({super.key, required this.settings, required this.hub});
+  const HudMenuPage({super.key, required this.settings, required this.hub, this.onGauge, this.curPage});
   final AppSettings settings;
   final DataHub hub;
+  /// เมนูแบบการ์ด: แตะหน้าปัดในแท็บ GAUGES → ปิดเมนูแล้วไปหน้านั้น
+  final ValueChanged<String>? onGauge;
+  final String? curPage;
   @override
   State<HudMenuPage> createState() => _HudMenuPageState();
 }
@@ -294,6 +297,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
               hub.updater.hasNew ? Icons.new_releases_outlined : Icons.system_update_alt, _toolsDialog),
         ];
         final small = <(String, VoidCallback)>[
+          if (!kDesktop) ('เมนูแบบการ์ด', () => s.menuCarousel = true),
           if (kLivelog) ('ตั้งค่าครั้งแรก', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LivelogSetupPage(hub: hub)))),
           if (!kDesktop) ('ส่ง log ไปคอม', () => showExportLogs(context)),
           if ((kLivelog || kLauncher) && !kToyota) ('สแกนค่า Honda', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HondaScanPage(hub: hub)))),
@@ -303,6 +307,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
           ('คู่มือ', () => Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) => Theme(data: _menuTheme(Color(s.menuColor)), child: const HelpPage())))),
         ];
+        if (!kDesktop && s.menuCarousel) return _carousel(a, conn, src, cards, small.where((b) => b.$1 != 'เมนูแบบการ์ด').toList());
         return Theme(
           data: _menuTheme(a),
           child: Scaffold(
@@ -560,6 +565,63 @@ class _HudMenuPageState extends State<HudMenuPage> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  /// เมนูแบบการ์ดเลื่อน (GAUGES = หน้าปัด · TOOLS = เมนูตั้งค่าเดิมทุกอัน)
+  Widget _carousel(Color a, bool conn, String src, List<(String, String, IconData, VoidCallback)> cards, List<(String, VoidCallback)> small) {
+    final rpm = conn ? '${hub.data.rpm.round()} rpm' : 'OFFLINE';
+    final ids = s.pages;
+    final gauges = [
+      for (final id in ids)
+        () {
+          final (t, sub, ic) = gaugeCardInfo(id);
+          return CarouselItem(t, sub, ic, () {
+            Navigator.of(context).maybePop();
+            widget.onGauge?.call(id);
+          }, chip: rpm);
+        }(),
+    ];
+    IconData icOf(String t) => switch (t) {
+          'ตั้งค่าครั้งแรก' => Icons.flag_circle_outlined,
+          'ส่ง log ไปคอม' => Icons.send_to_mobile,
+          'สแกนค่า Honda' => Icons.manage_search,
+          'โค้ดเครื่องยนต์' => Icons.car_repair,
+          'จอ ESP32' => Icons.developer_board,
+          'คู่มือ' => Icons.menu_book_outlined,
+          _ => Icons.chevron_right,
+        };
+    final tools = [
+      for (final c in cards) CarouselItem(c.$1, c.$2, c.$3, c.$4, thai: true),
+      for (final b in small) CarouselItem(b.$1, '', icOf(b.$1), b.$2, thai: true),
+      CarouselItem('ความเร็ว', const ['OBD (ค่าจากรถ)', 'GPS', 'AUTO (OBD + GPS)'][s.speedSrc.clamp(0, 2)], Icons.gps_fixed, () async {
+        final n = (s.speedSrc + 1) % 3;
+        if (n != 0) await Native.gpsPermission();
+        s.speedSrc = n;
+      }, thai: true),
+      CarouselItem('ภาษา', langEn.value ? 'EN · แตะ = ไทย' : 'ไทย · แตะ = EN', Icons.translate, () {
+        s.langEn = !s.langEn;
+        langEn.value = s.langEn;
+      }, thai: true),
+      CarouselItem('สีเมนู', 'เปลี่ยนสีหลักของเมนู', Icons.palette_outlined, _pickColor, thai: true),
+    ];
+    final cur = widget.curPage == null ? 0 : ids.indexOf(widget.curPage!);
+    return Theme(
+      data: _menuTheme(a),
+      child: CarouselMenu(
+        accent: a,
+        gauges: gauges,
+        tools: tools,
+        initialGauge: cur < 0 ? 0 : cur,
+        onBack: () => Navigator.of(context).maybePop(),
+        onTitleTap: () => SvcTap.tap(context, hub),   // แตะ 7 ครั้ง = โหมดเซอร์วิส
+        subtitle: '$src ${conn ? '● ' : '○ '}· $kVersion',
+        header: IconButton(
+          tooltip: tr('เมนูแบบรายการ'),
+          icon: const Icon(Icons.view_list, color: Color(0xFF8A7E72)),
+          onPressed: () => s.menuCarousel = false,
         ),
       ),
     );

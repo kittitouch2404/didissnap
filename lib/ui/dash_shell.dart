@@ -19,6 +19,7 @@ import 'pro_pages.dart';
 import 'pro_pages2.dart';
 import 'pro_pages3.dart';
 import 'pro_pages4.dart';
+import 'pro_pages5.dart';
 import 'perf_page.dart';
 import 'pids_page.dart';
 import 'race_dash.dart';
@@ -396,7 +397,15 @@ class _DashShellState extends State<DashShell> {
 
   void _openMenu() {
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => HudMenuPage(settings: widget.settings, hub: widget.hub),
+      builder: (_) => HudMenuPage(
+        settings: widget.settings,
+        hub: widget.hub,
+        curPage: _page < _ids.length ? _ids[_page] : null,
+        onGauge: (id) {
+          final i = _ids.indexOf(id);
+          if (i >= 0 && _pc.hasClients) _pc.jumpToPage(i);
+        },
+      ),
     ));
   }
 
@@ -473,6 +482,8 @@ class _DashShellState extends State<DashShell> {
       'center' => paint((f) => CenterTachPainter(f)),
       'twin' => paint((f) => TwinDialPainter(f)),
       'six' => paint((f) => SixArcPainter(f)),
+      'osweep' => paint((f) => OrangeSweepPainter(f)),
+      'ohud' => paint((f) => OrangeHudPainter(f)),
       'laptach' => paint((f) => LapTachPainter(f, hub.lap)),
       'perf' => PerfPage(key: ValueKey(id), hub: hub),
       'pids' => PidsPage(key: ValueKey(id), hub: hub),

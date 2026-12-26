@@ -50,6 +50,7 @@ import 'honda_scan_page.dart';
 import 'telemetry_ui.dart' show showTeleSettings;
 import '../data/log_transfer.dart';
 import 'ui_theme.dart';
+import 'menu_carousel.dart';
 
 part 'settings_more.dart';
 part 'menu_hud.dart';

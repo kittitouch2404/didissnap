@@ -29,6 +29,8 @@ const List<(String, String)> kPages = [
   ('center', 'Center tach (เกจกลางจอ + 8 ช่อง)'),
   ('twin', 'Twin dial (เกจรอบ + เกจความเร็ว + 8 ช่อง)'),
   ('six', 'Six arc (6 เกจครึ่งวง · กดค้างเลือกค่า)'),
+  ('osweep', 'Race sweep ดำส้ม (แถบรอบโค้ง + ความเร็วกลาง + 6 ช่อง · กดค้างเลือกค่า)'),
+  ('ohud', 'HUD ดำส้ม (ความเร็วใหญ่ + แถบรอบ + สเกลเลื่อน + 4 ช่อง · กดค้างเลือกค่า)'),
   ('laptach', 'Lap tach (เกจสนาม: เกียร์ใหญ่ + เวลารอบ + delta)'),
   ('perf', 'Record (จับเวลาออกตัว 0-100, 1/4 ไมล์)'),
   ('pids', 'ตารางค่า OBD2 ทั้งหมด'),
@@ -1616,6 +1618,10 @@ class AppSettings extends ChangeNotifier {
   set langEn(bool v) => _setB('langEn', v);
 
   // ---------- สีเมนู (Racing HUD) ----------
+  /// เมนูแบบการ์ดเลื่อน (GAUGES / TOOLS) · false = แบบรายการเดิม
+  bool get menuCarousel => _b('menuCarousel', true);
+  set menuCarousel(bool v) => _setB('menuCarousel', v);
+
   int get menuColor => _i('menuColor', 0xFFFF7A00);
   set menuColor(int v) => _setI('menuColor', v);
 
