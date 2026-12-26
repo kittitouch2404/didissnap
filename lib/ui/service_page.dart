@@ -15,6 +15,7 @@ import '../data/updater.dart' show kVersion, kBuild;
 import '../i18n.dart';
 import '../platform_info.dart';
 import '../settings.dart';
+import 'anime_pages.dart' show AnimeSetupPage;
 import 'ui_theme.dart';
 import 'obdb_preset_page.dart' show ObdbCreditView, ObdbPresetView;
 
@@ -567,6 +568,16 @@ class _AdvancedState extends State<_Advanced> {
               value: s.svcAnimeOn,
               onChanged: (v) => s.svcAnimeOn = v,
             ),
+            // ตั้งค่าได้จากตรงนี้เลย ไม่ต้องออกไปหาในหน้าปัด
+            if (s.svcAnimeOn)
+              for (final (id, name) in [if (kLauncher) ('a3d', 'ตัวละคร 3D (.vrm)'), ('avn', 'ตัวละคร + กล่องข้อความ'), ('amanga', 'หน้ามังงะ')])
+                ListTile(
+                  contentPadding: const EdgeInsets.only(left: 32, right: 16),
+                  leading: Icon(id == 'a3d' ? Icons.view_in_ar_outlined : Icons.face_retouching_natural_outlined, color: Ui.accent),
+                  title: Text(name),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AnimeSetupPage(id: id, hub: widget.hub))),
+                ),
             SwitchListTile(
               title: const Text('เมนูแบบการ์ด (GAUGES / TOOLS)'),
               subtitle: const Text('เปิด = ปุ่ม MENU เปิดเมนูการ์ดเลื่อน (สลับกลับเป็นแบบรายการได้ที่มุมขวาบน) · ปิด = เมนูรายการเดิม'),
