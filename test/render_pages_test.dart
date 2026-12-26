@@ -14,6 +14,8 @@ import 'package:didissnap/data/obdb_presets.dart';
 import 'package:didissnap/settings.dart';
 import 'package:didissnap/ui/anime_pages.dart';
 import 'package:didissnap/ui/avatar3d_acts.dart';
+import 'package:didissnap/ui/cvt_svc_card.dart';
+import 'package:didissnap/ui/obdb_preset_page.dart';
 import 'package:didissnap/ui/settings_page.dart' show kCvtPresets;
 import 'package:didissnap/ui/live.dart';
 import 'package:didissnap/ui/menu_carousel.dart';
@@ -299,5 +301,23 @@ void main() {
     final p = kCvtPresets.first;
     expect((p.hdr, p.req, b[p.byte] - 40), ('18DA0EF1', '222301', 65));
     expect(encodeHdr(p.hdr), 0xF00E);
+  });
+
+  testWidgets('cvt_svc_card', (t) async {
+    final s = await settings();
+    final hub = DataHub(s);
+    await shot(t, 'cvt_svc', Scaffold(body: ObdbPresetView(settings: s, top: CvtSvcCard(hub: hub))));
+    await t.tap(find.byIcon(Icons.radio_button_off).at(1));
+    await t.pump(const Duration(milliseconds: 100));
+    expect((s.cvtTempOn, s.cvtHdr, s.cvtReq, s.cvtByte, s.cvtFml), (true, '18DAEFF1', '22A220', 26, 0));
+    await t.tap(find.byIcon(Icons.radio_button_off).first);
+    await t.pump(const Duration(milliseconds: 100));
+    expect((s.cvtHdr, s.cvtReq), ('18DA0EF1', '222301'));
+    expect(cvtSvcStatus(on: true, temp: 71, ageS: 1, raw: '62 23 01', connected: true), '71 °C');
+    expect(cvtSvcStatus(on: true, temp: null, ageS: 99, raw: '7F 22 31', connected: true), contains('ไม่รองรับ'));
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    hub.dispose();
+    await t.pump(const Duration(seconds: 20));
   });
 }

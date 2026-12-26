@@ -29,8 +29,10 @@ class ObdbPresetPage extends StatelessWidget {
 
 /// ตัวเลือกพรีเซ็ต (ใช้ในแท็บโหมดเซอร์วิส)
 class ObdbPresetView extends StatefulWidget {
-  const ObdbPresetView({super.key, required this.settings});
+  const ObdbPresetView({super.key, required this.settings, this.top});
   final AppSettings settings;
+  /// การ์ดบนสุดของรายการ (โหมดเซอร์วิส: อุณหภูมิเกียร์ CVT)
+  final Widget? top;
   @override
   State<ObdbPresetView> createState() => _ObdbPresetViewState();
 }
@@ -154,6 +156,7 @@ class _ObdbPresetViewState extends State<ObdbPresetView> {
       itemBuilder: (_, i) {
         if (i == 0) {
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (widget.top != null) widget.top!,
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Text(

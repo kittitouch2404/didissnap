@@ -17,6 +17,7 @@ import '../platform_info.dart';
 import '../settings.dart';
 import 'anime_pages.dart' show AnimeSetupPage;
 import 'avatar3d_acts.dart' show A3dActsPage;
+import 'cvt_svc_card.dart';
 import 'ui_theme.dart';
 import 'obdb_preset_page.dart' show ObdbCreditView, ObdbPresetView;
 
@@ -157,7 +158,7 @@ class _ServicePageState extends State<ServicePage> {
           _Support(hub: hub),
           _Advanced(hub: hub),
           _Serial(hub: hub),
-          if (!kToyota) ListenableBuilder(listenable: s, builder: (_, __) => ObdbPresetView(settings: s)),
+          if (!kToyota) ListenableBuilder(listenable: s, builder: (_, __) => ObdbPresetView(settings: s, top: kLivelog ? null : CvtSvcCard(hub: widget.hub))),
           const ObdbCreditView(),
         ]),
       ),
