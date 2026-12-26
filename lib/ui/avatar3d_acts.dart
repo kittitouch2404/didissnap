@@ -393,11 +393,11 @@ class _A3dActsPageState extends State<A3dActsPage> {
                     OutlinedButton(onPressed: () => s.a3dActs = 0, child: const Text('ปิดทั้งหมด')),
                   ]),
                 ),
-                for (final (bit, name, when, l) in kA3dActs) ...[
+                for (final (bit, name, info, l) in kA3dActs) ...[
                   ListTile(
                     leading: IconButton(icon: Icon(Icons.play_circle_outline, color: Ui.accent), tooltip: 'ลอง', onPressed: () => _try(bit, l)),
                     title: Text(name),
-                    subtitle: Text(when, style: TextStyle(color: Ui.text3, fontSize: 12)),
+                    subtitle: Text(info, style: TextStyle(color: Ui.text3, fontSize: 12)),
                     trailing: Switch(value: s.a3dActs & bit != 0, onChanged: (v) => s.a3dActs = v ? s.a3dActs | bit : s.a3dActs & ~bit),
                   ),
                   if (bit == kActMotion) _motion(),
