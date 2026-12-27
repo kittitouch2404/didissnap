@@ -196,7 +196,7 @@ struct GifPage { const uint8_t *img; uint32_t imgLen; const uint8_t *const *road
 #define LCD_ROTATION   3
 // CYD รุ่นที่มีพอร์ต USB 2 ช่อง (USB-C + micro-USB) มักใช้จอ ST7789 แทน ILI9341
 // ถ้าลองเปลี่ยนทิศแล้วภาพยังกลับด้านหรือสีเพี้ยน ให้ตั้งเป็น 1
-#define PANEL_ST7789   1
+#define PANEL_ST7789   0
 #define LCD_INVERT     0              // กลับสี: ถ้าสีเหมือนฟิล์มเนกาทีฟ (เช่นท้องฟ้ากลางคืนกลายเป็นสีอ่อน) ให้สลับ 0/1
 #define LCD_RGB_ORDER  0              // ถ้าแดง<->น้ำเงินสลับกัน ให้เปลี่ยนเป็น 1
 #define TOUCH_FLIP_FIX 0         // ถ้ากด FLIP 180 แล้วแตะจอผิดฝั่ง (ทัชกลับด้าน) ให้เปลี่ยนเป็น 1
