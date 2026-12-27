@@ -1,0 +1,54 @@
+name: Build CYD ROM firmware (Honda OBD1 CN2)
+
+# จอ CYD 2.8" สำหรับกล่อง ROM Honda OBD1 (ต่อช่อง CN2 ตรง) -> ไฟล์ .bin แฟลชจากคอม/โทรศัพท์
+#  CYD_ROM_app.bin  = เฉพาะโปรแกรม แฟลชที่ 0x10000 (ค่าในเครื่องไม่หาย)
+#  CYD_ROM_full.bin = ทั้งชิป แฟลชที่ 0x0 (ล้างค่าตั้ง ต้องคาลิเบรตทัชใหม่)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'esp32/obd2_cyd_rom/**'
+      - '.github/workflows/build-rom.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Core + libraries
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.2.0
+          arduino-cli lib install "LovyanGFX"
+      - name: Compile CYD ROM
+        run: |
+          arduino-cli compile \
+            --fqbn "esp32:esp32:esp32:PartitionScheme=custom" \
+            --output-dir out esp32/obd2_cyd_rom
+          ls -la out
+          cp out/obd2_cyd_rom.ino.merged.bin CYD_ROM_full.bin
+          cp out/obd2_cyd_rom.ino.bin CYD_ROM_app.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cyd-rom
+          path: |
+            CYD_ROM_full.bin
+            CYD_ROM_app.bin
+      - name: Publish (release rom-latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: rom-latest
+          name: CYD ROM firmware (Honda OBD1 CN2)
+          body: |
+            CYD_ROM_app.bin = เฉพาะโปรแกรม แฟลชที่ 0x10000 (ค่าในเครื่องไม่หาย)
+            CYD_ROM_full.bin = ทั้งชิป แฟลชที่ 0x0 (ล้างค่าตั้ง)
+          files: |
+            CYD_ROM_full.bin
+            CYD_ROM_app.bin
+          make_latest: false
