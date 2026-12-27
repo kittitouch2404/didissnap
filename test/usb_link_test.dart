@@ -1,0 +1,143 @@
+// ช่องทาง "สาย USB" บนแอนดรอยด์: กดเลือกแล้วต้องใช้สายจริง (เคยถูกอ่านกลับเป็น BLE) + Superlink จำลอง
+// รัน: flutter test --dart-define=TEST_ANDROID=true --dart-define=LAUNCHER=true test/usb_link_test.dart
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:didissnap/data/hub.dart';
+import 'package:didissnap/data/native.dart';
+import 'package:didissnap/platform_info.dart';
+import 'package:didissnap/settings.dart';
+import 'package:didissnap/ui/settings_page.dart' show ConnectionTab;
+
+const _usb = EventChannel('didissnap/usb');
+
+Future<AppSettings> _settings(Map<String, Object> v) async {
+  SharedPreferences.setMockInitialValues(v);
+  return AppSettings.load();
+}
+
+Uint8List _authSt() {
+  final b = Uint8List(97 + 16);
+  ByteData.sublistView(b).setUint32(0, 0x31444944, Endian.little);
+  b[4] = 17;
+  b[5] = 1; // DN_AUTHR_OK
+  b.setAll(8, latin1.encode('Superlink-T'));
+  b.setAll(97, latin1.encode('2026.12.25'));
+  return b;
+}
+
+/// ฝั่ง Android + กล่องจำลอง: ตอบเฉพาะคำขอยืนยันตัว (DN_AUTH) — ping (18) อย่างเดียวไม่ตอบ เหมือนเฟิร์มแวร์จริง
+class _Box {
+  _Box(this.mm, {this.answer = true, this.first = 'connected'}) {
+    mm.setMockStreamHandler(_usb, MockStreamHandler.inline(onListen: (_, s) => sink = s, onCancel: (_) => sink = null));
+    mm.setMockMethodCallHandler(Native.m, (c) async {
+      calls.add(c.method);
+      if (c.method == 'usbStart') {
+        Timer(const Duration(milliseconds: 50), () => sink?.success(first));
+        return true;
+      }
+      if (c.method == 'usbCurrent') return 'ESP32-C3 (303A:1001)';
+      if (c.method == 'usbWrite') {
+        final line = latin1.decode((c.arguments as Map)['b'] as Uint8List).trim();
+        final p = base64.decode(line.substring(1));
+        types.add(p[4]);
+        if (answer && p[4] == 16) {
+          final out = latin1.encode('[log] x\n~${base64.encode(_authSt())}\n');
+          sink?.success(Uint8List.fromList(out.sublist(0, 30))); // มาเป็นท่อน
+          sink?.success(Uint8List.fromList(out.sublist(30)));
+        }
+        return true;
+      }
+      return null;
+    });
+  }
+  final TestDefaultBinaryMessenger mm;
+  bool answer;
+  final String first;
+  MockStreamHandlerEventSink? sink;
+  final calls = <String>[];
+  final types = <int>[];
+}
+
+void main() {
+  if (kDesktop) {
+    test('ข้าม: ต้องรันด้วย --dart-define=TEST_ANDROID=true', () {}, skip: true);
+    return;
+  }
+  final b = TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('ค่าที่เลือก "สาย USB" ต้องอ่านกลับเป็นสาย USB', () async {
+    final s = await _settings({});
+    expect(s.c3Link, 0);
+    for (final v in [3, 1, 2, 0, 3]) {
+      s.c3Link = v;
+      expect(s.c3Link, v);
+    }
+    expect((await _settings({'c3Link': 3})).c3Link, 3); // เปิดแอปใหม่ยังจำ
+    expect((await _settings({'c3Link': 9})).c3Link, 0);
+  });
+
+  testWidgets('กด "สาย USB" ในหน้าการเชื่อมต่อ → เปิดสายจริง ไม่กลับไป BLE', (t) async {
+    final box = _Box(t.binding.defaultBinaryMessenger, first: 'usb no device');
+    final s = await _settings({'source': SourceType.c3.index});
+    s.source = SourceType.c3;
+    final hub = DataHub(s);
+    t.view.physicalSize = const Size(1280, 4000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: ConnectionTab(settings: s, hub: hub))));
+    await t.pump(const Duration(milliseconds: 300));
+    await t.ensureVisible(find.text('สาย USB'));
+    await t.pump();
+    await t.tap(find.text('สาย USB'));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(s.c3Link, 3);
+    expect(t.widget<SegmentedButton<int>>(find.byWidgetPredicate((w) => w is SegmentedButton<int> && w.segments.length == 4)).selected, {3});
+    expect(box.calls, contains('usbStart'));
+    expect(box.calls.skip(box.calls.indexOf('usbStart')), isNot(contains('c3Start')));
+    expect(hub.message, contains('ไม่เจอสาย USB'));
+    await t.pumpWidget(const SizedBox());
+    hub.dispose();
+    await t.pump(const Duration(seconds: 20));
+  });
+
+  test('ต่อสายกับ Superlink จำลอง: ยืนยันตัวผ่านโดยไม่ต้องจับคู่', () async {
+    final box = _Box(b.defaultBinaryMessenger);
+    final s = await _settings({'c3Link': 3, 'source': SourceType.c3.index});
+    s.source = SourceType.c3;
+    final hub = DataHub(s);
+    unawaited(hub.restart());
+    await Future<void>.delayed(const Duration(milliseconds: 2500));
+    expect(box.types, contains(16));
+    expect(hub.c3pair.connected, isTrue);
+    expect(hub.c3pair.fw, '2026.12.25');
+    expect(hub.message, 'Superlink ต่อแล้ว — รอค่า');
+    hub.dispose();
+  });
+
+  test('เปิดสายได้แต่ไม่ตอบ: บอกสาเหตุค้างไว้ แล้วพอกล่องพร้อมก็ต่อติดเอง', () async {
+    final box = _Box(b.defaultBinaryMessenger, answer: false);
+    final s = await _settings({'c3Link': 3, 'source': SourceType.c3.index});
+    s.source = SourceType.c3;
+    final hub = DataHub(s);
+    unawaited(hub.restart());
+    await Future<void>.delayed(const Duration(milliseconds: 2000));
+    expect(hub.message, contains('รอ Superlink ตอบ'));
+    await Future<void>.delayed(const Duration(milliseconds: 5000)); // 7 วิ
+    expect(hub.message, contains('พอร์ตนี้ไม่ตอบ'));
+    expect(hub.c3pair.connected, isFalse);
+    box.answer = true;
+    await Future<void>.delayed(const Duration(milliseconds: 4500)); // 11.5 วิ
+    expect(hub.c3pair.connected, isTrue);
+    expect(box.calls.where((c) => c == 'usbStart').length, 1); // ไม่ได้เริ่มใหม่ทั้งหมด
+    hub.dispose();
+  });
+}

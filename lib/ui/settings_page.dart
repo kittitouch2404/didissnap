@@ -462,7 +462,7 @@ class _ConnectionTabState extends State<ConnectionTab> {
               ],
             ],
             if (s.source == SourceType.c3) _C3WifiSection(hub: hub),
-            if (s.source == SourceType.c3 && (!kDesktop || s.c3Link != 3)) _C3PairSection(hub: hub),
+            if (s.source == SourceType.c3 && s.c3Link != 3) _C3PairSection(hub: hub),
             if (s.source == SourceType.c3) _C3OtaSection(hub: hub),
             if (s.source == SourceType.j2534) _J2534Section(settings: s),
             if (s.source == SourceType.comElm) ...[
@@ -3475,7 +3475,7 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
               ),
             ),
           ),
-          if (!kDesktop) const _SysBtRow(),   // เช็ก / เปิด Bluetooth ของแอนดรอยด์ (จอจีนบางรุ่นไม่มีให้แอป)
+          if (!kDesktop && s.c3Link != 3) const _SysBtRow(),   // เช็ก / เปิด Bluetooth ของแอนดรอยด์ (จอจีนบางรุ่นไม่มีให้แอป)
           if (s.c3Link == 3 && !kDesktop)
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 4, 16, 4),

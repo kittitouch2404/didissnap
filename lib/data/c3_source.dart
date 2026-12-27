@@ -120,7 +120,7 @@ class C3Source implements CarSource {
         _curAddr = e.substring(5);
         return;
       }
-      if (e != _bleState) AppLog.i('Superlink BLE: $e');
+      if (e != _bleState) AppLog.i('Superlink ${_tr is C3AndroidUsbLink ? 'USB' : 'BLE'}: $e');
       if (e == 'connected' && _bleState != 'connected') {
         // ยืนยันตัวกับ C3 ก่อน (จับคู่) — C3 เฟิร์มแวร์เก่าไม่ตอบใน 3 วิ = ใช้ได้ตามเดิม
         _authed = false;
@@ -152,7 +152,8 @@ class C3Source implements CarSource {
         car.value = null;
         if (_bleState == 'connected') {
           _hub?.c3ota.onLink(false);
-          _fullReconnect('BLE หลุด ($e)');
+          // สาย USB เปิดพอร์ตได้แต่ยังไม่ตอบ: ตัวต่อสายลองเองอยู่แล้ว (ต่อใหม่ทั้งหมด = ข้อความบอกสาเหตุหายก่อนอ่านทัน)
+          if (!(_tr is C3AndroidUsbLink && e.startsWith('usb ไม่มีข้อมูล'))) _fullReconnect('${_tr is C3BleLink ? 'BLE' : 'ลิงก์'} หลุด ($e)');
         }
       }
       _bleState = e;
@@ -433,7 +434,7 @@ class C3Source implements CarSource {
     } else if (fresh) {
       hub.setLink(this, LinkState.connecting, _info.isEmpty ? 'Superlink ต่อแล้ว — กำลังหารถ' : 'Superlink: $_info');
     } else if (_bleState == 'connected') {
-      hub.setLink(this, LinkState.connecting, _authed ? 'Superlink ต่อแล้ว — รอค่า' : 'Superlink ต่อแล้ว — กำลังยืนยันการจับคู่');
+      hub.setLink(this, LinkState.connecting, _authed ? 'Superlink ต่อแล้ว — รอค่า' : _tr is C3AndroidUsbLink ? 'เปิดสาย USB ${C3AndroidUsbLink.current} แล้ว — รอ Superlink ตอบ' : 'Superlink ต่อแล้ว — กำลังยืนยันการจับคู่');
     } else {
       final denied = DateTime.now().difference(hub.c3pair.deniedAt).inSeconds < 20;
       hub.setLink(

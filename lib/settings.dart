@@ -875,7 +875,8 @@ class AppSettings extends ChangeNotifier {
       return d == 0 || d == 1 ? d : 3;
     }
     final v = _p.getInt('c3Link') ?? ((_p.getBool('c3Wifi') ?? false) ? 1 : 0);
-    return v >= 0 && v <= 3 ? v : 0;   // 3 = สาย USB (จอเป็น USB host) — เดิมเผลอแปลง 3 เป็น BLE ทำให้เลือกสาย USB แล้วยังหา BLE
+    if (v == 3 && kLivelog) return 0; // Didislivelog ไม่มีหน้าเลือกช่องทาง
+    return v >= 0 && v <= 3 ? v : 0;
   }
   set c3Link(int v) => _setI('c3Link', v);
 

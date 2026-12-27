@@ -1,7 +1,10 @@
 import 'dart:io';
 
 /// โปรแกรมบนคอม (Windows) · อัปเดตตัวเองจาก release win-N (ดู updater.dart · อัปเดตด้วย Setup แบบเงียบ · installer.iss) — ไม่มี Bluetooth/GPS/เปิดอัตโนมัติแบบแอนดรอยด์ · ต่อรถผ่านพอร์ต COM / WiFi
-final bool kDesktop = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+final bool kDesktop = !_testAndroid && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+
+/// เฉพาะตอนเทสบนคอม (--dart-define=TEST_ANDROID=true): ให้โค้ดทำตัวเป็นแอนดรอยด์ (ดู test/usb_link_test.dart)
+const bool _testAndroid = bool.fromEnvironment('TEST_ANDROID');
 
 /// แอปแอนดรอยด์ตัวแยก "Didislivelog" (build ด้วย --dart-define=LIVELOG=true · ไฟล์ build-livelog.yml)
 ///  ใช้งานเหมือน Didissnap แต่ตัดหน้าปัดที่ไม่ใช้ออก · ลงคู่กับ Didissnap ได้ (คนละ package) · อัปเดตจาก release lla-N

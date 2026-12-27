@@ -484,7 +484,7 @@ class C3AndroidUsbLink implements C3Link {
   StreamSubscription<dynamic>? _sub;
   Timer? _t;
   String _buf = '';
-  bool _run = false, _up = false, _gotPkt = false;
+  bool _run = false, _up = false, _gotPkt = false, _mute = false;
   DateTime _openAt = DateTime.now(), _lastPkt = DateTime.now(), _lastPing = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// อุปกรณ์ที่ต่ออยู่ (โชว์ในหน้าตั้งค่า)
@@ -512,6 +512,7 @@ class C3AndroidUsbLink implements C3Link {
     if (e is String) {
       if (e == 'connected') {
         _up = true;
+        _mute = false;
         _gotPkt = false;
         _buf = '';
         _openAt = DateTime.now();
@@ -546,9 +547,17 @@ class C3AndroidUsbLink implements C3Link {
   void _tick() {
     if (!_run || !_up) return;
     final now = DateTime.now();
-    if (!_gotPkt && now.difference(_openAt).inMilliseconds > 5000) {
-      _openAt = now; // แจ้งซ้ำทุก 5 วิ (ยังส่ง ping ต่อ เผื่อ Superlink เพิ่งบูต)
+    if (_mute) {
+      // บอกสาเหตุค้างไว้ 4 วิ ให้อ่านทัน แล้วขอยืนยันตัวใหม่ (Superlink ตอบเฉพาะหลังได้คำขอยืนยัน — ping อย่างเดียวไม่ตอบ)
+      if (now.difference(_openAt).inMilliseconds < 4000) return;
+      _mute = false;
+      _openAt = now;
+      _ctrl.add('connected');
+    } else if (!_gotPkt && now.difference(_openAt).inMilliseconds > 4500) {
+      _mute = true;
+      _openAt = now;
       _ctrl.add('usb ไม่มีข้อมูล $current');
+      return;
     }
     if (_gotPkt && now.difference(_lastPkt).inSeconds > 6) {
       _gotPkt = false;
