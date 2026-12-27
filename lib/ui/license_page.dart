@@ -222,8 +222,7 @@ class _LicensePageState extends State<ActivationPage> {
         ),
         const SizedBox(height: 14),
         Row(children: [
-          Text('รหัสเครื่อง ${License.displayId()}', style: const TextStyle(fontSize: 13, color: Colors.white38)),
-          const Spacer(),
+          Expanded(child: Text('รหัสเครื่อง ${License.displayId()}', style: const TextStyle(fontSize: 13, color: Colors.white38))),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: _acc, padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16)),
             onPressed: _busy ? null : _login,

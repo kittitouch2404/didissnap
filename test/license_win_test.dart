@@ -28,6 +28,7 @@ void main() {
     test('ข้าม: ต้องรันบน Windows จาก build-lictest.yml', () {}, skip: true);
     return;
   }
+  setUp(() => HttpOverrides.global = null); // Flutter ปิดเน็ตในเทสไว้ → เปิดให้ต่อเซิร์ฟเวอร์จำลองในเครื่อง
   var n = 0;
   Future<String> acc({int exp = 0}) async {
     final id = 'win${n++}';
