@@ -82,10 +82,15 @@ class UsbSerial(private val ctx: Context, private val onData: (ByteArray) -> Uni
                 if (c != null) {
                     // หลุด: อุปกรณ์หายจากรายการ หรือเธรดอ่านเลิกแล้ว
                     val d = dev
-                    if (d == null || usb.deviceList.values.none { it.deviceName == d.deviceName } || reader?.isAlive != true) {
+                    fun gone() = d == null || usb.deviceList.values.none { it.deviceName == d.deviceName }
+                    var lost = gone()
+                    if (lost || reader?.isAlive != true) {
+                        if (!lost) { Thread.sleep(300); lost = gone() }   // ระบบแจ้งถอดช้ากว่าเธรดอ่านเล็กน้อย
+                        val errs = readErrs
                         close()
                         state("disconnected")
-                        state("usb สายหลุด")
+                        // หาย = ระบบ USB มองไม่เห็นบอร์ดแล้ว (สาย / จุดต่อ / ไฟ) · อ่านไม่ได้ = บอร์ดยังอยู่ แต่อ่านผิดพลาด หรือแอปอื่นแย่งใช้
+                        state(if (lost) "usb สายหลุด: หาย" else "usb สายหลุด: อ่านไม่ได้ ($errs)")
                     }
                 } else {
                     tryOpen()

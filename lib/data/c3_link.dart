@@ -493,6 +493,18 @@ class C3AndroidUsbLink implements C3Link {
 
   /// คุณภาพสาย (ช่วง ~5 วิ ล่าสุด): แพ็กเก็ตค่ารถที่ได้ / ที่หาย (ดูจากเลขลำดับ) · บรรทัดเสีย · '' = ปกติ
   static String quality = '';
+
+  /// เวลาที่สายหลุด (1 นาทีล่าสุด) + สาเหตุครั้งล่าสุด — ไม่ล้างตอนต่อใหม่ จะได้เห็นว่าหลุดบ่อย
+  static final List<DateTime> _drops = [];
+  static String _dropWhy = '';
+  static void clearDrops() => _drops.clear();
+  static String get dropNote {
+    final now = DateTime.now();
+    _drops.removeWhere((d) => now.difference(d).inSeconds > 60);
+    if (_drops.length < 2) return '';
+    return 'สาย USB หลุด ${_drops.length} ครั้งใน 1 นาที — ${_dropWhy.contains('หาย') ? 'จอมองไม่เห็นบอร์ดเป็นพัก ๆ: เช็กสาย D+ / D- / GND จุดบัดกรี หรือลองสายสำเร็จรูป / ช่อง USB อื่น' : 'จอเห็นบอร์ดแต่อ่านไม่ได้: สัญญาณในสายไม่ดี หรือมีแอปอื่นใช้บอร์ดนี้อยู่ (ปิดแอป Didis ตัวอื่น)'}';
+  }
+
   int _ok = 0, _lost = 0, _bad = 0, _seq = -1, _errs = 0, _errs0 = 0;
   DateTime _qAt = DateTime.now();
 
@@ -556,6 +568,9 @@ class C3AndroidUsbLink implements C3Link {
       } else if (e == 'disconnected') {
         _up = false;
         current = '';
+      } else if (e.startsWith('usb สายหลุด')) {
+        _dropWhy = e;
+        _drops.add(DateTime.now());
       }
       _ctrl.add(e);
       return;

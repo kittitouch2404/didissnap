@@ -3477,6 +3477,16 @@ class _C3WifiSectionState extends State<_C3WifiSection> {
           ),
           if (!kDesktop && s.c3Link != 3) const _SysBtRow(),   // เช็ก / เปิด Bluetooth ของแอนดรอยด์ (จอจีนบางรุ่นไม่มีให้แอป)
           if (s.c3Link == 3 && !kDesktop)
+            ListenableBuilder(
+              listenable: hub,
+              builder: (_, __) => C3AndroidUsbLink.dropNote.isEmpty
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                      child: Text(C3AndroidUsbLink.dropNote, style: const TextStyle(color: kAmber, fontSize: 13)),
+                    ),
+            ),
+          if (s.c3Link == 3 && !kDesktop)
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
               child: Text(

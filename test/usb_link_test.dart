@@ -202,4 +202,26 @@ void main() {
     tm.cancel();
     hub.dispose();
   }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('สายหลุดเป็นพัก ๆ: บอกทันที นับครั้ง และเปิดพอร์ตใหม่รอบเดียวต่อการหลุด 1 ครั้ง', () async {
+    C3AndroidUsbLink.clearDrops();
+    final (hub, box) = await open(answer: true);
+    var n = 0;
+    final tm = Timer.periodic(const Duration(milliseconds: 33), (_) => box.send(_gw(n++)));
+    for (final why in ['usb สายหลุด: หาย', 'usb สายหลุด: หาย']) {
+      await Future<void>.delayed(const Duration(milliseconds: 2500));
+      expect(hub.state, LinkState.connected);
+      final before = box.calls.where((c) => c == 'usbStart').length;
+      box.sink?.success('disconnected');
+      box.sink?.success(why);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(hub.message, contains('จอมองไม่เห็นบอร์ด'));
+      await Future<void>.delayed(const Duration(milliseconds: 2500));
+      expect(hub.state, LinkState.connected);
+      expect(box.calls.where((c) => c == 'usbStart').length, before + 1);
+    }
+    expect(C3AndroidUsbLink.dropNote, contains('หลุด 2 ครั้ง'));
+    tm.cancel();
+    hub.dispose();
+  }, timeout: const Timeout(Duration(seconds: 60)));
 }

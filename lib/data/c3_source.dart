@@ -400,7 +400,8 @@ class C3Source implements CarSource {
     if (DateTime.now().difference(hub.c3pair.deniedAt).inSeconds < 20) return; // ตัดเองเพราะจับคู่กับคันอื่น
     _dropPending = true;
     AppLog.i('Superlink: $why -> ต่อใหม่ทั้งหมด');
-    Timer(const Duration(milliseconds: 1200), () {
+    // สาย USB: ตัวต่อสายเปิดพอร์ตใหม่เองใน 1 วิ → ต้องเริ่มใหม่ก่อนหน้านั้น (เดิม 1.2 วิ = เพิ่งเปิดได้ก็ถูกปิดแล้วเปิดซ้ำ)
+    Timer(Duration(milliseconds: _tr is C3AndroidUsbLink ? 500 : 1200), () {
       if (_running) hub.restart();
     });
   }
@@ -408,7 +409,8 @@ class C3Source implements CarSource {
   void _status() {
     final hub = _hub;
     if (hub == null || !_running) return;
-    final fresh = DateTime.now().difference(_last).inMilliseconds < 1500;
+    // สาย USB หลุดแล้ว = บอกทันที ไม่รอค่าเก่าหมดอายุ (เดิมยังขึ้นว่าต่ออยู่อีก 1.5 วิ บังข้อความสายหลุด)
+    final fresh = DateTime.now().difference(_last).inMilliseconds < 1500 && (_tr is! C3AndroidUsbLink || _bleState == 'connected');
     if (_tr is C3AndroidUsbLink && _bleState == 'connected' && !_authSt && !hub.c3ota.running &&
         DateTime.now().difference(_connAt).inSeconds >= 5 && DateTime.now().difference(_authAsk).inSeconds >= 2) {
       _authAsk = DateTime.now();
@@ -484,6 +486,8 @@ class C3Source implements CarSource {
               ? 'เปิด ${_bleState.substring(9)} ไม่ได้ — ปิด Serial Monitor / โปรแกรมอื่นที่ใช้พอร์ตนี้อยู่'
               : _bleState.startsWith('usb ไม่มีข้อมูล')
               ? 'พอร์ตนี้ไม่ตอบ (${_bleState.substring(4)}) — ไม่ใช่ Superlink หรือเฟิร์มแวร์เก่า (ต้อง 2026.12.02 ขึ้นไป) กำลังหาต่อ'
+              : _bleState.startsWith('usb สายหลุด')
+              ? 'สาย USB หลุด${_bleState.contains('หาย') ? ' (จอมองไม่เห็นบอร์ด)' : _bleState.contains('อ่านไม่ได้') ? ' (เห็นบอร์ดแต่อ่านไม่ได้)' : ''} — กำลังต่อใหม่'
               : _bleState.startsWith('usb ')
               ? 'สาย USB: ${_bleState.substring(4)} — กำลังต่อใหม่'
               : _bleState == 'no BLE'
