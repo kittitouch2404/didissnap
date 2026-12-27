@@ -9,9 +9,12 @@ import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
+import android.hardware.usb.UsbRequest
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import java.nio.ByteBuffer
+import java.util.concurrent.TimeoutException
 
 /**
  * สาย USB → Superlink (จอแอนดรอยด์เป็น USB host) · ไดรเวอร์ในตัว ไม่ใช้ไลบรารีนอก
@@ -149,8 +152,59 @@ class UsbSerial(private val ctx: Context, private val onData: (ByteArray) -> Uni
         return "$n (%04X:%04X)".format(d.vendorId, d.productId)
     }
 
+    /** จำนวนครั้งที่ USB อ่านแล้วได้ว่าง (แพ็กเก็ตยาว 0 ตามปกติก็นับ — ดูประกอบใน log เท่านั้น) */
+    @Volatile var readErrs = 0
+
+    /**
+     * อ่านแบบเข้าคิวรอไว้ตลอด (Android 8+): โฮสต์ถามอุปกรณ์ต่อเนื่อง ไม่มีช่วงว่าง
+     * เดิม bulkTransfer + หมดเวลา 200 ms: ถ้าหมดเวลากลางก้อน ระบบทิ้งข้อมูลที่รับมาแล้วทั้งก้อน
+     */
     private fun readBody(c: UsbDeviceConnection) {
         val ep = epIn ?: return
+        readErrs = 0
+        if (Build.VERSION.SDK_INT >= 26) readQueued(c, ep) else readBulk(c, ep)
+    }
+
+    @android.annotation.TargetApi(26)
+    private fun readQueued(c: UsbDeviceConnection, ep: UsbEndpoint) {
+        val reqs = ArrayList<UsbRequest>()
+        try {
+            for (i in 0 until 16) {
+                val r = UsbRequest()
+                if (!r.initialize(c, ep)) { r.close(); break }
+                reqs.add(r)
+                val bb = ByteBuffer.allocateDirect(maxOf(64, ep.maxPacketSize))   // 1 แพ็กเก็ตต่อคำขอ: ได้ข้อมูลทันที ไม่มีครึ่งก้อน
+                r.clientData = bb
+                if (!r.queue(bb)) return
+            }
+            if (reqs.isEmpty()) return
+            var empty = 0
+            while (run && conn === c) {
+                val r = try { c.requestWait(200) } catch (e: TimeoutException) { continue } ?: return
+                val bb = r.clientData as? ByteBuffer ?: continue
+                val n = bb.position()
+                if (n > 0) {
+                    empty = 0
+                    val b = ByteArray(n)
+                    bb.flip()
+                    bb.get(b)
+                    main.post { onData(b) }
+                } else {
+                    readErrs++
+                    if (++empty > 2000) return
+                    if (empty > 16) Thread.sleep(2)
+                }
+                bb.clear()
+                if (!r.queue(bb)) return
+            }
+        } catch (e: Exception) {
+            // ปิดพอร์ต / ถอดสาย → loop เปิดใหม่เอง
+        } finally {
+            for (r in reqs) { try { r.cancel() } catch (e: Exception) {}; try { r.close() } catch (e: Exception) {} }
+        }
+    }
+
+    private fun readBulk(c: UsbDeviceConnection, ep: UsbEndpoint) {
         val buf = ByteArray(maxOf(64, ep.maxPacketSize) * 4)
         var errs = 0
         while (run && conn === c) {

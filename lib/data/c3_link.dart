@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
+import 'app_log.dart';
 import 'native.dart';
 import 'winserial.dart';
 
@@ -490,6 +491,36 @@ class C3AndroidUsbLink implements C3Link {
   /// อุปกรณ์ที่ต่ออยู่ (โชว์ในหน้าตั้งค่า)
   static String current = '';
 
+  /// คุณภาพสาย (ช่วง ~5 วิ ล่าสุด): แพ็กเก็ตค่ารถที่ได้ / ที่หาย (ดูจากเลขลำดับ) · บรรทัดเสีย · '' = ปกติ
+  static String quality = '';
+  int _ok = 0, _lost = 0, _bad = 0, _seq = -1, _errs = 0, _errs0 = 0;
+  DateTime _qAt = DateTime.now();
+
+  void _count(Uint8List b) {
+    if (b.length < 10 || b[4] != 4) return; // DN_GW: ~30 ครั้ง/วิ · เลขลำดับ 16 บิตที่ไบต์ 8
+    final n = b[8] | b[9] << 8;
+    final gap = _seq < 0 ? 0 : (n - _seq - 1) & 0xFFFF;
+    _seq = n;
+    _ok++;
+    if (gap < 1000) _lost += gap; // มากกว่านี้ = กล่องเพิ่งเริ่มใหม่
+  }
+
+  void _checkQuality(DateTime now) {
+    if (now.difference(_qAt).inMilliseconds < 5000) return;
+    _qAt = now;
+    Native.m.invokeMethod<int>('usbErrs').then((v) => _errs = v ?? 0).catchError((_) => 0);
+    final e = _errs >= _errs0 ? _errs - _errs0 : _errs;
+    _errs0 = _errs;
+    final all = _ok + _lost;
+    final was = quality;
+    // กล่องส่งค่ารถ ~30 ครั้ง/วิ เสมอ (แม้ยังหารถไม่เจอ)
+    quality = _gotPkt && (_ok < 60 || _lost * 5 > all || _bad > 5)
+        ? 'ได้ค่า ${(_ok / 5).toStringAsFixed(1)} ครั้ง/วิ (ปกติ ~30) · หาย ${all == 0 ? 0 : (_lost * 100 / all).round()}% · เสีย $_bad'
+        : '';
+    if (quality.isNotEmpty || was.isNotEmpty) AppLog.i('Superlink USB: ${quality.isEmpty ? 'สายกลับมาปกติ' : quality} (อ่านว่าง $e)');
+    _ok = _lost = _bad = 0;
+  }
+
   @override
   bool get isWifi => false;
   @override
@@ -512,6 +543,10 @@ class C3AndroidUsbLink implements C3Link {
     if (e is String) {
       if (e == 'connected') {
         _up = true;
+        _seq = -1;
+        _ok = _lost = _bad = _errs = _errs0 = 0;
+        _qAt = DateTime.now();
+        quality = '';
         _mute = false;
         _gotPkt = false;
         _buf = '';
@@ -536,8 +571,11 @@ class C3AndroidUsbLink implements C3Link {
           final b = Uint8List.fromList(base64.decode(line.substring(1)));
           _gotPkt = true;
           _lastPkt = DateTime.now();
+          _count(b);
           _ctrl.add(b);
-        } catch (_) {}
+        } catch (_) {
+          _bad++;
+        }
       }
       i = _buf.indexOf('\n');
     }
@@ -547,6 +585,7 @@ class C3AndroidUsbLink implements C3Link {
   void _tick() {
     if (!_run || !_up) return;
     final now = DateTime.now();
+    _checkQuality(now);
     if (_mute) {
       // บอกสาเหตุค้างไว้ 4 วิ ให้อ่านทัน แล้วขอยืนยันตัวใหม่ (Superlink ตอบเฉพาะหลังได้คำขอยืนยัน — ping อย่างเดียวไม่ตอบ)
       if (now.difference(_openAt).inMilliseconds < 4000) return;
@@ -594,6 +633,7 @@ class C3AndroidUsbLink implements C3Link {
     _run = false;
     _up = false;
     current = '';
+    quality = '';
     _t?.cancel();
     await _sub?.cancel();
     try {

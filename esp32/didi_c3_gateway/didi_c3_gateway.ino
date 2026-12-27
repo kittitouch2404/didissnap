@@ -30,9 +30,9 @@
 #define FW_SUFFIX ""
 #endif
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.26" FW_SUFFIX   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.27" FW_SUFFIX   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.26" FW_SUFFIX   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.27" FW_SUFFIX   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -1921,8 +1921,9 @@ static void obdTask(void*) {
 
 void setup() {
   wakeCheck();
-#if CONFIG_IDF_TARGET_ESP32
-  Serial.setTxBufferSize(2048);   // สาย USB ต่อคอม: ส่งค่ารถ ~30 ครั้ง/วิ ไม่ให้ loop ค้างรอ UART
+  Serial.setTxBufferSize(2048);   // สาย USB: ส่งค่ารถ ~30 ครั้ง/วิ ไม่ให้ loop ค้างรอ (C3 ค่าเดิม 256 ไบต์ = แค่ 2 แพ็กเก็ต)
+#if ARDUINO_USB_MODE && ARDUINO_USB_CDC_ON_BOOT
+  Serial.setTxTimeoutMs(5);       // log ก็ห้ามรอนาน (ห้ามใส่ 0: HWCDC::write วนไม่จบ)
 #endif
   Serial.begin(115200);
   delay(300);
@@ -1992,7 +1993,7 @@ void loop() {
   if (pendCmd == DN_CMD_MODE_DEMO || pendCmd == DN_CMD_MODE_AUTO || (demo && pendCmd)) handleCmd();
   if (demo) { float dt = lastSim ? (now - lastSim) / 1000.f : 0; lastSim = now; sim(fminf(dt, .1f)); }
   if (now - rateT >= 1000) {
-    rate = demo ? 0 : answers; answers = 0; rateT = now;
+    rate = demo ? 0 : (uint16_t)(answers * 1000UL / (now - rateT)); answers = 0; rateT = now;
     if (carLink == DN_LINK_OK && dnIsK(proto)) Serial.printf("[obd] %u/s  P3 %u ms\n", rate, kline::p3);
   }
   // แบต + หลับเมื่อดับรถ

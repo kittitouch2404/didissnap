@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:didissnap/data/c3_link.dart';
 import 'package:didissnap/data/hub.dart';
 import 'package:didissnap/data/native.dart';
 import 'package:didissnap/platform_info.dart';
@@ -29,6 +30,19 @@ Uint8List _authSt() {
   b[5] = 1; // DN_AUTHR_OK
   b.setAll(8, latin1.encode('Superlink-T'));
   b.setAll(97, latin1.encode('2026.12.25'));
+  return b;
+}
+
+/// ค่ารถ (DN_GW) เลขลำดับ [seq] · ต่อรถแล้ว CAN 500k 29bit
+Uint8List _gw(int seq) {
+  final b = Uint8List(80);
+  final d = ByteData.sublistView(b);
+  d.setUint32(0, 0x31444944, Endian.little);
+  b[4] = 4;
+  b[5] = 2;
+  b[6] = 7;
+  d.setUint16(8, seq, Endian.little);
+  d.setUint16(10, 250, Endian.little);
   return b;
 }
 
@@ -66,6 +80,7 @@ class _Box {
   final String first;
   MockStreamHandlerEventSink? sink;
   final calls = <String>[];
+  void send(Uint8List p) => sink?.success(Uint8List.fromList(latin1.encode('~${base64.encode(p)}\n')));
   final types = <int>[];
 }
 
@@ -144,4 +159,47 @@ void main() {
     expect(box.calls.where((c) => c == 'usbStart').length, 1); // ไม่ได้เริ่มใหม่ทั้งหมด
     hub.dispose();
   });
+
+  Future<(DataHub, _Box)> open({required bool answer}) async {
+    final box = _Box(b.defaultBinaryMessenger, answer: answer);
+    final s = await _settings({'c3Link': 3, 'source': SourceType.c3.index});
+    s.source = SourceType.c3;
+    final hub = DataHub(s);
+    unawaited(hub.restart());
+    return (hub, box);
+  }
+
+  test('อาการในรถ: ได้ค่าทีละก้อนทุก 4 วิ และคำตอบยืนยันหาย → บอกว่าสายส่งไม่ครบ ไม่ใช่เฟิร์มแวร์เก่า', () async {
+    final (hub, box) = await open(answer: false);
+    final seen = <String>{};
+    hub.addListener(() => seen.add(hub.message));
+    for (var i = 0; i < 4; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 1000));
+      box.send(_gw(i));
+      await Future<void>.delayed(const Duration(milliseconds: 3000));
+    }
+    expect(seen.any((m) => m.contains('สาย USB ส่งไม่ครบ') && m.contains('ปกติ ~30')), isTrue, reason: '$seen');
+    expect(hub.c3pair.legacy, isFalse);
+    expect(box.types.where((x) => x == 16).length, greaterThan(7)); // ขอยืนยันซ้ำ
+    box.answer = true;
+    await Future<void>.delayed(const Duration(milliseconds: 3000));
+    expect(hub.c3pair.fw, '2026.12.25');
+    hub.dispose();
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('สายปกติ 30 ครั้ง/วิ: ต่อค้าง ไม่กระพริบ ไม่เตือนสาย', () async {
+    final (hub, box) = await open(answer: true);
+    await Future<void>.delayed(const Duration(milliseconds: 1000));
+    var n = 65500; // ผ่านจุดเลขลำดับวนกลับ 0
+    final tm = Timer.periodic(const Duration(milliseconds: 33), (_) => box.send(_gw(n++ & 0xFFFF)));
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    final st = <LinkState>{};
+    hub.addListener(() => st.add(hub.state));
+    await Future<void>.delayed(const Duration(milliseconds: 12000));
+    expect(st, {LinkState.connected});
+    expect(hub.message, 'Superlink · CAN 500k 29bit · 250/s');
+    expect(C3AndroidUsbLink.quality, '');
+    tm.cancel();
+    hub.dispose();
+  }, timeout: const Timeout(Duration(seconds: 60)));
 }

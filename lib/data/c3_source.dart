@@ -73,6 +73,8 @@ class C3Source implements CarSource {
   bool _dropPending = false; // หลุดกลางทาง → กำลังจะต่อใหม่แบบเริ่มจากศูนย์
   DateTime _staleKick = DateTime.fromMillisecondsSinceEpoch(0);
   bool _authed = false;
+  bool _authSt = false; // กล่องตอบผลยืนยันตัวแล้ว (สาย USB: ยังไม่ตอบ = ขอซ้ำเรื่อย ๆ)
+  DateTime _authAsk = DateTime.fromMillisecondsSinceEpoch(0);
   int _link = 1, _proto0 = 0, _rate = 0;
   String _info = '';
   int _myId = 0x2000;
@@ -124,6 +126,7 @@ class C3Source implements CarSource {
       if (e == 'connected' && _bleState != 'connected') {
         // ยืนยันตัวกับ C3 ก่อน (จับคู่) — C3 เฟิร์มแวร์เก่าไม่ตอบใน 3 วิ = ใช้ได้ตามเดิม
         _authed = false;
+        _authSt = false;
         _connAt = DateTime.now();
         _kicked = false;
         final pair = _hub?.c3pair;
@@ -136,6 +139,11 @@ class C3Source implements CarSource {
         _authT?.cancel();
         _authT = Timer(const Duration(milliseconds: 5200), () {
           if (_bleState == 'connected' && !_authed) {
+            if (_tr is C3AndroidUsbLink) {
+              // สาย USB ใช้ได้เฉพาะเฟิร์มแวร์ที่ยืนยันตัวเป็น: มีค่ามาแต่คำตอบยืนยันหาย = สายส่งไม่ครบ ไม่ใช่เฟิร์มแวร์เก่า
+              if (_anyRx.isAfter(_connAt)) _linkUp();
+              return;
+            }
             AppLog.i('Superlink: no pairing reply (old firmware)');
             _hub?.c3pair.setLegacy();
             _linkUp();
@@ -249,6 +257,7 @@ class C3Source implements CarSource {
   void _authIn(Uint8List e) {
     final hub = _hub;
     if (hub == null) return;
+    _authSt = true;
     final r = hub.c3pair.onStatus(e, _curAddr);
     if (r == 0) {
       // C3 ตัวนี้จับคู่กับจออื่น (คันอื่น) → ตัดแล้วหาตัวอื่น
@@ -400,6 +409,11 @@ class C3Source implements CarSource {
     final hub = _hub;
     if (hub == null || !_running) return;
     final fresh = DateTime.now().difference(_last).inMilliseconds < 1500;
+    if (_tr is C3AndroidUsbLink && _bleState == 'connected' && !_authSt && !hub.c3ota.running &&
+        DateTime.now().difference(_connAt).inSeconds >= 5 && DateTime.now().difference(_authAsk).inSeconds >= 2) {
+      _authAsk = DateTime.now();
+      _write(hub.c3pair.packet(0));
+    }
     // ต่ออยู่ ยืนยันแล้ว เคยได้ค่ารถในรอบนี้ แต่ค่ารถหยุดมาเกิน 8 วิ (ค่าค้าง) → ต่อใหม่ทั้งหมด (ไม่เกินทุก 30 วิ)
     final now = DateTime.now();
     if (_bleState == 'connected' && _authed && _last.isAfter(_connAt) && !hub.c3ota.running && !hub.dynoActive &&
@@ -434,7 +448,7 @@ class C3Source implements CarSource {
     } else if (fresh) {
       hub.setLink(this, LinkState.connecting, _info.isEmpty ? 'Superlink ต่อแล้ว — กำลังหารถ' : 'Superlink: $_info');
     } else if (_bleState == 'connected') {
-      hub.setLink(this, LinkState.connecting, _authed ? 'Superlink ต่อแล้ว — รอค่า' : _tr is C3AndroidUsbLink ? 'เปิดสาย USB ${C3AndroidUsbLink.current} แล้ว — รอ Superlink ตอบ' : 'Superlink ต่อแล้ว — กำลังยืนยันการจับคู่');
+      hub.setLink(this, LinkState.connecting, _authed ? (_tr is C3AndroidUsbLink && C3AndroidUsbLink.quality.isNotEmpty ? 'สาย USB ส่งไม่ครบ — ${C3AndroidUsbLink.quality}' : 'Superlink ต่อแล้ว — รอค่า') : _tr is C3AndroidUsbLink ? 'เปิดสาย USB ${C3AndroidUsbLink.current} แล้ว — รอ Superlink ตอบ' : 'Superlink ต่อแล้ว — กำลังยืนยันการจับคู่');
     } else {
       final denied = DateTime.now().difference(hub.c3pair.deniedAt).inSeconds < 20;
       hub.setLink(

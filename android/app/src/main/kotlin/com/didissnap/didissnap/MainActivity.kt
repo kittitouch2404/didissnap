@@ -319,6 +319,7 @@ class MainActivity : FlutterActivity() {
                     if (u == null) result.success(false)
                     else Thread { val ok = u.write(b); runOnUiThread { result.success(ok) } }.start()
                 }
+                "usbErrs" -> result.success(usbSer?.readErrs ?: 0)
                 "usbCurrent" -> result.success(usbSer?.current ?: "")
                 // อัปโหลดเฟิร์มแวร์จอ CYD ผ่านสาย USB
                 "flashList" -> result.success(flashPort().list())
