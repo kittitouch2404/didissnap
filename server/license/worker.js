@@ -68,7 +68,7 @@ function keyExp(acc) {
 }
 
 // ---------- ที่เก็บ (KV) ----------
-const ACC_DEFAULT = { hw: '', hw2: '', feat: 1, exp_days: 0, disabled: 0, note: '', token_hash: '', fails: 0, lock_until: 0, created: 0, last_seen: 0, last_ver: '' };
+const ACC_DEFAULT = { hw: '', hw2: '', feat: 1, exp_days: 0, disabled: 0, note: '', token_hash: '', prev_hash: '', revoked: [], fails: 0, lock_until: 0, created: 0, last_seen: 0, last_ver: '' };
 async function getAcc(env, id) {
   const v = await env.KV.get('acc:' + id, 'json');
   return v ? { ...ACC_DEFAULT, ...v, id } : null;
@@ -100,7 +100,8 @@ const cleanId = (s) => String(s || '').trim().toLowerCase().slice(0, 64);
 const cleanHw = (s) => String(s || '').toLowerCase().replace(/[^0-9a-f]/g, '').slice(0, 64);
 
 /// ตรวจบัญชี + เครื่อง แล้วออกคีย์ + token ใหม่ (ใช้ทั้ง login และ renew)
-async function grant(env, acc, hw, hw2, ver, ip, act) {
+//  used = แฮชของ token ที่ใช้ต่ออายุครั้งนี้ → ยังรับซ้ำได้จนกว่า token ใหม่จะถูกใช้ (คำตอบหายกลางทาง เครื่องยังถือ token เดิม)
+async function grant(env, acc, hw, hw2, ver, ip, act, used = '') {
   if (acc.disabled) return err('บัญชีนี้ถูกระงับ ติดต่อผู้ขาย', 403, 'disabled');
   if (acc.exp_days > 0 && today() > acc.exp_days) return err('บัญชีหมดอายุแล้ว ติดต่อผู้ขาย', 403, 'expired');
   if (!acc.hw) {
@@ -116,7 +117,7 @@ async function grant(env, acc, hw, hw2, ver, ip, act) {
   const token = randHex(32);
   const exp = keyExp(acc);
   const key = await issue(env, acc.hw, exp, acc.feat);
-  Object.assign(acc, { token_hash: await sha256(token), fails: 0, lock_until: 0, last_seen: Date.now(), last_ver: String(ver || '').slice(0, 32) });
+  Object.assign(acc, { token_hash: await sha256(token), prev_hash: used, fails: 0, lock_until: 0, last_seen: Date.now(), last_ver: String(ver || '').slice(0, 32) });
   await putAcc(env, acc);
   await logEv(env, acc.id, act, hw, ip);
   return json({ ok: true, key, token, exp_days: exp, acc_exp_days: acc.exp_days, feat: acc.feat | 1 });
@@ -146,10 +147,20 @@ async function login(env, b, ip) {
 async function renew(env, b, ip) {
   const id = cleanId(b.id), token = String(b.token || ''), hw = cleanHw(b.hw), hw2 = cleanHw(b.hw2);
   const acc = id ? await getAcc(env, id) : null;
-  if (!acc || !token || !acc.token_hash || !sameStr(await sha256(token), acc.token_hash)) {
-    return err('ต้องล็อกอินใหม่', 401, 'relogin');
-  }
-  return grant(env, acc, hw, hw2, b.ver, ip, 'renew');
+  if (!acc || !token) return err('ต้องล็อกอินใหม่', 401, 'relogin');
+  const h = await sha256(token);
+  // token ที่ผู้ขายยกเลิกเอง (ปลดเครื่อง / ตั้งรหัสใหม่) = แอปลบคีย์ทันที · ต่างจาก relogin (token ไม่ตรงเฉย ๆ = คีย์เดิมใช้ต่อจนหมดอายุ)
+  if (acc.revoked.includes(h)) return err('ผู้ขายปลดเครื่องนี้หรือตั้งรหัสผ่านใหม่ ต้องล็อกอินใหม่', 403, 'revoked');
+  const okTok = (acc.token_hash && sameStr(h, acc.token_hash)) || (acc.prev_hash && sameStr(h, acc.prev_hash));
+  if (!okTok) return err('ต้องล็อกอินใหม่', 401, 'relogin');
+  return grant(env, acc, hw, hw2, b.ver, ip, 'renew', h);
+}
+
+/// ยกเลิก token ที่ออกไปแล้วของบัญชีนี้
+function revoke(acc) {
+  acc.revoked = [...acc.revoked, acc.token_hash, acc.prev_hash].filter(Boolean).slice(-8);
+  acc.token_hash = '';
+  acc.prev_hash = '';
 }
 
 // ---------- แอดมิน ----------
@@ -158,7 +169,7 @@ async function admin(env, path, b) {
     const keys = await listKeys(env, 'acc:');
     const accs = (await Promise.all(keys.map((k) => getAcc(env, k.name.slice(4))))).filter(Boolean);
     accs.sort((a, b) => b.created - a.created);
-    const pub = accs.map(({ salt, hash, token_hash, ...rest }) => rest);
+    const pub = accs.map(({ salt, hash, token_hash, prev_hash, revoked, ...rest }) => rest);
     return json({ ok: true, today: today(), accounts: pub });
   }
   if (path === 'events') {
@@ -187,7 +198,7 @@ async function admin(env, path, b) {
       if (pass.length < 8) return err('รหัสผ่านอย่างน้อย 8 ตัว');
       acc.salt = randHex(16);
       acc.hash = await pbkdf2(pass, acc.salt);
-      acc.token_hash = ''; // เปลี่ยนรหัส = เครื่องต้องล็อกอินใหม่ตอนต่ออายุ
+      revoke(acc); // เปลี่ยนรหัส = เครื่องต้องล็อกอินใหม่ตอนต่ออายุ
     }
     if (b.feat !== undefined) acc.feat = (b.feat | 0) | 1;
     if (b.exp_days !== undefined) acc.exp_days = Math.max(0, b.exp_days | 0);
@@ -196,7 +207,7 @@ async function admin(env, path, b) {
     if (b.unbind) {
       acc.hw = '';
       acc.hw2 = '';
-      acc.token_hash = '';
+      revoke(acc);
     }
     if (b.unlock) acc.lock_until = 0;
     acc.fails = 0;

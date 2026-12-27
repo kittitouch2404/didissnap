@@ -241,14 +241,19 @@ class _DashAppState extends State<DashApp> {
     );
   }
 
+  /// ผลตรวจสิทธิ์ตอนเปิดโปรแกรม (ตรวจครั้งเดียว: ถูกระงับระหว่างใช้ = มีผลตอนเปิดครั้งหน้า ไม่เด้งออกกลางงาน)
+  bool? _licOk;
+
   /// ด่านเข้าโปรแกรม: Windows = ยืนยันสิทธิ์ (ผูกเครื่อง) · แอนดรอยด์ = รหัสเข้าแอป (PIN)
   Widget _gate() {
     if (Platform.isWindows) {
-      if (kLicenseOn && !License.verify(widget.settings.licenseKey).valid) {
+      final first = _licOk == null;
+      _licOk ??= !kLicenseOn || License.verify(widget.settings.licenseKey).valid;
+      if (_licOk == false) {
         return ActivationPage(settings: widget.settings, next: _home);
       }
       // บัญชีล็อกอิน: ต่ออายุคีย์เบื้องหลังเมื่อเหลือน้อย (เน็ตไม่มี = ใช้คีย์เดิมต่อ)
-      if (kLicenseOn) unawaited(LicenseServer.renewIfNeeded(widget.settings));
+      if (kLicenseOn && first) unawaited(LicenseServer.renewIfNeeded(widget.settings));
       return _home();
     }
     if (!widget.settings.unlocked) {

@@ -1,0 +1,122 @@
+# ตัวทดสอบระบบสิทธิ์ (HWID / ล็อกอิน) ของโปรแกรม Windows — แยกจากตัวจริง
+#  · ปล่อยเป็น release แบบร่าง (draft) เห็นเฉพาะเจ้าของ repo · ชื่อ lictest-N โปรแกรมตัวจริงไม่เห็นเป็นอัปเดต
+#  · ค่าตั้งแยกโฟลเดอร์จากโปรแกรมจริง (ProductName คนละชื่อ) · ไม่อัปเดตตัวเอง
+name: Build Windows license test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [lictest-build]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # เครื่อง build Windows ของ GitHub (image ใหม่) ไม่มี unzip แล้ว → flutter-action ติดตั้ง Flutter ไม่ได้
+      - name: unzip (for flutter-action)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # เติมโครงโปรเจกต์ Windows (ไม่ได้เก็บใน repo · ไฟล์ที่มีอยู่แล้วไม่ถูกทับ)
+      - name: Create Windows project files
+        run: flutter create --org com.didissnap --platforms windows --project-name didissnap .
+
+      - name: Window title / size
+        shell: pwsh
+        run: |
+          $f = "windows/runner/main.cpp"
+          (Get-Content $f -Raw) -replace 'L"didissnap"', 'L"Didislivelog LICENSE TEST"' -replace 'Win32Window::Size size\(\d+, \d+\)', 'Win32Window::Size size(1280, 760)' | Set-Content $f
+          Select-String -Path $f -Pattern 'LICENSE TEST|Size size'
+          $r = "windows/runner/Runner.rc"
+          (Get-Content $r -Raw) -replace '"didissnap"', '"Didislivelog LICENSE TEST"' | Set-Content $r
+
+      # webview_windows (ช่องไลฟ์หน้าพิท) ยังใช้ <experimental/coroutine> → VS ใหม่ล็อกเป็น error · ปิดคำเตือนนี้ทั้งโปรเจกต์
+      - name: Allow experimental coroutine (webview_windows)
+        shell: pwsh
+        run: |
+          $f = "windows/CMakeLists.txt"
+          $c = Get-Content $f -Raw
+          if ($c -notmatch '_SILENCE_EXPERIMENTAL_COROUTINE') {
+            $c = $c -replace '(project\([^\)]*\)\r?\n)', "`$1add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)`n"
+            Set-Content $f $c
+          }
+          Select-String -Path $f -Pattern 'project\(|_SILENCE_EXPERIMENTAL'
+
+      - name: App icon
+        shell: pwsh
+        run: |
+          if (Test-Path assets/icon/didissnap.ico) { Copy-Item assets/icon/didissnap.ico windows/runner/resources/app_icon.ico -Force }
+
+      - run: flutter pub get
+
+      - name: License tests (Windows จริง + เซิร์ฟเวอร์จำลอง)
+        shell: bash
+        run: |
+          set -eo pipefail
+          SEED=$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))'); AD=$(node -e 'console.log(require("crypto").randomBytes(20).toString("hex"))')
+          node server/license/local.mjs "$SEED" "$AD" 8787 > pub.txt & sleep 4
+          PUB=$(tr -d '\r\n' < pub.txt); [ ${#PUB} = 64 ]
+          flutter test -r expanded --dart-define=LICTEST=1 --dart-define=LIC_SERVER=http://127.0.0.1:8787 --dart-define=LIC_PUB=$PUB --dart-define=LIC_ADMIN=$AD test/license_win_test.dart
+
+      - name: Build
+        run: flutter build windows --release --build-name=0.0.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=LICTEST=${{ github.run_number }}
+
+      # ตัวกลาง 32 บิตสำหรับสาย J2534 (Tactrix OpenPort 2.0 ฯลฯ) — ไดรเวอร์ J2534 เป็น DLL 32 บิต โปรแกรมเป็น 64 บิต
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: J2534 bridge (32-bit)
+        run: |
+          cl /nologo /O2 /MT /W3 /utf-8 /D_CRT_SECURE_NO_WARNINGS tools\j2534bridge\j2534bridge.c /Fe:build\windows\x64\runner\Release\j2534bridge.exe advapi32.lib
+          Get-Item build\windows\x64\runner\Release\j2534bridge.exe
+
+      # ตัวบันทึก J2534 (32 บิต) ให้ HDS ใช้แทนสายจริง แล้วจดข้อความ (ส่งผ่านอย่างเดียว) — ดู tools/j2534log
+      - name: J2534 logger (32-bit DLL)
+        run: |
+          cl /nologo /O2 /MT /LD /W3 /utf-8 /D_CRT_SECURE_NO_WARNINGS tools\j2534log\j2534log.c /Fe:build\windows\x64\runner\Release\j2534log.dll /link /DEF:tools\j2534log\j2534log.def advapi32.lib
+          Get-Item build\windows\x64\runner\Release\j2534log.dll
+          dumpbin /exports build\windows\x64\runner\Release\j2534log.dll | Select-String PassThru
+
+      # ใส่ไฟล์ Visual C++ runtime ไปด้วย (เครื่องที่ไม่เคยลงจะเปิดไม่ขึ้น)
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "build/windows/x64/runner/Release"
+          foreach ($d in "msvcp140.dll","vcruntime140.dll","vcruntime140_1.dll") {
+            if (Test-Path "C:/Windows/System32/$d") { Copy-Item "C:/Windows/System32/$d" $out -Force }
+          }
+          Rename-Item "$out/didissnap.exe" "Didis_LicenseTest.exe" -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path pkg/Didis_LicenseTest | Out-Null
+          Copy-Item "$out/*" pkg/Didis_LicenseTest -Recurse -Force
+          Compress-Archive -Path pkg/Didis_LicenseTest -DestinationPath Didis_LicenseTest.zip -Force
+          Get-ChildItem pkg/Didis_LicenseTest
+
+      - name: เปิดโปรแกรมจริง 20 วินาที (ต้องไม่ปิดเอง)
+        shell: pwsh
+        run: |
+          $p = Start-Process pkg/Didis_LicenseTest/Didis_LicenseTest.exe -PassThru
+          Start-Sleep 20
+          $p.Refresh()
+          if ($p.HasExited) { throw "exited $($p.ExitCode)" }
+          "title: $($p.MainWindowTitle) · responding: $($p.Responding)"
+          Stop-Process $p
+          Get-ChildItem -Recurse $env:APPDATA -Filter shared_preferences.json | Select-Object FullName
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: lictest-${{ github.run_number }}
+          name: License test ${{ github.run_number }}
+          draft: true
+          files: Didis_LicenseTest.zip

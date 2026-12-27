@@ -99,6 +99,11 @@ jobs:
             unset seed
             echo "NEW_PUB=$pub" >> $GITHUB_ENV
           fi
+      # ทดสอบกับเซิร์ฟเวอร์จริง: สร้างบัญชีชั่วคราว → ล็อกอิน / เครื่องที่สอง / ต่ออายุ / ปลดเครื่อง → ลบบัญชีทิ้ง
+      - name: Live self-test
+        env:
+          ADMIN: ${{ secrets.LICENSE_ADMIN_TOKEN }}
+        run: sleep 20; node selftest.mjs "$URL"
       - name: Summary
         run: |
           sleep 5

@@ -12,6 +12,7 @@ import '../settings.dart';
 import 'app_log.dart';
 import 'native.dart';
 import '../platform_info.dart';
+import 'license.dart' show kLicTest;
 import '../i18n.dart' show langEn;
 
 /// เลข build ของแอปนี้ (ใส่ตอน build บน GitHub: --dart-define=BUILD=<run_number>)
@@ -39,7 +40,7 @@ String verName(int b) => b <= 0
     : (kDesktop ? (kToyota ? 'Win 1.0.$b' : 'Win ${winVer(b)}') : (kLauncher ? 'v1.${b ~/ 50}.${b % 50}' : kLivelog ? 'v1.0.$b' : (b <= kVerBase ? 'build-$b' : 'v1.0.${b - kVerBase}')));
 
 /// เวอร์ชันของแอปนี้
-String get kVersion => verName(kBuild);
+String get kVersion => kLicTest > 0 ? 'LicTest $kLicTest' : verName(kBuild);
 
 /// เช็ก/โหลดเวอร์ชันใหม่จาก Releases ของ GitHub
 ///  repo เป็น private ได้: ใส่ token (อ่านอย่างเดียว) ในแอป -> เก็บไว้ในเครื่องนี้เท่านั้น ไม่ได้อยู่ในไฟล์ APK

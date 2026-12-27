@@ -20,5 +20,5 @@
 
 ## API
 - `POST /v1/login` `{id, pass, hw, hw2, ver}` → `{key, token, exp_days}`
-- `POST /v1/renew` `{id, token, hw, hw2, ver}`
+- `POST /v1/renew` `{id, token, hw, hw2, ver}` · code `revoked` = ผู้ขายปลดเครื่อง/ตั้งรหัสใหม่ (แอปลบคีย์) · `relogin` = token ไม่ตรง (แอปเก็บคีย์เดิมไว้จนหมดอายุ)
 - `POST /v1/admin/{list|create|update|delete|events}` (header `Authorization: Bearer <ADMIN_TOKEN>`)

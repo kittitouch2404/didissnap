@@ -14,7 +14,7 @@ class LicRes {
   LicRes(this.ok, this.msg, {this.code = '', this.data = const {}});
   final bool ok;
   final String msg;
-  final String code; // bad_login · other_pc · disabled · expired · relogin · locked · net
+  final String code; // bad_login · other_pc · disabled · expired · relogin · revoked · locked · net
   final Map<String, dynamic> data;
 }
 
@@ -61,12 +61,13 @@ class LicenseServer {
 
   /// ต่ออายุคีย์เบื้องหลัง (ตอนเปิดโปรแกรม) — เหลือน้อยกว่า 25 วัน = ลองต่อ
   ///  เซิร์ฟเวอร์ปฏิเสธจริง (ระงับ / หมดอายุ / ถูกปลดเครื่อง) = ลบคีย์ → เปิดครั้งหน้าต้องล็อกอินใหม่ · เน็ตไม่มี = ไม่ทำอะไร
-  static Future<void> renewIfNeeded(AppSettings s) async {
-    if (!available || s.licAcct.isEmpty || s.licToken.isEmpty) return;
+  ///  relogin (token ไม่ตรง เช่น เน็ตหลุดกลางทาง) = คีย์เดิมใช้ต่อได้จนหมดอายุ ลองต่อใหม่ครั้งหน้า · [force] = ปุ่มเช็กสิทธิ์เดี๋ยวนี้
+  static Future<LicRes> renewIfNeeded(AppSettings s, {bool force = false}) async {
+    if (!available || s.licAcct.isEmpty || s.licToken.isEmpty) return LicRes(false, 'ยังไม่ได้ล็อกอินบัญชี', code: 'none');
     final v = License.verify(s.licenseKey);
     if (v.valid && v.expDays != 0) {
       final left = v.expiry!.difference(DateTime.now().toUtc()).inDays;
-      if (left > 25) return;
+      if (left > 25 && !force) return LicRes(true, 'ยังไม่ถึงรอบต่ออายุ', code: 'skip');
     }
     final r = await _post('/v1/renew', {'id': s.licAcct, 'token': s.licToken, ..._hw()});
     if (r.ok) {
@@ -75,11 +76,16 @@ class LicenseServer {
         s.licenseKey = key;
         s.licToken = '${r.data['token'] ?? ''}';
         AppLog.i('สิทธิ์ใช้งาน: ต่ออายุคีย์แล้ว');
+      } else {
+        return LicRes(false, 'คีย์จากเซิร์ฟเวอร์ใช้ไม่ได้');
       }
-    } else if (r.code == 'disabled' || r.code == 'expired' || r.code == 'other_pc' || r.code == 'relogin') {
+    } else if (r.code == 'disabled' || r.code == 'expired' || r.code == 'other_pc' || r.code == 'revoked') {
       AppLog.i('สิทธิ์ใช้งาน: เซิร์ฟเวอร์ไม่ต่ออายุ (${r.code}) ${r.msg}');
       logout(s);
+    } else {
+      AppLog.i('สิทธิ์ใช้งาน: ต่ออายุไม่ได้ตอนนี้ (${r.code}) · คีย์เดิมใช้ต่อได้จนหมดอายุ');
     }
+    return r;
   }
 
   static void logout(AppSettings s) {

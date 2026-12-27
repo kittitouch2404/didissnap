@@ -90,7 +90,7 @@ class _LicensePageState extends State<ActivationPage> {
       backgroundColor: const Color(0xFF070707),
       floatingActionButtonLocation: FloatingActionButtonLocation.endTop,
       floatingActionButton: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (License.isOwnerMachine && LicenseServer.available)
+        if ((License.isOwnerMachine || kLicTest > 0) && LicenseServer.available)
           TextButton.icon(
             onPressed: () => showLicenseAdmin(context, widget.settings),
             icon: const Icon(Icons.manage_accounts, color: _acc),
@@ -392,6 +392,15 @@ Future<void> showLicenseManage(BuildContext context, AppSettings settings) async
                 Expanded(child: Text('บัญชี ${settings.licAcct} · คีย์ต่ออายุเองเมื่อต่อเน็ต (ใช้ออฟไลน์ได้ ≤ 30 วัน)', style: const TextStyle(fontSize: 13, color: Colors.white70))),
                 TextButton(
                   onPressed: () async {
+                    final x = await LicenseServer.renewIfNeeded(settings, force: true);
+                    if (!ctx.mounted) return;
+                    set(() {});
+                    ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(x.ok ? 'เช็กแล้ว · ต่ออายุคีย์เรียบร้อย' : x.msg)));
+                  },
+                  child: const Text('เช็กสิทธิ์เดี๋ยวนี้'),
+                ),
+                TextButton(
+                  onPressed: () async {
                     final ok = await showDialog<bool>(
                       context: ctx,
                       builder: (c) => AlertDialog(
@@ -456,7 +465,7 @@ Future<void> showLicenseManage(BuildContext context, AppSettings settings) async
                   icon: const Icon(Icons.login),
                   label: const Text('ล็อกอินบัญชี'),
                 ),
-                TextButton.icon(onPressed: () => showLicenseAdmin(ctx, settings), icon: const Icon(Icons.manage_accounts), label: const Text('บัญชีลูกค้า (แอดมิน)')),
+                if (License.isOwnerMachine || kLicTest > 0) TextButton.icon(onPressed: () => showLicenseAdmin(ctx, settings), icon: const Icon(Icons.manage_accounts), label: const Text('บัญชีลูกค้า (แอดมิน)')),
               ],
               const Spacer(),
               FilledButton(

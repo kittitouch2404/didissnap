@@ -23,10 +23,10 @@ const String kLicensePubHex = '4a72e210d073db38e621dff0eebac1fd65de88a785630f1dc
 
 /// กุญแจสาธารณะของเซิร์ฟเวอร์สิทธิ์ (Cloudflare) — คีย์ที่ได้จากการล็อกอินเซ็นด้วยกุญแจนี้
 ///  ได้มาจาก Actions → Deploy license server (หน้า Summary) · '' = ยังไม่ได้ตั้งเซิร์ฟเวอร์
-const String kServerPubHex = '1d6e9e6c10b45c6873d3d50c6253fbca36fa64a665546cca47da7ceb26fee9bb';
+const String kServerPubHex = String.fromEnvironment('LIC_PUB', defaultValue: '1d6e9e6c10b45c6873d3d50c6253fbca36fa64a665546cca47da7ceb26fee9bb');
 
 /// ที่อยู่เซิร์ฟเวอร์สิทธิ์ · '' = ยังไม่มี (หน้าเปิดใช้งานจะมีแค่ช่องวางคีย์)
-const String kLicenseServer = 'https://didis-license.kittitouchqwer.workers.dev';
+const String kLicenseServer = String.fromEnvironment('LIC_SERVER', defaultValue: 'https://didis-license.kittitouchqwer.workers.dev');
 
 const String _midSalt = 'didissnap-mcid-v1:';
 final DateTime _epoch = DateTime.utc(2020, 1, 1);
@@ -53,7 +53,11 @@ class LicenseInfo {
 
 /// เปิดระบบสิทธิ์ใช้งาน (คีย์ผูกเครื่อง) บน Windows หรือยัง · false = ปิดไว้ก่อน (โค้ดพร้อม ยังไม่บังคับใช้)
 ///  เปิดเมื่อไหร่: แก้เป็น true แล้ว build Windows ใหม่ — ทุกเครื่องจะต้องใส่คีย์ก่อนเปิดโปรแกรม
-const kLicenseOn = false;
+///  เปิดเฉพาะตัวทดสอบได้ด้วย --dart-define=LICTEST=<เลขรอบ> (build-lictest.yml) — ตัวปกติที่ปล่อยให้ลูกค้ายังปิดอยู่
+const kLicenseOn = kLicTest > 0;
+
+/// ตัวทดสอบระบบสิทธิ์ (0 = ตัวปกติ): แยกค่าตั้งจากโปรแกรมจริง · ไม่อัปเดตตัวเอง · หน้าล็อกอินมีปุ่มบัญชีลูกค้า (แอดมิน)
+const int kLicTest = int.fromEnvironment('LICTEST');
 
 class License {
   /// MachineGuid ดิบ (ไว้ debug) · '' ถ้าไม่ใช่ Windows
