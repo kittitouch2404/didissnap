@@ -37,6 +37,15 @@ class UsbSerial(private val ctx: Context, private val onData: (ByteArray) -> Uni
     private var loop: Thread? = null
     private var reader: Thread? = null
     private var askedAt = 0L
+    /** รอบการทำงาน: เธรดของรอบเก่า (หยุดไปแล้ว) ห้ามแตะพอร์ตของรอบใหม่ */
+    @Volatile private var gen = 0
+
+    companion object {
+        /** ตัวที่ใช้สายอยู่ — ทั้งแอปมีได้ตัวเดียว: หน้าแอปถูกสร้างใหม่ (บิดกุญแจ / เสียบสาย) แล้วตัวเก่ายังวิ่ง = แย่งพอร์ตกันเอง หลุดสลับกันทุก ~3 วิ */
+        private var owner: UsbSerial? = null
+        @Synchronized private fun take(me: UsbSerial): UsbSerial? { val o = owner; owner = me; return if (o === me) null else o }
+        @Synchronized private fun drop(me: UsbSerial) { if (owner === me) owner = null }
+    }
     private var lastState = ""
 
     /** ชื่อ / ชนิดอุปกรณ์ที่ต่ออยู่ (โชว์ในแอป) */
@@ -62,21 +71,25 @@ class UsbSerial(private val ctx: Context, private val onData: (ByteArray) -> Uni
         .firstOrNull()
 
     fun start() {
+        take(this)?.stop()
         if (run) return
         run = true
         lastState = ""
-        loop = Thread({ loopBody() }, "usb-serial").apply { isDaemon = true; start() }
+        val g = ++gen
+        loop = Thread({ loopBody(g) }, "usb-serial").apply { isDaemon = true; start() }
     }
 
     fun stop() {
         run = false
-        close()
+        gen++
         loop?.interrupt()
         loop = null
+        close()
+        drop(this)
     }
 
-    private fun loopBody() {
-        while (run) {
+    private fun loopBody(g: Int) {
+        while (run && g == gen) {
             try {
                 val c = conn
                 if (c != null) {
@@ -93,12 +106,13 @@ class UsbSerial(private val ctx: Context, private val onData: (ByteArray) -> Uni
                         state(if (lost) "usb สายหลุด: หาย" else "usb สายหลุด: อ่านไม่ได้ ($errs)")
                     }
                 } else {
-                    tryOpen()
+                    tryOpen(g)
                 }
                 Thread.sleep(1000)
             } catch (e: InterruptedException) {
                 break
             } catch (e: Exception) {
+                if (g != gen) break
                 close()
                 state("usb ${e.javaClass.simpleName}")
                 try { Thread.sleep(2000) } catch (e2: InterruptedException) { break }
@@ -106,7 +120,7 @@ class UsbSerial(private val ctx: Context, private val onData: (ByteArray) -> Uni
         }
     }
 
-    private fun tryOpen() {
+    private fun tryOpen(g: Int) {
         val d = pick()
         if (d == null) { state("usb no device"); return }
         if (!usb.hasPermission(d)) {
@@ -125,6 +139,7 @@ class UsbSerial(private val ctx: Context, private val onData: (ByteArray) -> Uni
         state("usb opening ${label(d)}")
         val c = usb.openDevice(d)
         if (c == null) { state("usb busy ${label(d)}"); return }
+        if (g != gen) { c.close(); return }
         conn = c
         dev = d
         val ok = try {
@@ -134,6 +149,7 @@ class UsbSerial(private val ctx: Context, private val onData: (ByteArray) -> Uni
                 Kind.CH34X -> openCh34x(c, d)
             }
         } catch (e: Exception) { false }
+        if (g != gen) { try { c.close() } catch (e: Exception) {}; return }   // ถูกสั่งหยุดระหว่างเปิดพอร์ต
         if (!ok || epIn == null || epOut == null) {
             close()
             state("usb เปิด ${label(d)} ไม่ได้")

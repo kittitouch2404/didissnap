@@ -285,6 +285,7 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "c3Start" -> {
+                    if (linksOff) { result.success(false); return@setMethodCallHandler }
                     if (c3 == null) c3 = C3Ble(this, { b -> c3Sink?.success(b) }, { st -> c3Sink?.success(st) })
                     c3?.pairAddr = call.argument<String>("addr")?.takeIf { it.isNotEmpty() }
                     c3?.start()
@@ -308,6 +309,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "c3Write" -> result.success(c3?.write(call.argument<ByteArray>("b") ?: ByteArray(0)) ?: false)
                 "usbStart" -> {
+                    if (linksOff) { result.success(false); return@setMethodCallHandler }
                     if (usbSer == null) usbSer = UsbSerial(this, { b -> usbSink?.success(b) }, { st -> usbSink?.success(st) })
                     usbSer?.start()
                     result.success(true)
@@ -717,6 +719,19 @@ class MainActivity : FlutterActivity() {
     private var c3Sink: EventChannel.EventSink? = null
     // สาย USB → Superlink (CDC / CP210x / CH340)
     private var usbSer: UsbSerial? = null
+    /** หน้านี้เลิกใช้แล้ว (มีหน้าใหม่แทน / กำลังปิด) → ห้ามต่อ Superlink อีก */
+    @Volatile private var linksOff = false
+
+    /** ปล่อยสาย USB / BLE ของหน้านี้ — ไม่ปล่อย = เธรดเก่าวิ่งต่อหลังหน้าถูกสร้างใหม่ แล้วแย่งกับหน้าใหม่ */
+    private fun releaseLinks() {
+        if (linksOff) return
+        linksOff = true
+        usbSink = null; c3Sink = null; flashSink = null
+        try { usbSer?.stop() } catch (_: Exception) {}
+        try { c3?.stop() } catch (_: Exception) {}
+        try { flashP?.close() } catch (_: Exception) {}
+        BleAutoStart.log(this, "ปล่อยสาย USB / BLE ของหน้าเก่า")
+    }
     private var flashSink: EventChannel.EventSink? = null
     private var flashP: UsbFlashPort? = null
     private val flashExec by lazy { Executors.newSingleThreadExecutor() }
@@ -1005,6 +1020,7 @@ class MainActivity : FlutterActivity() {
             // จดว่าใครเปิดซ้ำ + เปิดแบบไหน (ไว้หาทางให้ใช้หน้าเดิมแทนการสร้างใหม่)
             val ref = try { referrer?.host ?: "" } catch (_: Exception) { "" }
             BleAutoStart.log(this, "ปิดหน้าเก่าที่ซ้อนอยู่ (คืนแรม) · ผู้เรียก=$ref · ${intent?.action ?: ""} ${intent?.categories?.joinToString(",") ?: ""} flags=0x${Integer.toHexString(intent?.flags ?: 0)} · task เก่า=${old.taskId} ใหม่=$taskId")
+            old.releaseLinks()
             try { old.finish() } catch (_: Exception) {}
         }
         current = java.lang.ref.WeakReference(this)
@@ -1523,6 +1539,7 @@ class MainActivity : FlutterActivity() {
         BleAutoStart.log(this, "แอปถูกปิด (onDestroy)" + (if (isFinishing) " · ปิดเอง" else " · ระบบปิด/สร้างใหม่"))
         if (live <= 0) CrashNote.clean(this, if (isFinishing) "ปิดเอง" else "ระบบปิด")
         closeSocket()
+        releaseLinks()
         io.shutdownNow()
         super.onDestroy()
     }
