@@ -43,7 +43,7 @@ import 'paint_utils.dart';
 import '../data/pic_dash_cfg.dart';
 import 'shift_alert.dart';
 import '../data/winserial.dart';
-import '../data/c3_link.dart' show C3SerialLink;
+import '../data/c3_link.dart' show C3AndroidUsbLink, C3SerialLink;
 import '../platform_info.dart';
 import 'service_page.dart';
 import 'honda_scan_page.dart';
