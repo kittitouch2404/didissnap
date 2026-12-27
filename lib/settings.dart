@@ -868,14 +868,14 @@ class AppSettings extends ChangeNotifier {
   set c3Wifi(bool v) => c3Link = v ? 1 : 0;
 
   /// ช่องทางต่อ Superlink: 0 = Bluetooth BLE · 1 = WiFi (ฮอตสปอต) · 2 = Bluetooth ธรรมดา (ESP32 รุ่นแรกเท่านั้น)
-  ///   3 = สาย USB / พอร์ต COM (โปรแกรมบน Windows)
+  ///   3 = สาย USB (แอนดรอยด์: จอเป็น USB host · Windows: พอร์ต COM)
   int get c3Link {
     if (kDesktop) {
       final d = _p.getInt('c3Link') ?? 3; // คอม: 3 = สาย USB (ค่าเริ่มต้น) · 0 = BLE · 1 = WiFi (ไม่มี SPP)
       return d == 0 || d == 1 ? d : 3;
     }
     final v = _p.getInt('c3Link') ?? ((_p.getBool('c3Wifi') ?? false) ? 1 : 0);
-    return v == 3 ? 0 : v;
+    return v >= 0 && v <= 3 ? v : 0;   // 3 = สาย USB (จอเป็น USB host) — เดิมเผลอแปลง 3 เป็น BLE ทำให้เลือกสาย USB แล้วยังหา BLE
   }
   set c3Link(int v) => _setI('c3Link', v);
 
