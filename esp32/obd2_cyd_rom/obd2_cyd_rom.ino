@@ -25,7 +25,7 @@ struct Canvas;
 #define ROM_O2_WIDEBAND 0
 // Crome Gold (QD3): ลำดับไบต์ในเฟรมของ ROM นี้ (0 = ไบต์แรกหลังหัว 46h,N) -- -1 = ไม่ใช้
 // ค่าเริ่มเดาจากเฟรมจริง ROM ในกล่อง P30 (เดินเบา 950 รอบ): ECT 21h, IAT 5Bh, แบต 92h, MAP 2Ch, TPS 19h
-#define QD3_IX_ECT  13
+#define QD3_IX_ECT  31
 #define QD3_IX_IAT  14
 #define QD3_IX_BATT 19
 #define QD3_IX_MAP  20

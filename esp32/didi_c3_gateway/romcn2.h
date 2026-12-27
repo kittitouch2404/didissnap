@@ -14,9 +14,9 @@
 #include <Preferences.h>
 
 // ---- Crome Gold (QD3): ตำแหน่งไบต์ในเฟรม (0 = ไบต์แรกหลังหัว 46h,N) · -1 = หาเอง (O2 / VSS) · -2 = ไม่ใช้
-//  ค่าเริ่มจากกล่อง P30 ที่ทดสอบ (เฟรม 38 ไบต์): ECT 13 · IAT 14 · แบต 19 · MAP 20 · TPS 21
+//  ค่าเริ่มจากกล่อง P30 ที่ทดสอบ (เฟรม 38 ไบต์): ECT 31 · IAT 14 · แบต 19 · MAP 20 · TPS 21
 #ifndef QD3_IX_ECT
-#define QD3_IX_ECT  13
+#define QD3_IX_ECT  31
 #define QD3_IX_IAT  14
 #define QD3_IX_BATT 19
 #define QD3_IX_MAP  20
