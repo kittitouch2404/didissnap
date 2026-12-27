@@ -35,7 +35,11 @@ Uint8List _authSt() {
 /// ฝั่ง Android + กล่องจำลอง: ตอบเฉพาะคำขอยืนยันตัว (DN_AUTH) — ping (18) อย่างเดียวไม่ตอบ เหมือนเฟิร์มแวร์จริง
 class _Box {
   _Box(this.mm, {this.answer = true, this.first = 'connected'}) {
-    mm.setMockStreamHandler(_usb, MockStreamHandler.inline(onListen: (_, s) => sink = s, onCancel: (_) => sink = null));
+    mm.setMockStreamHandler(_usb, MockStreamHandler.inline(onListen: (_, s) {
+      sink = s;
+    }, onCancel: (_) {
+      sink = null;
+    }));
     mm.setMockMethodCallHandler(Native.m, (c) async {
       calls.add(c.method);
       if (c.method == 'usbStart') {
