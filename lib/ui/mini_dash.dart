@@ -46,6 +46,7 @@ class _MiniDashState extends State<_MiniDash> with SingleTickerProviderStateMixi
   final _needle = Smooth();
   Duration _lastT = Duration.zero;
   Map<String, dynamic> _d = const {};
+  bool _old = false; // หน้าหลักหยุดส่งค่า: ห้ามโชว์ค่าเก่าเหมือนเป็นค่าสด
 
   @override
   void initState() {
@@ -63,8 +64,10 @@ class _MiniDashState extends State<_MiniDash> with SingleTickerProviderStateMixi
 
   Future<void> _poll() async {
     try {
-      final s = await _ch.invokeMethod<String>('get') ?? '';
+      var s = await _ch.invokeMethod<String>('get') ?? '';
       if (s.isEmpty || !mounted) return;
+      _old = s.startsWith('!');
+      if (_old) s = s.substring(1);
       final m = jsonDecode(s);
       if (m is Map<String, dynamic>) _d = m;
     } catch (_) {}
@@ -84,7 +87,7 @@ class _MiniDashState extends State<_MiniDash> with SingleTickerProviderStateMixi
     final g = (_d['g'] as Map?) ?? const {};
     final b = (_d['b'] as Map?) ?? const {};
     final tiles = (_d['tl'] as List?) ?? const [];
-    final conn = _d['c'] ?? 0;
+    final conn = _old ? 0 : _d['c'] ?? 0;
     final gauge = FittedBox(
       fit: BoxFit.contain,
       child: SizedBox(
@@ -143,7 +146,7 @@ class _MiniDashState extends State<_MiniDash> with SingleTickerProviderStateMixi
             color: conn == 2 ? const Color(0xFF3DDC84) : conn == 1 ? const Color(0xFFFFB300) : const Color(0xFF5B636D)),
       ),
       const SizedBox(width: 8),
-      Text(conn == 2 ? 'Superlink' : conn == 1 ? 'กำลังเชื่อมต่อ…' : 'ยังไม่เชื่อมต่อ', style: _t(13, c: _mute)),
+      Text(_old ? 'ค่าหยุดอัปเดต' : conn == 2 ? 'Superlink' : conn == 1 ? 'กำลังเชื่อมต่อ…' : 'ยังไม่เชื่อมต่อ', style: _t(13, c: _mute)),
       const Spacer(),
       IconButton(
         tooltip: 'หน้าหลัก',
@@ -153,7 +156,8 @@ class _MiniDashState extends State<_MiniDash> with SingleTickerProviderStateMixi
     ]);
     return Scaffold(
       body: SafeArea(
-        child: Padding(
+        child: Stack(children: [
+          Opacity(opacity: _old ? 0.25 : 1, child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
           child: _d.isEmpty
               ? Column(children: [
@@ -190,7 +194,23 @@ class _MiniDashState extends State<_MiniDash> with SingleTickerProviderStateMixi
                     ),
                   ]);
                 }),
-        ),
+          )),
+          if (_old)
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _ch.invokeMethod<bool>('main').then((_) {}, onError: (_) {}),
+                child: Center(
+                  child: Container(
+                    margin: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                    decoration: BoxDecoration(color: const Color(0xFF3A2206), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFFF9A4D))),
+                    child: Text('ค่าหยุดอัปเดต\nแตะเพื่อเปิด Didi Launcher ใหม่', textAlign: TextAlign.center, style: _t(17, c: const Color(0xFFFFB27A))),
+                  ),
+                ),
+              ),
+            ),
+        ]),
       ),
     );
   }

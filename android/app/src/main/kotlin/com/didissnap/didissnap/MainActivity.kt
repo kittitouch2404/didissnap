@@ -378,7 +378,7 @@ class MainActivity : FlutterActivity() {
                 "mapSplit" -> mapSplit(call.argument<Boolean>("exit") == true, result)
                 // Didi Launcher: หน้าปัดย่อสำหรับแบ่งจอ
                 "miniPut" -> {
-                    MiniBus.json = call.arguments as? String ?: ""
+                    MiniBus.put(call.arguments as? String ?: "")
                     result.success(null)
                 }
                 "openMini" -> {
@@ -1054,6 +1054,7 @@ class MainActivity : FlutterActivity() {
         if (!AutoStart.inFront) BleAutoStart.log(this, "แอปขึ้นหน้าจอ")
         AutoStart.inFront = true
         applyLockScreen()
+        MiniKeep.sync(this, !MiniKeep.miniVisible)   // กลับหน้าหลัก: ซ่อนจากรายการล่าสุดตามเดิม (ยกเว้นกำลังแบ่งจออยู่)
     }
 
     override fun onPause() {
