@@ -229,8 +229,8 @@ class _Dash extends StatelessWidget {
 (String, String, String, String?) dashVal(DataHub hub, Frame f, String id) => _Dash(hub: hub, f: f)._val(id);
 
 /// เลือกค่าที่ช่องจะแสดง (เวลารอบ / เกียร์ / ค่ารถ) · คืน id หรือ null ถ้ายกเลิก
-/// [reset] = มีปุ่ม "ค่าเดิมของหน้า" (คืน '')
-Future<String?> pickDashValue(BuildContext context, DataHub hub, String cur, {bool reset = false}) {
+/// [reset] = มีปุ่ม "ค่าเดิมของหน้า" (คืน '') · [lap] = มีหมวดเวลารอบ / เกียร์ (เกจที่มีสเกลใช้ไม่ได้ → ปิด)
+Future<String?> pickDashValue(BuildContext context, DataHub hub, String cur, {bool reset = false, bool lap = true}) {
   final s = hub.settings;
   return showModalBottomSheet<String>(
       context: context,
@@ -248,8 +248,8 @@ Future<String?> pickDashValue(BuildContext context, DataHub hub, String cur, {bo
                   ActionChip(avatar: const Icon(Icons.restart_alt, size: 18), label: const Text('ค่าเดิมของหน้า'), onPressed: () => Navigator.pop(ctx, '')),
                 ]),
               ),
-            Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 2), child: Text('เวลารอบ', style: TextStyle(color: Ui.text3))),
-            Wrap(children: [
+            if (lap) Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 2), child: Text('เวลารอบ', style: TextStyle(color: Ui.text3))),
+            if (lap) Wrap(children: [
               for (final o in kLapDashLap)
                 Padding(
                   padding: const EdgeInsets.all(4),

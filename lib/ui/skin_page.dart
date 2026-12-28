@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 
 import '../data/hub.dart';
 import '../data/skin.dart';
+import 'lap_dash.dart' show pickDashValue;
 import 'live.dart';
+import 'skin_slots.dart';
 
 /// ค่าของ metric ในสกิน (null = ยังไม่มีค่า)
 double? skinVal(Frame f, String k) => switch (k) {
@@ -67,7 +69,9 @@ class _SkinPageState extends State<SkinPage> {
   void _load() {
     _rev = widget.hub.settings.skinRev;
     SkinStore.load(widget.id).then((s) {
-      if (mounted) setState(() => _s = s);
+      if (!mounted) return;
+      _sig = '';
+      setState(() => _s = s);
     }, onError: (Object e) {
       if (mounted) setState(() => _err = '$e');
     });
@@ -76,7 +80,82 @@ class _SkinPageState extends State<SkinPage> {
   @override
   void initState() {
     super.initState();
+    widget.hub.settings.addListener(_onSettings);
     _load();
+  }
+
+  @override
+  void dispose() {
+    widget.hub.settings.removeListener(_onSettings);
+    super.dispose();
+  }
+
+  void _onSettings() {
+    if (mounted && (_s?.slots.isNotEmpty ?? false)) setState(() {});
+  }
+
+  // ---------- ช่องที่กดค้างเปลี่ยนค่าได้ ----------
+  List<SkinSlot> _slots = const [];
+  String _sig = '';
+  double _lastT = -1;
+  String get _page => 'skin:${widget.id}';
+
+  /// สร้างช่องใหม่เฉพาะตอนค่าที่เลือก / ชื่อ / หน่วย / ช่วง เปลี่ยน (ไม่รีเซ็ตเข็มทุกครั้งที่ตั้งค่าอื่น)
+  void _syncSlots(SkinData s) {
+    final js = s.slots;
+    if (js.isEmpty) return;
+    final l = [for (var i = 0; i < js.length; i++) SkinSlot.of(js[i], widget.hub.settings, _page, i)];
+    final sig = [for (final e in l) '${e.pick?.name}|${e.label}|${e.unit}|${e.lo}|${e.hi}|${e.major}|${e.dec}'].join(';');
+    if (sig == _sig) return;
+    _sig = sig;
+    _slots = l;
+  }
+
+  SkinSlot? _slotOf(Map<String, dynamic> it) {
+    final i = (it['slot'] as num?)?.toInt();
+    return i == null || i < 0 || i >= _slots.length ? null : _slots[i];
+  }
+
+  Future<void> _pick(SkinData s, Offset p) async {
+    final js = s.slots;
+    for (var i = 0; i < js.length; i++) {
+      if (!Rect.fromLTWH(_d(js[i], 'x', 0), _d(js[i], 'y', 0), _d(js[i], 'w', 0), _d(js[i], 'h', 0)).contains(p)) continue;
+      final set = widget.hub.settings;
+      final v = await pickDashValue(context, widget.hub, set.pageSlot(_page, i), reset: true, lap: false);
+      if (v != null) set.setPageSlot(_page, i, v);
+      return;
+    }
+  }
+
+  static const _still = {'image', 'label', 'unit', 'scale'};
+
+  /// ชื่อค่า / หน่วย / สเกล — ไม่ขึ้นกับค่าสด วาดครั้งเดียว
+  Widget _slotStill(SkinData s, Map<String, dynamic> it) {
+    final sl = _slotOf(it);
+    if (sl == null) return const SizedBox();
+    if (it['type'] == 'scale') {
+      return CustomPaint(painter: SkinScalePainter(it, sl, s.family(it['font'] as String?), skinColor(it['color'])), size: Size.infinite);
+    }
+    final txt = it['type'] == 'unit' ? sl.unit : skinLabelLines(sl.label, (it['lines'] as num?)?.toInt() ?? 1);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(txt,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+              fontFamily: s.family(it['font'] as String?),
+              fontSize: _d(it, 'size', 24),
+              height: 1.0,
+              fontWeight: FontWeight.w400,
+              fontStyle: _b(it, 'italic') ? FontStyle.italic : FontStyle.normal,
+              color: skinColor(it['color']))),
+    );
+  }
+
+  /// ของที่ผูกช่อง + ผู้ใช้เลือกค่าเอง → ค่าจากช่อง · นอกนั้นเหมือนเดิม
+  Widget _live(SkinData s, Map<String, dynamic> it, Frame f) {
+    final sl = _slotOf(it);
+    if (sl == null) return _item(s, it, f);
+    return _item(s, sl.apply(it), f, slot: sl);
   }
 
   @override
@@ -87,6 +166,7 @@ class _SkinPageState extends State<SkinPage> {
       return Center(child: Text('สกินเปิดไม่ได้: $_err', style: const TextStyle(color: Colors.white70)));
     }
     if (s == null) return const Center(child: CircularProgressIndicator());
+    _syncSlots(s);
     final bgFile = s.file(s.json['bg'] as String?);
     final bgColor = skinColor(s.json['bgColor'], Colors.black);
     return ColoredBox(
@@ -96,23 +176,34 @@ class _SkinPageState extends State<SkinPage> {
         child: SizedBox(
           width: s.w,
           height: s.h,
-          child: Stack(clipBehavior: Clip.hardEdge, children: [
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onLongPressStart: s.slots.isEmpty ? null : (d) => _pick(s, d.localPosition),
+            child: Stack(clipBehavior: Clip.hardEdge, children: [
             Positioned.fill(child: ColoredBox(color: bgColor)),
             if (bgFile != null)
               Positioned.fill(child: Image.file(File(bgFile), fit: BoxFit.fill, gaplessPlayback: true)),
             // รูป/GIF ที่ไม่ขึ้นกับค่า วาดครั้งเดียว (GIF เล่นเอง)
             for (final it in s.items)
-              if (it['type'] == 'image') _pos(it, _image(s, it)),
+              if (_still.contains(it['type'])) _pos(it, it['type'] == 'image' ? _image(s, it) : _slotStill(s, it)),
             Positioned.fill(
               child: LiveBuilder(
                 hub: widget.hub,
-                builder: (_, f) => Stack(children: [
-                  for (final it in s.items)
-                    if (it['type'] != 'image') _pos(it, _item(s, it, f)),
-                ]),
+                builder: (_, f) {
+                  final dt = _lastT < 0 || f.time < _lastT ? 0.0 : (f.time - _lastT).clamp(0.0, 0.1);
+                  _lastT = f.time;
+                  for (final e in _slots) {
+                    e.step(widget.hub, f, dt);
+                  }
+                  return Stack(children: [
+                    for (final it in s.items)
+                      if (!_still.contains(it['type'])) _pos(it, _live(s, it, f)),
+                  ]);
+                },
               ),
             ),
           ]),
+          ),
         ),
       ),
     );
@@ -137,9 +228,9 @@ class _SkinPageState extends State<SkinPage> {
     );
   }
 
-  Widget _item(SkinData s, Map<String, dynamic> it, Frame f) {
+  Widget _item(SkinData s, Map<String, dynamic> it, Frame f, {SkinSlot? slot}) {
     final metric = (it['metric'] as String?) ?? 'rpm';
-    final v = skinVal(f, metric);
+    final v = slot?.pick != null ? slot!.value : skinVal(f, metric);
     switch (it['type']) {
       case 'value':
         final info = kSkinMetrics[metric];

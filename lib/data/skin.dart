@@ -68,6 +68,10 @@ class SkinData {
   List<Map<String, dynamic>> get items =>
       ((json['items'] as List?) ?? const []).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
 
+  /// ช่องที่กดค้างเปลี่ยนค่าได้ (ไม่มี = สกินแบบเดิม ค่าตายตัว)
+  List<Map<String, dynamic>> get slots =>
+      ((json['slots'] as List?) ?? const []).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+
   /// พาธไฟล์ในสกิน (กันพาธหลุดออกนอกโฟลเดอร์)
   String? file(String? rel) {
     if (rel == null || rel.isEmpty || rel.contains('..')) return null;
@@ -111,6 +115,10 @@ class SkinStore {
         sj = f;
         break;
       }
+    }
+    // ธีมของแอปอื่น (Torque Pro): บอกให้ชัดว่าคนละแบบ ไม่ใช่ไฟล์เสีย
+    if (sj == null && a.files.any((f) => f.name.endsWith('dial_background.png') || f.name.endsWith('.dash'))) {
+      throw 'ไฟล์นี้เป็นธีมของแอป Torque Pro — คนละแบบกับสกินของแอปนี้ ต้องแปลงก่อน';
     }
     if (sj == null) throw 'ไม่มี skin.json ในไฟล์ — ใช้ไฟล์ที่ Export จากเว็บ Skin Designer';
     final prefix = sj.name.substring(0, sj.name.length - 'skin.json'.length);
