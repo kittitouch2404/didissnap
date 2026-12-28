@@ -32,6 +32,7 @@ import 'ui/cached_gif.dart' show purgeCachedGifs;
 import 'ui/gallery_picker.dart' show appNav, galleryHook;
 import 'ui/gif_pages.dart' show purgeGifPageCache;
 import 'ui/license_page.dart';
+import 'data/draw_watch.dart';
 import 'data/license.dart';
 import 'data/license_server.dart';
 import 'platform_info.dart';
@@ -109,8 +110,7 @@ Future<void> main() async {
 }
 
 // ตัวจับ "วาดภาพค้าง" (ดู wdPing)
-bool _wdAsked = false;
-int _wdAskAt = 0, _wdFrameAt = 0;
+final _wd = DrawWatch();
 // นาฬิกาที่ไม่นับเวลาที่เครื่องหลับ (DateTime นับ → ดับรถจอดทิ้งไว้ = "ค้าง" หลายชั่วโมง)
 final Stopwatch _wdClock = Stopwatch()..start();
 
@@ -155,13 +155,11 @@ class _DashAppState extends State<DashApp> {
       // ตัวจับจอค้างฝั่ง Android ถามทุก 2 วิ: ตอบ = โค้ดยังทำงาน · ค่าที่ตอบ = กี่ ms แล้วที่ไม่ได้วาดภาพขึ้นจอ
       //  (สั่งวาด 1 เฟรมทุกครั้งที่ถาม — วาดไม่ออกนาน ๆ = ส่วนวาดภาพค้าง ทั้งที่โค้ดยังทำงาน)
       if (call.method == 'wdPing') {
-        final now = _wdClock.elapsedMilliseconds;
-        if (!_wdAsked) _wdFrameAt = now;
-        // ตั้งแต่ครั้งที่ถามก่อน ยังไม่มีเฟรมออกเลย = นับเวลาจากเฟรมสุดท้ายที่วาดได้
-        final stall = _wdAsked && _wdFrameAt < _wdAskAt ? now - _wdFrameAt : 0;
-        _wdAsked = true;
-        _wdAskAt = now;
-        SchedulerBinding.instance.addPostFrameCallback((_) => _wdFrameAt = _wdClock.elapsedMilliseconds);
+        final ls = SchedulerBinding.instance.lifecycleState;
+        final vis = ls == null || ls == AppLifecycleState.resumed || ls == AppLifecycleState.inactive;
+        final stall = _wd.ping(_wdClock.elapsedMilliseconds, visible: vis);
+        if (!vis) return 0;
+        SchedulerBinding.instance.addPostFrameCallback((_) => _wd.frame(_wdClock.elapsedMilliseconds));
         SchedulerBinding.instance.scheduleFrame();
         return stall;
       }

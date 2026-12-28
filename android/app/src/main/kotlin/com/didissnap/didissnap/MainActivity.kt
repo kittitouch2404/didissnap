@@ -1052,6 +1052,7 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         if (!AutoStart.inFront) BleAutoStart.log(this, "แอปขึ้นหน้าจอ")
+        drawStall = 0L   // ค่าที่วัดไว้ตอนถูกบังใช้ไม่ได้ (ไม่มีเฟรมเป็นเรื่องปกติ)
         AutoStart.inFront = true
         applyLockScreen()
         MiniKeep.sync(this, !MiniKeep.miniVisible)   // กลับหน้าหลัก: ซ่อนจากรายการล่าสุดตามเดิม (ยกเว้นกำลังแบ่งจออยู่)
