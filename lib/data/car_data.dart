@@ -1,4 +1,6 @@
 import 'dart:typed_data';
+
+import 'mono.dart';
 /// ค่าจากรถล่าสุด (null = ยังไม่มีค่า / รถไม่รองรับ)
 class CarData {
   /// นาฬิกากลางสำหรับประทับเวลาค่าความเร็ว (ใช้จับเวลาออกตัว)
@@ -73,7 +75,7 @@ class CarData {
   final List<DateTime> custAt = List<DateTime>.filled(12, DateTime.fromMillisecondsSinceEpoch(0));
   final List<String> custRaw = List<String>.filled(12, '');
   double? custNow(int k) =>
-      cust[k] != null && DateTime.now().difference(custAt[k]).inSeconds < 5 ? cust[k] : null;
+      cust[k] != null && mono().difference(custAt[k]).inSeconds < 5 ? cust[k] : null;
   /// ก้อนข้อมูล Honda ล่าสุด: DID → (คำตอบเริ่มที่ 62, เวลา)
   final Map<int, (Uint8List, DateTime)> hblk = {};
   double speedRaw = 0; // ความเร็วดิบจาก OBD (ก่อนชดเชย) ใช้เทียบกับ GPS
@@ -84,19 +86,19 @@ class CarData {
   static final Set<String> turboSeen = {};
   double? tv(String n) {
     final e = turbo[n];
-    return e == null || DateTime.now().difference(e.$2).inSeconds > 5 ? null : e.$1;
+    return e == null || mono().difference(e.$2).inSeconds > 5 ? null : e.$1;
   }
 
   /// ค่าเทอร์โบจาก Superlink (DN_TURBO) — ลำดับตาม kTurboStd / DidiNowTurbo
   void putTurbo(String n, double v) {
     if (!v.isFinite) return;
-    turbo[n] = (v, DateTime.now());
+    turbo[n] = (v, mono());
     turboSeen.add(n);
   }
 
   /// แยกคำตอบ PID เทอร์โบ (ไบต์หลัง 41 xx) · บิตแรกของ 70/72/6F = บอกว่ามีค่าไหน
   bool applyTurbo(String p, List<int> b) {
-    final now = DateTime.now();
+    final now = mono();
     var any = false;
     void put(String n, double v) {
       if (!v.isFinite) return;
@@ -144,7 +146,7 @@ class CarData {
   static bool linkSeen = false;
   /// ช่องที่กล่องส่งค่ามาจริง (ไม่ใช่ 0 อย่างน้อยครั้งหนึ่ง) — ใช้ซ่อนค่าที่กล่องไม่มี
   static final List<bool> linkxSeen = List<bool>.filled(40, false);
-  double? lx(int i) => DateTime.now().difference(linkAt).inSeconds < 3 ? linkx[i] : null;
+  double? lx(int i) => mono().difference(linkAt).inSeconds < 3 ? linkx[i] : null;
   /// อัตราสิ้นเปลือง: ลิตร/ชม. จาก MAF ล่าสุด + ตัวนับสำหรับค่าเฉลี่ย (นับเฉพาะช่วงที่อ่าน MAF ได้ต่อเนื่อง)
   double? fuelLph;
   double fuelUsedL = 0, fuelKm = 0;
@@ -154,7 +156,7 @@ class CarData {
   void mafSample(double stoich, double dens) {
     final m = maf;
     if (m == null) return;
-    final now = DateTime.now();
+    final now = mono();
     final lph = m * 3600 / (stoich * dens);
     final dt = now.difference(mafAt).inMilliseconds / 1000.0;
     if (dt > 0 && dt < 10) {

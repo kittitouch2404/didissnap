@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'mono.dart';
 import '../settings.dart';
 import 'assistant.dart';
 import 'c3_cal.dart';
@@ -56,7 +57,7 @@ class DataHub extends ChangeNotifier {
     // กราฟย้อนหลัง 20 ครั้ง/วินาที (History.hz) + อัตราการได้ค่าจากรถ (ครั้ง/วินาที)
     _histTimer = Timer.periodic(Duration(milliseconds: 1000 ~/ History.hz), (_) {
       if (state == LinkState.connected) history.add(data, settings);
-      final now = DateTime.now();
+      final now = mono();
       final ms = now.difference(_rateAt).inMilliseconds;
       if (ms >= 1000) {
         rateHz = (data.upd - _rateN) * 1000 / ms;
@@ -84,11 +85,11 @@ class DataHub extends ChangeNotifier {
   late final DataLogger logger = DataLogger(settings);
   final PeakTracker peaks = PeakTracker();
   final History history = History();
-  DateTime _lastTick = DateTime.now(), _lastFlush = DateTime.now();
+  DateTime _lastTick = mono(), _lastFlush = mono();
 
   /// ทุก 0.1 วินาที: ทริป / น้ำมัน / เตือน / บันทึก / กราฟ
   void _tick() {
-    final now = DateTime.now();
+    final now = mono();
     final dt = (now.difference(_lastTick).inMicroseconds / 1e6).clamp(0.0, 1.0);
     _lastTick = now;
     final conn = state == LinkState.connected;
@@ -116,7 +117,7 @@ class DataHub extends ChangeNotifier {
   /// ได้ค่าจากรถกี่ครั้ง/วินาที (คำตอบจากรถ หรือแพ็กเก็ตจาก Superlink)
   double rateHz = 0;
   int _rateN = 0;
-  DateTime _rateAt = DateTime.now();
+  DateTime _rateAt = mono();
 
   /// หน้าที่กำลังแสดงอยู่บอกว่าควรอ่านค่าแบบไหน
   PollMode pollMode = PollMode.normal;

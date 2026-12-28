@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
+import '../data/mono.dart';
 import '../i18n.dart';
 
 import '../data/hub.dart';
@@ -54,7 +55,7 @@ class _TunePageState extends State<TunePage> {
     if (v != null && !v.isNaN) return v;
     // รถไม่ตอบ PID มาตรฐาน → ใช้ WB AFR (Superlink) / ค่าจากกล่อง Honda ที่ติ๊กไว้แทน
     final d = h.data;
-    final wbOk = d.wbAfr != null && DateTime.now().difference(d.wbAt).inMilliseconds < 2000;
+    final wbOk = d.wbAfr != null && mono().difference(d.wbAt).inMilliseconds < 2000;
     if (n == 'AFR' && wbOk) return d.wbAfr;
     if (n == 'LAMBDA' && wbOk) return d.wbAfr! / 14.7;
     return HondaLive.std(n);

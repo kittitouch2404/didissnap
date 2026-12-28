@@ -2,6 +2,7 @@
 // รัน: flutter test --dart-define=TEST_ANDROID=true --dart-define=LAUNCHER=true test/usb_link_test.dart
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -224,4 +225,40 @@ void main() {
     tm.cancel();
     hub.dispose();
   }, timeout: const Timeout(Duration(seconds: 60)));
+
+  // ต้องตั้งนาฬิกาเครื่องได้ (CI: sudo) — CLOCK_JUMP=true
+  for (final jump in const [-40, 40]) {
+    test('จอตั้งนาฬิกาใหม่ ($jump วิ) ระหว่างใช้งาน: ต้องไม่หลุด', () async {
+      final (hub, box) = await open(answer: true);
+      final sw = Stopwatch()..start();
+      var pings = 0, n = 0, ping = 0;
+      // กล่องจริง: ไม่ได้รับอะไรจากจอเกิน 6 วิ = เลิกส่ง
+      final tm = Timer.periodic(const Duration(milliseconds: 33), (_) {
+        final p = box.types.length;
+        if (p != pings) {
+          pings = p;
+          ping = sw.elapsedMilliseconds;
+        }
+        if (sw.elapsedMilliseconds - ping < 6000) box.send(_gw(n++ & 0xFFFF));
+      });
+      await Future<void>.delayed(const Duration(seconds: 3));
+      final st = <LinkState>{};
+      hub.addListener(() => st.add(hub.state));
+      Future<void> shift(int s) async {
+        final r = await Process.run('sudo', ['date', '-s', '@${DateTime.now().millisecondsSinceEpoch ~/ 1000 + s}']);
+        expect(r.exitCode, 0, reason: '${r.stderr}');
+      }
+
+      final t0 = DateTime.now();
+      await shift(jump);
+      expect((DateTime.now().difference(t0).inSeconds - jump).abs(), lessThan(5)); // นาฬิกาเปลี่ยนจริง
+      await Future<void>.delayed(const Duration(seconds: 16));
+      await shift(-jump);
+      tm.cancel();
+      final starts = box.calls.where((c) => c == 'usbStart').length;
+      hub.dispose();
+      expect(st, {LinkState.connected});
+      expect(starts, 1);
+    }, timeout: const Timeout(Duration(seconds: 60)), skip: !const bool.fromEnvironment('CLOCK_JUMP'));
+  }
 }

@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'mono.dart';
 import 'custom_pid.dart' show stdSlotOf;
 
 import 'package:flutter/foundation.dart';
@@ -608,7 +609,7 @@ class HondaLive {
       final ok = r != null && r[0] == 0x62 && r.length >= 3 && (r[1] << 8 | r[2]) == did;
       scan.value = {...scan.value, did: (ok ? r.length - 3 : (r != null && r[0] == 0x7F ? -3 : -1), ok ? r : null)};
     }
-    if (r != null && r[0] == 0x62 && r.length >= 3) d?.hblk[did] = (r, DateTime.now());
+    if (r != null && r[0] == 0x62 && r.length >= 3) d?.hblk[did] = (r, mono());
   }
 
   /// สแกนทุกก้อนของกล่องเครื่อง (อ่านอย่างเดียว) — ส่งทีละชุด 12 ก้อน รอจนจบ
@@ -707,7 +708,7 @@ class HondaLive {
     double? raw(String k) {
       final h = HondaDb.byKey[k];
       final b = d?.hblk[h?.did ?? -1];
-      if (h == null || b == null || DateTime.now().difference(b.$2).inMilliseconds > 3000) return null;
+      if (h == null || b == null || mono().difference(b.$2).inMilliseconds > 3000) return null;
       final v = h.decode(b.$1)?.$1;
       return v == null || !v.isFinite ? null : v;
     }
@@ -754,7 +755,7 @@ class HondaLive {
       return r == null ? null : h.decode(r)?.$1;
     }
     final b = cd.hblk[h.did];
-    if (b == null || DateTime.now().difference(b.$2).inMilliseconds > 3000) return null;
+    if (b == null || mono().difference(b.$2).inMilliseconds > 3000) return null;
     final v = h.decode(b.$1)?.$1;
     return v == null || v.isNaN || v.isInfinite ? null : v;
   }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'mono.dart';
 import 'hub.dart';
 import 'native.dart';
 
@@ -59,9 +60,9 @@ class Esp32Source implements CarSource {
 
     final done = Completer<void>();
     var got = false;
-    var last = DateTime.now();
+    var last = mono();
     final watch = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (DateTime.now().difference(last).inSeconds >= 4 && !done.isCompleted) {
+      if (mono().difference(last).inSeconds >= 4 && !done.isCompleted) {
         done.completeError(Exception('ไม่มีข้อมูลจาก ESP32'));
       }
     });
@@ -71,7 +72,7 @@ class Esp32Source implements CarSource {
         .transform(const LineSplitter())
         .listen(
       (line) {
-        last = DateTime.now();
+        last = mono();
         if (!got) {
           got = true;
           _set(LinkState.connected, 'ESP32 ($host)');

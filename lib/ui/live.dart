@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../data/mono.dart';
 import '../data/car_data.dart';
 import '../data/honda_db.dart' show HondaLive;
 import '../data/hub.dart';
@@ -141,9 +142,9 @@ class _LiveValues {
       oil: d.oil,
       cust: [for (var k = 0; k < 4; k++) d.custNow(k)],
       timing: d.timing,
-      fuelLph: d.fuelLph == null || DateTime.now().difference(d.mafAt).inSeconds > 5 ? null : d.fuelLph,
+      fuelLph: d.fuelLph == null || mono().difference(d.mafAt).inSeconds > 5 ? null : d.fuelLph,
       fuelAvg: s.live('fuelA') > 0.02 && s.live('fuelKmA') > 0.2 ? math.min(99.9, s.live('fuelKmA') / s.live('fuelA')) : null,
-      cvtTemp: d.cvtTemp != null && DateTime.now().difference(d.cvtAt).inSeconds < 5 ? d.cvtTemp : null,
+      cvtTemp: d.cvtTemp != null && mono().difference(d.cvtAt).inSeconds < 5 ? d.cvtTemp : null,
       trip: s.live('tripA'),   // ทริป A (เก็บถาวร)
     );
   }

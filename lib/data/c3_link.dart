@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
+import 'mono.dart';
 import 'app_log.dart';
 import 'native.dart';
 import 'winserial.dart';
@@ -105,25 +106,25 @@ class C3UdpLink implements C3Link {
     if (b.length < 6 || ByteData.sublistView(b).getUint32(0, Endian.little) != _magic) return;
     if (b[4] == 20) {
       // DN_BEACON: open(5) pad(6,7) mac[18](8) name[16](26)
-      _lastBeacon = DateTime.now();
+      _lastBeacon = mono();
       if (_peer != null) return;
       final open = b[5] == 1;
       final mac = _str(b, 8, 18).toUpperCase();
       final rj = _rejected[mac];
-      if (rj != null && DateTime.now().difference(rj).inSeconds < 60) return;
+      if (rj != null && mono().difference(rj).inSeconds < 60) return;
       if (_pair.isNotEmpty ? mac != _pair : !open) {
         if (_pair.isEmpty) _ctrl.add('no C3 in pairing mode');
         return;
       }
       _peer = d.address;
       _peerMac = mac;
-      _lastRx = DateTime.now();
+      _lastRx = mono();
       _ctrl.add('addr:$mac');
       _ctrl.add('connected');
       return;
     }
     if (_peer != null && d.address == _peer) {
-      _lastRx = DateTime.now();
+      _lastRx = mono();
       _ctrl.add(Uint8List.fromList(b));
     }
   }
@@ -135,7 +136,7 @@ class C3UdpLink implements C3Link {
       return;
     }
     if (_peer != null) {
-      if (DateTime.now().difference(_lastRx).inSeconds > 4) {
+      if (mono().difference(_lastRx).inSeconds > 4) {
         _drop();
         return;
       }
@@ -144,7 +145,7 @@ class C3UdpLink implements C3Link {
         ..setUint32(0, _magic, Endian.little)
         ..setUint8(4, 18);
       _send(p.buffer.asUint8List());
-    } else if (DateTime.now().difference(_lastBeacon).inSeconds > 4) {
+    } else if (mono().difference(_lastBeacon).inSeconds > 4) {
       _ctrl.add('searching C3 (wifi)');
     }
   }
@@ -171,7 +172,7 @@ class C3UdpLink implements C3Link {
 
   @override
   void reject() {
-    if (_peerMac.isNotEmpty) _rejected[_peerMac] = DateTime.now();
+    if (_peerMac.isNotEmpty) _rejected[_peerMac] = mono();
     _drop();
   }
 
@@ -250,7 +251,7 @@ class C3SppLink implements C3Link {
   void _lost(int waitS) {
     _gen = -1;
     _buf = '';
-    _retryAt = DateTime.now().add(Duration(seconds: waitS));
+    _retryAt = mono().add(Duration(seconds: waitS));
     if (_up) {
       _up = false;
       _ctrl.add('disconnected');
@@ -258,7 +259,7 @@ class C3SppLink implements C3Link {
   }
 
   Future<void> _tick() async {
-    if (!_run || _up || _busy || DateTime.now().isBefore(_retryAt)) return;
+    if (!_run || _up || _busy || mono().isBefore(_retryAt)) return;
     _busy = true;
     _ctrl.add('spp connecting');
     try {
@@ -273,9 +274,9 @@ class C3SppLink implements C3Link {
       _ctrl.add('connected');
     } on PlatformException catch (e) {
       _ctrl.add('spp failed:${e.message ?? ''}');
-      _retryAt = DateTime.now().add(const Duration(seconds: 3));
+      _retryAt = mono().add(const Duration(seconds: 3));
     } catch (_) {
-      _retryAt = DateTime.now().add(const Duration(seconds: 3));
+      _retryAt = mono().add(const Duration(seconds: 3));
     } finally {
       _busy = false;
     }
@@ -330,7 +331,7 @@ class C3SerialLink implements C3Link {
   WinSerial? _sp;
   String _cur = '', _buf = '';
   bool _run = false, _up = false, _gotPkt = false;
-  DateTime _openAt = DateTime.now(), _lastPkt = DateTime.now(), _retryAt = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _openAt = mono(), _lastPkt = mono(), _retryAt = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _lastPing = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _t, _poll;
   int _scanIx = 0;
@@ -354,7 +355,7 @@ class C3SerialLink implements C3Link {
 
   String? _nextPort() {
     if (port.isNotEmpty) return port;
-    final now = DateTime.now();
+    final now = mono();
     // หาเอง: ข้ามพอร์ต Bluetooth ของ Windows (เปิดพอร์ตแล้วค้างได้หลายวินาที) — เลือกเองในรายการได้
     final all = WinSerial.list().where((p) => !p.isBluetooth && !(_bad[p.name]?.isAfter(now) ?? false)).toList();
     if (all.isEmpty) return null;
@@ -364,7 +365,7 @@ class C3SerialLink implements C3Link {
 
   void _tick() {
     if (!_run) return;
-    final now = DateTime.now();
+    final now = mono();
     if (_up) {
       if (_sp?.ok != true) {
         _lost('สายหลุด', 2);
@@ -429,7 +430,7 @@ class C3SerialLink implements C3Link {
         try {
           final b = Uint8List.fromList(base64.decode(line.substring(1)));
           _gotPkt = true;
-          _lastPkt = DateTime.now();
+          _lastPkt = mono();
           _ctrl.add(b);
         } catch (_) {}
       }
@@ -442,7 +443,7 @@ class C3SerialLink implements C3Link {
     _sp?.close();
     _sp = null;
     current = '';
-    _retryAt = DateTime.now().add(Duration(seconds: waitS));
+    _retryAt = mono().add(Duration(seconds: waitS));
     if (_up) {
       _up = false;
       _ctrl.add('disconnected');
@@ -486,7 +487,7 @@ class C3AndroidUsbLink implements C3Link {
   Timer? _t;
   String _buf = '';
   bool _run = false, _up = false, _gotPkt = false, _mute = false;
-  DateTime _openAt = DateTime.now(), _lastPkt = DateTime.now(), _lastPing = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _openAt = mono(), _lastPkt = mono(), _lastPing = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// อุปกรณ์ที่ต่ออยู่ (โชว์ในหน้าตั้งค่า)
   static String current = '';
@@ -499,14 +500,14 @@ class C3AndroidUsbLink implements C3Link {
   static String _dropWhy = '';
   static void clearDrops() => _drops.clear();
   static String get dropNote {
-    final now = DateTime.now();
+    final now = mono();
     _drops.removeWhere((d) => now.difference(d).inSeconds > 60);
     if (_drops.length < 2) return '';
     return 'สาย USB หลุด ${_drops.length} ครั้งใน 1 นาที — ${_dropWhy.contains('หาย') ? 'จอมองไม่เห็นบอร์ดเป็นพัก ๆ: เช็กสาย D+ / D- / GND จุดบัดกรี หรือลองสายสำเร็จรูป / ช่อง USB อื่น' : 'จอเห็นบอร์ดแต่อ่านไม่ได้: สัญญาณในสายไม่ดี หรือมีแอปอื่นใช้บอร์ดนี้อยู่ (ปิดแอป Didis ตัวอื่น)'}';
   }
 
   int _ok = 0, _lost = 0, _bad = 0, _seq = -1, _errs = 0, _errs0 = 0;
-  DateTime _qAt = DateTime.now();
+  DateTime _qAt = mono();
 
   void _count(Uint8List b) {
     if (b.length < 10 || b[4] != 4) return; // DN_GW: ~30 ครั้ง/วิ · เลขลำดับ 16 บิตที่ไบต์ 8
@@ -557,12 +558,12 @@ class C3AndroidUsbLink implements C3Link {
         _up = true;
         _seq = -1;
         _ok = _lost = _bad = _errs = _errs0 = 0;
-        _qAt = DateTime.now();
+        _qAt = mono();
         quality = '';
         _mute = false;
         _gotPkt = false;
         _buf = '';
-        _openAt = DateTime.now();
+        _openAt = mono();
         _lastPing = DateTime.fromMillisecondsSinceEpoch(0);
         Native.m.invokeMethod<String>('usbCurrent').then((v) => current = v ?? '').catchError((_) => '');
       } else if (e == 'disconnected') {
@@ -570,7 +571,7 @@ class C3AndroidUsbLink implements C3Link {
         current = '';
       } else if (e.startsWith('usb สายหลุด')) {
         _dropWhy = e;
-        _drops.add(DateTime.now());
+        _drops.add(mono());
       }
       _ctrl.add(e);
       return;
@@ -585,7 +586,7 @@ class C3AndroidUsbLink implements C3Link {
         try {
           final b = Uint8List.fromList(base64.decode(line.substring(1)));
           _gotPkt = true;
-          _lastPkt = DateTime.now();
+          _lastPkt = mono();
           _count(b);
           _ctrl.add(b);
         } catch (_) {
@@ -599,7 +600,7 @@ class C3AndroidUsbLink implements C3Link {
 
   void _tick() {
     if (!_run || !_up) return;
-    final now = DateTime.now();
+    final now = mono();
     _checkQuality(now);
     if (_mute) {
       // บอกสาเหตุค้างไว้ 4 วิ ให้อ่านทัน แล้วขอยืนยันตัวใหม่ (Superlink ตอบเฉพาะหลังได้คำขอยืนยัน — ping อย่างเดียวไม่ตอบ)

@@ -132,7 +132,7 @@ class C3Ble(private val ctx: Context, private val onPacket: (ByteArray) -> Unit,
     /** ตัวนี้ไม่ใช่ C3 ของเรา (C3 ปฏิเสธ) → ตัดแล้วหาตัวอื่น */
     fun reject() {
         val a = curAddr ?: return
-        rejected[a] = System.currentTimeMillis()
+        rejected[a] = android.os.SystemClock.elapsedRealtime()
         try { gatt?.disconnect() } catch (e: Exception) {}
     }
 
@@ -159,7 +159,7 @@ class C3Ble(private val ctx: Context, private val onPacket: (ByteArray) -> Unit,
     }
 
     private fun pickBest(): String? {
-        val now = System.currentTimeMillis()
+        val now = android.os.SystemClock.elapsedRealtime()
         var best: String? = null
         var bestR = -999
         var legacy: String? = null

@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart' hide Text;
 
+import '../data/mono.dart';
 import '../data/hub.dart';
 import '../i18n.dart';
 import '../settings.dart';
@@ -64,7 +65,7 @@ class _CvtSvcCardState extends State<CvtSvcCard> {
   Widget build(BuildContext context) {
     final d = widget.hub.data;
     final raw = d.cvtRaw;
-    final fresh = s.cvtTempOn && d.cvtTemp != null && DateTime.now().difference(d.cvtAt).inSeconds < 5;
+    final fresh = s.cvtTempOn && d.cvtTemp != null && mono().difference(d.cvtAt).inSeconds < 5;
     return Card(
       color: Ui.panel,
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
@@ -76,7 +77,7 @@ class _CvtSvcCardState extends State<CvtSvcCard> {
               cvtSvcStatus(
                   on: s.cvtTempOn,
                   temp: d.cvtTemp,
-                  ageS: DateTime.now().difference(d.cvtAt).inSeconds,
+                  ageS: mono().difference(d.cvtAt).inSeconds,
                   raw: raw,
                   connected: widget.hub.state == LinkState.connected),
               style: TextStyle(color: fresh ? Ui.accent : Ui.text3, fontSize: fresh ? 18 : 12.5)),

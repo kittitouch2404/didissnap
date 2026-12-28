@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'mono.dart';
 import 'app_dirs.dart';
 import 'dart:io';
 
@@ -76,7 +77,7 @@ final List<GMetric> kGMetrics = [
     return v < 0.3 || v > 3.2 ? null : v;
   }),
   GMetric('CVT TEMP', '°C', 40, 120, 0, (d, s) =>
-      d.cvtTemp != null && DateTime.now().difference(d.cvtAt).inSeconds < 5 ? d.cvtTemp : null),
+      d.cvtTemp != null && mono().difference(d.cvtAt).inSeconds < 5 ? d.cvtTemp : null),
   for (var k = 0; k < 4; k++)
     GMetric('CUSTOM ${k + 1}', '', 0, 100, 1, (d, s) => d.custNow(k), custom: k),
   // แรงม้าโดยประมาณจากอากาศเข้า (เบนซิน) — ไว้ดูแนวโน้ม ใช้หน้าไดโนถ้าจะวัดจริง
@@ -88,7 +89,7 @@ final List<GMetric> kGMetrics = [
       return k < sel.length ? HondaLive.value(sel[k]) : null;
     }, honda: k),
   // Wideband AFR ที่ต่อเข้า Superlink เอง (ต่อท้ายสุด ไม่ให้ลำดับค่าเดิมเลื่อน)
-  GMetric('WB AFR', '', 10, 20, 2, (d, s) => d.wbAfr != null && DateTime.now().difference(d.wbAt).inSeconds < 3 ? d.wbAfr : null),
+  GMetric('WB AFR', '', 10, 20, 2, (d, s) => d.wbAfr != null && mono().difference(d.wbAt).inSeconds < 3 ? d.wbAfr : null),
   // ---- กล่องแต่ง Link / MaxxECU / FuelTech (Superlink ฟังสตรีม) · ต่อท้ายเสมอ (ดัชนีเดิมไม่เลื่อน)
   for (final (k, n, u, lo, hi, dc) in kEcuX)
     GMetric(n, u, lo, hi, dc, (d, s) => d.lx(k)),
@@ -266,7 +267,7 @@ class AlertEngine {
   /// แตะปิดหน้าเตือน = เงียบเรื่องนั้น 2 นาที (ยังเห็นแถบเล็ก)
   final Map<String, DateTime> _snooze = {};
   void snooze(String key) {
-    _snooze[key] = DateTime.now().add(const Duration(minutes: 2));
+    _snooze[key] = mono().add(const Duration(minutes: 2));
     _bump.value++;
   }
 
@@ -274,7 +275,7 @@ class AlertEngine {
   Listenable get changes => Listenable.merge([banner, _bump]);
   bool snoozed(String key) {
     final t = _snooze[key];
-    return t != null && DateTime.now().isBefore(t);
+    return t != null && mono().isBefore(t);
   }
 
   static final _t0 = DateTime.fromMillisecondsSinceEpoch(0);
@@ -285,7 +286,7 @@ class AlertEngine {
   bool _oilShown = false, _oilBeeped = false;
 
   void tick(CarData d, bool connected) {
-    final now = DateTime.now();
+    final now = mono();
     if (!connected) {
       _connAt = null;
       banner.value = null;
@@ -365,6 +366,7 @@ class DataLogger {
   IOSink? _out;
   String? file;
   DateTime? _t0;
+  DateTime _m0 = mono(); // จับเวลาผ่านไป (นาฬิกาเครื่องอาจถูกตั้งใหม่กลางไฟล์)
   int rows = 0;
   int _skip = 0;
   List<GMetric> _cols = const []; // คอลัมน์ของไฟล์นี้ (ช่อง Honda ที่ไม่ได้เลือก = ไม่ใส่)
@@ -409,6 +411,7 @@ class DataLogger {
     file = '${d.path}/$name';
     _out = File(file!).openWrite();
     _t0 = n;
+    _m0 = mono();
     rows = 0;
     String head(GMetric m) {
       if (m.honda != null) {
@@ -453,7 +456,7 @@ class DataLogger {
     String f(double? v, int dec) => v == null || v.isNaN ? '' : v.toStringAsFixed(dec);
     String two(int x) => x.toString().padLeft(2, '0');
     o.writeln([
-      (now.difference(_t0!).inMilliseconds / 1000).toStringAsFixed(s.logHz > 10 ? 2 : 1),
+      (mono().difference(_m0).inMilliseconds / 1000).toStringAsFixed(s.logHz > 10 ? 2 : 1),
       '${two(now.hour)}:${two(now.minute)}:${two(now.second)}',
       for (final m in _cols) f(m.get(d, s), metricDec(m) + 1),
     ].join(','));
@@ -525,7 +528,7 @@ class GpsCal extends ChangeNotifier {
       return;
     }
     err = '';
-    last = DateTime.now();
+    last = mono();
     final spd = (e['spd'] as num?)?.toDouble() ?? -1;
     final sa = (e['sacc'] as num?)?.toDouble() ?? -1;
     sacc = sa;
@@ -539,7 +542,7 @@ class GpsCal extends ChangeNotifier {
     gpsKmh = g;
     d.gpsFix(g < 2 ? 0 : g);   // จอดนิ่ง GPS ชอบแกว่ง 0-2 km/h
     // เรียนรู้ตัวคูณ: ใช้ตัวอย่างห่างกัน ≥ 0.9 วิ (GPS บางเครื่องส่งถี่ 5-10 ครั้ง/วิ)
-    final now = DateTime.now();
+    final now = mono();
     if (now.difference(_calAt).inMilliseconds < 900) {
       notifyListeners();
       return;

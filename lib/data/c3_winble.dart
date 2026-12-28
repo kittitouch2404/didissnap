@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:universal_ble/universal_ble.dart';
 
+import 'mono.dart';
 import 'c3_link.dart';
 
 class C3WinBleLink implements C3Link {
@@ -61,7 +62,7 @@ class C3WinBleLink implements C3Link {
   }
 
   String? _pickBest() {
-    final now = DateTime.now();
+    final now = mono();
     String? best, legacy;
     var bestR = -9999;
     _seen.forEach((a, v) {
@@ -197,7 +198,7 @@ class C3WinBleLink implements C3Link {
   void reject() {
     final id = _cur;
     if (id == null) return;
-    _rejected[id.toLowerCase()] = DateTime.now();
+    _rejected[id.toLowerCase()] = mono();
     UniversalBle.disconnect(id).catchError((_) {});
   }
 

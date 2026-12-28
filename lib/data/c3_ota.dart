@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
+import 'mono.dart';
 import 'app_log.dart';
 import 'native.dart';
 
@@ -111,11 +112,11 @@ class C3Ota extends ChangeNotifier {
   void cancel() => _cancel = true;
 
   Future<bool> _waitSt(Set<int> want, Duration t) async {
-    final end = DateTime.now().add(t);
-    while (DateTime.now().isBefore(end)) {
+    final end = mono().add(t);
+    while (mono().isBefore(end)) {
       if (want.contains(_st)) return true;
       _stWait = Completer<void>();
-      await _stWait!.future.timeout(end.difference(DateTime.now()), onTimeout: () {});
+      await _stWait!.future.timeout(end.difference(mono()), onTimeout: () {});
     }
     return want.contains(_st);
   }

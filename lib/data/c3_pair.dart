@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
+import 'mono.dart';
 import '../settings.dart';
 
 /// จับคู่แอปกับ C3 ตัวเดียว (กันต่อผิดคันตอนจอดรวมกัน) — ดู didinow.h (DN_AUTH / DN_AUTHST)
@@ -33,7 +34,7 @@ class C3Pair extends ChangeNotifier {
 
   int get openLeft {
     if (open < 0) return -1;
-    final l = open - DateTime.now().difference(openAt).inSeconds;
+    final l = open - mono().difference(openAt).inSeconds;
     return l > 0 ? l : 0;
   }
 
@@ -73,7 +74,7 @@ class C3Pair extends ChangeNotifier {
     res = e[5];
     final o = e[6];
     open = o == 255 ? -1 : o * 2;
-    openAt = DateTime.now();
+    openAt = mono();
     final n = e[7];
     c3 = _str(e, 8, 16);
     screens = [for (var i = 0; i < n && 24 + i * 8 < e.length; i++) _str(e, 24 + i * 8, 8)];
@@ -82,7 +83,7 @@ class C3Pair extends ChangeNotifier {
     if (e.length >= 113) fw = _str(e, 97, 16);
     legacy = false;
     if (res == 0) {
-      deniedAt = DateTime.now();
+      deniedAt = mono();
     } else if (addr.isNotEmpty && (s.c3PairAddr.toUpperCase() != addr.toUpperCase() || s.c3PairName != c3)) {
       s.c3PairAddr = addr;
       s.c3PairName = c3;

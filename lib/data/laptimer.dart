@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'mono.dart';
 import 'app_dirs.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -245,12 +246,12 @@ class LapTimer extends ChangeNotifier {
   double? _hLat, _hLon;
 
   double get hz {
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final now = mono().millisecondsSinceEpoch;
     _fixTimes.removeWhere((t) => now - t > 5000);
     return _fixTimes.length / 5;
   }
 
-  bool get hasFix => DateTime.now().difference(lastFix).inSeconds < 3 && lat != null;
+  bool get hasFix => mono().difference(lastFix).inSeconds < 3 && lat != null;
 
   // ---------------- session ----------------
   LapSession? cur;
@@ -338,8 +339,8 @@ class LapTimer extends ChangeNotifier {
       if (!far) {
         _farSince = null;
       } else {
-        _farSince ??= DateTime.now();
-        if (DateTime.now().difference(_farSince!).inSeconds > 60) {
+        _farSince ??= mono();
+        if (mono().difference(_farSince!).inSeconds > 60) {
           _farSince = null;
           AppLog.i('Lap auto stop (left the track)');
           stopSession();
@@ -387,7 +388,7 @@ class LapTimer extends ChangeNotifier {
       return;
     }
     err = '';
-    final now = DateTime.now();
+    final now = mono();
     final la = (e['lat'] as num).toDouble(), lo = (e['lon'] as num).toDouble();
     final t = (e['t'] as num).toInt();
     final ha = (e['hacc'] as num?)?.toDouble() ?? -1;
@@ -462,8 +463,8 @@ class LapTimer extends ChangeNotifier {
     }
     final tt = ln.cross(prev.lat, prev.lon, la, lo);
     if (tt == null) return;
-    if (DateTime.now().difference(_lastCross).inSeconds < 10) return; // กันตัดซ้ำ
-    _lastCross = DateTime.now();
+    if (mono().difference(_lastCross).inSeconds < 10) return; // กันตัดซ้ำ
+    _lastCross = mono();
     final ct = (prev.t + (t - prev.t) * tt).round();
     final idx = s.pts.length - 1;
     if (_curT0 != null) {
@@ -494,7 +495,7 @@ class LapTimer extends ChangeNotifier {
   /// เวลารอบปัจจุบัน (ms) — null = ยังไม่ผ่านเส้นสตาร์ต
   int? get curMs {
     if (!active || _curT0 == null || cur!.pts.isEmpty) return null;
-    final nowGps = DateTime.now().millisecondsSinceEpoch - _wallOff - _gpsT0;
+    final nowGps = mono().millisecondsSinceEpoch - _wallOff - _gpsT0;
     return math.max(0, nowGps - _curT0!);
   }
 
@@ -578,7 +579,7 @@ class LapTimer extends ChangeNotifier {
       }
       return;
     }
-    final t = DateTime.now().millisecondsSinceEpoch - _wallOff - _gpsT0;
+    final t = mono().millisecondsSinceEpoch - _wallOff - _gpsT0;
     final d = hub.data, st = hub.settings;
     final conn = hub.state == LinkState.connected;
     String f(double? v, int dec) => v == null || !v.isFinite ? '' : v.toStringAsFixed(dec + 1);
@@ -655,7 +656,7 @@ class LapTimer extends ChangeNotifier {
   /// ตั้งเส้นสตาร์ตตรงตำแหน่งปัจจุบัน — คืนข้อความผิดพลาด (null = สำเร็จ)
   String? setLineHere() {
     if (!hasFix) return 'ยังไม่มีสัญญาณ GPS';
-    if (heading == null || DateTime.now().difference(_lastHdgAt).inSeconds > 30) {
+    if (heading == null || mono().difference(_lastHdgAt).inSeconds > 30) {
       return 'ยังไม่รู้ทิศ — ขับผ่านเส้นสตาร์ตช้า ๆ แล้วกดตอนอยู่บนเส้น';
     }
     return setLineAt(lat!, lon!, heading!);
@@ -689,7 +690,7 @@ class LapTimer extends ChangeNotifier {
     if (ln == null) return 'ตั้งเส้นสตาร์ตก่อน';
     if (ln.splits.length >= 3) return 'จุดแบ่งครบ 3 จุดแล้ว (4 ช่วง)';
     if (!hasFix) return 'ยังไม่มีสัญญาณ GPS';
-    if (heading == null || DateTime.now().difference(_lastHdgAt).inSeconds > 30) {
+    if (heading == null || mono().difference(_lastHdgAt).inSeconds > 30) {
       return 'ยังไม่รู้ทิศ — กดตอนรถกำลังวิ่งผ่านจุดนั้น';
     }
     return addSplitAt(lat!, lon!, heading!);

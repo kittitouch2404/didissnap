@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:flutter/services.dart';
 
+import 'mono.dart';
 import 'app_log.dart';
 import 'car_data.dart';
 import 'c3_cal.dart';
@@ -127,7 +128,7 @@ class C3Source implements CarSource {
         // ยืนยันตัวกับ C3 ก่อน (จับคู่) — C3 เฟิร์มแวร์เก่าไม่ตอบใน 3 วิ = ใช้ได้ตามเดิม
         _authed = false;
         _authSt = false;
-        _connAt = DateTime.now();
+        _connAt = mono();
         _kicked = false;
         final pair = _hub?.c3pair;
         // ส่งคำขอยืนยันซ้ำหลายครั้ง: ตอนเพิ่งต่อ (เปิดเครื่อง/Bluetooth ธรรมดา) แพ็กแรกมักหลุด
@@ -175,7 +176,7 @@ class C3Source implements CarSource {
       return;
     }
     if (e is! Uint8List || e.length < 6) return;
-    _anyRx = DateTime.now();
+    _anyRx = mono();
     final b = ByteData.sublistView(e);
     if (b.getUint32(0, Endian.little) != _magic) return;
     switch (e[4]) {
@@ -212,7 +213,7 @@ class C3Source implements CarSource {
               d.linkx[i] = v <= -998 || v.isNaN ? null : v;
               if (d.linkx[i] != null && d.linkx[i] != 0) CarData.linkxSeen[i] = true;
             }
-            d.linkAt = DateTime.now();
+            d.linkAt = mono();
             CarData.linkSeen = true;
           }
         }
@@ -312,13 +313,13 @@ class C3Source implements CarSource {
     _link = link;
     _proto0 = b.getUint8(6);
     // กล่องยังอยู่โหมด Link แต่ในแอปปิดไปแล้ว → สั่งกลับโหมด OBD (ไม่เกินทุก 3 วิ)
-    if (_proto0 >= 9 && _proto0 <= 16 && !hub.settings.linkEcu && DateTime.now().difference(_linkOffAt).inSeconds >= 3) {
-      _linkOffAt = DateTime.now();
+    if (_proto0 >= 9 && _proto0 <= 16 && !hub.settings.linkEcu && mono().difference(_linkOffAt).inSeconds >= 3) {
+      _linkOffAt = mono();
       _tr.write(_cmd(3, 0));
     }
     final afrMode = b.getUint8(7);
     _rate = b.getUint16(10, Endian.little);
-    _last = DateTime.now();
+    _last = mono();
     if (_link != 2 && _link != 0) return; // ยังไม่ได้ค่ารถ
     // C3 ปรับค่าให้แล้ว (gain/offset) · ความเร็วดิบ = ถอดเกนของ C3 ออก (ไว้เทียบ GPS)
     final cal = hub.c3cal;
@@ -354,7 +355,7 @@ class C3Source implements CarSource {
       final w = f(72);
       if (w > 5 && w < 30) {
         d.wbAfr = w;
-        d.wbAt = DateTime.now();
+        d.wbAt = mono();
         CarData.wbSeen = true;
       } else {
         d.wbAfr = null;
@@ -397,7 +398,7 @@ class C3Source implements CarSource {
   void _fullReconnect(String why) {
     final hub = _hub;
     if (hub == null || !_running || _dropPending || hub.c3ota.running) return;
-    if (DateTime.now().difference(hub.c3pair.deniedAt).inSeconds < 20) return; // ตัดเองเพราะจับคู่กับคันอื่น
+    if (mono().difference(hub.c3pair.deniedAt).inSeconds < 20) return; // ตัดเองเพราะจับคู่กับคันอื่น
     _dropPending = true;
     AppLog.i('Superlink: $why -> ต่อใหม่ทั้งหมด');
     // สาย USB: ตัวต่อสายเปิดพอร์ตใหม่เองใน 1 วิ → ต้องเริ่มใหม่ก่อนหน้านั้น (เดิม 1.2 วิ = เพิ่งเปิดได้ก็ถูกปิดแล้วเปิดซ้ำ)
@@ -410,14 +411,14 @@ class C3Source implements CarSource {
     final hub = _hub;
     if (hub == null || !_running) return;
     // สาย USB หลุดแล้ว = บอกทันที ไม่รอค่าเก่าหมดอายุ (เดิมยังขึ้นว่าต่ออยู่อีก 1.5 วิ บังข้อความสายหลุด)
-    final fresh = DateTime.now().difference(_last).inMilliseconds < 1500 && (_tr is! C3AndroidUsbLink || _bleState == 'connected');
+    final fresh = mono().difference(_last).inMilliseconds < 1500 && (_tr is! C3AndroidUsbLink || _bleState == 'connected');
     if (_tr is C3AndroidUsbLink && _bleState == 'connected' && !_authSt && !hub.c3ota.running &&
-        DateTime.now().difference(_connAt).inSeconds >= 5 && DateTime.now().difference(_authAsk).inSeconds >= 2) {
-      _authAsk = DateTime.now();
+        mono().difference(_connAt).inSeconds >= 5 && mono().difference(_authAsk).inSeconds >= 2) {
+      _authAsk = mono();
       _write(hub.c3pair.packet(0));
     }
     // ต่ออยู่ ยืนยันแล้ว เคยได้ค่ารถในรอบนี้ แต่ค่ารถหยุดมาเกิน 8 วิ (ค่าค้าง) → ต่อใหม่ทั้งหมด (ไม่เกินทุก 30 วิ)
-    final now = DateTime.now();
+    final now = mono();
     if (_bleState == 'connected' && _authed && _last.isAfter(_connAt) && !hub.c3ota.running && !hub.dynoActive &&
         now.difference(_last).inSeconds >= 8 && now.difference(_staleKick).inSeconds >= 30) {
       _staleKick = now;
@@ -427,7 +428,7 @@ class C3Source implements CarSource {
     // ต่อติดแต่ไม่มีอะไรส่งมาเลยเกิน 10 วิ (ลิงก์ค้างตอนเปิดเครื่อง) → ต่อใหม่เอง ไม่ต้องกดเอง
     if (_bleState == 'connected' && !_kicked && !hub.c3ota.running) {
       final since = _anyRx.isAfter(_connAt) ? _anyRx : _connAt;
-      if (DateTime.now().difference(since).inSeconds >= 10) {
+      if (mono().difference(since).inSeconds >= 10) {
         _kicked = true;
         AppLog.i('Superlink: connected but silent 10 s -> reconnect');
         hub.restart();
@@ -436,7 +437,7 @@ class C3Source implements CarSource {
     }
     if (hub.dynoActive && _bleState == 'connected') {
       // วัดไดโน: ให้ C3 ถามแค่รอบ/ความเร็ว/TPS (ต่ออายุทุก 1 วิ — C3 หมดอายุเองใน 2.5 วิ)
-      final now = DateTime.now();
+      final now = mono();
       if (now.difference(_dynoSent).inMilliseconds >= 900) {
         _dynoSent = now;
         _tr.write(_cmd(5, 0));
@@ -452,7 +453,7 @@ class C3Source implements CarSource {
     } else if (_bleState == 'connected') {
       hub.setLink(this, LinkState.connecting, _authed ? (_tr is C3AndroidUsbLink && C3AndroidUsbLink.quality.isNotEmpty ? 'สาย USB ส่งไม่ครบ — ${C3AndroidUsbLink.quality}' : 'Superlink ต่อแล้ว — รอค่า') : _tr is C3AndroidUsbLink ? 'เปิดสาย USB ${C3AndroidUsbLink.current} แล้ว — รอ Superlink ตอบ' : 'Superlink ต่อแล้ว — กำลังยืนยันการจับคู่');
     } else {
-      final denied = DateTime.now().difference(hub.c3pair.deniedAt).inSeconds < 20;
+      final denied = mono().difference(hub.c3pair.deniedAt).inSeconds < 20;
       hub.setLink(
           this,
           LinkState.connecting,
@@ -878,7 +879,7 @@ class C3Source implements CarSource {
   void _custVals(ByteData b) {
     final d = _hub?.data;
     if (d == null) return;
-    final now = DateTime.now();
+    final now = mono();
     void put(int slot, double v) {
       final k = _custOf(slot);
       if (k < 0) {

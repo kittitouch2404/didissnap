@@ -2,6 +2,7 @@
 //  ทำงานในเครื่องทั้งหมด (ไม่ใช้เน็ต) · แต่ละเรื่องมีช่วงพักกันพูดซ้ำถี่
 import 'package:flutter/foundation.dart';
 
+import 'mono.dart';
 import '../settings.dart';
 import 'app_log.dart';
 import 'car_data.dart';
@@ -58,11 +59,11 @@ class DriveAssistant {
 
   bool _ready(String k, int sec) {
     final t = _last[k];
-    return t == null || DateTime.now().difference(t).inSeconds >= sec;
+    return t == null || mono().difference(t).inSeconds >= sec;
   }
 
   void say(String k, String text, {int level = 0}) {
-    _last[k] = DateTime.now();
+    _last[k] = mono();
     msg.value = (text, level, ++_seq);
     AppLog.i('ผู้ช่วย: $text');
     if (s.asVoice) Native.ttsSpeak(text, rate: s.asRate, vol: s.asVol, pitch: s.asPitch);
@@ -83,7 +84,7 @@ class DriveAssistant {
       _conn = conn;
       return;
     }
-    final now = DateTime.now();
+    final now = mono();
     // DataHub เรียกทุก 0.1 วิ → ทำงานจริงวินาทีละครั้ง (ยกเว้นตอนต่อติด / หลุด)
     if (conn == _conn && now.difference(_lastT).inMilliseconds < 1000) return;
     _lastT = now;

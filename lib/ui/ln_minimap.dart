@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' hide Text;
 
+import '../data/mono.dart';
 import '../data/hub.dart';
 import '../data/native.dart';
 import '../i18n.dart';
@@ -79,7 +80,7 @@ class _LnMiniMapState extends State<LnMiniMap> {
       _lastLon = lap.lon;
       if (lap.heading != null) _lastHdg = lap.heading;
     }
-    final fresh = DateTime.now().difference(lap.lastFix).inSeconds < 5;
+    final fresh = mono().difference(lap.lastFix).inSeconds < 5;
     final st = MapStyle.of(s.lnMapStyle);
     Widget zb(IconData ic, int dz) => Material(
           color: const Color(0xCC111418),

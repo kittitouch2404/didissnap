@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
+import 'mono.dart';
 import 'app_log.dart';
 import 'car_data.dart';
 import 'custom_pid.dart';
@@ -606,7 +607,7 @@ class ElmSource implements CarSource {
     // ค่าที่อ่านพลาดติดกัน 4 ครั้ง: เดิมทิ้งถาวร (ต้องเข้าหน้ารวม OBD2 ถึงจะกลับมา)
     //  ตอนนี้พักไว้แล้วลองใหม่เป็นระยะ: รถบอกว่ารองรับ = ทุก 10 วิ · ไม่ได้บอก = ทุก 60 วิ
     final retryAt = <String, DateTime>{};
-    bool canTry(String p) => (miss[p] ?? 0) < 4 || !DateTime.now().isBefore(retryAt[p] ?? DateTime(0));
+    bool canTry(String p) => (miss[p] ?? 0) < 4 || !mono().isBefore(retryAt[p] ?? DateTime(0));
     void afterTry(String p, bool ok) {
       if (ok) {
         miss[p] = 0;
@@ -618,7 +619,7 @@ class ElmSource implements CarSource {
         final pid = p.length == 2 ? int.tryParse(p, radix: 16) : null;
         final sup = hub.data.supportedPids;
         final known = pid != null && sup.contains(pid);
-        retryAt[p] = DateTime.now().add(Duration(seconds: known ? 10 : 60));
+        retryAt[p] = mono().add(Duration(seconds: known ? 10 : 60));
       }
     }
     var si = 0;
@@ -682,7 +683,7 @@ class ElmSource implements CarSource {
         }
         // ก้อนข้อมูล Honda ที่เลือกในหน้าสแกน (สาย J2534 · รถ CAN): ทีละก้อน เว้นตามที่ตั้ง
         if (honda && _isCan && HondaLive.neededDids(cs).isNotEmpty &&
-            DateTime.now().difference(_hAt).inMilliseconds >= cs.hondaGap) {
+            mono().difference(_hAt).inMilliseconds >= cs.hondaGap) {
           order.add('H');
         }
         // ค่าที่เปลี่ยนช้า (น้ำ/แบต/IAT ...) แทรกทุก 4 รอบ ให้รอบเครื่องได้คิวมากที่สุด
@@ -837,7 +838,7 @@ class ElmSource implements CarSource {
 
   Future<bool> _pollBlk(ElmSession ses) async {
     final dids = HondaLive.neededDids(_hub!.settings);
-    _hAt = DateTime.now();
+    _hAt = mono();
     if (dids.isEmpty) return true;
     _hi %= dids.length;
     // แบบ HDS: ถามทีละ 5 ก้อน (22 D1 D2 ... D5) → เร็วกว่าถามทีละก้อน 2-3 เท่า · ใช้เฉพาะก้อนที่รู้ความยาวแล้ว
@@ -914,7 +915,7 @@ class ElmSource implements CarSource {
     final v = cvtFormula(s.cvtFml, a, bb);
     if (v < -40 || v > 200) return false;
     d.cvtTemp = v;
-    d.cvtAt = DateTime.now();
+    d.cvtAt = mono();
     return true;
   }
 
@@ -948,7 +949,7 @@ class ElmSource implements CarSource {
     final v = evalFormula(c.formula, b);
     if (v == null) return false;
     d.cust[k] = v;
-    d.custAt[k] = DateTime.now();
+    d.custAt[k] = mono();
     return true;
   }
 
@@ -998,7 +999,7 @@ class ElmSource implements CarSource {
       final v = evalFormula(c.formula, b);
       if (v == null) continue;
       d.cust[k] = v;
-      d.custAt[k] = DateTime.now();
+      d.custAt[k] = mono();
     }
   }
 

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import '../data/mono.dart';
 import '../i18n.dart';
 import 'package:archive/archive.dart';
 import 'package:image_picker/image_picker.dart';
@@ -2683,7 +2684,7 @@ class _CvtTempSectionState extends State<_CvtTempSection> {
   @override
   Widget build(BuildContext context) {
     final s = widget.s, d = widget.hub.data;
-    final fresh = d.cvtTemp != null && DateTime.now().difference(d.cvtAt).inSeconds < 5;
+    final fresh = d.cvtTemp != null && mono().difference(d.cvtAt).inSeconds < 5;
     return _FoldList(scroll: false, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const _Header('อุณหภูมิน้ำมันเกียร์ CVT (ทดลอง)'),
       SwitchListTile(

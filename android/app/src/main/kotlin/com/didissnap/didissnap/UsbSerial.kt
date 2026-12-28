@@ -36,7 +36,7 @@ class UsbSerial(private val ctx: Context, private val onData: (ByteArray) -> Uni
     private val claimed = ArrayList<UsbInterface>()
     private var loop: Thread? = null
     private var reader: Thread? = null
-    private var askedAt = 0L
+    private var askedAt = -20000L
     /** รอบการทำงาน: เธรดของรอบเก่า (หยุดไปแล้ว) ห้ามแตะพอร์ตของรอบใหม่ */
     @Volatile private var gen = 0
 
@@ -124,7 +124,7 @@ class UsbSerial(private val ctx: Context, private val onData: (ByteArray) -> Uni
         val d = pick()
         if (d == null) { state("usb no device"); return }
         if (!usb.hasPermission(d)) {
-            val now = System.currentTimeMillis()
+            val now = android.os.SystemClock.elapsedRealtime()
             if (now - askedAt > 15000) {      // ถามสิทธิ์ (หน้าต่างของระบบ) ไม่ถี่เกิน 15 วิ
                 askedAt = now
                 val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0

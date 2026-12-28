@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'mono.dart';
 import '../settings.dart';
 import 'car_data.dart';
 import 'hub.dart';
@@ -32,7 +33,7 @@ class CydLink extends ChangeNotifier {
     if (!settings.cydLink) return 'ปิดอยู่';
     if (_sock == null) return 'กำลังเริ่ม...';
     final found = _cyd != null &&
-        DateTime.now().difference(_lastBeacon) < const Duration(seconds: 5);
+        mono().difference(_lastBeacon) < const Duration(seconds: 5);
     final sending = hub.state == LinkState.connected &&
         settings.source != SourceType.esp32;
     final who = found ? 'เจอจอ CYD ที่ ${_cyd!.address}' : 'ยังไม่เจอจอ CYD (ส่งแบบ broadcast ${_bcast.length} วง)';
@@ -52,7 +53,7 @@ class CydLink extends ChangeNotifier {
         if (t.startsWith('CYD-OBD')) {
           final first = _cyd == null || _cyd!.address != dg.address.address;
           _cyd = dg.address;
-          _lastBeacon = DateTime.now();
+          _lastBeacon = mono();
           if (first) notifyListeners();
         }
       });
@@ -73,7 +74,7 @@ class CydLink extends ChangeNotifier {
       v == null || v.isNaN ? '' : v.toStringAsFixed(dec);
 
   static double? _cvtT(CarData d) =>
-      d.cvtTemp != null && DateTime.now().difference(d.cvtAt).inSeconds < 5 ? d.cvtTemp : null;
+      d.cvtTemp != null && mono().difference(d.cvtAt).inSeconds < 5 ? d.cvtTemp : null;
 
   String _line() {
     final d = hub.data;
@@ -110,7 +111,7 @@ class CydLink extends ChangeNotifier {
       }
       _bcast = out;
     } catch (_) {}
-    _bcastAt = DateTime.now();
+    _bcastAt = mono();
     _bcastBusy = false;
   }
 
@@ -135,7 +136,7 @@ class CydLink extends ChangeNotifier {
     if (s == null || !settings.cydLink) return;
     // โหมด ESP32: จอ CYD เป็นคนอ่านรถเอง ไม่ต้องส่งกลับไป
     if (hub.state != LinkState.connected || settings.source == SourceType.esp32) return;
-    final now = DateTime.now();
+    final now = mono();
     if (now.difference(_bcastAt) > const Duration(seconds: 5)) _refreshBcast();
     final data = utf8.encode(_line());
     // ทุก ~2 วินาที ส่งชื่อ/หน่วย/ช่วงของ Custom PID ให้จอ CYD
