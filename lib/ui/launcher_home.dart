@@ -1981,7 +1981,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
           )
         : !_npOk
         ? GestureDetector(
-            onTap: () => Native.m.invokeMethod<bool>('mediaAccess').then((_) {}, onError: (_) {}),
+            onTap: () => showMediaAccessGuide(context),
             child: Text('${AppCatalog.labels[s.lnMusic] ?? ''}\nแตะเพื่อเปิดสิทธิ์โชว์ชื่อเพลง', maxLines: 2, style: _t(14, c: const Color(0xFFFFB27A))),
           )
         : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -3886,4 +3886,44 @@ class _PressScaleState extends State<_PressScale> {
         onPointerCancel: (_) => setState(() => _down = false),
         child: AnimatedScale(scale: _down ? 0.95 : 1, duration: const Duration(milliseconds: 110), child: widget.child),
       );
+}
+
+/// เปิดสิทธิ์อ่านชื่อเพลง: Android 13+ ล็อกสิทธิ์นี้กับแอปที่ลงจากไฟล์ APK → บอกขั้นตอนปลดล็อกก่อน · รุ่นเก่ากว่า = เปิดหน้าสิทธิ์เลย
+Future<void> showMediaAccessGuide(BuildContext context) async {
+  Future<void> go(String m) async {
+    try {
+      await Native.m.invokeMethod<bool>(m);
+    } catch (_) {}
+  }
+
+  int sdk = 0;
+  try {
+    sdk = await Native.m.invokeMethod<int>('sdkInt') ?? 0;
+  } catch (_) {}
+  if (sdk < 33 || !context.mounted) return go('mediaAccess');
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('เปิดสิทธิ์โชว์ชื่อเพลง'),
+      content: const SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Text(
+            '1. กด "เปิดหน้าสิทธิ์" → Didi Launcher → เปิดสวิตช์\n'
+            '    เปิดได้เลย = เสร็จ · ขึ้น "การตั้งค่าที่จำกัด" = กดตกลง แล้วทำข้อ 2\n\n'
+            '2. กลับมาที่นี่ กด "เปิดรายการแอป" → Didi Launcher → จุด ⋮ มุมขวาบน → "อนุญาตการตั้งค่าที่จำกัด"\n\n'
+            '3. กด "เปิดหน้าสิทธิ์" อีกครั้ง แล้วเปิดสวิตช์\n\n'
+            'ไม่มีจุด ⋮ = จอรุ่นนี้ตัดเมนูออก ต้องสั่งผ่านคอม (ADB):\n'
+            'adb shell appops set com.didissnap.launcher ACCESS_RESTRICTED_SETTINGS allow',
+            style: TextStyle(fontSize: 15, height: 1.45),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('ปิด')),
+        TextButton(onPressed: () => go('appList'), child: const Text('เปิดรายการแอป')),
+        FilledButton(onPressed: () => go('mediaAccess'), child: const Text('เปิดหน้าสิทธิ์')),
+      ],
+    ),
+  );
 }

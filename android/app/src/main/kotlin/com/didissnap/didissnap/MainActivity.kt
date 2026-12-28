@@ -246,6 +246,15 @@ class MainActivity : FlutterActivity() {
                         result.success(mapOf("ok" to false))
                     }
                 }
+                // รายการแอปของเครื่อง (ปลด "การตั้งค่าที่จำกัด": จุด ⋮ ไม่ขึ้นถ้าเปิดหน้าข้อมูลแอปตรง ๆ จากในแอป → ให้เข้าผ่านรายการ)
+                "appList" -> {
+                    var ok = false
+                    for (a in listOf("android.settings.MANAGE_ALL_APPLICATIONS_SETTINGS", "android.settings.APPLICATION_SETTINGS", "android.settings.SETTINGS")) {
+                        try { startActivity(Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); ok = true; break } catch (e: Exception) {}
+                    }
+                    result.success(ok)
+                }
+                "sdkInt" -> result.success(Build.VERSION.SDK_INT)
                 "mediaAccess" -> {
                     try {
                         startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -310,7 +319,10 @@ class MainActivity : FlutterActivity() {
                 "c3Write" -> result.success(c3?.write(call.argument<ByteArray>("b") ?: ByteArray(0)) ?: false)
                 "usbStart" -> {
                     if (linksOff) { result.success(false); return@setMethodCallHandler }
-                    if (usbSer == null) usbSer = UsbSerial(this, { b -> usbSink?.success(b) }, { st -> usbSink?.success(st) })
+                    if (usbSer == null) usbSer = UsbSerial(this, { b -> usbSink?.success(b) }, { st ->
+                        if (st.startsWith("usb สายหลุด")) BleAutoStart.log(this, st)   // ดูคู่กับเวลาที่จอดับ / แอปเริ่มใหม่ได้ในหน้าเดียว
+                        usbSink?.success(st)
+                    })
                     usbSer?.start()
                     result.success(true)
                 }
@@ -1326,7 +1338,8 @@ class MainActivity : FlutterActivity() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= 15) BleAutoStart.log(this, "ระบบเตือนแรมใกล้หมด (ระดับ $level)")
+        // 20 (UI_HIDDEN) = แค่แอปถูกซ่อน ไม่ใช่แรมหมด · แรมน้อยจริง = 15 (ตอนอยู่หน้าจอ) และ 40 ขึ้นไป (ตอนอยู่เบื้องหลัง)
+        if (level == 15 || level >= 40) BleAutoStart.log(this, "ระบบเตือนแรมใกล้หมด (ระดับ $level)")
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

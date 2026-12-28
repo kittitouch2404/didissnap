@@ -36,7 +36,7 @@ object CrashNote {
         val last = try { f(app).takeIf { it.exists() }?.readText() ?: "" } catch (_: Exception) { "" }
         val p = last.split('|')
         if (p.size >= 3 && p[0] == "alive") {
-            BleAutoStart.log(app, "⚠ รอบก่อนแอปหายไปเอง (ไม่ได้ปิดตามปกติ) · ยังทำงานอยู่ล่าสุด ${p[1]} · หน้า ${p[2]}" + (p.getOrNull(3)?.let { " · $it" } ?: ""))
+            BleAutoStart.log(app, "⚠ รอบก่อนแอปหายไปเอง (ไม่ได้ปิดตามปกติ · เพิ่งดับกุญแจ = จอสั่งปิดเอง ไม่ใช่แอปพัง) · ยังทำงานอยู่ล่าสุด ${p[1]} · หน้า ${p[2]}" + (p.getOrNull(3)?.let { " · $it" } ?: ""))
             Thread {
                 try {
                     // อ่าน logcat ได้เฉพาะของแอปเราเอง — หาข้อความ error ช่วงก่อนแอปหาย
