@@ -86,6 +86,7 @@ void main() {
       }
     }
 
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300))); // โหลดไฟล์สกินจริง
     await run();
     expect(t.takeException(), isNull);
     expect(find.text('MAP'), findsOneWidget);
