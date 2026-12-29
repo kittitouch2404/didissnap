@@ -82,6 +82,17 @@ inline void txStatus(int* txErr, int* busOff) {
   *busOff = st.state == TWAI_STATE_BUS_OFF ? 1 : 0;
 }
 
+// CAN หยุดเอง (bus-off = เจอสัญญาณรบกวนจนตัวรับส่งตัดตัวเอง) → สั่งกู้ ไม่ต้องหารถใหม่ทั้งหมด · คืน true = เจออาการนี้
+inline bool heal() {
+  if (!on) return false;
+  twai_status_info_t st = {};
+  if (twai_get_status_info(&st) != ESP_OK) return false;
+  if (st.state == TWAI_STATE_BUS_OFF) { twai_initiate_recovery(); return true; }
+  if (st.state == TWAI_STATE_STOPPED) { twai_start(); return true; }
+  if (st.state == TWAI_STATE_RUNNING && st.msgs_to_tx >= 3) twai_clear_transmit_queue();   // คำถามเก่าค้างคิว
+  return false;
+}
+
 static void drain() {
   twai_message_t m;
   while (twai_receive(&m, 0) == ESP_OK) {}

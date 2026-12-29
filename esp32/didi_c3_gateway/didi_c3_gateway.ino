@@ -30,9 +30,9 @@
 #define FW_SUFFIX ""
 #endif
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.27" FW_SUFFIX   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.29" FW_SUFFIX   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.27" FW_SUFFIX   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.29" FW_SUFFIX   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -53,6 +53,7 @@
 #include "usblink.h"    // สาย USB ต่อคอม (โปรแกรม Didissnap บน Windows)     // ส่งค่าทาง WiFi (ฮอตสปอตมือถือ) ให้จอแอนดรอยด์ที่ไม่มี BLE
 #endif
 #include "custeval.h"
+#include "canhold.h"
 #include "canobd.h"
 #include "kline.h"
 #if ROM_CN2
@@ -222,6 +223,10 @@ static uint8_t carLink = DN_LINK_WAIT;
 static uint32_t lastOk = 0, answers = 0, rateT = 0;
 static uint16_t rate = 0;
 static int fails = 0;
+static CanHold hold;                 // รถเงียบชั่วคราว: รอก่อน ไม่รีบตัด
+static bool holdBusOff = false;      // รอบนี้ CAN หยุดเอง (bus-off)
+static volatile bool infoNow = false;   // มีข้อความให้ loop() ส่งขึ้นแอป
+static void holdOver();
 
 // ---------------------------------------------------------------- ส่งคำถาม OBD ผ่านโปรโตคอลที่ต่อได้
 static int ask(const uint8_t* req, int rl, uint8_t* resp, int maxLen, uint32_t tmo = 0, bool multi = false, int expect = 0) {
@@ -342,6 +347,7 @@ static bool pid(uint8_t p) {
       break;
   }
   fails = 0;
+  if (hold.gap) holdOver();
   lastOk = millis();
   answers++;
   return true;
@@ -607,6 +613,8 @@ static bool tryK(bool fast, bool lineIdle = false) {
   return false;
 }
 static void disconnect() {
+  hold.reset();
+  holdBusOff = false;
   for (int i = 0; i < DN_NTURBO; i++) R.tb[i] = NAN;
   canobd::stop();
   kline::stop();
@@ -1367,14 +1375,31 @@ static void bootBtn() {
 
 // ---------------------------------------------------------------- งานอ่านรถ (แยก task: ตอน init K-line บล็อกหลายวินาที ไม่ให้ ESP-NOW หยุดส่ง)
 // ถามแล้วไม่ตอบติดกัน: CAN ที่ถามตรงกล่อง → เปลี่ยนเป็นถามทุกกล่องก่อน · ยังไม่ตอบ = หลุดจากรถ
+// รถกลับมาตอบหลังเงียบไป: จดไว้ใน log ของแอป (เวลา + สาเหตุ) แล้วทำงานต่อ ไม่ต้องหารถใหม่
+static void holdOver() {
+  bool phys = false;
+  if (!hold.onOk(&phys)) return;
+  if (phys && dnIsCan(proto)) canobd::physical = true;
+  char m[48];
+  snprintf(m, sizeof(m), "CAN silent %ums ok #%u%s", (unsigned)(millis() - lastOk), (unsigned)hold.count, holdBusOff ? " bus-off" : "");
+  holdBusOff = false;
+  setDiag(m);
+  infoNow = true;
+}
 static void lostCheck() {
 #if USE_CAN
-  if (dnIsCan(proto) && canobd::physical) {
-    canobd::physical = false;
-    fails = 0;
-    Serial.println("[obd] no reply from ECU -> broadcast 7DF");
-    setDiag("CAN: ECU stopped answering direct -> broadcast");
-    return;
+  if (dnIsCan(proto)) {
+    CanHold::Act a = hold.onFails(millis() - lastOk, canobd::physical);
+    if (a != CanHold::LOST) {
+      if (canobd::heal()) holdBusOff = true;
+      if (a == CanHold::BROADCAST) { canobd::physical = false; Serial.println("[obd] no reply from ECU -> broadcast"); }
+      fails = 0;
+      return;
+    }
+    char m[48];
+    snprintf(m, sizeof(m), "CAN lost: silent %us%s", (unsigned)((millis() - lastOk) / 1000), holdBusOff ? " (bus-off)" : "");
+    setDiag(m);
+    infoNow = true;
   }
 #endif
   Serial.println("[obd] lost car");
@@ -2053,6 +2078,7 @@ void loop() {
   sendLinkX(now);
   sendTurbo(now);
   sendCap(now);
+  if (infoNow) { infoNow = false; sendInfo(); }
   static uint32_t lastInfo = 0;
   if (!demo && carLink != DN_LINK_OK && now - lastInfo >= 700) { lastInfo = now; sendInfo(); }   // ผลตรวจสายขึ้นจอ
   static uint32_t lastCarTx = 0;
