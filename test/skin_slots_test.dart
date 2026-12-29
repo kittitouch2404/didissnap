@@ -160,6 +160,7 @@ void main() {
         SkinStore.forget(id);
         final d = await SkinStore.load(id);
         expect(d.slots.length, 6);
+        expect(identical(await SkinStore.load(id), d), isTrue); // จำไว้แล้ว ไม่โหลดซ้ำ
       }
     });
     t.view.physicalSize = const Size(1280, 800);

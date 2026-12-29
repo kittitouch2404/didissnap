@@ -103,6 +103,7 @@ class SkinStore {
   /// นำเข้าไฟล์ .zip → คืนชื่อสกิน (ชื่อซ้ำ = เขียนทับของเดิม)
   static Future<String> importZip(String path, AppSettings s) async {
     final (id, name) = await _extract(await File(path).readAsBytes());
+    _cache.remove(id);
     s.addSkin(id, name);
     return name;
   }
@@ -130,6 +131,7 @@ class SkinStore {
       if (!restore && was > 0 && !have) continue;
       try {
         final (_, name) = await _extractBuiltin(id);
+        _cache.remove(id);
         // มีอยู่แล้ว: เปลี่ยนแค่ไฟล์ — ไม่ยุ่งกับหน้าที่ผู้ใช้ซ่อนไว้
         have && !restore ? s.skinChanged() : s.addSkin(id, name);
         n++;
@@ -142,7 +144,7 @@ class SkinStore {
     return n;
   }
 
-  /// แตกไฟล์สกินลงเครื่อง → (id, ชื่อ)
+  /// แตกไฟล์สกินลงเครื่อง → (id, ชื่อ) · ผู้เรียกล้าง _cache เอง (ห้ามล้างในนี้: _load เรียกอยู่ระหว่างโหลด)
   static Future<(String, String)> _extract(Uint8List bytes) async {
     final Archive a;
     try {
@@ -185,7 +187,6 @@ class SkinStore {
       out.writeAsBytesSync(f.content as List<int>);
       n++;
     }
-    _cache.remove(id);
     AppLog.i('นำเข้าสกิน "$name" ($n ไฟล์)');
     return (id, name);
   }
