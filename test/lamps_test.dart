@@ -9,8 +9,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:didissnap/data/car_lamps.dart';
 import 'package:didissnap/data/hub.dart';
+import 'package:didissnap/data/native.dart';
 import 'package:didissnap/settings.dart';
+import 'package:didissnap/ui/dash_shell.dart';
 import 'package:didissnap/ui/lamp_strip.dart';
+import 'package:didissnap/ui/launcher_home.dart';
 import 'package:didissnap/ui/lamps_page.dart';
 
 Future<AppSettings> _s([Map<String, Object> v = const {}]) async {
@@ -123,7 +126,7 @@ void main() {
   testWidgets('แถบไฟ: ดับหมด = ไม่โชว์ · ติด = ขึ้น · ซ่อนได้', (t) async {
     final s = await _s({'lampCar': 'gk', 'lampBig': true});
     final hub = DataHub(s);
-    await wrap(t, Scaffold(body: Stack(children: [LampStrip(hub: hub), Positioned.fill(child: LampBigArrows(hub: hub))])));
+    await wrap(t, Scaffold(body: Stack(children: [const SizedBox.expand(), LampStrip(hub: hub), Positioned.fill(child: LampBigArrows(hub: hub))])));
     await t.pump(const Duration(milliseconds: 100));
     expect(find.byType(LampIcon), findsNothing);
     hub.lamps.onFrames({0x294: [0x20, 0, 0, 0, 0, 0, 0, 0], 0x1A6: [0x03, 0, 0, 0, 0, 0, 0, 0]});
@@ -141,6 +144,34 @@ void main() {
     hub.dispose();
     await t.pump(const Duration(seconds: 20));
   });
+
+  for (final home in [false, true]) {
+    testWidgets(home ? 'หน้าหลัก Launcher มีแถบไฟ' : 'หน้าเกจมีแถบไฟ บน / ล่าง', (t) async {
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(Native.m, (c) async => null);
+      final s = await _s({'lampCar': 'gk', 'lampSize': 2, 'boot': false});
+      final hub = DataHub(s);
+      void lit() => hub.lamps.onFrames({0x294: [0x60, 0, 0, 0, 0, 0, 0, 0], 0x1A6: [0x06, 0, 4, 0, 0, 0, 0, 0x80]});
+      await wrap(t, home ? LauncherHome(settings: s, hub: hub) : DashShell(settings: s, hub: hub, initialId: 'race'));
+      lit();
+      await t.pump(const Duration(milliseconds: 100));
+      await t.pump(const Duration(milliseconds: 100));
+      expect(find.byType(LampIcon), findsNWidgets(6));
+      final y = t.getCenter(find.byType(LampIcon).first).dy;
+      expect(y, lessThan(120));
+      if (!home) {
+        s.lampPos = 1;
+        lit();
+        await t.pump(const Duration(milliseconds: 100));
+        await t.pump(const Duration(milliseconds: 100));
+        expect(find.byType(LampIcon), findsNWidgets(6));
+        expect(t.getCenter(find.byType(LampIcon).first).dy, greaterThan(600));
+      }
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      hub.dispose();
+      await t.pump(const Duration(seconds: 30));
+    });
+  }
 
   testWidgets('หน้าตั้งค่า + หน้าหา วาดได้ ไม่ล้น', (t) async {
     final s = await _s({'lampCar': 'gk'});
