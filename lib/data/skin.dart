@@ -102,7 +102,48 @@ class SkinStore {
 
   /// นำเข้าไฟล์ .zip → คืนชื่อสกิน (ชื่อซ้ำ = เขียนทับของเดิม)
   static Future<String> importZip(String path, AppSettings s) async {
-    final bytes = await File(path).readAsBytes();
+    final (id, name) = await _extract(await File(path).readAsBytes());
+    s.addSkin(id, name);
+    return name;
+  }
+
+  // ---------- หน้าเกจที่มากับแอป (Didi Launcher) ----------
+  /// id ต้องตรงกับชื่อใน skin.json (ดู _slug) และชื่อไฟล์ assets/skins/<id>.zip
+  static const builtin = ['didislivedata', 'didislivedata-white'];
+
+  /// เพิ่มเลขนี้เมื่อแก้ไฟล์ใน assets/skins (แอปจะลงทับให้เอง)
+  static const builtinRev = 1;
+
+  static Future<(String, String)> _extractBuiltin(String id) async {
+    final b = await rootBundle.load('assets/skins/$id.zip');
+    return _extract(b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes));
+  }
+
+  /// ลงหน้าเกจที่มากับแอป: ครั้งแรก = ลงทุกตัว · แอปรุ่นใหม่แก้ไฟล์ = ทับเฉพาะตัวที่ยังใช้อยู่ (ลบไปแล้วไม่ใส่กลับ)
+  ///  [restore] = ผู้ใช้กดขอคืน → ลงทุกตัว · คืนจำนวนที่ลง
+  static Future<int> installBuiltin(AppSettings s, {bool restore = false}) async {
+    final was = s.builtinSkinRev;
+    if (!restore && was >= builtinRev) return 0;
+    var n = 0;
+    for (final id in builtin) {
+      final have = s.skins.any((e) => e.$1 == id);
+      if (!restore && was > 0 && !have) continue;
+      try {
+        final (_, name) = await _extractBuiltin(id);
+        // มีอยู่แล้ว: เปลี่ยนแค่ไฟล์ — ไม่ยุ่งกับหน้าที่ผู้ใช้ซ่อนไว้
+        have && !restore ? s.skinChanged() : s.addSkin(id, name);
+        n++;
+      } catch (e, st) {
+        AppLog.e('หน้าเกจที่มากับแอป $id', e, st);
+        return n; // ลองใหม่ตอนเปิดแอปครั้งหน้า
+      }
+    }
+    s.builtinSkinRev = builtinRev;
+    return n;
+  }
+
+  /// แตกไฟล์สกินลงเครื่อง → (id, ชื่อ)
+  static Future<(String, String)> _extract(Uint8List bytes) async {
     final Archive a;
     try {
       a = ZipDecoder().decodeBytes(bytes);
@@ -145,9 +186,8 @@ class SkinStore {
       n++;
     }
     _cache.remove(id);
-    s.addSkin(id, name);
     AppLog.i('นำเข้าสกิน "$name" ($n ไฟล์)');
-    return name;
+    return (id, name);
   }
 
   static Future<void> delete(String id, AppSettings s) async {
@@ -157,11 +197,16 @@ class SkinStore {
     s.removeSkin(id);
   }
 
+  /// ลืมที่โหลดไว้ (ไฟล์เปลี่ยน / ทดสอบ)
+  static void forget(String id) => _cache.remove(id);
+
   static Future<SkinData> load(String id) => _cache.putIfAbsent(id, () => _load(id));
 
   static Future<SkinData> _load(String id) async {
     final dir = '${(await root()).path}/$id';
     final f = File('$dir/skin.json');
+    // กู้คืนการตั้งค่าในเครื่องใหม่: รายการสกินมา แต่ไฟล์ไม่มา → ตัวที่มากับแอปแตกไฟล์ให้ใหม่ได้เลย
+    if (!f.existsSync() && builtin.contains(id)) await _extractBuiltin(id);
     if (!f.existsSync()) throw 'ไม่พบไฟล์สกิน (ลองนำเข้าใหม่)';
     final j = (jsonDecode(await f.readAsString()) as Map).cast<String, dynamic>();
     // ฟอนต์ของสกินเอง: ลงทะเบียนชื่อใหม่ทุกครั้ง (นำเข้าทับแล้วได้ฟอนต์ใหม่)

@@ -33,6 +33,7 @@ import 'ui/gallery_picker.dart' show appNav, galleryHook;
 import 'ui/gif_pages.dart' show purgeGifPageCache;
 import 'ui/license_page.dart';
 import 'data/draw_watch.dart';
+import 'data/skin.dart';
 import 'data/license.dart';
 import 'data/license_server.dart';
 import 'platform_info.dart';
@@ -87,6 +88,7 @@ Future<void> main() async {
       settings.teleOn = false;
       AppLog.i('Telemetry: ปิดไว้ก่อน (เปิดแอปใหม่) · จะใช้กดเปิดในเมนู Telemetry');
     }
+    if (kLauncher) unawaited(SkinStore.installBuiltin(settings)); // หน้าเกจ Didislivedata (เหลือง / ขาว)
     if (kLauncher) {
       gfxLite.value = settings.gfxLite;
       gfxGlow.value = settings.lnGlow;

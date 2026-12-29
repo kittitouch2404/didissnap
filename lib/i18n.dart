@@ -1556,6 +1556,7 @@ const Map<String, String> _en = {
   'ทุกไฟล์': 'All files',
   'ไม่ใช่ไฟล์ .zip': 'Not a .zip file',
   'ไฟล์นี้เป็นธีมของแอป Torque Pro — คนละแบบกับสกินของแอปนี้ ต้องแปลงก่อน': 'This is a Torque Pro theme — not this app\'s skin format, it must be converted first',
+  'ใส่หน้าเกจที่มากับแอปคืน': 'Restore the built-in gauge pages',
   'ไม่มี skin.json ในไฟล์ — ใช้ไฟล์ที่ Export จากเว็บ Skin Designer': 'No skin.json in the file — use a file exported from the Skin Designer website',
   'skin.json อ่านไม่ได้': 'Can\'t read skin.json',
   'ไฟล์นี้ไม่ใช่สกินของ Didissnap': 'This file isn\'t a Didissnap skin',

@@ -133,6 +133,57 @@ void main() {
     await t.pump(const Duration(seconds: 20));
   });
 
+  testWidgets('หน้าเกจที่มากับแอป: ลงเอง · ลบแล้วไม่กลับมา · ใส่คืนได้ · ไฟล์หายแตกใหม่ได้', (t) async {
+    final dir = Directory.systemTemp.createTempSync('skinb');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    t.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (c) async => dir.path);
+    SharedPreferences.setMockInitialValues({});
+    final s = await AppSettings.load();
+    bool has(String id) => s.allPages.any((p) => p.$1 == 'skin:$id');
+    await t.runAsync(() async {
+      expect(await SkinStore.installBuiltin(s), 2);
+      expect(s.skins.map((e) => e.$1), SkinStore.builtin); // id ในไฟล์ตรงกับชื่อไฟล์
+      expect(SkinStore.builtin.every(has), isTrue);
+      expect(await SkinStore.installBuiltin(s), 0);
+      await SkinStore.delete('didislivedata', s);
+      expect(await SkinStore.installBuiltin(s), 0);
+      expect(has('didislivedata'), isFalse);
+      // แอปรุ่นใหม่แก้ไฟล์: ทับเฉพาะตัวที่ยังใช้ · หน้าที่ซ่อนไว้ยังซ่อน
+      s.builtinSkinRev = SkinStore.builtinRev; // เคยลงแล้ว
+      expect(has('didislivedata'), isFalse);
+      expect(await SkinStore.installBuiltin(s, restore: true), 2);
+      expect(has('didislivedata'), isTrue);
+      // กู้คืนการตั้งค่าในเครื่องใหม่: ไฟล์ไม่มี
+      Directory('${dir.path}/skins').deleteSync(recursive: true);
+      for (final id in SkinStore.builtin) {
+        SkinStore.forget(id);
+        final d = await SkinStore.load(id);
+        expect(d.slots.length, 6);
+      }
+    });
+    t.view.physicalSize = const Size(1280, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final hub = DataHub(s);
+    hub.data
+      ..rpm = 4250
+      ..map = 98;
+    for (final id in SkinStore.builtin) {
+      await t.pumpWidget(MaterialApp(home: Scaffold(body: SkinPage(key: ValueKey(id), id: id, hub: hub))));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+      for (var i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(t.takeException(), isNull, reason: id);
+      expect(find.text('4250'), findsOneWidget, reason: id);
+      expect(find.text('THROTTLE'), findsOneWidget, reason: id);
+    }
+    await t.pumpWidget(const SizedBox());
+    hub.dispose();
+    await t.pump(const Duration(seconds: 20));
+  });
+
   testWidgets('ตัวเลือกปกติยังมีหมวดเวลารอบ', (t) async {
     SharedPreferences.setMockInitialValues({});
     final hub = DataHub(await AppSettings.load());

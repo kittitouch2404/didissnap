@@ -1465,6 +1465,16 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// ไฟล์สกินเปลี่ยน (รายการหน้าเหมือนเดิม) → ให้หน้าสกินโหลดใหม่
+  void skinChanged() {
+    skinRev++;
+    notifyListeners();
+  }
+
+  /// หน้าเกจที่มากับแอป ลงให้แล้วถึงรุ่นไหน (0 = ยังไม่เคย)
+  int get builtinSkinRev => _p.getInt('builtinSkinRev') ?? 0;
+  set builtinSkinRev(int v) => _p.setInt('builtinSkinRev', v);
+
   void removeSkin(String id) {
     final l = List<String>.from(_p.getStringList('skins') ?? const <String>[])..removeWhere((e) => e.startsWith('$id|'));
     _p.setStringList('skins', l);

@@ -1124,6 +1124,21 @@ class _DisplayTabState extends State<DisplayTab> {
               ),
             ),
           ),
+          if (kLauncher && SkinStore.builtin.any((id) => !s.skins.any((e) => e.$1 == id)))
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.restore),
+                  label: const Text('ใส่หน้าเกจที่มากับแอปคืน'),
+                  onPressed: () async {
+                    final n = await SkinStore.installBuiltin(s, restore: true);
+                    if (context.mounted) _snack(context, 'ใส่คืนแล้ว $n หน้า — ปัดไปหน้าท้าย ๆ เพื่อดู');
+                  },
+                ),
+              ),
+            ),
           const _Hint('ออกแบบในเว็บ "Didissnap Skin Designer" (เปิดบนคอม/มือถือ) → Export ได้ไฟล์ .zip → ส่งไฟล์มาที่จอนี้ → กดนำเข้า\n'
               'สกินชื่อเดิม = เขียนทับของเดิม (แก้แล้วนำเข้าใหม่ได้เลย) · ลบได้จากปุ่มถังขยะในรายการหน้าด้านบน\nสกินที่มีช่องเลือกค่า: กดค้างที่เกจในหน้านั้น → เลือกค่าที่จะแสดง'),
           ],
