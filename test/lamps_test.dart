@@ -1,9 +1,11 @@
 // ไฟเลี้ยว / ไฟหน้า จาก CAN: ถอดบิต · แพ็กเก็ต · หาบิตเอง · แถบไฟบนจอ
 // รัน: flutter test --dart-define=TEST_ANDROID=true --dart-define=LAUNCHER=true test/lamps_test.dart
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -22,6 +24,35 @@ Future<AppSettings> _s([Map<String, Object> v = const {}]) async {
 }
 
 void main() {
+  // ฟอนต์จริงของแอป (ฟอนต์เทสกว้าง / สูงกว่า → ฟ้องล้นผิด ๆ)
+  setUpAll(() async {
+    for (final e in const {
+      'RussoOne': ['assets/fonts/RussoOne-Regular.ttf'],
+      'Audiowide': ['assets/fonts/Audiowide-Regular.ttf'],
+      'Orbitron': ['assets/fonts/Orbitron-VF.ttf'],
+      'Teko': ['assets/fonts/Teko-VF.ttf'],
+      'BebasNeue': ['assets/fonts/BebasNeue-Regular.ttf'],
+      'Rajdhani': ['assets/fonts/Rajdhani-Bold.ttf'],
+      'BlackOpsOne': ['assets/fonts/BlackOpsOne-Regular.ttf'],
+      'ShareTechMono': ['assets/fonts/ShareTechMono-Regular.ttf'],
+      'Kanit': ['assets/fonts/Kanit-SemiBold.ttf'],
+      'Michroma': ['assets/fonts/Michroma-Regular.ttf'],
+      'Bungee': ['assets/fonts/Bungee-Regular.ttf'],
+      'DSEG7': ['assets/fonts/DSEG7Classic-BoldItalic.ttf'],
+      'KanitUI': ['assets/fonts/Kanit-Regular.ttf', 'assets/fonts/Kanit-Bold.ttf'],
+      'PromptUI': ['assets/fonts/Prompt-Regular.ttf', 'assets/fonts/Prompt-Bold.ttf'],
+      'SarabunUI': ['assets/fonts/Sarabun-Regular.ttf', 'assets/fonts/Sarabun-Bold.ttf'],
+      'RobotoMono': ['assets/fonts/RobotoMono-VF.ttf'],
+      'Roboto': ['assets/fonts/Kanit-SemiBold.ttf'],
+    }.entries) {
+      final l = FontLoader(e.key);
+      for (final f in e.value) {
+        l.addFont(Future.value(ByteData.view(File(f).readAsBytesSync().buffer)));
+      }
+      await l.load();
+    }
+  });
+
   test('GK: ถอดบิตตรงกับ opendbc', () async {
     final s = await _s({'lampCar': 'gk'});
     final l = CarLamps(s);

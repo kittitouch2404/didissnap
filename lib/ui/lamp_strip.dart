@@ -194,7 +194,7 @@ class LampStrip extends StatelessWidget {
           if (!plate) return row;
           return Container(
             padding: EdgeInsets.symmetric(horizontal: sz * 0.35, vertical: sz * 0.14),
-            decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(sz)),
+            decoration: BoxDecoration(color: const Color(0xE0000000), borderRadius: BorderRadius.circular(sz)),
             child: row,
           );
         },
