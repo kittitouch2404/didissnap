@@ -12,6 +12,7 @@ import 'c3_pair.dart';
 import 'c3_wifi.dart';
 import 'c3_source.dart';
 import 'car_data.dart';
+import 'car_lamps.dart';
 import 'cyd_link.dart';
 import 'demo_source.dart';
 import 'elm_source.dart';
@@ -141,6 +142,8 @@ class DataHub extends ChangeNotifier {
 
   final AppSettings settings;
   final CarData data = CarData();
+  /// ไฟเลี้ยว / ไฟหน้า ที่ฟังจาก CAN (ผ่าน Superlink)
+  late final CarLamps lamps = CarLamps(settings);
   LinkState state = LinkState.idle;
   String message = '';
 

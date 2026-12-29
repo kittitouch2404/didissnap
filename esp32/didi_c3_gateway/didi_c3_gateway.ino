@@ -30,9 +30,9 @@
 #define FW_SUFFIX ""
 #endif
 #if CONFIG_IDF_TARGET_ESP32
-#define FW_VER "sl 2026.12.29" FW_SUFFIX   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
+#define FW_VER "sl 2026.12.30" FW_SUFFIX   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต) · sl = ESP32-Superlink (Bluetooth ธรรมดา)
 #else
-#define FW_VER "c3 2026.12.29" FW_SUFFIX   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
+#define FW_VER "c3 2026.12.30" FW_SUFFIX   // เวอร์ชันเฟิร์มแวร์ (โชว์ในแอปตอนอัปเดต)
 #endif
 #define USE_BLE 1       // ส่งทาง Bluetooth (BLE) ให้ S3 / CYD / แอป
 #define USE_ESPNOW 0    // ส่งทาง ESP-NOW แบบเดิม (ต้องใช้ WiFi) — ปิดไว้
@@ -840,7 +840,7 @@ static void capSet(uint16_t id) {
   capUntil = millis() + 5000;
 }
 static inline bool capWant() { return capUntil && (int32_t)(capUntil - millis()) > 0; }
-static void capPush(const twai_message_t& fr) {
+static bool capPush(const twai_message_t& fr) {   // คืน false = คิวเต็ม (เฟรมนี้ไม่ได้ส่ง)
   DidiNowCapFrame f;
   f.id = fr.identifier | (fr.extd ? 0x80000000u : 0);
   f.t = (uint16_t)millis();
@@ -849,9 +849,11 @@ static void capPush(const twai_message_t& fr) {
   memcpy(f.d, fr.data, f.dlc);
   portENTER_CRITICAL(&capMux);
   uint8_t nh = (capH + 1) & 63;
-  if (nh == capT) { if (capDrop < 65535) capDrop++; }
+  bool ok = nh != capT;
+  if (!ok) { if (capDrop < 65535) capDrop++; }
   else { capQ[capH] = f; capH = nh; }
   portEXIT_CRITICAL(&capMux);
+  return ok;
 }
 // ข้อความวินิจฉัย: ถามทุกกล่อง / ถามตรง / คำตอบ (11 บิต 7DF · 7E0-7EF · 29 บิต 18DA / 18DB)
 static inline bool capDiag(const twai_message_t& fr) {
@@ -859,20 +861,19 @@ static inline bool capDiag(const twai_message_t& fr) {
   return fr.identifier == 0x7DF || (fr.identifier >= 0x7E0 && fr.identifier <= 0x7EF);
 }
 // ทุก ID: ส่งเฉพาะตอนข้อมูลเปลี่ยน (บัสรถใหม่ 1,000+ เฟรม/วิ ส่งหมดไม่ไหว)
-static bool capChanged(const twai_message_t& fr) {
+//  คิวเต็ม = ยังไม่จำว่าส่งแล้ว → เฟรมถัดไปของ ID นั้นลองส่งใหม่ (ไม่งั้น ID ที่ค่านิ่งจะไม่มีวันไปถึงแอป)
+static int capN = 0;      // เริ่มดักรอบใหม่ = 0 (ส่งค่าปัจจุบันของทุก ID ให้แอปก่อน 1 ครั้ง)
+static void capAll(const twai_message_t& fr) {
   static uint32_t ids[96];
   static uint8_t last[96][9];
-  static int n = 0;
   uint32_t id = fr.identifier | (fr.extd ? 0x80000000u : 0);
-  for (int i = 0; i < n; i++) {
-    if (ids[i] != id) continue;
-    if (last[i][0] == fr.data_length_code && !memcmp(&last[i][1], fr.data, fr.data_length_code)) return false;
-    last[i][0] = fr.data_length_code;
-    memcpy(&last[i][1], fr.data, fr.data_length_code);
-    return true;
-  }
-  if (n < 96) { ids[n] = id; last[n][0] = fr.data_length_code; memcpy(&last[n][1], fr.data, fr.data_length_code); n++; }
-  return true;
+  uint8_t dlc = fr.data_length_code > 8 ? 8 : fr.data_length_code;
+  int i = 0;
+  while (i < capN && ids[i] != id) i++;
+  if (i < capN && last[i][0] == dlc && !memcmp(&last[i][1], fr.data, dlc)) return;
+  if (!capPush(fr) || i >= 96) return;
+  if (i == capN) capN++;
+  ids[i] = id; last[i][0] = dlc; memcpy(&last[i][1], fr.data, dlc);
 }
 // obdTask: เปิด / ฟัง / ปิด
 static void capLoop() {
@@ -890,12 +891,14 @@ static void capLoop() {
     }
     if (!capKbps10) { canobd::start(PIN_CAN_TX, canRx, tryBr[0], true); capKbps10 = 0; }
     capOn = true;
+    capN = 0;
     carLink = DN_LINK_WAIT;
     Serial.printf("[cap] listen-only %uk mode %d\n", (unsigned)capKbps10 * 10, capMode);
   }
   twai_message_t fr;
   for (int k = 0; k < 32 && twai_receive(&fr, pdMS_TO_TICKS(k ? 0 : 20)) == ESP_OK; k++) {
-    if (capMode == 1 ? capDiag(fr) : capChanged(fr)) capPush(fr);
+    if (capMode != 1) capAll(fr);
+    else if (capDiag(fr)) capPush(fr);
   }
 }
 static void capEnd() {
@@ -923,11 +926,44 @@ static void sendCap(uint32_t now) {
   tx(&m, offsetof(DidiNowCapFr, f) + m.n * sizeof(DidiNowCapFrame));
 }
 
+// ---------------------------------------------------------------- ฟังไฟเลี้ยว / ไฟหน้า (เฟรมที่รถส่งเอง) พร้อมอ่าน OBD → ส่งให้แอปถอดค่า
+static volatile bool cwNew = false;      // รายการเปลี่ยน → obdTask เช็กตัวกรอง
+static volatile uint32_t cwSeen = 0;     // แอปส่งรายการมาล่าสุด
+static void watchCmd(const uint8_t* d, int n) {
+  const DidiNowWatch* w = (const DidiNowWatch*)d;
+  int k = min<int>(w->n, min<int>(CanWatch::MAX, (n - (int)offsetof(DidiNowWatch, e)) / CanWatch::ENT));
+  portENTER_CRITICAL(&canobd::cwMux);
+  if (canobd::cw.set(w->e, k)) cwNew = true;
+  portEXIT_CRITICAL(&canobd::cwMux);
+  cwSeen = millis();
+}
+static void sendWatch(uint32_t now) {
+  static uint32_t last = 0;
+  if (!canobd::cw.n || demo || capOn || carLink != DN_LINK_OK) return;
+  if ((int32_t)(now - cwSeen) > 40000) { canobd::cw.n = 0; return; }   // แอปปิดไปแล้ว
+  if (now - last < (canobd::cw.dirty() ? 40 : 500)) return;
+  last = now;
+  DidiNowCapFr m = {};
+  m.magic = DIDINOW_MAGIC; m.type = DN_WATCHFR; m.kbps10 = proto;
+  portENTER_CRITICAL(&canobd::cwMux);
+  for (int i = 0; i < canobd::cw.n; i++) {
+    CanWatch::Ent& x = canobd::cw.e[i];
+    x.dirty = false;
+    if (!canobd::cw.fresh(i, now)) continue;
+    DidiNowCapFrame& f = m.f[m.n++];
+    f.id = x.id; f.t = (uint16_t)x.at; f.dlc = x.dlc;
+    memcpy(f.d, x.d, 8);
+  }
+  portEXIT_CRITICAL(&canobd::cwMux);
+  tx(&m, offsetof(DidiNowCapFr, f) + m.n * sizeof(DidiNowCapFrame));
+}
+
 static void gotCmd(const uint8_t* d, int n) {
   if (n < (int)sizeof(DidiNowCmd)) return;
   const DidiNowCmd* c = (const DidiNowCmd*)d;
   if (c->magic != DIDINOW_MAGIC) return;
   if (c->type == DN_WIFI) { c3wifi::command(d, n); return; }
+  if (c->type == DN_WATCH) { watchCmd(d, n); return; }
   if (c->type == DN_GWCMD && c->cmd == DN_CMD_DYNO) { dynoUntil = millis() + 2500; return; }
   if (c->type == DN_GWCMD && c->cmd == DN_CMD_REBOOT) { rebootAt = millis() + 400; return; }   // แอป/พิทสั่งรีเซ็ต Superlink
   if (c->type == DN_GWCMD && c->cmd == DN_CMD_CAPTURE) { capSet(c->id); return; }   // ดักฟังบัส CAN (แอปส่งซ้ำเป็นระยะ)
@@ -1894,6 +1930,7 @@ static void obdTask(void*) {
       continue;
     }
     if (rescanWant) { rescanWant = false; carForget(); disconnect(); Serial.println("[car] rescan (from app)"); continue; }
+    if (cwNew) { cwNew = false; if (dnIsCan(proto) && !canobd::rewatch()) { Serial.println("[watch] CAN restart failed"); disconnect(); continue; } }
     carLearn();
     if (pendCmd == DN_CMD_DTC_READ || pendCmd == DN_CMD_DTC_CLEAR) { handleCmd(); continue; }
     if (rawPending) { handleRaw(); continue; }
@@ -2078,6 +2115,7 @@ void loop() {
   sendLinkX(now);
   sendTurbo(now);
   sendCap(now);
+  sendWatch(now);
   if (infoNow) { infoNow = false; sendInfo(); }
   static uint32_t lastInfo = 0;
   if (!demo && carLink != DN_LINK_OK && now - lastInfo >= 700) { lastInfo = now; sendInfo(); }   // ผลตรวจสายขึ้นจอ

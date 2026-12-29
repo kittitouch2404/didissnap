@@ -47,6 +47,7 @@ import 'telemetry_ui.dart';
 import 'lap_compose_page.dart';
 import 'aim_dash.dart';
 import 'lap_dash.dart';
+import 'lamp_strip.dart';
 import 'dash_slots.dart';
 import '../data/pic_dash_cfg.dart';
 import 'service_page.dart';
@@ -562,8 +563,25 @@ class _DashShellState extends State<DashShell> {
             top: 6,
             left: 0,
             right: 0,
-            child: IgnorePointer(child: Center(child: _AlertBanner(hub: hub))),
+            child: IgnorePointer(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                ListenableBuilder(listenable: hub.settings, builder: (_, __) => hub.settings.lampPos == 0 ? LampStrip(hub: hub) : const SizedBox.shrink()),
+                _AlertBanner(hub: hub),
+              ]),
+            ),
           ),
+          // ไฟเลี้ยว / ไฟหน้า ของรถ (คอม: อยู่ล่างเสมอ ไม่บังหัวตาราง)
+          Positioned(
+            bottom: 14,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: Center(
+                child: ListenableBuilder(listenable: hub.settings, builder: (_, __) => kDesktop || hub.settings.lampPos == 1 ? LampStrip(hub: hub) : const SizedBox.shrink()),
+              ),
+            ),
+          ),
+          Positioned.fill(child: LampBigArrows(hub: hub)),
           // หน้าเตือนเต็มจอ (แดงกะพริบ) แตะ = ปิด + เงียบ 2 นาที
           if (!kDesktop)
           Positioned.fill(child: _AlertFull(hub: hub)),

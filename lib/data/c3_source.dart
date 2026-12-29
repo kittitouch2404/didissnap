@@ -232,6 +232,13 @@ class C3Source implements CarSource {
           }
           cb(e[6] * 10, e[7], fl);
         }
+      case 28: // DN_WATCHFR: เฟรมไฟเลี้ยว / ไฟหน้า ที่ขอให้ Superlink ฟัง (รูปแบบเดียวกับ DN_CAPFR)
+        if (e.length >= 8) {
+          _hub?.lamps.onFrames({
+            for (var i = 0; i < e[5] && 8 + i * 15 + 15 <= e.length; i++)
+              b.getUint32(8 + i * 15, Endian.little) & 0x7FF: e.sublist(15 + i * 15, 15 + i * 15 + e[14 + i * 15].clamp(0, 8)),
+          });
+        }
       case 25: // DN_TURBO: ค่าเทอร์โบ / DI มาตรฐาน (เฟิร์มแวร์ 2026.12.23 ขึ้นไป) · NAN = รถไม่มีค่านั้น
         final h = _hub;
         if (h != null && e.length >= 8) {
@@ -742,6 +749,7 @@ class C3Source implements CarSource {
 
   // ---------------- Custom PID / CVT TEMP: C3 ถามเอง
   String _cfgSig = '';
+  bool _lampWas = false;
   Timer? _cfgDeb;
   void _cfgChanged() {
     _pairChanged();
@@ -847,6 +855,8 @@ class C3Source implements CarSource {
     //  ถี่สุด (0) ต้องเฟิร์มแวร์ 2026.12.06a ขึ้นไป (สลับกับ OBD 1:1) · ตัวเก่า gap 0 = ถามแต่ก้อน รอบ/ความเร็วหยุด → ใช้ 50 ms แทน
     final fw = (_hub?.c3ota.fwVer ?? '').split(' ').last;
     final oldFw = RegExp(r'^\d{4}\.\d{2}\.\d{2}').hasMatch(fw) && fw.compareTo('2026.12.06a') < 0;
+    // ไฟเลี้ยว / ไฟหน้า: ให้ Superlink ฟังเฟรมของรถไปด้วย (เฟิร์มแวร์ 2026.12.30 ขึ้นไป · ตัวเก่าไม่สนใจ)
+    if (_hub!.lamps.enabled) out.add(_hub!.lamps.packet());
     out.add(HondaLive.packet(HondaLive.neededDids(s), gapMs: s.hondaGap == 0 && (oldFw || fw.isEmpty) ? 50 : s.hondaGap));
     // Link ECU Generic Dash: ให้ Superlink ฟังสตรีมจากกล่อง (ไม่ส่งอะไรออกบัส) · ต้องเฟิร์มแวร์ 2026.12.09a ขึ้นไป
     if (s.ecuKind == 1) out.add(_cmd(6, s.linkId));
@@ -864,6 +874,10 @@ class C3Source implements CarSource {
     final sig = pk.map((p) => base64.encode(p)).join();
     if (!force && sig == _cfgSig) return;
     _cfgSig = sig;
+    // เพิ่งปิดฟังก์ชันไฟ → บอกให้เลิกฟัง 1 ครั้ง (ไม่ส่งซ้ำ เผื่อจออีกเครื่องยังใช้อยู่)
+    final lampOn = _hub!.lamps.enabled;
+    if (_lampWas && !lampOn) await _tr.write(_hub!.lamps.packet());
+    _lampWas = lampOn;
     for (final p in pk) {
       await _tr.write(p);
       await Future<void>.delayed(const Duration(milliseconds: 40));
@@ -943,6 +957,8 @@ class C3Source implements CarSource {
     return r != null && r[5] == 1;
   }
 
+  /// รถที่ต่ออยู่คุยทาง CAN (ไฟเลี้ยว / ไฟหน้า ฟังได้เฉพาะรถ CAN) · null = ยังไม่ได้ต่อรถ
+  bool? get isCan => _link == 2 && _bleState == 'connected' ? _isCanProto : null;
   bool get _isCanProto => _proto0 == 2 || _proto0 == 3 || _proto0 == 7 || _proto0 == 8;
 
   @override

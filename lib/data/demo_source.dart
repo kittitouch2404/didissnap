@@ -15,6 +15,7 @@ class DemoSource implements CarSource {
   final _rnd = math.Random();
   int _gear = 1;
   bool _accel = true;
+  int _lampN = 0;
   double _rpm = 850, _idle = 1.5, _ect = 45, _time = 0;
 
   @override
@@ -101,6 +102,7 @@ class DemoSource implements CarSource {
             : 25 + (_rnd.nextDouble() - 0.5) * 2;
     d.fuel = 67;
     _fillPids(d, tps);
+    if (hub.lamps.enabled && ++_lampN % 5 == 0) hub.lamps.demo(_time);
   }
 
   static const _demoPids = [

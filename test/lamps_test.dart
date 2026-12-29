@@ -1,0 +1,162 @@
+// ไฟเลี้ยว / ไฟหน้า จาก CAN: ถอดบิต · แพ็กเก็ต · หาบิตเอง · แถบไฟบนจอ
+// รัน: flutter test --dart-define=TEST_ANDROID=true --dart-define=LAUNCHER=true test/lamps_test.dart
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:didissnap/data/car_lamps.dart';
+import 'package:didissnap/data/hub.dart';
+import 'package:didissnap/settings.dart';
+import 'package:didissnap/ui/lamp_strip.dart';
+import 'package:didissnap/ui/lamps_page.dart';
+
+Future<AppSettings> _s([Map<String, Object> v = const {}]) async {
+  SharedPreferences.setMockInitialValues(v);
+  return AppSettings.load();
+}
+
+void main() {
+  test('GK: ถอดบิตตรงกับ opendbc', () async {
+    final s = await _s({'lampCar': 'gk'});
+    final l = CarLamps(s);
+    expect(l.lit, isEmpty);
+    expect(l.on(Lamp.left), isNull); // ยังไม่มีข้อมูล ≠ ดับ
+    l.onFrames({0x294: [0x24, 0, 0, 0, 0, 0, 0, 0], 0x1A6: [0x02, 0, 0, 0, 0, 0, 0, 0]});
+    expect(l.lit, {Lamp.left, Lamp.low});
+    expect(l.on(Lamp.right), isFalse);
+    l.onFrames({0x294: [0x44, 0, 0, 0, 0, 0, 0, 0], 0x1A6: [0x07, 0, 4, 0, 0, 0, 0, 0x80]});
+    expect(l.lit, {Lamp.left, Lamp.right, Lamp.high, Lamp.hand, Lamp.reverse, Lamp.door}); // ซ้ายเพิ่งดับ < 0.7 วิ = ยังนับ
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    expect(l.on(Lamp.left), isFalse);
+    expect(l.on(Lamp.right), isTrue);
+  });
+
+  test('FC / FD', () async {
+    final s = await _s({'lampCar': 'fc'});
+    final l = CarLamps(s);
+    l.onFrames({0x326: [0, 0, 0, 0x04, 0, 0, 0, 0], 0x37B: [0, 0, 0, 0, 0x18, 0, 0, 0]});
+    expect(l.lit, {Lamp.left, Lamp.park, Lamp.low});
+    s.lampCar = 'fd';
+    l.onFrames({0x164: [5, 0, 0, 0, 0, 0, 0, 0], 0x294: [0, 0, 0, 0, 0, 0, 0, 0]});
+    expect(l.lit, {Lamp.park});
+  });
+
+  test('แพ็กเก็ต DN_WATCH + ค่าที่หาเอง', () async {
+    final s = await _s({'lampCar': 'gk'});
+    final l = CarLamps(s);
+    var p = l.packet();
+    expect(p.length, 28);
+    expect(ByteData.sublistView(p).getUint32(0, Endian.little), 0x31444944);
+    expect([p[4], p[5]], [27, 2]);
+    expect(p.sublist(8, 12), [0x94, 0x02, 0x60, 0]);
+    expect(p.sublist(18), [0xA6, 0x01, 0x07, 0, 0x04, 0, 0, 0, 0, 0x80]);
+    const own = {Lamp.left: LampBit(0x12F, 3, 0x10, 0x00)};
+    expect(decodeLampOwn(encodeLampOwn(own)), own);
+    expect(decodeLampOwn('left=999.0.20.20;x=1;right=294.9.1.1;;low=1A6.0.03.04'), isEmpty);
+    s.lampOwn = encodeLampOwn(own);
+    expect(l.bits[Lamp.left], own[Lamp.left]);
+    expect(l.bits[Lamp.right], const LampBit(0x294, 0, 0x40, 0x40));
+    s.lampCar = '';
+    expect(l.enabled, isFalse);
+    expect(l.packet().length, 8);
+    expect(l.packet()[5], 0);
+  });
+
+  test('เดาแบบรถจาก ID', () {
+    expect(guessLampPreset({0x294, 0x1A6, 0x17C}), 'gk');
+    expect(guessLampPreset({0x294, 0x164}), 'fd');
+    expect(guessLampPreset({0x326, 0x37B, 0x374}), 'fc');
+    expect(guessLampPreset({0x17C}), isNull);
+  });
+
+  // บัสจำลอง: ตัวนับ/checksum เปลี่ยนทุกเฟรม · ค่าสุ่ม · ส่งเฉพาะเฟรมที่เปลี่ยน (แบบ Superlink) · คิวเต็มหล่นบ้าง
+  void bus(LampFinder f, Random r, bool on, int ms, Map<int, List<int>> sent, {bool blink = false}) {
+    for (var t = 0; t < ms; t += 10) {
+      final lit = on && (!blink || (t ~/ 350).isEven);
+      for (final e in {
+        0x294: [lit ? 0x24 : 0x04, 0, 0, 0, 0, 0, 0, (t ~/ 10 % 4) << 4 | r.nextInt(16)],
+        0x1A6: [0x02, 0, 0, 0, 0, 0, 0, 0], // นิ่งตลอด
+        0x17C: [r.nextInt(256), r.nextInt(256), 0, 0, 0, 0, 0, r.nextInt(256)],
+        0x305: [on || r.nextInt(400) == 0 ? 1 : 0, 0, 0, 0, 0, 0, 0], // คล้ายแต่มีหลุด
+      }.entries) {
+        final o = sent[e.key];
+        if (o != null && '$o' == '${e.value}') continue;
+        if (r.nextInt(5) == 0) continue;
+        sent[e.key] = e.value;
+        f.add(e.key, e.value);
+      }
+    }
+  }
+
+  for (final blink in [false, true]) {
+    test('หาบิตเอง (${blink ? 'กะพริบ' : 'ติดค้าง'})', () {
+      for (var seed = 0; seed < 30; seed++) {
+        final f = LampFinder(), r = Random(seed), sent = <int, List<int>>{};
+        bus(f, r, false, 1500, sent);
+        for (var i = 0; i < 5; i++) {
+          bus(f, r, i.isOdd, 900, sent, blink: blink); // ผู้ใช้เปลี่ยนสวิตช์ก่อนกด
+          f.begin();
+          bus(f, r, i.isOdd, 1200, sent, blink: blink);
+          f.settled();
+          bus(f, r, i.isOdd, 2800, sent, blink: blink);
+          f.end();
+        }
+        final res = f.result(prefer: const LampBit(0x294, 0, 0x20, 0x20));
+        expect(res, isNotEmpty, reason: 'seed $seed');
+        expect(res.first.bit, const LampBit(0x294, 0, 0x20, 0x20));
+        expect(res.first.blink, blink);
+        expect(res.where((c) => c.bit.id == 0x17C || c.bit.id == 0x1A6), isEmpty);
+      }
+    });
+  }
+
+  Future<void> wrap(WidgetTester t, Widget w) async {
+    await t.binding.setSurfaceSize(const Size(1280, 720));
+    t.view.physicalSize = const Size(1280, 720);
+    t.view.devicePixelRatio = 1;
+    await t.pumpWidget(MaterialApp(theme: ThemeData.dark(), home: w));
+  }
+
+  testWidgets('แถบไฟ: ดับหมด = ไม่โชว์ · ติด = ขึ้น · ซ่อนได้', (t) async {
+    final s = await _s({'lampCar': 'gk', 'lampBig': true});
+    final hub = DataHub(s);
+    await wrap(t, Scaffold(body: Stack(children: [LampStrip(hub: hub), Positioned.fill(child: LampBigArrows(hub: hub))])));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.byType(LampIcon), findsNothing);
+    hub.lamps.onFrames({0x294: [0x20, 0, 0, 0, 0, 0, 0, 0], 0x1A6: [0x03, 0, 0, 0, 0, 0, 0, 0]});
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump();
+    Iterable<Lamp> icons() => t.widgetList<LampIcon>(find.byType(LampIcon)).map((w) => w.lamp);
+    expect(icons(), containsAll([Lamp.left, Lamp.high]));
+    expect(icons(), isNot(contains(Lamp.right)));
+    s.lampHide = {'high'};
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump();
+    expect(icons(), isNot(contains(Lamp.high)));
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    hub.dispose();
+    await t.pump(const Duration(seconds: 20));
+  });
+
+  testWidgets('หน้าตั้งค่า + หน้าหา วาดได้ ไม่ล้น', (t) async {
+    final s = await _s({'lampCar': 'gk'});
+    final hub = DataHub(s);
+    for (final sz in const [Size(1280, 720), Size(800, 480), Size(400, 800)]) {
+      await wrap(t, LampsPage(hub: hub));
+      await t.binding.setSurfaceSize(sz);
+      t.view.physicalSize = sz;
+      await t.pump(const Duration(milliseconds: 200));
+      expect(t.takeException(), isNull, reason: '$sz');
+      await wrap(t, LampFindPage(hub: hub, lamp: Lamp.left));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(t.takeException(), isNull, reason: '$sz');
+    }
+    await t.pumpWidget(const SizedBox());
+    hub.dispose();
+    await t.pump(const Duration(seconds: 20));
+  });
+}

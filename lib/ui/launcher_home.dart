@@ -29,6 +29,7 @@ import 'gif_pages.dart' show purgeGifPageCache;
 import 'dash_shell.dart';
 import 'perf_page.dart';
 import 'service_page.dart' show SvcTap, openServiceMode;
+import 'lamp_strip.dart';
 import 'live.dart' show Smooth;
 import 'launcher_extras.dart';
 import 'marquee_text.dart';
@@ -1170,7 +1171,8 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
             Text('${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}', style: _t(34, w: FontWeight.w500)),
             const SizedBox(width: 14),
             Text(langEn.value ? '${_wdEn[now.weekday - 1]} ${now.day} ${_moEn[now.month - 1]}' : '${_wd[now.weekday - 1]} ${now.day} ${_mo[now.month - 1]}', style: _t(17, c: _mute)),
-            const Spacer(),
+            // ไฟเลี้ยว / ไฟหน้า ของรถ (ปิดฟังก์ชัน / ดับหมด = ว่าง)
+            Expanded(child: Center(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: FittedBox(fit: BoxFit.scaleDown, child: LampStrip(hub: widget.hub, size: 38, plate: false))))),
             if (_notHome) ...[
               Material(
                 color: const Color(0xFF3A2206),

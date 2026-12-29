@@ -7,6 +7,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../data/car_lamps.dart' show lampPreset;
 import '../data/app_log.dart';
 import '../data/hub.dart';
 import '../data/native.dart';
@@ -19,6 +20,7 @@ import 'anime_pages.dart' show AnimeSetupPage;
 import 'avatar3d_acts.dart' show A3dActsPage;
 import 'cvt_svc_card.dart';
 import 'cyd_flash_page.dart' show CydFlashPage;
+import 'lamps_page.dart';
 import 'ui_theme.dart';
 import 'obdb_preset_page.dart' show ObdbCreditView, ObdbPresetView;
 
@@ -554,6 +556,17 @@ class _AdvancedState extends State<_Advanced> {
               subtitle: const Text('เปิด = มีเมนู "ผู้ช่วยเตือน" ในทริป / เตือน · ปิด = ซ่อนเมนูและหยุดพูดเตือน'),
               value: s.svcAssistOn,
               onChanged: (v) => s.svcAssistOn = v,
+            ),
+            const Divider(),
+          ],
+          if (!kToyota) ...[
+            Text(tr('ไฟของรถ'), style: TextStyle(fontWeight: FontWeight.w900, color: Ui.accent)),
+            ListTile(
+              leading: Icon(Icons.highlight_outlined, color: Ui.accent),
+              title: const Text('ไฟเลี้ยว / ไฟหน้า ของรถ'),
+              subtitle: Text(s.lampCar.isEmpty ? 'ปิดอยู่ · โชว์ไฟเลี้ยว ไฟหรี่ ต่ำ สูง เบรกมือ บนหน้าเกจและหน้าหลัก (รถ Honda ที่ใช้ CAN)' : '${tr('เปิดอยู่')}: ${lampPreset(s.lampCar)?.name ?? s.lampCar}'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LampsPage(hub: widget.hub))),
             ),
             const Divider(),
           ],

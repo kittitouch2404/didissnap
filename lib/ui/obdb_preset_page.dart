@@ -266,6 +266,12 @@ class ObdbCreditView extends StatelessWidget {
               OutlinedButton(onPressed: () => Native.openUrl(kObdbUrl), child: const Text('github.com/OBDb')),
               OutlinedButton(onPressed: () => Native.openUrl(kObdbLicenseUrl), child: const Text('CC BY-SA 4.0')),
             ]),
+            const SizedBox(height: 14),
+            Text('opendbc — comma.ai', style: st(16, b: true)),
+            const SizedBox(height: 4),
+            Text('ตำแหน่งบิตไฟเลี้ยว / ไฟหน้า ของ Honda บน CAN · Copyright (c) 2020, Comma.ai, Inc. · MIT License', style: st(13, c: Ui.text2)),
+            const SizedBox(height: 6),
+            OutlinedButton(onPressed: () => Native.openUrl('https://github.com/commaai/opendbc/blob/master/LICENSE'), child: const Text('github.com/commaai/opendbc')),
             const Divider(height: 24),
           ]);
         }

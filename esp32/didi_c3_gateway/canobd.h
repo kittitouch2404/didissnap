@@ -2,12 +2,18 @@
 #pragma once
 #include <Arduino.h>
 #include "driver/twai.h"
+#include "canwatch.h"
 
 namespace canobd {
 
 static bool on = false;
 static uint32_t ecuRx = 0x7E8;     // ID ที่ ECU เครื่องตอบ (หาได้จากคำตอบแรก)
 static bool physical = false;      // true = ถามตรง ECU (ecuRx - 8) แทนถามทุกกล่อง (0x7DF) → ตอบไวกว่า
+static CanWatch cw;                 // เฟรมที่รถส่งเอง (ไฟเลี้ยว / ไฟหน้า) ที่แอปขอฟัง
+static portMUX_TYPE cwMux = portMUX_INITIALIZER_UNLOCKED;
+static uint32_t curBr = 500000, fCode = 0, fMask = 0;   // ค่าที่เปิดตัวรับอยู่ (ไว้เปิดใหม่ตอนรายการที่ฟังเปลี่ยน)
+static int curTx = 0, curRx = 0;
+static bool hwOn = false;           // เปิดตัวกรองฮาร์ดแวร์อยู่
 static bool ext = false;           // true = CAN ID 29 บิต (ถามทุกกล่อง 18DB33F1 · ตอบ 18DAF1xx · ถามตรง 18DAxxF1)
 
 // ID ที่ใช้ถามทุกกล่อง / ถามตรงกล่องที่ตอบมาด้วย rx / เป็นคำตอบ OBD ไหม
@@ -36,7 +42,7 @@ inline bool start(int pinTx, int pinRx, uint32_t bitrate, bool listenOnly, bool 
   stop();
   twai_general_config_t g = TWAI_GENERAL_CONFIG_DEFAULT((gpio_num_t)pinTx, (gpio_num_t)pinRx,
                                                         listenOnly ? TWAI_MODE_LISTEN_ONLY : TWAI_MODE_NORMAL);
-  g.rx_queue_len = 64;
+  g.rx_queue_len = cw.n ? 128 : 64;   // ฟังไฟด้วย: เฟรมผ่านเข้ามามากขึ้น เผื่อคิวไม่ให้คำตอบ OBD หลุด
   g.tx_queue_len = 4;
   twai_timing_config_t t = bitrate == 250000    ? (twai_timing_config_t)TWAI_TIMING_CONFIG_250KBITS()
                            : bitrate == 1000000 ? (twai_timing_config_t)TWAI_TIMING_CONFIG_1MBITS()
@@ -44,14 +50,17 @@ inline bool start(int pinTx, int pinRx, uint32_t bitrate, bool listenOnly, bool 
   twai_filter_config_t f = TWAI_FILTER_CONFIG_ACCEPT_ALL();
   // ถามรถ: รับเฉพาะคำตอบวินิจฉัย (ฮาร์ดแวร์กรองให้) — รถใหม่บัสแน่นมาก (1,000+ เฟรม/วิ) ถ้ารับหมด
   // คิวเต็มตอน CPU ไปทำ BLE/WiFi แล้วคำตอบหลุด = "bus ok but no OBD reply" / 0/s
-  //  ตัวกรอง 1: ID 11 บิต 0x700-0x7FF (คำตอบ 7E8-7EF + กล่องอื่น เช่น 768) · ตัวกรอง 2: ID 29 บิต 18DAF1xx
-  if (!listenOnly && hwFilter) {
+  //  ตัวกรองคิดใน canwatch.h: 0x700-0x7FF (คำตอบ 7E8-7EF + กล่องอื่น) + 18DAF1xx + ID ของไฟที่แอปขอฟัง
+  hwOn = !listenOnly && hwFilter;
+  if (hwOn) {
     f.single_filter = false;
-    f.acceptance_code = ((uint32_t)(0x700 << 5) << 16) | (0x18DAF100u >> 13);
-    // ไบต์ข้อมูลแรกของเฟรม 11 บิตใช้บิต 19:16 + 3:0 ของตัวกรอง 1 (แบบ SJA1000) → ต้องไม่สนใจทั้งสองส่วน
-    // (ก่อนหน้านี้บิต 3:0 ถูกบังคับ = 7 → คำตอบ 0x06 41 .. ถูกทิ้งหมด = "bus ok but no OBD reply")
-    f.acceptance_mask = ((uint32_t)((0xFF << 5) | 0x1F) << 16) | 0x000F;
+    portENTER_CRITICAL(&cwMux);
+    cw.filter(&fCode, &fMask);
+    portEXIT_CRITICAL(&cwMux);
+    f.acceptance_code = fCode;
+    f.acceptance_mask = fMask;
   }
+  curBr = bitrate; curTx = pinTx; curRx = pinRx;
   if (twai_driver_install(&g, &t, &f) != ESP_OK) return false;
   if (twai_start() != ESP_OK) { twai_driver_uninstall(); return false; }
   on = true;
@@ -93,9 +102,33 @@ inline bool heal() {
   return false;
 }
 
+// รับ 1 เฟรม (ตอนถาม OBD) · เฟรมที่รถส่งเองและแอปขอฟัง ถูกเก็บไว้ตรงนี้
+static esp_err_t rx(twai_message_t* m, TickType_t wait) {
+  esp_err_t r = twai_receive(m, wait);
+  if (r == ESP_OK && cw.n && !m->extd && !m->rtr) {
+    portENTER_CRITICAL(&cwMux);
+    cw.tap(m->identifier, m->data_length_code, m->data, millis());
+    portEXIT_CRITICAL(&cwMux);
+  }
+  return r;
+}
+// รายการที่ฟังเปลี่ยน: ตัวกรองเดิมไม่ให้ผ่าน → เปิดตัวรับใหม่ (ไม่กี่ ms) โดยยังคุยกับรถคันเดิมต่อ
+inline bool rewatch() {
+  if (!on || !hwOn) return true;
+  portENTER_CRITICAL(&cwMux);
+  bool ok = cw.covered(fCode, fMask);
+  portEXIT_CRITICAL(&cwMux);
+  if (ok) return true;
+  uint32_t er = ecuRx;
+  bool ph = physical;
+  ok = start(curTx, curRx, curBr, false, ext, true);
+  ecuRx = er; physical = ph;
+  return ok;
+}
+
 static void drain() {
   twai_message_t m;
-  while (twai_receive(&m, 0) == ESP_OK) {}
+  while (rx(&m, 0) == ESP_OK) {}
 }
 static bool sendFrame(uint32_t id, const uint8_t* d) {
   twai_message_t m = {};
@@ -118,7 +151,7 @@ inline int request(const uint8_t* req, int rl, uint8_t* resp, int maxLen, uint32
   uint32_t from = 0;
   twai_message_t m;
   while (millis() - t0 < timeoutMs && millis() - tStart < timeoutMs + 800) {   // "รอสักครู่" (7F..78) ต่อเวลาได้ไม่เกิน 0.8 วิ
-    if (twai_receive(&m, pdMS_TO_TICKS(10)) != ESP_OK) continue;
+    if (rx(&m, pdMS_TO_TICKS(10)) != ESP_OK) continue;
     if (!isResp(m) || m.data_length_code < 2) continue;
     if (from && m.identifier != from) continue;
     uint8_t pci = m.data[0] >> 4;
@@ -171,7 +204,7 @@ inline int discover(uint32_t* ids, uint32_t* masks, int maxN, uint32_t ms = 250)
   uint32_t t0 = millis();
   twai_message_t m;
   while (millis() - t0 < ms && n < maxN) {
-    if (twai_receive(&m, pdMS_TO_TICKS(10)) != ESP_OK) continue;
+    if (rx(&m, pdMS_TO_TICKS(10)) != ESP_OK) continue;
     if (!isResp(m) || m.data_length_code < 7) continue;
     if ((m.data[0] >> 4) != 0 || (m.data[0] & 15) < 6 || m.data[1] != 0x41 || m.data[2] != 0x00) continue;
     bool dup = false;
@@ -199,7 +232,7 @@ inline int requestTo(uint32_t tx, const uint8_t* req, int rl, uint8_t* resp, int
   uint32_t from = 0;
   twai_message_t m;
   while (millis() - t0 < timeoutMs && millis() - tStart < timeoutMs + 800) {
-    if (twai_receive(&m, pdMS_TO_TICKS(10)) != ESP_OK) continue;
+    if (rx(&m, pdMS_TO_TICKS(10)) != ESP_OK) continue;
     if (m.data_length_code < 2) continue;
     if (want ? m.identifier != want : !isResp(m)) continue;
     if (from && m.identifier != from) continue;

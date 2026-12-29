@@ -247,6 +247,26 @@ class AppSettings extends ChangeNotifier {
   set svcJ2534Verbose(bool v) => _setB('svcJVerb', v);
 
   /// J2534 K-Line: ล็อกช่วงเว้นระหว่างคำขอ (ms · 0 = ปรับเอง)
+  // ---- ไฟของรถจาก CAN (ไฟเลี้ยว / ไฟหน้า) · ดู data/car_lamps.dart
+  /// แบบรถ: '' = ปิด · gk / fc / fd / own
+  String get lampCar => _s('lampCar', '');
+  set lampCar(String v) => _setStrN('lampCar', v);
+  /// บิตที่หาเอง (ทับของแบบรถ): "left=294.0.20.20;..."
+  String get lampOwn => _s('lampOwn', '');
+  set lampOwn(String v) => _setStrN('lampOwn', v);
+  /// ดวงที่ไม่โชว์บนจอ (ชื่อ Lamp)
+  Set<String> get lampHide => _s('lampHide', '').split(',').where((x) => x.isNotEmpty).toSet();
+  set lampHide(Set<String> v) => _setStrN('lampHide', v.join(','));
+  /// ตำแหน่งบนหน้าเกจ: 0 บน · 1 ล่าง
+  int get lampPos => _i('lampPos', 0).clamp(0, 1);
+  set lampPos(int v) => _setI('lampPos', v);
+  /// ขนาด: 0 เล็ก · 1 กลาง · 2 ใหญ่
+  int get lampSize => _i('lampSize', 1).clamp(0, 2);
+  set lampSize(int v) => _setI('lampSize', v);
+  /// ลูกศรไฟเลี้ยวใหญ่ที่ขอบจอซ้าย / ขวา
+  bool get lampBig => _b('lampBig', false);
+  set lampBig(bool v) => _setB('lampBig', v);
+
   int get svcKGap => _i('svcKGap', 0);
   set svcKGap(int v) => _setI('svcKGap', v);
 
