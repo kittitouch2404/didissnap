@@ -168,14 +168,16 @@ void main() {
     final hub = DataHub(s);
     hub.data
       ..rpm = 4250
-      ..map = 98;
+      ..map = 98
+      ..supportedPids.addAll({0x0C, 0x0B});
     for (final id in SkinStore.builtin) {
       await t.pumpWidget(MaterialApp(home: Scaffold(body: SkinPage(key: ValueKey(id), id: id, hub: hub))));
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
-      for (var i = 0; i < 12; i++) {
+      for (var i = 0; i < 40; i++) {
         await t.pump(const Duration(milliseconds: 100));
       }
       expect(t.takeException(), isNull, reason: id);
+      debugPrint('$id: ${t.widgetList<Text>(find.byType(Text)).map((e) => e.data).toList()}');
       expect(find.text('4250'), findsOneWidget, reason: id);
       expect(find.text('THROTTLE'), findsOneWidget, reason: id);
     }
