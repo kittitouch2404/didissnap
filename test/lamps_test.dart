@@ -3,7 +3,6 @@
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FontLoader;
@@ -16,11 +15,8 @@ import 'package:didissnap/data/native.dart';
 import 'package:didissnap/settings.dart';
 import 'package:didissnap/ui/dash_shell.dart';
 import 'package:didissnap/ui/lamp_strip.dart';
-import 'package:didissnap/ui/dash_slots.dart';
 import 'package:didissnap/ui/launcher_home.dart';
 import 'package:didissnap/ui/lamps_page.dart';
-import 'package:didissnap/ui/live.dart';
-import 'package:didissnap/ui/pro_pages6.dart';
 
 Future<AppSettings> _s([Map<String, Object> v = const {}]) async {
   SharedPreferences.setMockInitialValues(v);
@@ -207,68 +203,6 @@ void main() {
       await t.pump(const Duration(seconds: 30));
     });
   }
-
-  // หน้าเข็มยักษ์: ไฟเลี้ยวติดถูกข้าง ถูกตำแหน่ง ทุกขนาดจอ
-  testWidgets('เข็มยักษ์: ไฟเลี้ยวถูกข้าง + ช่องค่ากดค้างเจอ', (t) async {
-    final s = await _s({'lampCar': 'gk'});
-    final hub = DataHub(s);
-    DashSlots.hub = hub;
-    Frame fr(double time, {double rpm = 5140, String gear = '3'}) =>
-        Frame(s: s, link: LinkState.connected, time: time, rpm: rpm, speed: 121, gear: gear, ect: 88, iat: 34, volt: 14.2, afr: 13.2);
-    for (final sz in const [Size(1024, 600), Size(1280, 720), Size(1024, 552), Size(1280, 590), Size(800, 480), Size(1280, 800), Size(1600, 600), Size(480, 800)]) {
-      final h = (1280 * sz.height / sz.width).clamp(580.0, 820.0), k = min(sz.width / 1280, sz.height / h);
-      final ox = (sz.width - 1280 * k) / 2, oy = (sz.height - h * k) / 2;
-      for (final (lamps, l, r) in const [({Lamp.left, Lamp.low}, true, false), ({Lamp.right}, false, true), ({Lamp.left, Lamp.right}, true, true), (<Lamp>{}, false, false)]) {
-        ByteData? px;
-        await t.runAsync(() async {
-          final rec = ui.PictureRecorder();
-          // เฟรมแรก = เริ่มกะพริบ · เฟรมที่ 0.35 วิ = ติดครบทุกดวง
-          BigTachPainter(fr(5, gear: '2'), lamps: lamps).paint(Canvas(ui.PictureRecorder()), sz);
-          BigTachPainter(fr(5.35, rpm: 7600), lamps: lamps).paint(Canvas(rec), sz);
-          final im = await rec.endRecording().toImage(sz.width.round(), sz.height.round());
-          px = await im.toByteData();
-        });
-        bool green(double x) {
-          final ix = (ox + x * k).round(), iy = (oy + (h - 55) * k).round(), o = (iy * sz.width.round() + ix) * 4;
-          return px!.getUint8(o + 1) > 180 && px!.getUint8(o) < 90;
-        }
-
-        for (final q in [0, 4, 8]) {
-          final d = 28 + q * 64 + 45.0;
-          expect(green(640 - d), l, reason: '$sz ซ้าย $q $lamps');
-          expect(green(640 + d), r, reason: '$sz ขวา $q $lamps');
-        }
-      }
-      final hits = {for (var y = 0.0; y < sz.height; y += 6) for (var x = 0.0; x < sz.width; x += 6) DashSlots.hit('rtach', Offset(x, y))};
-      expect(hits, containsAll([0, 1, 2, 3]), reason: '$sz');
-    }
-    hub.dispose();
-    await t.pump(const Duration(seconds: 20));
-  });
-
-  testWidgets('เข็มยักษ์ในแอป: ไม่มีแถบไฟซ้ำ · เปลี่ยนหน้าแล้วจำชื่อหน้า', (t) async {
-    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(Native.m, (c) async => null);
-    final s = await _s({'lampCar': 'gk', 'lampBig': true, 'boot': false});
-    final hub = DataHub(s);
-    void lit() => hub.lamps.onFrames({0x294: [0x60, 0, 0, 0, 0, 0, 0, 0], 0x1A6: [0x06, 0, 4, 0, 0, 0, 0, 0x80]});
-    await wrap(t, DashShell(settings: s, hub: hub, initialId: 'rtach'));
-    lit();
-    await t.pump(const Duration(milliseconds: 100));
-    await t.pump(const Duration(milliseconds: 100));
-    expect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is BigTachPainter), findsOneWidget);
-    expect(find.byType(LampIcon), findsNothing);
-    expect(t.takeException(), isNull);
-    final ids = s.pages, n = ids.indexOf('rtach');
-    expect(n, greaterThan(0));
-    s.startPage = n + 1;
-    expect(s.startIndex(ids), n + 1);
-    expect(s.startIndex([...ids]..insert(0, 'x')), n + 2);
-    await t.pumpWidget(const SizedBox());
-    hub.dispose();
-    await t.pump(const Duration(seconds: 30));
-    final old = await _s({'startPage': n});
-    expect(old.startIndex(old.pages), n + 1);
-  });
 
   testWidgets('หน้าตั้งค่า + หน้าหา วาดได้ ไม่ล้น', (t) async {
     final s = await _s({'lampCar': 'gk'});

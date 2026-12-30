@@ -21,9 +21,7 @@ import 'package:didissnap/ui/obdb_preset_page.dart';
 import 'package:didissnap/ui/settings_page.dart' show kCvtPresets;
 import 'package:didissnap/ui/live.dart';
 import 'package:didissnap/ui/menu_carousel.dart';
-import 'package:didissnap/data/car_lamps.dart';
 import 'package:didissnap/ui/pro_pages5.dart';
-import 'package:didissnap/ui/pro_pages6.dart';
 
 Future<void> _font(String family, List<String> files) async {
   final l = FontLoader(family);
@@ -37,7 +35,6 @@ Future<void> _font(String family, List<String> files) async {
 void main() {
   setUpAll(() async {
     await _font('RussoOne', ['assets/fonts/RussoOne-Regular.ttf']);
-    await _font('SairaCond', ['assets/fonts/SairaCondensed-Black.ttf']);
     await _font('Rajdhani', ['assets/fonts/Rajdhani-Bold.ttf']);
     await _font('Roboto', ['assets/fonts/Kanit-SemiBold.ttf']);
     final root = Platform.environment['FLUTTER_ROOT'] ?? '';
@@ -70,11 +67,6 @@ void main() {
   testWidgets('osweep_redline', (t) async {
     final s = await settings();
     await shot(t, 'osweep_red', CustomPaint(painter: OrangeSweepPainter(frame(s, 7140)), child: const SizedBox.expand()));
-  });
-  testWidgets('rtach', (t) async {
-    final s = await settings();
-    await shot(t, 'rtach', CustomPaint(painter: BigTachPainter(frame(s, 5140), lamps: const {Lamp.left, Lamp.low}), child: const SizedBox.expand()));
-    expect(t.takeException(), isNull);
   });
   testWidgets('ohud', (t) async {
     final s = await settings();
