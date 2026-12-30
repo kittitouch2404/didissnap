@@ -128,16 +128,29 @@ jobs:
           $dir = "$env:LOCALAPPDATA\Programs\Didis_LicenseTest"
           # โฟลเดอร์มีเว้นวรรค / ไทย / & เหมือนเครื่องลูกค้า · ใช้สำเนา (ตัวจริงต้องเอาไปปล่อย)
           $dl = "$env:TEMP\ดาวน์โหลด A & B"; New-Item -ItemType Directory -Force $dl | Out-Null
-          foreach ($t in 'desktopicon','desktopicon,delsetup') {
-            $f = "$dl\Didis_LicenseTest_Setup (1).exe"; Copy-Item .\Didis_LicenseTest_Setup.exe $f -Force
-            $keep = "$dl\other.txt"; Set-Content $keep 'x'
-            $r = Start-Process $f -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES',"/TASKS=$t" -Wait -PassThru
-            if ($r.ExitCode -ne 0) { throw "setup $($r.ExitCode)" }
-            Start-Sleep 12
-            $left = Test-Path $f
-            "INST tasks=$t setup-file-left=$left other=$(Test-Path $keep)"
-            if ($left -eq ($t -like '*delsetup*') -or -not (Test-Path $keep)) { throw 'self-delete wrong' }
+          $f = "$dl\Didis_LicenseTest_Setup (1).exe"; $keep = "$dl\other.txt"; Set-Content $keep 'x'
+          # 1) ลงปกติ · 2) ไฟล์ตั้งเป็นอ่านอย่างเดียว · 3) ค้างหน้าสุดท้ายแล้วโดนปิดด้วย Task Manager
+          foreach ($m in 'normal','readonly','killed') {
+            Copy-Item .\Didis_LicenseTest_Setup.exe $f -Force
+            if ($m -eq 'readonly') { Set-ItemProperty $f IsReadOnly $true }
+            if ($m -eq 'killed') {
+              # /SILENT + ไม่ปิดเอง: ตัวเปิดโปรแกรมท้ายสุดไม่รอ → จำลองด้วยการฆ่าทุกตัวทันทีที่ลงไฟล์เสร็จ
+              Remove-Item "$dir\unins000.exe" -Force -ErrorAction SilentlyContinue
+              $r = Start-Process $f -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/TASKS=desktopicon' -PassThru
+              for ($i=0; $i -lt 200 -and -not (Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" | Where-Object { $_.CommandLine -like '*LicenseTest_Setup (1)*' }); $i++) { Start-Sleep -Milliseconds 100 }
+              Get-Process | Where-Object { $_.Name -like 'Didis_LicenseTest_Setup*' } | Stop-Process -Force -ErrorAction SilentlyContinue
+            } else {
+              $r = Start-Process $f -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/TASKS=desktopicon' -Wait -PassThru
+              if ($r.ExitCode -ne 0) { throw "setup $($r.ExitCode)" }
+            }
+            Start-Sleep 8
+            "INST $m setup-file-left=$(Test-Path $f) other=$(Test-Path $keep)"
+            if ((Test-Path $f) -or -not (Test-Path $keep)) { throw 'self-delete wrong' }
           }
+          # ลงให้ครบอีกรอบก่อนตรวจไฟล์ (รอบ killed อาจจบกลางทาง)
+          Copy-Item .\Didis_LicenseTest_Setup.exe $f -Force
+          $r = Start-Process $f -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/TASKS=desktopicon' -Wait -PassThru
+          if ($r.ExitCode -ne 0) { throw "setup $($r.ExitCode)" }
           $want = (Get-ChildItem pkg/Didis_LicenseTest -Recurse -File).Count
           $got = (Get-ChildItem $dir -Recurse -File | Where-Object { $_.Name -notlike 'unins*' }).Count
           $lnk = Test-Path "$([Environment]::GetFolderPath('Desktop'))\Didis License Test.lnk"

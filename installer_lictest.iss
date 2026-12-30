@@ -32,7 +32,6 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
-Name: "delsetup"; Description: "Delete this setup file after installing / ลบไฟล์ติดตั้งนี้หลังติดตั้งเสร็จ"; GroupDescription: "Setup file:"
 
 [Files]
 Source: "pkg\Didis_LicenseTest\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -48,16 +47,22 @@ Filename: "{app}\Didis_LicenseTest.exe"; Description: "{cm:LaunchProgram,Didis L
 
 ; ถอนการติดตั้ง: ไม่ลบไฟล์ที่โปรแกรมสร้างไว้ในโฟลเดอร์ — ตั้งใจเก็บไว้
 
+[Messages]
+; บอกลูกค้าตรง ๆ ว่าไฟล์ติดตั้งจะหายไป
+FinishedLabelNoIcons=Setup has finished installing [name].%n%nThis setup file is deleted automatically.%nไฟล์ติดตั้งนี้จะถูกลบเองอัตโนมัติ
+FinishedLabel=Setup has finished installing [name]. You can start it from the installed shortcuts.%n%nThis setup file is deleted automatically.%nไฟล์ติดตั้งนี้จะถูกลบเองอัตโนมัติ
+
 [Code]
-// ลบไฟล์ setup ตัวเองหลังติดตั้งสำเร็จ (ติ๊กออกได้) · ตัว setup ลบตัวเองตอนยังเปิดอยู่ไม่ได้ → ให้ cmd รอปิดแล้วลบ ลองซ้ำ ~20 วิ
-//  ยกเลิก / ติดตั้งไม่สำเร็จ = ไม่ถึง ssDone → ไฟล์ยังอยู่
+// ลบไฟล์ setup ตัวเองทุกครั้งที่ติดตั้งสำเร็จ (ไม่มีตัวเลือกให้ปิด)
+//  ลบตัวเองตอนยังเปิดอยู่ไม่ได้ → ให้ cmd วนลองลบทุกวินาที (นานสุด ~30 นาที) เริ่มตั้งแต่ลงไฟล์เสร็จ
+//  → ค้างหน้าสุดท้ายไว้ / ปิดด้วย Task Manager ก็ยังถูกลบ · ยกเลิก / ลงไม่สำเร็จ = ไม่ถึงตรงนี้ ไฟล์ยังอยู่
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   R: Integer;
   F: String;
 begin
-  if (CurStep = ssDone) and WizardIsTaskSelected('delsetup') then begin
+  if CurStep = ssPostInstall then begin
     F := ExpandConstant('{srcexe}');
-    Exec(ExpandConstant('{cmd}'), '/D /C for /L %i in (1,1,20) do @if exist "' + F + '" (ping -n 2 127.0.0.1 >nul & del /F /Q "' + F + '")', ExpandConstant('{sys}'), SW_HIDE, ewNoWait, R);
+    Exec(ExpandConstant('{cmd}'), '/D /C for /L %i in (1,1,1800) do @if exist "' + F + '" (ping -n 2 127.0.0.1 >nul & del /F /Q "' + F + '" 2>nul) else exit', ExpandConstant('{sys}'), SW_HIDE, ewNoWait, R);
   end;
 end;
