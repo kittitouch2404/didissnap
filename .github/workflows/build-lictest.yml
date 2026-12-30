@@ -126,8 +126,18 @@ jobs:
         shell: pwsh
         run: |
           $dir = "$env:LOCALAPPDATA\Programs\Didis_LicenseTest"
-          $r = Start-Process .\Didis_LicenseTest_Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/TASKS=desktopicon' -Wait -PassThru
-          if ($r.ExitCode -ne 0) { throw "setup $($r.ExitCode)" }
+          # โฟลเดอร์มีเว้นวรรค / ไทย / & เหมือนเครื่องลูกค้า · ใช้สำเนา (ตัวจริงต้องเอาไปปล่อย)
+          $dl = "$env:TEMP\ดาวน์โหลด A & B"; New-Item -ItemType Directory -Force $dl | Out-Null
+          foreach ($t in 'desktopicon','desktopicon,delsetup') {
+            $f = "$dl\Didis_LicenseTest_Setup (1).exe"; Copy-Item .\Didis_LicenseTest_Setup.exe $f -Force
+            $keep = "$dl\other.txt"; Set-Content $keep 'x'
+            $r = Start-Process $f -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES',"/TASKS=$t" -Wait -PassThru
+            if ($r.ExitCode -ne 0) { throw "setup $($r.ExitCode)" }
+            Start-Sleep 12
+            $left = Test-Path $f
+            "INST tasks=$t setup-file-left=$left other=$(Test-Path $keep)"
+            if ($left -eq ($t -like '*delsetup*') -or -not (Test-Path $keep)) { throw 'self-delete wrong' }
+          }
           $want = (Get-ChildItem pkg/Didis_LicenseTest -Recurse -File).Count
           $got = (Get-ChildItem $dir -Recurse -File | Where-Object { $_.Name -notlike 'unins*' }).Count
           $lnk = Test-Path "$([Environment]::GetFolderPath('Desktop'))\Didis License Test.lnk"
