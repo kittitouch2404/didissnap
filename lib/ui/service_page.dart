@@ -627,8 +627,8 @@ class _AdvancedState extends State<_Advanced> {
                 ),
             if (kLauncher) ...[
               SwitchListTile(
-                title: const Text('รถ 3D (หน้าหลัก + หน้าเกจ)'),
-                subtitle: const Text('เปิด = นำเข้าไฟล์ Didi Monitor แล้วมีหน้าหลักเพิ่มอีกหน้า · ใช้แรงเครื่องมากกว่าหน้าปกติ · ปิด = ซ่อน (ไฟล์ที่ใส่ไว้ไม่หาย)'),
+                title: const Text('รถ 3D (ธีมหน้าหลัก + หน้าเกจ)'),
+                subtitle: const Text('เปิด = นำเข้าไฟล์ Didi Monitor แล้วมีธีม "รถ 3D" ใน ธีมหน้าปัด และหน้าเกจเพิ่ม · ใช้แรงเครื่องมากกว่าหน้าปกติ · ปิด = ซ่อน (ไฟล์ที่ใส่ไว้ไม่หาย)'),
                 value: s.svcDrive3dOn,
                 onChanged: (v) => s.svcDrive3dOn = v,
               ),

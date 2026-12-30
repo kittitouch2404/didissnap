@@ -2749,5 +2749,8 @@ const Map<String, String> _en = {
   'เปิดมาเจอก่อน': 'Show first',
   'กำลังนำเข้า...': 'Importing...',
   'นำเข้าไฟล์': 'Import file',
-  'รถ 3D (หน้าหลัก + หน้าเกจ)': '3D car (home page + gauge page)',
+  'รถ 3D (ธีมหน้าหลัก + หน้าเกจ)': '3D car (home theme + gauge page)',
+  'รถ 3D': '3D car',
+  'เปลี่ยนธีม': 'Change theme',
+  'ใช้เป็นหน้าหลัก: ตั้งค่า Launcher → ธีมหน้าปัด → รถ 3D': 'Use as home: Launcher settings → Dash theme → 3D car',
 };

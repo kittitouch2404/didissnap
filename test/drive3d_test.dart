@@ -100,7 +100,7 @@ void main() {
     await t.pump(const Duration(seconds: 50));
   });
 
-  testWidgets('หน้าหลัก Launcher 2 หน้า', (t) async {
+  testWidgets('ธีมหน้าหลัก รถ 3D', (t) async {
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(Native.m, (c) async => null);
     SharedPreferences.setMockInitialValues({'boot': false});
     final s = await AppSettings.load();
@@ -120,17 +120,37 @@ void main() {
       }
     }
 
+    // ยังไม่เปิดในโหมดเซอร์วิส / ยังไม่นำเข้า = ธีมเดิม แม้ค่าธีม 3D ค้างอยู่
+    s.lnTheme3d = true;
     await show();
-    expect(find.byType(PageView), findsNothing); // ยังไม่นำเข้า = หน้าหลักเดิมล้วน
-    s.drivePack = '/ไม่มี/x.html';
-    await show();
-    expect(find.byType(PageView), findsNothing); // ยังไม่เปิดในโหมดเซอร์วิส
+    expect(find.byType(Drive3dPage), findsNothing);
     s.svcDrive3dOn = true;
     await show();
-    expect(find.byKey(const ValueKey('hp1')), findsOneWidget);
     expect(find.byType(Drive3dPage), findsNothing);
-    await t.flingFrom(const Offset(900, 60), const Offset(-500, 0), 1500);
+    s.lnTheme3d = false;
+    s.drivePack = '/ไม่มี/x.html';
+    await show();
+    expect(find.byType(Drive3dPage), findsNothing);
+    Future<void> pick(String name) async {
+      final c = find.widgetWithText(ChoiceChip, name);
+      await t.ensureVisible(c);
+      await settle();
+      await t.tap(c);
+      await settle();
+    }
+
+    // เลือกจากธีมหน้าปัด
+    await t.tap(find.byIcon(Icons.wallpaper_outlined));
     await settle();
+    await pick('รถ 3D');
+    expect(s.lnTheme3d, isTrue);
+    expect(find.byType(Drive3dPage), findsOneWidget);
+    await pick('Showcase');
+    expect(s.lnTheme3d, isFalse);
+    expect(s.lnTheme, 4);
+    expect(find.byType(Drive3dPage), findsNothing);
+    s.lnTheme3d = true;
+    await show();
     expect(find.byType(Drive3dPage), findsOneWidget);
     lnCovered.value = true; // หน้าปัดทับ → ถอดหน้า 3D
     await settle();
@@ -138,20 +158,11 @@ void main() {
     lnCovered.value = false;
     await settle();
     expect(find.byType(Drive3dPage), findsOneWidget);
-    lnHomeKey.value++; // ปุ่มโฮม → กลับหน้าเดิม
+    // เปิดไม่ขึ้น (ไม่มีไฟล์) ต้องมีปุ่มออก
+    await t.tap(find.text('เปลี่ยนธีม'));
     await settle();
+    await pick('Cockpit');
     expect(find.byType(Drive3dPage), findsNothing);
-    s.lnHome3d = 2;
-    await show();
-    expect(find.byType(Drive3dPage), findsOneWidget);
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: ListView(children: [DriveSetup(s: s)]))));
-    await t.pump();
-    expect(find.byType(ChoiceChip), findsNWidgets(3));
-    await t.tap(find.byType(ChoiceChip).first);
-    await t.pump();
-    expect(s.lnHome3d, 0);
-    await show();
-    expect(find.byType(PageView), findsNothing);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     hub.dispose();

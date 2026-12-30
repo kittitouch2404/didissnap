@@ -89,7 +89,7 @@ Future<String?> pickDrivePack(AppSettings s, {VoidCallback? onBusy}) async {
       } catch (_) {}
     }
     AppLog.i('หน้ารถ 3D: นำเข้าแล้ว ${File(dst).lengthSync() ~/ 1024} KB');
-    return 'นำเข้าแล้ว ปัดที่หน้าหลักเพื่อไปหน้ารถ 3D';
+    return 'นำเข้าแล้ว เลือกได้ที่ ตั้งค่า Launcher → ธีมหน้าปัด → รถ 3D';
   } on DrivePackError catch (e) {
     return e.msg;
   } catch (e) {
@@ -149,16 +149,8 @@ class _DriveSetupState extends State<DriveSetup> {
                     : IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => setState(() => removeDrivePack(s))),
             onTap: _busy ? null : _pick,
           ),
-          if (s.drivePack.isNotEmpty) ...[
-            const Text('หน้าหลักรถ 3D'),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final (i, n) in const [(0, 'ไม่ใช้'), (1, 'เป็นหน้าที่ 2'), (2, 'เปิดมาเจอก่อน')])
-                ChoiceChip(label: Text(n), selected: s.lnHome3d == i, onSelected: (_) => setState(() => s.lnHome3d = i)),
-            ]),
-            const SizedBox(height: 6),
-            Text('ปัดซ้าย / ขวาที่หน้าหลักเพื่อสลับ · ปุ่มโฮมของจอกลับมาหน้าแรกที่เลือก', style: TextStyle(color: Ui.text3, fontSize: 12)),
-          ],
+          if (s.drivePack.isNotEmpty)
+            Text('ใช้เป็นหน้าหลัก: ตั้งค่า Launcher → ธีมหน้าปัด → รถ 3D', style: TextStyle(color: Ui.text3, fontSize: 12)),
         ]),
       );
 }
@@ -285,6 +277,8 @@ class _Drive3dPageState extends State<Drive3dPage> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(t, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, height: 1.4)),
             if (retry != null) TextButton(onPressed: retry, child: const Text('ลองอีกครั้ง')),
+            // หน้าหลักเปิดไม่ขึ้น ต้องมีทางออกเสมอ
+            if (widget.onSettings != null) TextButton(onPressed: widget.onSettings, child: const Text('เปลี่ยนธีม')),
           ]),
         ),
       );
@@ -302,9 +296,9 @@ class _Drive3dPageState extends State<Drive3dPage> {
             viewType: 'didissnap/pixel',
             creationParams: 'drive|${s.drivePack}',
             creationParamsCodec: const StandardMessageCodec(),
-            // ปกติ: ปัดซ้าย/ขวา = เปลี่ยนหน้าเกจ · โหมดดูรถ 360° = ลากหมุนรถได้ทุกทาง
+            // หน้าหลัก: ลากหมุนรถได้เลย · หน้าเกจ: ปัดซ้าย/ขวา = เปลี่ยนหน้า · โหมดดูรถ 360° = ลากหมุนรถได้ทุกทาง
             gestureRecognizers: {
-              if (_grab) Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer()) else Factory<OneSequenceGestureRecognizer>(() => VerticalDragGestureRecognizer()),
+              if (_grab || widget.onDash != null) Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer()) else Factory<OneSequenceGestureRecognizer>(() => VerticalDragGestureRecognizer()),
             },
           ),
         if (show && !_ready) _note('กำลังโหลดรถ 3D...'),
