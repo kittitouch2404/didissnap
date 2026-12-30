@@ -191,6 +191,9 @@ class AppSettings extends ChangeNotifier {
   set svcOrangeOn(bool v) => _setB('svcOrangeOn', v);
 
   /// หน้าเกจอนิเมะ (ตัวละคร + กล่องข้อความ / มังงะ) — ปกติซ่อน เปิดได้ในโหมดเซอร์วิส
+  /// รถ 3D (หน้าเกจ + หน้าหลัก Launcher) · เปิดในโหมดเซอร์วิส
+  bool get svcDrive3dOn => _b('svcDrive3dOn', false);
+  set svcDrive3dOn(bool v) => _setB('svcDrive3dOn', v);
   bool get svcAnimeOn => _b('svcAnimeOn', false);
   set svcAnimeOn(bool v) => _setB('svcAnimeOn', v);
   /// รูปที่ใส่เอง (คีย์ใน kAnPics) · '' = ไม่มี
@@ -1458,7 +1461,7 @@ class AppSettings extends ChangeNotifier {
       if (kPhone && p.$1 == 'lapdash') continue; // Didisdashboard (โทรศัพท์): ไม่มีจอแข่งจับเวลารอบ
       if (lapHidden && p.$1 == 'lapdash') continue; // Didislivelog / Didi Launcher: จอแข่งซ่อนไว้ (เปิดได้ในโหมดเซอร์วิส)
       if ((p.$1 == 'a3d' || p.$1 == 'pixel') && !kLauncher) continue;
-      if (p.$1 == 'drive3d' && (!kLauncher || drivePack.isEmpty)) continue; // มีเมื่อผู้ใช้นำเข้าไฟล์แล้ว // ตัวเรนเดอร์ 3D มีเฉพาะใน Didi Launcher
+      if (p.$1 == 'drive3d' && (!kLauncher || !svcDrive3dOn || drivePack.isEmpty)) continue; // เปิดในโหมดเซอร์วิส + นำเข้าไฟล์แล้ว
       if (!svcAnimeOn && (p.$1 == 'avn' || p.$1 == 'amanga' || p.$1 == 'a3d' || p.$1 == 'pixel')) continue; // หน้าอนิเมะ: ซ่อนไว้ (เปิดได้ในโหมดเซอร์วิส)
       if (!svcOrangeOn && (p.$1 == 'osweep' || p.$1 == 'ohud')) continue; // หน้าเกจดำส้ม: ซ่อนไว้ (เปิดได้ในโหมดเซอร์วิส)
       if (p.$1.startsWith('gif')) {

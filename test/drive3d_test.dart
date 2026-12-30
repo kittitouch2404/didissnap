@@ -78,6 +78,8 @@ void main() {
     final s = await AppSettings.load();
     expect(s.allPages.any((p) => p.$1 == 'drive3d'), isFalse);
     s.drivePack = '/ไม่มี/x.html';
+    expect(s.allPages.any((p) => p.$1 == 'drive3d'), isFalse); // ยังไม่เปิดในโหมดเซอร์วิส
+    s.svcDrive3dOn = true;
     expect(s.allPages.any((p) => p.$1 == 'drive3d'), isTrue);
     final hub = DataHub(s);
     final f = Frame(s: s, link: LinkState.connected, time: 1, rpm: 3000, speed: 50, gear: '3', ect: 90, maf: 10, map: 151.3);
@@ -122,6 +124,9 @@ void main() {
     expect(find.byType(PageView), findsNothing); // ยังไม่นำเข้า = หน้าหลักเดิมล้วน
     s.drivePack = '/ไม่มี/x.html';
     await show();
+    expect(find.byType(PageView), findsNothing); // ยังไม่เปิดในโหมดเซอร์วิส
+    s.svcDrive3dOn = true;
+    await show();
     expect(find.byKey(const ValueKey('hp1')), findsOneWidget);
     expect(find.byType(Drive3dPage), findsNothing);
     await t.flingFrom(const Offset(900, 60), const Offset(-500, 0), 1500);
@@ -139,7 +144,12 @@ void main() {
     s.lnHome3d = 2;
     await show();
     expect(find.byType(Drive3dPage), findsOneWidget);
-    s.lnHome3d = 0;
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: ListView(children: [DriveSetup(s: s)]))));
+    await t.pump();
+    expect(find.byType(ChoiceChip), findsNWidgets(3));
+    await t.tap(find.byType(ChoiceChip).first);
+    await t.pump();
+    expect(s.lnHome3d, 0);
     await show();
     expect(find.byType(PageView), findsNothing);
     expect(t.takeException(), isNull);

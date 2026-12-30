@@ -53,7 +53,6 @@ import '../data/log_transfer.dart';
 import 'ui_theme.dart';
 import 'menu_carousel.dart';
 import 'anime_pages.dart' show AnimeSetupPage;
-import 'drive3d_page.dart' show pickDrivePack, removeDrivePack;
 import 'pixel_page.dart' show PixelSetupPage;
 import 'pro_pages5.dart' show kFxList, kFxAll;
 
@@ -1150,7 +1149,6 @@ class _DisplayTabState extends State<DisplayTab> {
                 ),
               ),
             ),
-          if (kLauncher) _DrivePackTile(s: s),
           const _Hint('ออกแบบในเว็บ "Didissnap Skin Designer" (เปิดบนคอม/มือถือ) → Export ได้ไฟล์ .zip → ส่งไฟล์มาที่จอนี้ → กดนำเข้า\n'
               'สกินชื่อเดิม = เขียนทับของเดิม (แก้แล้วนำเข้าใหม่ได้เลย) · ลบได้จากปุ่มถังขยะในรายการหน้าด้านบน\nสกินที่มีช่องเลือกค่า: กดค้างที่เกจในหน้านั้น → เลือกค่าที่จะแสดง'),
           ],
@@ -4385,41 +4383,4 @@ class _SysBtRowState extends State<_SysBtRow> with WidgetsBindingObserver {
       ]),
     );
   }
-}
-
-/// หน้ารถ 3D: นำเข้าจากแอป Didi Monitor (.apk) ของผู้ใช้ · เก็บในเครื่องนี้เท่านั้น
-class _DrivePackTile extends StatefulWidget {
-  const _DrivePackTile({required this.s});
-  final AppSettings s;
-  @override
-  State<_DrivePackTile> createState() => _DrivePackTileState();
-}
-
-class _DrivePackTileState extends State<_DrivePackTile> {
-  bool _busy = false;
-  AppSettings get s => widget.s;
-
-  Future<void> _pick() async {
-    // ตัวเลือกไฟล์อาจทำให้หน้านี้ถูกสร้างใหม่ → จำ messenger ไว้ก่อน
-    final msg = ScaffoldMessenger.maybeOf(context);
-    final r = await pickDrivePack(s, onBusy: () {
-      if (mounted) setState(() => _busy = true);
-    });
-    if (mounted) setState(() => _busy = false);
-    if (r != null && msg != null && msg.mounted) msg.showSnackBar(SnackBar(content: Text(r)));
-  }
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-        dense: true,
-        leading: const Icon(Icons.directions_car_filled_outlined),
-        title: Text(s.drivePack.isEmpty ? 'นำเข้าหน้ารถ 3D (ไฟล์ Didi Monitor .apk)' : 'หน้ารถ 3D ใส่แล้ว · แตะเพื่อเปลี่ยนไฟล์'),
-        subtitle: const Text('เก็บในเครื่องนี้เท่านั้น · ใช้ค่าจาก Superlink ของแอปนี้'),
-        trailing: _busy
-            ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-            : s.drivePack.isEmpty
-                ? null
-                : IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => setState(() => removeDrivePack(s))),
-        onTap: _busy ? null : _pick,
-      );
 }

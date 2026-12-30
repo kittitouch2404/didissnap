@@ -17,6 +17,7 @@ import '../i18n.dart';
 import '../platform_info.dart';
 import '../settings.dart';
 import 'anime_pages.dart' show AnimeSetupPage;
+import 'drive3d_page.dart' show DriveSetup;
 import 'pixel_page.dart' show PixelSetupPage;
 import 'avatar3d_acts.dart' show A3dActsPage;
 import 'cvt_svc_card.dart';
@@ -624,6 +625,15 @@ class _AdvancedState extends State<_Advanced> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AnimeSetupPage(id: id, hub: widget.hub))),
                 ),
+            if (kLauncher) ...[
+              SwitchListTile(
+                title: const Text('รถ 3D (หน้าหลัก + หน้าเกจ)'),
+                subtitle: const Text('เปิด = นำเข้าไฟล์ Didi Monitor แล้วมีหน้าหลักเพิ่มอีกหน้า · ใช้แรงเครื่องมากกว่าหน้าปกติ · ปิด = ซ่อน (ไฟล์ที่ใส่ไว้ไม่หาย)'),
+                value: s.svcDrive3dOn,
+                onChanged: (v) => s.svcDrive3dOn = v,
+              ),
+              if (s.svcDrive3dOn) DriveSetup(s: s),
+            ],
             SwitchListTile(
               title: const Text('เมนูแบบการ์ด (GAUGES / TOOLS)'),
               subtitle: const Text('เปิด = ปุ่ม MENU เปิดเมนูการ์ดเลื่อน (สลับกลับเป็นแบบรายการได้ที่มุมขวาบน) · ปิด = เมนูรายการเดิม'),

@@ -285,6 +285,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
       cachedGifHold = false;
       purgeGifPageCache(); // GIF ของหน้าปัดที่ปิดไปแล้ว
       if (mounted) setState(() {});
+      _syncHp();
     }
   }
 
@@ -300,7 +301,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
   AppSettings get s => widget.settings;
 
   // หน้าหลัก 2 หน้า: 0 = หน้าเดิม · 1 = รถ 3D (มีเมื่อนำเข้าไฟล์แล้ว)
-  bool get _has3d => s.drivePack.isNotEmpty && s.lnHome3d > 0;
+  bool get _has3d => s.svcDrive3dOn && s.drivePack.isNotEmpty && s.lnHome3d > 0;
   int get _homeDef => _has3d && s.lnHome3d == 2 ? 1 : 0;
   late int _hp = _homeDef;
   late final PageController _hpc = PageController(initialPage: _homeDef);
@@ -535,7 +536,6 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                 },
               ),
               const Divider(height: 20),
-              _home3dSetting(set),
               Text('ธีมหน้าปัด', style: _t(18, w: FontWeight.w500)),
               const SizedBox(height: 10),
               Wrap(spacing: 10, runSpacing: 8, children: [
@@ -1216,58 +1216,6 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
             ? const ColoredBox(color: Color(0xFF050A10), child: SizedBox.expand())
             : SafeArea(child: Drive3dPage(key: ValueKey('home3d${s.drivePack}'), hub: widget.hub, onDash: _openDash, onSettings: _launcherSettings)),
       );
-
-  /// เลือกว่าจะใช้รถ 3D เป็นหน้าหลักแบบไหน (ในตั้งค่า Launcher)
-  Widget _home3dSetting(StateSetter set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('หน้าหลักรถ 3D', style: _t(18, w: FontWeight.w500)),
-        const SizedBox(height: 4),
-        Text(s.drivePack.isEmpty ? 'นำเข้าไฟล์ Didi Monitor (.apk) ก่อน แล้วจะมีหน้าหลักเพิ่มอีกหน้า' : 'ปัดซ้าย / ขวาที่หน้าหลักเพื่อสลับ · ปุ่มโฮมของจอกลับมาหน้าแรกที่เลือก',
-            style: _t(13, c: _mute)),
-        const SizedBox(height: 10),
-        Wrap(spacing: 10, runSpacing: 8, children: [
-          if (s.drivePack.isNotEmpty)
-            for (final (i, n) in const [(0, 'ไม่ใช้'), (1, 'เป็นหน้าที่ 2'), (2, 'เปิดมาเจอก่อน')])
-              ChoiceChip(
-                label: Text(n, style: _t(16, c: s.lnHome3d == i ? Colors.black : _ink)),
-                selected: s.lnHome3d == i,
-                selectedColor: _acc,
-                backgroundColor: _cell,
-                onSelected: (_) {
-                  s.lnHome3d = i;
-                  set(() {});
-                  if (mounted) setState(() {});
-                  _syncHp();
-                },
-              ),
-          ActionChip(
-            backgroundColor: _cell,
-            label: Text(_pack3d ? 'กำลังนำเข้า...' : s.drivePack.isEmpty ? 'นำเข้าไฟล์' : 'เปลี่ยนไฟล์', style: _t(16)),
-            onPressed: _pack3d ? null : () => _import3d(set),
-          ),
-        ]),
-        const Divider(height: 28),
-      ]);
-
-  bool _pack3d = false;
-  Future<void> _import3d(StateSetter set) async {
-    final msg = ScaffoldMessenger.maybeOf(context);
-    void upd() {
-      if (!mounted) return;
-      setState(() {});
-      try {
-        set(() {}); // แผ่นตั้งค่าอาจถูกปิดไปแล้ว
-      } catch (_) {}
-    }
-
-    final r = await pickDrivePack(s, onBusy: () {
-      _pack3d = true;
-      upd();
-    });
-    _pack3d = false;
-    upd();
-    _syncHp();
-    if (r != null && msg != null && msg.mounted) msg.showSnackBar(SnackBar(content: Text(r)));
-  }
 
   Widget _body() {
     final now = DateTime.now();

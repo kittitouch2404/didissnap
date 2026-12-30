@@ -2749,4 +2749,5 @@ const Map<String, String> _en = {
   'เปิดมาเจอก่อน': 'Show first',
   'กำลังนำเข้า...': 'Importing...',
   'นำเข้าไฟล์': 'Import file',
+  'รถ 3D (หน้าหลัก + หน้าเกจ)': '3D car (home page + gauge page)',
 };

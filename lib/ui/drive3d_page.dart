@@ -19,6 +19,7 @@ import '../settings.dart';
 import 'launcher_home.dart' show AppCatalog;
 import 'live.dart';
 import 'pixel_page.dart' show PixelLink;
+import 'ui_theme.dart';
 
 /// ค่ารถ → ชื่อค่า / หน่วยของ Didi Monitor (ค่าที่รถไม่ส่ง = ไม่ใส่ หน้าจะขึ้นขีด)
 Map<String, num> driveValues(DataHub hub, Frame f) {
@@ -88,7 +89,7 @@ Future<String?> pickDrivePack(AppSettings s, {VoidCallback? onBusy}) async {
       } catch (_) {}
     }
     AppLog.i('หน้ารถ 3D: นำเข้าแล้ว ${File(dst).lengthSync() ~/ 1024} KB');
-    return 'นำเข้าแล้ว ปัดไปหน้า "รถ 3D" ได้เลย';
+    return 'นำเข้าแล้ว ปัดที่หน้าหลักเพื่อไปหน้ารถ 3D';
   } on DrivePackError catch (e) {
     return e.msg;
   } catch (e) {
@@ -108,6 +109,58 @@ void removeDrivePack(AppSettings s) {
   try {
     if (p.isNotEmpty) File(p).deleteSync();
   } catch (_) {}
+}
+
+/// ตั้งค่าในโหมดเซอร์วิส: นำเข้าจากแอป Didi Monitor (.apk) + ใช้เป็นหน้าหลักแบบไหน
+class DriveSetup extends StatefulWidget {
+  const DriveSetup({super.key, required this.s});
+  final AppSettings s;
+  @override
+  State<DriveSetup> createState() => _DriveSetupState();
+}
+
+class _DriveSetupState extends State<DriveSetup> {
+  bool _busy = false;
+  AppSettings get s => widget.s;
+
+  Future<void> _pick() async {
+    // ตัวเลือกไฟล์อาจทำให้หน้านี้ถูกสร้างใหม่ → จำ messenger ไว้ก่อน
+    final msg = ScaffoldMessenger.maybeOf(context);
+    final r = await pickDrivePack(s, onBusy: () {
+      if (mounted) setState(() => _busy = true);
+    });
+    if (mounted) setState(() => _busy = false);
+    if (r != null && msg != null && msg.mounted) msg.showSnackBar(SnackBar(content: Text(r)));
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(left: 32, right: 16, bottom: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.directions_car_filled_outlined, color: Ui.accent),
+            title: Text(s.drivePack.isEmpty ? 'นำเข้าหน้ารถ 3D (ไฟล์ Didi Monitor .apk)' : 'หน้ารถ 3D ใส่แล้ว · แตะเพื่อเปลี่ยนไฟล์'),
+            subtitle: const Text('เก็บในเครื่องนี้เท่านั้น · ใช้ค่าจาก Superlink ของแอปนี้'),
+            trailing: _busy
+                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                : s.drivePack.isEmpty
+                    ? null
+                    : IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => setState(() => removeDrivePack(s))),
+            onTap: _busy ? null : _pick,
+          ),
+          if (s.drivePack.isNotEmpty) ...[
+            const Text('หน้าหลักรถ 3D'),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final (i, n) in const [(0, 'ไม่ใช้'), (1, 'เป็นหน้าที่ 2'), (2, 'เปิดมาเจอก่อน')])
+                ChoiceChip(label: Text(n), selected: s.lnHome3d == i, onSelected: (_) => setState(() => s.lnHome3d = i)),
+            ]),
+            const SizedBox(height: 6),
+            Text('ปัดซ้าย / ขวาที่หน้าหลักเพื่อสลับ · ปุ่มโฮมของจอกลับมาหน้าแรกที่เลือก', style: TextStyle(color: Ui.text3, fontSize: 12)),
+          ],
+        ]),
+      );
 }
 
 class Drive3dPage extends StatefulWidget {
@@ -264,7 +317,7 @@ class _Drive3dPageState extends State<Drive3dPage> {
             });
             _wait();
           }),
-        if (!has) _note('ไม่พบไฟล์หน้ารถ 3D ในเครื่อง\nนำเข้าใหม่ที่ ตั้งค่า → สกินหน้าปัด'),
+        if (!has) _note('ไม่พบไฟล์หน้ารถ 3D ในเครื่อง\nนำเข้าใหม่ที่ โหมดเซอร์วิส → รถ 3D'),
         if (has && !PixelLink.supported) _note('หน้านี้ใช้ได้บนจอแอนดรอยด์'),
       ]),
     );
