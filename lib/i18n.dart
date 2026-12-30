@@ -2753,4 +2753,9 @@ const Map<String, String> _en = {
   'รถ 3D': '3D car',
   'เปลี่ยนธีม': 'Change theme',
   'ใช้เป็นหน้าหลัก: ตั้งค่า Launcher → ธีมหน้าปัด → รถ 3D': 'Use as home: Launcher settings → Dash theme → 3D car',
+  'ต้องต่อเน็ตเพื่อเช็กสิทธิ์': 'Connect to the internet to check the license',
+  'วันที่ของเครื่องย้อนหลัง ตั้งวันเวลาให้ถูกแล้วต่อเน็ตเช็กสิทธิ์': 'The PC date went backwards. Set the correct date and connect to the internet',
+  'วันเวลาของเครื่องไม่ตรง ตั้งให้ถูกก่อนแล้วลองใหม่': 'The PC date/time is wrong. Set it correctly and try again',
+  'กำลังเช็กสิทธิ์...': 'Checking license...',
+  'คีย์นี้มาจากการล็อกอิน ใช้วิธีล็อกอินแทน': 'This key came from a login. Please log in instead',
 };

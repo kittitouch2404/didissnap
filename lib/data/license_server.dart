@@ -1,5 +1,5 @@
 // license_server.dart — คุยกับเซิร์ฟเวอร์สิทธิ์ (Cloudflare Worker)
-//  ล็อกอิน ID / รหัสผ่าน → เซิร์ฟเวอร์ผูกบัญชีกับเครื่องนี้ → ได้คีย์ (อายุ ≤ 30 วัน ใช้ออฟไลน์ได้) + token ของเครื่อง
+//  ล็อกอิน ID / รหัสผ่าน → เซิร์ฟเวอร์ผูกบัญชีกับเครื่องนี้ → ได้คีย์ (อายุ ≤ 7 วัน ใช้ออฟไลน์ได้) + token ของเครื่อง
 //  แอปต่ออายุคีย์เองด้วย token (ไม่เก็บรหัสผ่าน) · แอดมินจัดการบัญชีด้วยรหัสแอดมิน
 import 'dart:async';
 import 'dart:convert';
@@ -14,7 +14,7 @@ class LicRes {
   LicRes(this.ok, this.msg, {this.code = '', this.data = const {}});
   final bool ok;
   final String msg;
-  final String code; // bad_login · other_pc · disabled · expired · relogin · revoked · locked · net
+  final String code; // bad_login · other_pc · disabled · expired · relogin · revoked · locked · clock · net
   final Map<String, dynamic> data;
 }
 
@@ -42,16 +42,44 @@ class LicenseServer {
 
   static Map<String, dynamic> _hw() => {'hw': License.mid12(), 'hw2': License.hw2(), 'ver': kVersion};
 
+  /// นาฬิกาเครื่องต่างจากเซิร์ฟเวอร์เกิน 1 วัน → ไม่รับคีย์ (ไม่งั้นตั้งย้อนไว้ก่อนแล้วต่ออายุ จะได้วันออฟไลน์เกินจริง)
+  static LicRes? _clockBad(LicRes r) {
+    final now = r.data['now'];
+    if (now is! num) return null;
+    final d = License.clock().difference(DateTime.fromMillisecondsSinceEpoch(now.toInt())).abs();
+    return d > const Duration(hours: 24) ? LicRes(false, 'วันเวลาของเครื่องไม่ตรง ตั้งให้ถูกก่อนแล้วลองใหม่', code: 'clock') : null;
+  }
+
+  static void _save(AppSettings s, String key, String token) {
+    s.licenseKey = key;
+    s.licToken = token;
+    s.licSeen = License.seenStamp(License.clock(), key);
+  }
+
+  static final Stopwatch _run = Stopwatch()..start();
+  static Duration _mark = Duration.zero;
+
+  /// จดเวลาล่าสุด (เรียกตอนเปิดผ่าน + ทุก 10 นาที) · นาฬิกาย้อน / หยุด = บวกเวลาที่ใช้งานจริงแทน
+  static void touch(AppSettings s) {
+    final used = _run.elapsed - _mark;
+    _mark = _run.elapsed;
+    final seen = License.readSeen(s.licSeen, s.licenseKey);
+    if (seen == null) return; // ถูกแก้ / คีย์จากโหมดเจ้าของ → ไม่สร้างให้ใหม่
+    final now = License.clock(), min = seen.add(used);
+    s.licSeen = License.seenStamp(now.isAfter(min) ? now : min, s.licenseKey);
+  }
+
   /// ล็อกอิน: สำเร็จ = บันทึกคีย์ + token ลงเครื่อง
   static Future<LicRes> login(AppSettings s, String id, String pass) async {
     final r = await _post('/v1/login', {'id': id.trim(), 'pass': pass, ..._hw()});
     if (r.ok) {
+      final bad = _clockBad(r);
+      if (bad != null) return bad;
       final key = '${r.data['key'] ?? ''}';
       final v = License.verify(key);
       if (!v.valid) return LicRes(false, 'คีย์จากเซิร์ฟเวอร์ใช้ไม่ได้: ${v.reason}');
-      s.licenseKey = key;
       s.licAcct = id;
-      s.licToken = '${r.data['token'] ?? ''}';
+      _save(s, key, '${r.data['token'] ?? ''}');
       AppLog.i('สิทธิ์ใช้งาน: ล็อกอิน ${s.licAcct} สำเร็จ · คีย์ใช้ได้ถึง ${v.expiry?.toLocal().toString().split(' ').first ?? '-'}');
     } else {
       AppLog.i('สิทธิ์ใช้งาน: ล็อกอินไม่ผ่าน (${r.code}) ${r.msg}');
@@ -59,7 +87,7 @@ class LicenseServer {
     return r;
   }
 
-  /// ต่ออายุคีย์เบื้องหลัง (ตอนเปิดโปรแกรม) — เหลือน้อยกว่า 25 วัน = ลองต่อ
+  /// ต่ออายุคีย์เบื้องหลัง (ตอนเปิดโปรแกรม) — คีย์ใบเก่ากว่า 1 วัน = ลองต่อ (นับออฟไลน์ 7 วันใหม่ทุกครั้งที่ต่อเน็ต)
   ///  เซิร์ฟเวอร์ปฏิเสธจริง (ระงับ / หมดอายุ / ถูกปลดเครื่อง) = ลบคีย์ → เปิดครั้งหน้าต้องล็อกอินใหม่ · เน็ตไม่มี = ไม่ทำอะไร
   ///  relogin (token ไม่ตรง เช่น เน็ตหลุดกลางทาง) = คีย์เดิมใช้ต่อได้จนหมดอายุ ลองต่อใหม่ครั้งหน้า · [force] = ปุ่มเช็กสิทธิ์เดี๋ยวนี้
   static Future<LicRes> renewIfNeeded(AppSettings s, {bool force = false}) async {
@@ -67,14 +95,15 @@ class LicenseServer {
     final v = License.verify(s.licenseKey);
     if (v.valid && v.expDays != 0) {
       final left = v.expiry!.difference(DateTime.now().toUtc()).inDays;
-      if (left > 25 && !force) return LicRes(true, 'ยังไม่ถึงรอบต่ออายุ', code: 'skip');
+      if (left >= kOfflineDays - 1 && !force) return LicRes(true, 'ยังไม่ถึงรอบต่ออายุ', code: 'skip');
     }
     final r = await _post('/v1/renew', {'id': s.licAcct, 'token': s.licToken, ..._hw()});
     if (r.ok) {
+      final bad = _clockBad(r);
+      if (bad != null) return bad; // ถือ token เดิมต่อได้ (เซิร์ฟเวอร์ยังรับใบก่อนหน้า)
       final key = '${r.data['key'] ?? ''}';
       if (License.verify(key).valid) {
-        s.licenseKey = key;
-        s.licToken = '${r.data['token'] ?? ''}';
+        _save(s, key, '${r.data['token'] ?? ''}');
         AppLog.i('สิทธิ์ใช้งาน: ต่ออายุคีย์แล้ว');
       } else {
         return LicRes(false, 'คีย์จากเซิร์ฟเวอร์ใช้ไม่ได้');
@@ -91,6 +120,7 @@ class LicenseServer {
   static void logout(AppSettings s) {
     s.licenseKey = '';
     s.licToken = '';
+    s.licSeen = '';
   }
 
   // ---------- แอดมิน ----------

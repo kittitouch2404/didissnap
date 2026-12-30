@@ -41,12 +41,16 @@ const List<(int, String, String)> kLicenseFeatures = [
   (6, 'perf', 'จับเวลาออกตัว 0-100 / 1/4 ไมล์'),
 ];
 
+/// ไม่ต่อเน็ตได้กี่วันก่อนต้องเช็กสิทธิ์ใหม่ (ค่าจริงอยู่ที่ GRACE_DAYS ในเซิร์ฟเวอร์ · ตรงนี้ใช้กับข้อความ + รอบต่ออายุ)
+const int kOfflineDays = 7;
+
 class LicenseInfo {
-  LicenseInfo(this.valid, {this.reason = '', this.feat = 0, this.expDays = 0});
+  LicenseInfo(this.valid, {this.reason = '', this.feat = 0, this.expDays = 0, this.server = false});
   final bool valid;
   final String reason;
   final int feat; // บิตมาสก์
   final int expDays; // 0 = ตลอดไป
+  final bool server; // เซ็นโดยเซิร์ฟเวอร์ (ล็อกอิน) · false = คีย์จากโหมดเจ้าของ
 
   DateTime? get expiry => expDays == 0 ? null : _epoch.add(Duration(days: expDays));
 }
@@ -60,6 +64,9 @@ const kLicenseOn = kLicTest > 0;
 const int kLicTest = int.fromEnvironment('LICTEST');
 
 class License {
+  /// นาฬิกา (เทสเปลี่ยนได้)
+  static DateTime Function() clock = DateTime.now;
+
   /// MachineGuid ดิบ (ไว้ debug) · '' ถ้าไม่ใช่ Windows
   static String get machineGuid => winMachineGuid();
 
@@ -115,10 +122,11 @@ class License {
     } catch (_) {
       return LicenseInfo(false, reason: 'คีย์เสียหาย (อ่านไม่ออก)');
     }
+    var server = false;
     try {
       // ยอมรับคีย์ที่เซ็นโดยเจ้าของ (โหมดเจ้าของ) หรือโดยเซิร์ฟเวอร์ (ล็อกอิน)
       var ok = ed.verify(ed.PublicKey(_hex(kLicensePubHex)), payload, sig);
-      if (!ok && kServerPubHex.length == 64) ok = ed.verify(ed.PublicKey(_hex(kServerPubHex)), payload, sig);
+      if (!ok && kServerPubHex.length == 64) ok = server = ed.verify(ed.PublicKey(_hex(kServerPubHex)), payload, sig);
       if (!ok) {
         return LicenseInfo(false, reason: 'คีย์ไม่ถูกต้อง (ลายเซ็นไม่ตรง)');
       }
@@ -133,13 +141,43 @@ class License {
     if (expDays < 0) return LicenseInfo(false, reason: 'คีย์เสียหาย');
     final feat = int.tryParse(f[3], radix: 16) ?? 0;
     if (expDays != 0) {
-      final today = DateTime.now().toUtc().difference(_epoch).inDays;
+      final today = clock().toUtc().difference(_epoch).inDays;
       if (today > expDays) {
         final d = _epoch.add(Duration(days: expDays));
-        return LicenseInfo(false, reason: 'คีย์หมดอายุแล้ว (${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')})', feat: feat, expDays: expDays);
+        return LicenseInfo(false, reason: 'คีย์หมดอายุแล้ว (${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')})', feat: feat, expDays: expDays, server: server);
       }
     }
-    return LicenseInfo(true, feat: feat | 1, expDays: expDays);
+    return LicenseInfo(true, feat: feat | 1, expDays: expDays, server: server);
+  }
+
+  // ---------- เวลาล่าสุดที่เคยเห็น (กันตั้งนาฬิกาย้อนเพื่อยืดวันใช้ออฟไลน์) ----------
+  static const _seenSlack = Duration(hours: 24); // เผื่อโซนเวลา / นาฬิกาเพี้ยนเล็กน้อย
+
+  static String _seenSig(int ms, String key) => sha256.convert(utf8.encode('didis-seen-v1:${mid12()}:$ms:${key.replaceAll(RegExp(r'\s'), '')}')).toString().substring(0, 24);
+
+  /// ตราเวลาผูกกับเครื่อง + คีย์ใบนี้ (แก้ตัวเลขเองแล้วลายเซ็นไม่ตรง)
+  static String seenStamp(DateTime t, String key) {
+    final ms = t.millisecondsSinceEpoch;
+    return '$ms.${_seenSig(ms, key)}';
+  }
+
+  /// null = ไม่มี / ถูกแก้ / เป็นของคีย์ใบอื่น
+  static DateTime? readSeen(String stamp, String key) {
+    final p = stamp.split('.');
+    final ms = p.length == 2 ? int.tryParse(p[0]) : null;
+    return ms != null && p[1] == _seenSig(ms, key) ? DateTime.fromMillisecondsSinceEpoch(ms) : null;
+  }
+
+  /// ตรวจตอนเปิดโปรแกรม: คีย์ + นาฬิกา (คีย์จากโหมดเจ้าของไม่มีรอบออฟไลน์ → ดูแค่คีย์)
+  static LicenseInfo gate(String key, String stamp) {
+    final v = verify(key);
+    if (!v.valid || !v.server) return v;
+    final seen = readSeen(stamp, key);
+    if (seen == null) return LicenseInfo(false, reason: 'ต้องต่อเน็ตเพื่อเช็กสิทธิ์', server: true);
+    if (clock().isBefore(seen.subtract(_seenSlack))) {
+      return LicenseInfo(false, reason: 'วันที่ของเครื่องย้อนหลัง ตั้งวันเวลาให้ถูกแล้วต่อเน็ตเช็กสิทธิ์', server: true);
+    }
+    return v;
   }
 
   // ---------- โหมดเจ้าของ: สร้างคีย์ (ต้องมีไฟล์ master key ข้างโปรแกรม) ----------

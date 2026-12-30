@@ -1,6 +1,6 @@
 // Didis license server — Cloudflare Worker + Workers KV
 //  ล็อกอิน ID / รหัสผ่าน → ผูกบัญชีกับเครื่อง (HWID) ครั้งแรก → ส่งคีย์ที่เซ็นแล้ว (รูปแบบ D1 เดิมของแอป)
-//  คีย์อายุไม่เกิน 30 วัน (ใช้ออฟไลน์ได้) · แอปต่ออายุเองด้วย token ของเครื่อง · แอดมินปลดเครื่อง / ระงับได้
+//  คีย์อายุไม่เกิน 7 วัน (ใช้ออฟไลน์ได้) · แอปต่ออายุเองด้วย token ของเครื่อง · แอดมินปลดเครื่อง / ระงับได้
 //
 //  Secrets (ตั้งใน Cloudflare, ไม่อยู่ในโค้ด):
 //    LICENSE_SEED  = กุญแจลับ Ed25519 (32 ไบต์ hex) — เซ็นคีย์
@@ -8,7 +8,7 @@
 //  Binding: KV = Workers KV namespace  (acc:<id> = บัญชี JSON · ev:<id>:<ts> = ประวัติ เก็บ 180 วัน)
 
 const EPOCH = Date.UTC(2020, 0, 1);
-const GRACE_DAYS = 30; // ใช้ออฟไลน์ได้กี่วันต่อคีย์หนึ่งใบ
+const GRACE_DAYS = 7; // ใช้ออฟไลน์ได้กี่วันต่อคีย์หนึ่งใบ
 const PBKDF2_ITER = 20000;
 const MAX_FAILS = 8; // ใส่รหัสผิดติดกันเท่านี้ → ล็อก 15 นาที
 const LOCK_MS = 15 * 60 * 1000;
@@ -61,7 +61,7 @@ async function issue(env, mid, expDays, feat) {
   return `${b64u(payload)}.${b64u(sig)}`;
 }
 
-/// วันหมดอายุของคีย์ใบนี้: ไม่เกิน 30 วันจากวันนี้ และไม่เกินวันหมดอายุบัญชี
+/// วันหมดอายุของคีย์ใบนี้: ไม่เกิน GRACE_DAYS จากวันนี้ และไม่เกินวันหมดอายุบัญชี
 function keyExp(acc) {
   const g = today() + GRACE_DAYS;
   return acc.exp_days > 0 ? Math.min(acc.exp_days, g) : g;
@@ -120,7 +120,8 @@ async function grant(env, acc, hw, hw2, ver, ip, act, used = '') {
   Object.assign(acc, { token_hash: await sha256(token), prev_hash: used, fails: 0, lock_until: 0, last_seen: Date.now(), last_ver: String(ver || '').slice(0, 32) });
   await putAcc(env, acc);
   await logEv(env, acc.id, act, hw, ip);
-  return json({ ok: true, key, token, exp_days: exp, acc_exp_days: acc.exp_days, feat: acc.feat | 1 });
+  // now = เวลาเซิร์ฟเวอร์ (แอปใช้จับนาฬิกาเครื่องที่ตั้งผิด / ตั้งย้อน)
+  return json({ ok: true, now: Date.now(), key, token, exp_days: exp, acc_exp_days: acc.exp_days, feat: acc.feat | 1 });
 }
 
 async function login(env, b, ip) {

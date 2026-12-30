@@ -209,6 +209,7 @@ class _DashAppState extends State<DashApp> {
   @override
   void dispose() {
     widget.settings.removeListener(_applySystem);
+    _licTimer?.cancel();
     widget.hub.dispose();
     super.dispose();
   }
@@ -243,17 +244,25 @@ class _DashAppState extends State<DashApp> {
 
   /// ผลตรวจสิทธิ์ตอนเปิดโปรแกรม (ตรวจครั้งเดียว: ถูกระงับระหว่างใช้ = มีผลตอนเปิดครั้งหน้า ไม่เด้งออกกลางงาน)
   bool? _licOk;
+  Timer? _licTimer;
 
   /// ด่านเข้าโปรแกรม: Windows = ยืนยันสิทธิ์ (ผูกเครื่อง) · แอนดรอยด์ = รหัสเข้าแอป (PIN)
   Widget _gate() {
     if (Platform.isWindows) {
       final first = _licOk == null;
-      _licOk ??= !kLicenseOn || License.verify(widget.settings.licenseKey).valid;
+      _licOk ??= !kLicenseOn || License.gate(widget.settings.licenseKey, widget.settings.licSeen).valid;
+      if (kLicenseOn) _licTimer ??= Timer.periodic(const Duration(minutes: 10), (t) {
+        LicenseServer.touch(widget.settings);
+        if (t.tick % 36 == 0) unawaited(LicenseServer.renewIfNeeded(widget.settings)); // เปิดค้างหลายวัน: ลองต่ออายุทุก 6 ชม.
+      });
       if (_licOk == false) {
         return ActivationPage(settings: widget.settings, next: _home);
       }
       // บัญชีล็อกอิน: ต่ออายุคีย์เบื้องหลังเมื่อเหลือน้อย (เน็ตไม่มี = ใช้คีย์เดิมต่อ)
-      if (kLicenseOn && first) unawaited(LicenseServer.renewIfNeeded(widget.settings));
+      if (kLicenseOn && first) {
+        LicenseServer.touch(widget.settings);
+        unawaited(LicenseServer.renewIfNeeded(widget.settings));
+      }
       return _home();
     }
     if (!widget.settings.unlocked) {

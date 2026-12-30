@@ -1703,6 +1703,9 @@ class AppSettings extends ChangeNotifier {
   set licAcct(String v) => _p.setString('licAcct', v.trim().toLowerCase());
   String get licToken => _s('licToken', '');
   set licToken(String v) => _p.setString('licToken', v);
+  /// ตราเวลาล่าสุดที่เปิดโปรแกรม (กันตั้งนาฬิกาย้อน) — ผูกกับเครื่อง + คีย์
+  String get licSeen => _s('licSeen', '');
+  set licSeen(String v) => _p.setString('licSeen', v);
   /// รหัสแอดมินเซิร์ฟเวอร์สิทธิ์ (เก็บเฉพาะเครื่องเจ้าของ ถ้าเลือกจำไว้) — ไม่ถูกสำรอง
   String get licAdmin => _s('licAdmin', '');
   set licAdmin(String v) => _p.setString('licAdmin', v.trim());
@@ -2069,7 +2072,7 @@ class AppSettings extends ChangeNotifier {
   set graphSec(int v) => _setI('graphSec', v);
 
   // ---------- โปรไฟล์รถ + สำรองค่าตั้ง ----------
-  static const _noCopy = {'profNames', 'profCur', 'lastProfileSwitch', 'ghToken', 'unlocked', 'licenseKey', 'licAcct', 'licToken', 'licAdmin'};
+  static const _noCopy = {'profNames', 'profCur', 'lastProfileSwitch', 'ghToken', 'unlocked', 'licenseKey', 'licAcct', 'licToken', 'licSeen', 'licAdmin'};
   bool _isProfKey(String k) => k.startsWith('prof_') || _noCopy.contains(k);
 
   /// ค่าตั้งทั้งหมดเป็น JSON (ไม่รวมโปรไฟล์อื่น)

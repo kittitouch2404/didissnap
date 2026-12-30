@@ -1,6 +1,6 @@
 # Didis license server (Cloudflare Workers + KV)
 
-ล็อกอิน ID / รหัสผ่าน → ผูกบัญชีกับเครื่อง (HWID) เครื่องเดียว → ส่งคีย์ที่เซ็นแล้ว (อายุ ≤ 30 วัน ใช้ออฟไลน์ได้)
+ล็อกอิน ID / รหัสผ่าน → ผูกบัญชีกับเครื่อง (HWID) เครื่องเดียว → ส่งคีย์ที่เซ็นแล้ว (อายุ ≤ 7 วัน ใช้ออฟไลน์ได้)
 แอปต่ออายุคีย์เองเมื่อต่อเน็ต · แอดมินปลดเครื่อง / ระงับ / ตั้งรหัสใหม่ ได้จากในโปรแกรม Windows (โหมดเจ้าของ → บัญชีลูกค้า)
 
 ## ตั้งครั้งแรก
@@ -19,6 +19,6 @@
 กุญแจลับที่ใช้เซ็นคีย์ถูกสร้างในเครื่อง GitHub Actions แล้วส่งเข้า Cloudflare ตรง ๆ ไม่มีใครเห็น
 
 ## API
-- `POST /v1/login` `{id, pass, hw, hw2, ver}` → `{key, token, exp_days}`
+- `POST /v1/login` `{id, pass, hw, hw2, ver}` → `{key, token, exp_days, now}`
 - `POST /v1/renew` `{id, token, hw, hw2, ver}` · code `revoked` = ผู้ขายปลดเครื่อง/ตั้งรหัสใหม่ (แอปลบคีย์) · `relogin` = token ไม่ตรง (แอปเก็บคีย์เดิมไว้จนหมดอายุ)
 - `POST /v1/admin/{list|create|update|delete|events}` (header `Authorization: Bearer <ADMIN_TOKEN>`)

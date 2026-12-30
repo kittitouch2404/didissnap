@@ -252,7 +252,7 @@ class _AdminState extends State<_Admin> {
       case 'edit':
         return _edit(a);
       case 'unbind':
-        if (await _confirm('ปลดเครื่อง $id?', 'ลูกค้าล็อกอินเครื่องใหม่ได้ · เครื่องเก่าจะใช้ไม่ได้เมื่อเช็กสิทธิ์ครั้งถัดไป (ต่อเน็ตอยู่ = ภายใน ~5 วัน · ไม่ต่อเน็ตเลย = ไม่เกิน 30 วัน)')) {
+        if (await _confirm('ปลดเครื่อง $id?', 'ลูกค้าล็อกอินเครื่องใหม่ได้ · เครื่องเก่าจะใช้ไม่ได้เมื่อเช็กสิทธิ์ครั้งถัดไป (ต่อเน็ตอยู่ = ภายใน 1-2 วัน · ไม่ต่อเน็ตเลย = ไม่เกิน 7 วัน)')) {
           await _do('update', {'id': id, 'unbind': true}, 'ปลดเครื่องแล้ว');
         }
       case 'disable':
@@ -272,7 +272,7 @@ class _AdminState extends State<_Admin> {
       case 'events':
         return _events(id);
       case 'delete':
-        if (await _confirm('ลบบัญชี $id?', 'ลบถาวร · เครื่องนั้นใช้ต่อได้จนคีย์หมดอายุ (≤ 30 วัน)')) {
+        if (await _confirm('ลบบัญชี $id?', 'ลบถาวร · เครื่องนั้นใช้ต่อได้จนคีย์หมดอายุ (≤ 7 วัน)')) {
           await _do('delete', {'id': id}, 'ลบแล้ว');
         }
     }

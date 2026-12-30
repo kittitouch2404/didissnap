@@ -16,8 +16,11 @@ const _acc = Color(0xFFFF7A00);
 
 /// หน้ายืนยันสิทธิ์: โชว์รหัสเครื่อง + ช่องวางคีย์ · ผ่านแล้วไป [next]
 class ActivationPage extends StatefulWidget {
-  const ActivationPage({super.key, required this.settings, required this.next});
+  const ActivationPage({super.key, required this.settings, required this.next, this.auto = true});
   final AppSettings settings;
+
+  /// เคยล็อกอินแล้วแต่ไม่ได้ต่อเน็ตเกินกำหนด → เช็กสิทธิ์ให้เองก่อน ไม่ต้องใส่รหัสใหม่
+  final bool auto;
   final Widget Function() next;
 
   @override
@@ -62,6 +65,32 @@ class _LicensePageState extends State<ActivationPage> {
     super.initState();
     _key.text = widget.settings.licenseKey;
     _id.text = widget.settings.licAcct;
+    if (widget.auto && _canRenew) WidgetsBinding.instance.addPostFrameCallback((_) => _renew());
+  }
+
+  bool get _canRenew => LicenseServer.available && widget.settings.licAcct.isNotEmpty && widget.settings.licToken.isNotEmpty;
+
+  Future<void> _renew() async {
+    if (_busy || !mounted) return;
+    setState(() {
+      _busy = true;
+      _msg = 'กำลังเช็กสิทธิ์...';
+    });
+    final why = License.gate(widget.settings.licenseKey, widget.settings.licSeen);
+    final r = await LicenseServer.renewIfNeeded(widget.settings, force: true);
+    if (!mounted) return;
+    if (r.ok) {
+      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => widget.next()));
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _msg = r.code != 'net'
+          ? r.msg
+          : why.expDays != 0
+              ? 'ไม่ได้ต่อเน็ตเกิน $kOfflineDays วัน · ต่อเน็ตแล้วกด "ลองอีกครั้ง" (ไม่ต้องใส่รหัสใหม่)'
+              : why.reason;
+    });
   }
 
   @override
@@ -74,7 +103,9 @@ class _LicensePageState extends State<ActivationPage> {
 
   void _check() {
     final r = License.verify(_key.text);
-    if (r.valid) {
+    if (r.valid && r.server) {
+      setState(() => _msg = 'คีย์นี้มาจากการล็อกอิน ใช้วิธีล็อกอินแทน');
+    } else if (r.valid) {
       widget.settings.licenseKey = _key.text.trim();
       widget.settings.unlocked = true;
       Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => widget.next()));
@@ -232,7 +263,8 @@ class _LicensePageState extends State<ActivationPage> {
           ),
         ]),
         const SizedBox(height: 10),
-        if (_msg.isNotEmpty) Text(_msg, style: const TextStyle(fontSize: 16, color: Color(0xFFFF4A55))),
+        if (_msg.isNotEmpty) Text(_msg, style: TextStyle(fontSize: 16, color: _busy ? Colors.white70 : const Color(0xFFFF4A55))),
+        if (!_busy && _msg.isNotEmpty && _canRenew) TextButton.icon(onPressed: _renew, icon: const Icon(Icons.refresh, color: _acc), label: const Text('ลองอีกครั้ง', style: TextStyle(color: _acc))),
         const SizedBox(height: 6),
         TextButton(
           onPressed: () => setState(() {
@@ -388,7 +420,7 @@ Future<void> showLicenseManage(BuildContext context, AppSettings settings) async
               Row(children: [
                 const Icon(Icons.account_circle_outlined, size: 18, color: Colors.white54),
                 const SizedBox(width: 6),
-                Expanded(child: Text('บัญชี ${settings.licAcct} · คีย์ต่ออายุเองเมื่อต่อเน็ต (ใช้ออฟไลน์ได้ ≤ 30 วัน)', style: const TextStyle(fontSize: 13, color: Colors.white70))),
+                Expanded(child: Text('บัญชี ${settings.licAcct} · คีย์ต่ออายุเองเมื่อต่อเน็ต (ไม่ต่อเน็ตได้ $kOfflineDays วัน)', style: const TextStyle(fontSize: 13, color: Colors.white70))),
                 TextButton(
                   onPressed: () async {
                     final x = await LicenseServer.renewIfNeeded(settings, force: true);
@@ -447,6 +479,7 @@ Future<void> showLicenseManage(BuildContext context, AppSettings settings) async
                 TextButton.icon(
                   onPressed: () => Navigator.of(ctx).push(MaterialPageRoute<void>(
                     builder: (_) => ActivationPage(
+                      auto: false,
                       settings: settings,
                       next: () => Scaffold(
                         body: Center(
