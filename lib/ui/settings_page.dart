@@ -53,6 +53,7 @@ import '../data/log_transfer.dart';
 import 'ui_theme.dart';
 import 'menu_carousel.dart';
 import 'anime_pages.dart' show AnimeSetupPage;
+import 'pixel_page.dart' show PixelSetupPage;
 import 'pro_pages5.dart' show kFxList, kFxAll;
 
 part 'settings_more.dart';
@@ -857,6 +858,15 @@ class _DisplayTabState extends State<DisplayTab> {
           ],
           if (s.svcAnimeOn) ...[
           const _Header('หน้าเกจอนิเมะ'),
+          if (kLauncher)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.accessibility_new),
+              title: const Text('ตัวละครพิกเซล (เต้นตามรอบ)'),
+              subtitle: const Text('ชุด · ผม · ของแต่ง · สี · ท่าเต้น'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PixelSetupPage(hub: widget.hub))),
+            ),
           for (final (id, t) in const [('avn', 'ตัวละคร + กล่องข้อความ'), if (kLauncher) ('a3d', 'ตัวละคร 3D (.vrm)'), ('amanga', 'หน้ามังงะ')])
             ListTile(
               dense: true,

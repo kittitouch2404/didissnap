@@ -1,0 +1,11 @@
+Pixel dancer - third-party material
+
+Models / hair
+- long: "VRM1_Constraint_Twist_Sample" by pixiv Inc. (VRM Public License 1.0: modification, redistribution and commercial use allowed) - shrunk
+- cat, cyber, gothic, lolita, hoodie, shibu, shino, fumi, vivi: VRoid sample models, CC0 - shrunk
+Dance motions
+- The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne. - trimmed and retargeted
+Code
+- three.js (MIT), @pixiv/three-vrm and @pixiv/three-vrm-animation (MIT)
+Fonts (SIL Open Font License 1.1)
+- Kanit, Silkscreen, Jersey 10

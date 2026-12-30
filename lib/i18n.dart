@@ -2724,4 +2724,12 @@ const Map<String, String> _en = {
   'ทำแล้ว เก็บข้อมูล': 'Done, sample',
   'กำลังเปิดโหมดฟัง… (บิดกุญแจ ON)': 'Opening listen mode… (key ON)',
   'ทำตอนจอดนิ่ง ดับเครื่อง กุญแจ ON · ระหว่างนี้หยุดอ่านค่ารถ ออกจากหน้านี้แล้วต่อเอง': 'Do this parked, engine off, key ON · car data pauses here and resumes when you leave',
+  'กำลังโหลดตัวละคร...': 'Loading character...',
+  'หน้านี้ใช้ได้บนจอแอนดรอยด์': 'This page works on Android screens only',
+  'แต่งตัวละครพิกเซล': 'Dress up the pixel character',
+  'ตัวละครพิกเซล (เต้นตามรอบ)': 'Pixel character (dances with RPM)',
+  'ชุด · ผม · ของแต่ง · สี · ท่าเต้น': 'Outfit · hair · accessories · colours · dances',
+  'จอนี้แรมไม่พอ ตัวละครถูกปิดไป\nลองเลือก "เบาเครื่อง" ในหน้าแต่งตัว': 'Not enough memory, the character was closed\nTry the lightest smoothness option in the dress-up page',
+  'จอนี้แสดงตัวละครแบบนี้ไม่ได้\nลองอัปเดตแอป "Android System WebView" ของจอก่อน': 'This screen cannot show the character\nTry updating the "Android System WebView" app first',
+  'ตัวละครพิกเซล เต้นตามรอบเครื่อง (แตะ = เปลี่ยนท่า · กดค้างที่ค่า = เลือกค่า · กดค้างที่ตัวละคร = แต่งตัว)': 'Pixel character dancing with RPM (tap = next dance · hold a value = choose · hold the character = dress up)',
 };

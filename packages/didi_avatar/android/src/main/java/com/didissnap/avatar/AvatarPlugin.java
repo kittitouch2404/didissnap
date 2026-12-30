@@ -25,6 +25,7 @@ public class AvatarPlugin implements FlutterPlugin, MethodChannel.MethodCallHand
     private Context ctx;
     private TextureRegistry reg;
     private AvatarView cur;
+    private PixelViews px;
     private TextureRegistry.SurfaceTextureEntry ent;
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -33,10 +34,14 @@ public class AvatarPlugin implements FlutterPlugin, MethodChannel.MethodCallHand
         reg = b.getTextureRegistry();
         ch = new MethodChannel(b.getBinaryMessenger(), "didissnap/avatar");
         ch.setMethodCallHandler(this);
+        px = new PixelViews(b.getBinaryMessenger());
+        b.getPlatformViewRegistry().registerViewFactory("didissnap/pixel", px);
     }
 
     @Override public void onDetachedFromEngine(@NonNull FlutterPluginBinding b) {
         ch.setMethodCallHandler(null);
+        if (px != null) px.close();
+        px = null;
         shut(true);
     }
 

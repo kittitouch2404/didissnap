@@ -33,6 +33,7 @@ const List<(String, String)> kPages = [
   ('ohud', 'HUD ดำส้ม (ความเร็วใหญ่ + แถบรอบ + สเกลเลื่อน + 4 ช่อง · กดค้างเลือกค่า)'),
   ('avn', 'อนิเมะ: ตัวละครเปลี่ยนสีหน้า + กล่องข้อความ (กดค้างที่ตัวละคร = ใส่รูป)'),
   ('a3d', 'อนิเมะ 3D: ตัวละครโมเดล .vrm (กดค้างที่ตัวละคร = เลือกโมเดล)'),
+  ('pixel', 'ตัวละครพิกเซล เต้นตามรอบเครื่อง (แตะ = เปลี่ยนท่า · กดค้างที่ค่า = เลือกค่า · กดค้างที่ตัวละคร = แต่งตัว)'),
   ('amanga', 'อนิเมะ: หน้ามังงะ (กดค้างที่ตัวละคร = ใส่รูป)'),
   ('laptach', 'Lap tach (เกจสนาม: เกียร์ใหญ่ + เวลารอบ + delta)'),
   ('perf', 'Record (จับเวลาออกตัว 0-100, 1/4 ไมล์)'),
@@ -212,6 +213,13 @@ class AppSettings extends ChangeNotifier {
   set a3dQ(int v) => _setI('a3dQ', v);
   int get a3dFps => _i('a3dFps', 24).clamp(10, 60);
   set a3dFps(int v) => _setI('a3dFps', v);
+  /// หน้าตัวละครพิกเซล: แบบที่แต่งไว้ (JSON) + ไฟล์ของผู้ใช้
+  String get pxLook => _s('pxLook', '');
+  set pxLook(String v) => _setStrN('pxLook', v);
+  String get pxModel => _s('pxModel', '');
+  set pxModel(String v) => _setStrN('pxModel', v);
+  String get pxMotion => _s('pxMotion', '');
+  set pxMotion(String v) => _setStrN('pxMotion', v);
   /// ท่าทางตัวละคร 3D ที่เปิดใช้ (บิตใน avatar3d_acts.dart) · ค่าเริ่ม = ทุกท่ายกเว้นเต้น / ไฟล์ท่า
   int get a3dActs => _i('a3dActs', 0x7FF);
   set a3dActs(int v) => _setI('a3dActs', v);
@@ -1442,8 +1450,8 @@ class AppSettings extends ChangeNotifier {
       if (!kLivelog && (p.$1 == 'aimdark' || p.$1 == 'aimlight')) continue; // 2 หน้านี้มีเฉพาะ Didislivelog
       if (kPhone && p.$1 == 'lapdash') continue; // Didisdashboard (โทรศัพท์): ไม่มีจอแข่งจับเวลารอบ
       if (lapHidden && p.$1 == 'lapdash') continue; // Didislivelog / Didi Launcher: จอแข่งซ่อนไว้ (เปิดได้ในโหมดเซอร์วิส)
-      if (p.$1 == 'a3d' && !kLauncher) continue; // ตัวเรนเดอร์ 3D มีเฉพาะใน Didi Launcher
-      if (!svcAnimeOn && (p.$1 == 'avn' || p.$1 == 'amanga' || p.$1 == 'a3d')) continue; // หน้าอนิเมะ: ซ่อนไว้ (เปิดได้ในโหมดเซอร์วิส)
+      if ((p.$1 == 'a3d' || p.$1 == 'pixel') && !kLauncher) continue; // ตัวเรนเดอร์ 3D มีเฉพาะใน Didi Launcher
+      if (!svcAnimeOn && (p.$1 == 'avn' || p.$1 == 'amanga' || p.$1 == 'a3d' || p.$1 == 'pixel')) continue; // หน้าอนิเมะ: ซ่อนไว้ (เปิดได้ในโหมดเซอร์วิส)
       if (!svcOrangeOn && (p.$1 == 'osweep' || p.$1 == 'ohud')) continue; // หน้าเกจดำส้ม: ซ่อนไว้ (เปิดได้ในโหมดเซอร์วิส)
       if (p.$1.startsWith('gif')) {
         if (done) continue;

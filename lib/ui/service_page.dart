@@ -17,6 +17,7 @@ import '../i18n.dart';
 import '../platform_info.dart';
 import '../settings.dart';
 import 'anime_pages.dart' show AnimeSetupPage;
+import 'pixel_page.dart' show PixelSetupPage;
 import 'avatar3d_acts.dart' show A3dActsPage;
 import 'cvt_svc_card.dart';
 import 'cyd_flash_page.dart' show CydFlashPage;
@@ -596,6 +597,15 @@ class _AdvancedState extends State<_Advanced> {
               onChanged: (v) => s.svcAnimeOn = v,
             ),
             // ตั้งค่าได้จากตรงนี้เลย ไม่ต้องออกไปหาในหน้าปัด
+            if (s.svcAnimeOn && kLauncher)
+              ListTile(
+                contentPadding: const EdgeInsets.only(left: 32, right: 16),
+                leading: Icon(Icons.checkroom_outlined, color: Ui.accent),
+                title: const Text('แต่งตัวละครพิกเซล'),
+                subtitle: const Text('ชุด · ผม · ของแต่ง · สี · ท่าเต้น'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PixelSetupPage(hub: widget.hub))),
+              ),
             if (s.svcAnimeOn && kLauncher)
               ListTile(
                 contentPadding: const EdgeInsets.only(left: 32, right: 16),
