@@ -24,7 +24,14 @@ async function T(name, f, want) {
   else { bad++; console.log(`FAIL ${name}: got ${got} want ${want} ${r.msg || ''} (${s}s)`); }
   return r;
 }
-const pg = await fetch(url + '/admin'), html = await pg.text();
+// เวอร์ชันใหม่กระจายไปทุกจุดของ Cloudflare ช้าได้ถึง ~1-2 นาที → ลองซ้ำก่อนตัดสิน
+let pg;
+for (let i = 0; i < 16; i++) {
+  pg = await fetch(url + '/admin');
+  if (pg.status === 200) break;
+  await sleep(8000);
+}
+const html = await pg.text();
 if (pg.status === 200 && html.includes('id="login"') && !html.includes('__NONCE__') && (pg.headers.get('content-security-policy') || '').includes("frame-ancestors 'none'")) console.log('PASS admin page');
 else { bad++; console.log('FAIL admin page', pg.status); }
 try {
