@@ -111,8 +111,11 @@ void removeDrivePack(AppSettings s) {
 }
 
 class Drive3dPage extends StatefulWidget {
-  const Drive3dPage({super.key, required this.hub});
+  const Drive3dPage({super.key, required this.hub, this.onDash, this.onSettings});
   final DataHub hub;
+
+  /// อยู่บนหน้าหลัก Launcher: เมนูในหน้ามีทางไปหน้าเกจ / ตั้งค่าของ Launcher ด้วย
+  final VoidCallback? onDash, onSettings;
   @override
   State<Drive3dPage> createState() => _Drive3dPageState();
 }
@@ -124,11 +127,13 @@ class _Drive3dPageState extends State<Drive3dPage> {
   int _try = 0;
   Timer? _slow;
   DateTime _sent = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _has = false;
   late final void Function(Map<String, dynamic>) _cb = _msg;
 
   @override
   void initState() {
     super.initState();
+    _has = s.drivePack.isNotEmpty && File(s.drivePack).existsSync();
     PixelLink.listen('drive', _cb);
     _wait();
   }
@@ -171,6 +176,10 @@ class _Drive3dPageState extends State<Drive3dPage> {
               out.add({'id': a.pkg, 'label': a.label, 'icon': ic == null ? '' : 'data:image/png;base64,${base64Encode(ic)}'});
             }
             _js({'kind': 'appList', 'items': out});
+          case 'dash':
+            widget.onDash?.call();
+          case 'lnset':
+            widget.onSettings?.call();
           case 'openApp':
             if (!await AppCatalog.launch(b)) _js({'kind': 'appError', 'text': tr('เปิดแอปนี้ไม่ได้')});
         }
@@ -193,6 +202,7 @@ class _Drive3dPageState extends State<Drive3dPage> {
 
   void _start() {
     _slow?.cancel();
+    PixelLink.js('drive', 'window.PXH=${widget.onDash != null}');
     if (!_ready) setState(() => _ready = true);
   }
 
@@ -228,7 +238,7 @@ class _Drive3dPageState extends State<Drive3dPage> {
 
   @override
   Widget build(BuildContext context) {
-    final has = s.drivePack.isNotEmpty && File(s.drivePack).existsSync();
+    final has = _has;
     final show = PixelLink.supported && has && _err.isEmpty;
     final body = ColoredBox(
       color: const Color(0xFF050A10),

@@ -10,8 +10,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:didissnap/data/drive_pack.dart';
 import 'package:didissnap/data/hub.dart';
+import 'package:didissnap/data/native.dart';
 import 'package:didissnap/settings.dart';
 import 'package:didissnap/ui/drive3d_page.dart';
+import 'package:didissnap/ui/launcher_home.dart';
 import 'package:didissnap/ui/live.dart';
 
 const _html = '<!doctype html><head><title>ก</title></head><body><canvas id="roadGL"></canvas><script>window.fromAndroid=1</script></body>';
@@ -61,6 +63,56 @@ void main() {
     expect(t.takeException(), isNull);
     removeDrivePack(s);
     expect(s.drivePack, '');
+    await t.pumpWidget(const SizedBox());
+    hub.dispose();
+    await t.pump(const Duration(seconds: 50));
+  });
+
+  testWidgets('หน้าหลัก Launcher 2 หน้า', (t) async {
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(Native.m, (c) async => null);
+    SharedPreferences.setMockInitialValues({'boot': false});
+    final s = await AppSettings.load();
+    final hub = DataHub(s);
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1280, 720);
+    await t.binding.setSurfaceSize(const Size(1280, 720));
+    Future<void> show() async {
+      await t.pumpWidget(const SizedBox());
+      await t.pumpWidget(MaterialApp(theme: ThemeData.dark(), home: LauncherHome(settings: s, hub: hub)));
+      await t.pump(const Duration(milliseconds: 200));
+    }
+
+    Future<void> settle() async {
+      for (var i = 0; i < 8; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await show();
+    expect(find.byType(PageView), findsNothing); // ยังไม่นำเข้า = หน้าหลักเดิมล้วน
+    s.drivePack = '/ไม่มี/x.html';
+    await show();
+    expect(find.byKey(const ValueKey('hp1')), findsOneWidget);
+    expect(find.byType(Drive3dPage), findsNothing);
+    await t.flingFrom(const Offset(900, 60), const Offset(-500, 0), 1500);
+    await settle();
+    expect(find.byType(Drive3dPage), findsOneWidget);
+    lnCovered.value = true; // หน้าปัดทับ → ถอดหน้า 3D
+    await settle();
+    expect(find.byType(Drive3dPage), findsNothing);
+    lnCovered.value = false;
+    await settle();
+    expect(find.byType(Drive3dPage), findsOneWidget);
+    lnHomeKey.value++; // ปุ่มโฮม → กลับหน้าเดิม
+    await settle();
+    expect(find.byType(Drive3dPage), findsNothing);
+    s.lnHome3d = 2;
+    await show();
+    expect(find.byType(Drive3dPage), findsOneWidget);
+    s.lnHome3d = 0;
+    await show();
+    expect(find.byType(PageView), findsNothing);
+    expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     hub.dispose();
     await t.pump(const Duration(seconds: 50));

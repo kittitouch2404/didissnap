@@ -27,6 +27,7 @@ import 'ln_minimap.dart';
 import 'map_tiles.dart' show MapStyle, TileCache;
 import 'gif_pages.dart' show purgeGifPageCache;
 import 'dash_shell.dart';
+import 'drive3d_page.dart';
 import 'perf_page.dart';
 import 'service_page.dart' show SvcTap, openServiceMode;
 import 'lamp_strip.dart';
@@ -239,6 +240,9 @@ class LauncherHome extends StatefulWidget {
 final lnCovered = ValueNotifier<bool>(false);
 final lnNavObs = _LnNavObs();
 
+/// กดปุ่มโฮมของจอ (นับครั้ง) → หน้าหลักเลื่อนกลับหน้าที่ตั้งไว้
+final lnHomeKey = ValueNotifier<int>(0);
+
 class _LnNavObs extends NavigatorObserver {
   final _pages = <Route<dynamic>>[];
   void _upd() => lnCovered.value = _pages.length > 1; // หน้าแรก = หน้าหลัก
@@ -295,10 +299,28 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
 
   AppSettings get s => widget.settings;
 
+  // หน้าหลัก 2 หน้า: 0 = หน้าเดิม · 1 = รถ 3D (มีเมื่อนำเข้าไฟล์แล้ว)
+  bool get _has3d => s.drivePack.isNotEmpty && s.lnHome3d > 0;
+  int get _homeDef => _has3d && s.lnHome3d == 2 ? 1 : 0;
+  late int _hp = _homeDef;
+  late final PageController _hpc = PageController(initialPage: _homeDef);
+
+  /// เปิด / ปิดหน้ารถ 3D ระหว่างใช้งาน: จำให้ตรงกับหน้าที่โชว์อยู่จริง
+  void _syncHp() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final p = _hpc.hasClients ? (_hpc.page ?? 0).round() : 0;
+        if (p != _hp) setState(() => _hp = p);
+      });
+
+  void _homeKey() {
+    if (_hpc.hasClients && _hp != _homeDef) _hpc.animateToPage(_homeDef, duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    lnHomeKey.addListener(_homeKey);
     lnCovered.addListener(_coveredChanged);
     AppCatalog.apps().then((_) {
       if (mounted) setState(() {});
@@ -308,7 +330,8 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     _tick = Timer.periodic(const Duration(milliseconds: 100), (_) {
       // วาดหน้าหลักใหม่เฉพาะตอนเห็นอยู่ — ถูกหน้าอื่นบัง (เมนู / หน้าปัด) หรือแอปอยู่เบื้องหลัง = ไม่ต้องวาด
       //  (เดิมวาดหน้าหลักซ่อนอยู่ 10 ครั้ง/วิ ซ้อนกับหน้าที่เปิดอยู่ → เครื่องช้า / กดไม่ติด)
-      if (mounted && !lnCovered.value && _fg) setState(() {});
+      //  อยู่หน้ารถ 3D = หน้านั้นวาดเอง
+      if (mounted && !lnCovered.value && _fg && !(_has3d && _hp == 1)) setState(() {});
       _pushMini();
       if (++_tickN % 10 == 0 && (s.lnFavMode == 1 || s.lnCard == 0)) _pollNp();
       if (_tickN % 3 == 0 && (s.lnFxSpark || s.lnFxMm || s.lnFxFlip)) _sampleTiles();
@@ -371,6 +394,8 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
     _tick?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     lnCovered.removeListener(_coveredChanged);
+    lnHomeKey.removeListener(_homeKey);
+    _hpc.dispose();
     super.dispose();
   }
 
@@ -510,6 +535,7 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
                 },
               ),
               const Divider(height: 20),
+              _home3dSetting(set),
               Text('ธีมหน้าปัด', style: _t(18, w: FontWeight.w500)),
               const SizedBox(height: 10),
               Wrap(spacing: 10, runSpacing: 8, children: [
@@ -1139,19 +1165,108 @@ class _LauncherHomeState extends State<LauncherHome> with WidgetsBindingObserver
       canPop: false, // หน้าหลัก: ปุ่มย้อนกลับไม่ปิดแอป
       child: Scaffold(
         backgroundColor: Colors.black,
-        body: Stack(children: [
-          Positioned.fill(child: RepaintBoundary(child: LnBackground(style: s.lnBg, path: s.lnBgPath, dim: s.lnBgDim))),
-          SafeArea(
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.contain,
-                child: SizedBox(width: 1280, height: 720, child: _body()),
-              ),
-            ),
-          ),
-        ]),
+        body: !_has3d
+            ? _home1()
+            : Stack(children: [
+                PageView.builder(
+                  controller: _hpc,
+                  itemCount: 2,
+                  onPageChanged: (i) => setState(() => _hp = i),
+                  itemBuilder: (_, i) => i == 0 ? _home1() : _home3d(),
+                ),
+                // ขีดบอกว่าอยู่หน้าไหน
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 3,
+                  child: IgnorePointer(
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      for (var i = 0; i < 2; i++)
+                        Container(
+                          key: ValueKey('hp$i'),
+                          width: _hp == i ? 28 : 14,
+                          height: 4,
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          decoration: BoxDecoration(color: _hp == i ? _acc : const Color(0x66FFFFFF), borderRadius: BorderRadius.circular(2)),
+                        ),
+                    ]),
+                  ),
+                ),
+              ]),
       ),
     );
+  }
+
+  Widget _home1() => Stack(children: [
+        Positioned.fill(child: RepaintBoundary(child: LnBackground(style: s.lnBg, path: s.lnBgPath, dim: s.lnBgDim))),
+        SafeArea(
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.contain,
+              child: SizedBox(width: 1280, height: 720, child: _body()),
+            ),
+          ),
+        ),
+      ]);
+
+  /// หน้าหลักรถ 3D · มีหน้าอื่นทับเต็มจอ = ถอดออก (หยุดวาด 3D คืนแรงเครื่องให้หน้าที่เปิดอยู่)
+  Widget _home3d() => ValueListenableBuilder<bool>(
+        valueListenable: lnCovered,
+        builder: (_, covered, __) => covered
+            ? const ColoredBox(color: Color(0xFF050A10), child: SizedBox.expand())
+            : SafeArea(child: Drive3dPage(key: ValueKey('home3d${s.drivePack}'), hub: widget.hub, onDash: _openDash, onSettings: _launcherSettings)),
+      );
+
+  /// เลือกว่าจะใช้รถ 3D เป็นหน้าหลักแบบไหน (ในตั้งค่า Launcher)
+  Widget _home3dSetting(StateSetter set) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('หน้าหลักรถ 3D', style: _t(18, w: FontWeight.w500)),
+        const SizedBox(height: 4),
+        Text(s.drivePack.isEmpty ? 'นำเข้าไฟล์ Didi Monitor (.apk) ก่อน แล้วจะมีหน้าหลักเพิ่มอีกหน้า' : 'ปัดซ้าย / ขวาที่หน้าหลักเพื่อสลับ · ปุ่มโฮมของจอกลับมาหน้าแรกที่เลือก',
+            style: _t(13, c: _mute)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 10, runSpacing: 8, children: [
+          if (s.drivePack.isNotEmpty)
+            for (final (i, n) in const [(0, 'ไม่ใช้'), (1, 'เป็นหน้าที่ 2'), (2, 'เปิดมาเจอก่อน')])
+              ChoiceChip(
+                label: Text(n, style: _t(16, c: s.lnHome3d == i ? Colors.black : _ink)),
+                selected: s.lnHome3d == i,
+                selectedColor: _acc,
+                backgroundColor: _cell,
+                onSelected: (_) {
+                  s.lnHome3d = i;
+                  set(() {});
+                  if (mounted) setState(() {});
+                  _syncHp();
+                },
+              ),
+          ActionChip(
+            backgroundColor: _cell,
+            label: Text(_pack3d ? 'กำลังนำเข้า...' : s.drivePack.isEmpty ? 'นำเข้าไฟล์' : 'เปลี่ยนไฟล์', style: _t(16)),
+            onPressed: _pack3d ? null : () => _import3d(set),
+          ),
+        ]),
+        const Divider(height: 28),
+      ]);
+
+  bool _pack3d = false;
+  Future<void> _import3d(StateSetter set) async {
+    final msg = ScaffoldMessenger.maybeOf(context);
+    void upd() {
+      if (!mounted) return;
+      setState(() {});
+      try {
+        set(() {}); // แผ่นตั้งค่าอาจถูกปิดไปแล้ว
+      } catch (_) {}
+    }
+
+    final r = await pickDrivePack(s, onBusy: () {
+      _pack3d = true;
+      upd();
+    });
+    _pack3d = false;
+    upd();
+    _syncHp();
+    if (r != null && msg != null && msg.mounted) msg.showSnackBar(SnackBar(content: Text(r)));
   }
 
   Widget _body() {

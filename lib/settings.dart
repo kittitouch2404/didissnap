@@ -217,6 +217,9 @@ class AppSettings extends ChangeNotifier {
   /// หน้ารถ 3D ที่ผู้ใช้นำเข้า (path ไฟล์ html ในเครื่อง · '' = ยังไม่มี)
   String get drivePack => _s('drivePack', '');
   set drivePack(String v) => _setStrN('drivePack', v);
+  /// รถ 3D เป็นหน้าหลักของ Launcher: 0 = ไม่ใช้ · 1 = หน้าที่ 2 (ปัดซ้าย) · 2 = เปิดมาเจอก่อน
+  int get lnHome3d => _i('lnHome3d', 1).clamp(0, 2);
+  set lnHome3d(int v) => _setI('lnHome3d', v);
   /// หน้าตัวละครพิกเซล: แบบที่แต่งไว้ (JSON) + ไฟล์ของผู้ใช้
   String get pxLook => _s('pxLook', '');
   set pxLook(String v) => _setStrN('pxLook', v);

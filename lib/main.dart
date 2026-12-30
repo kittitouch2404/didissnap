@@ -167,7 +167,10 @@ class _DashAppState extends State<DashApp> {
       }
       if (call.method == 'carWake') unawaited(KeySound.play(widget.settings));
       // Didi Launcher: กดปุ่มโฮมของจอ = ปิดหน้าเกจ / หน้าต่าง / เมนูที่ซ้อนอยู่ทั้งหมด กลับหน้าหลัก
-      if (call.method == 'homeKey' && kLauncher) appNav.currentState?.popUntil((r) => r.isFirst);
+      if (call.method == 'homeKey' && kLauncher) {
+        appNav.currentState?.popUntil((r) => r.isFirst);
+        lnHomeKey.value++; // กลับหน้าหลักที่ตั้งไว้ (เดิม / รถ 3D)
+      }
       if (call.method == 'screenProgress' && call.arguments is int) ScreenSend.progress.value = call.arguments as int;
       if (call.method == 'split') _split(call.arguments == true);
       return null;

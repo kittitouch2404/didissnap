@@ -27,7 +27,11 @@ document.addEventListener('DOMContentLoaded',function(){
 var s=document.createElement('style');s.textContent='#upDrive,#upMenu,#upNotice,#dBluetooth,#connect,#launcher,#dHomeSettings{display:none!important}';document.head.appendChild(s);
 var b=document.getElementById('hBle');if(b)b.addEventListener('click',function(e){e.stopImmediatePropagation();e.preventDefault();post({t:'link'})},true);
 var h=document.getElementById('hBody'),off=['เชื่อมต่อ BLE','อัปเดตแอป','ตั้งเป็นโฮม','ตั้งค่าระบบ'];
-if(h)new MutationObserver(function(){[].forEach.call(h.children,function(c){var t=c.textContent||'';if(off.some(function(o){return t.indexOf(o)===0}))c.style.display='none'})}).observe(h,{childList:true,subtree:true});
+/* อยู่บนหน้าหลัก Launcher: เพิ่มทางไปหน้าเกจ / ตั้งค่าของ Launcher ในเมนูเดิม */
+var add=function(){if(!window.PXH||document.getElementById('pxAdd')||!h.lastElementChild)return;var t=(document.getElementById('hTitle')||{}).textContent,a=t==='หน้าปัด'?['dash','หน้าเกจ Didi Launcher','ทุกหน้าเกจที่ปัดซ้าย / ขวาได้']:t==='ตั้งค่าโฮม'?['lnset','ตั้งค่า Didi Launcher','พื้นหลัง · ธีม · หน้าหลัก']:null;if(!a)return;
+var q=h.lastElementChild.cloneNode(true),n=q.querySelector('span');q.id='pxAdd';q.style.display='';q.classList.remove('on');if(n){n.textContent=a[1];n.appendChild(document.createElement('br'));var m=document.createElement('small');m.textContent=a[2];n.appendChild(m)}
+q.onclick=function(){var x=document.getElementById('hX');if(x)x.click();post({t:'cmd',a:a[0],b:''})};h.insertBefore(q,h.firstChild)};
+if(h)new MutationObserver(function(){add();[].forEach.call(h.children,function(c){var t=c.textContent||'';if(off.some(function(o){return t.indexOf(o)===0}))c.style.display='none'})}).observe(h,{childList:true,subtree:true});
 var l=document.getElementById('dLook'),was=null,g=function(){var o=!!l&&!l.hidden;if(o!==was){was=o;post({t:'grab',on:o})}};
 if(l){new MutationObserver(g).observe(l,{attributes:true,attributeFilter:['hidden']});g()}
 });

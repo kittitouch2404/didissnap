@@ -2741,4 +2741,12 @@ const Map<String, String> _en = {
   'นำเข้าหน้ารถ 3D (ไฟล์ Didi Monitor .apk)': 'Import the 3D car page (Didi Monitor .apk)',
   'หน้ารถ 3D ใส่แล้ว · แตะเพื่อเปลี่ยนไฟล์': '3D car page installed · tap to replace',
   'เก็บในเครื่องนี้เท่านั้น · ใช้ค่าจาก Superlink ของแอปนี้': 'Kept on this device only · uses the Superlink data of this app',
+  'หน้าหลักรถ 3D': '3D car home page',
+  'นำเข้าไฟล์ Didi Monitor (.apk) ก่อน แล้วจะมีหน้าหลักเพิ่มอีกหน้า': 'Import a Didi Monitor file (.apk) first to get a second home page',
+  'ปัดซ้าย / ขวาที่หน้าหลักเพื่อสลับ · ปุ่มโฮมของจอกลับมาหน้าแรกที่เลือก': 'Swipe left / right on the home page to switch · the Home button returns to the one you choose',
+  'ไม่ใช้': 'Off',
+  'เป็นหน้าที่ 2': 'As page 2',
+  'เปิดมาเจอก่อน': 'Show first',
+  'กำลังนำเข้า...': 'Importing...',
+  'นำเข้าไฟล์': 'Import file',
 };
