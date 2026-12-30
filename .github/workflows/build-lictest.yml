@@ -114,9 +114,38 @@ jobs:
           Stop-Process $p
           Get-ChildItem -Recurse $env:APPDATA -Filter shared_preferences.json | Select-Object FullName
 
+      - name: Installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyVer=0.0.${{ github.run_number }}" installer_lictest.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC $LASTEXITCODE" }
+          Get-Item Didis_LicenseTest_Setup.exe
+
+      - name: ลองติดตั้งจริง → เปิด → ถอน
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\Didis_LicenseTest"
+          $r = Start-Process .\Didis_LicenseTest_Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/TASKS=desktopicon' -Wait -PassThru
+          if ($r.ExitCode -ne 0) { throw "setup $($r.ExitCode)" }
+          $want = (Get-ChildItem pkg/Didis_LicenseTest -Recurse -File).Count
+          $got = (Get-ChildItem $dir -Recurse -File | Where-Object { $_.Name -notlike 'unins*' }).Count
+          $lnk = Test-Path "$([Environment]::GetFolderPath('Desktop'))\Didis License Test.lnk"
+          $menu = Test-Path "$([Environment]::GetFolderPath('Programs'))\Didis License Test.lnk"
+          "INST files $got/$want desktop=$lnk menu=$menu"
+          if ($got -ne $want -or -not $lnk -or -not $menu) { throw "install incomplete" }
+          $p = Start-Process "$dir\Didis_LicenseTest.exe" -PassThru; Start-Sleep 15; $p.Refresh()
+          if ($p.HasExited) { throw "exited $($p.ExitCode)" }
+          "INST run title: $($p.MainWindowTitle) responding: $($p.Responding)"; Stop-Process $p; Start-Sleep 2
+          Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait; Start-Sleep 4
+          "INST after uninstall exe=$(Test-Path "$dir\Didis_LicenseTest.exe")"
+          if (Test-Path "$dir\Didis_LicenseTest.exe") { throw "uninstall failed" }
+
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: lictest-${{ github.run_number }}
           name: License test ${{ github.run_number }}
           draft: true
-          files: Didis_LicenseTest.zip
+          files: |
+            Didis_LicenseTest.zip
+            Didis_LicenseTest_Setup.exe
