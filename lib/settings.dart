@@ -31,6 +31,7 @@ const List<(String, String)> kPages = [
   ('six', 'Six arc (6 เกจครึ่งวง · กดค้างเลือกค่า)'),
   ('osweep', 'Race sweep ดำส้ม (แถบรอบโค้ง + ความเร็วกลาง + 6 ช่อง · กดค้างเลือกค่า)'),
   ('ohud', 'HUD ดำส้ม (ความเร็วใหญ่ + แถบรอบ + สเกลเลื่อน + 4 ช่อง · กดค้างเลือกค่า)'),
+  ('rtach', 'เข็มยักษ์ (เกจซิ่งเต็มจอ + ไฟเลี้ยวไล่ดวง + 4 ช่อง · กดค้างเลือกค่า)'),
   ('avn', 'อนิเมะ: ตัวละครเปลี่ยนสีหน้า + กล่องข้อความ (กดค้างที่ตัวละคร = ใส่รูป)'),
   ('a3d', 'อนิเมะ 3D: ตัวละครโมเดล .vrm (กดค้างที่ตัวละคร = เลือกโมเดล)'),
   ('amanga', 'อนิเมะ: หน้ามังงะ (กดค้างที่ตัวละคร = ใส่รูป)'),
@@ -1192,6 +1193,16 @@ class AppSettings extends ChangeNotifier {
   int get startPage => _i('startPage', 0);
   set startPage(int v) {
     _p.setInt('startPage', v);
+    final ids = pages;
+    if (v >= 0 && v < ids.length) _p.setString('startPageId', ids[v]);
+  }
+
+  /// หน้าที่เปิดค้างไว้ล่าสุด: จำเป็นชื่อหน้า (เพิ่มหน้าเกจใหม่แล้วลำดับเลื่อน ก็ยังกลับมาหน้าเดิม)
+  int startIndex(List<String> ids) {
+    final i = ids.indexOf(_p.getString('startPageId') ?? '');
+    if (i >= 0) return i;
+    final n = ids.indexOf('rtach'); // เวอร์ชันก่อนจำแค่ลำดับ และยังไม่มีหน้านี้
+    return n >= 0 && startPage >= n && !_p.containsKey('startPageId') ? startPage + 1 : startPage;
   }
 
   // ---------- เกียร์ (km/h ต่อ 1000 rpm) ----------
@@ -1718,6 +1729,12 @@ class AppSettings extends ChangeNotifier {
   /// ลูกเล่นหน้าเกจดำส้ม (บิต kFx* ใน pro_pages5.dart) · ค่าเริ่มต้น = เปิดทุกอย่าง
   int get fxFlags => _i('fxFlags', 511);
   set fxFlags(int v) => _setI('fxFlags', v);
+
+  /// หน้าเข็มยักษ์: ลูกเล่น (บิต kRt* ใน pro_pages6.dart · ค่าเริ่มต้น = ทุกอย่างยกเว้นไฟเลี้ยวสีส้ม) + สีหลัก
+  int get rtFx => _i('rtFx', 509);
+  set rtFx(int v) => _setI('rtFx', v);
+  int get rtCol => _i('rtCol', 0);
+  set rtCol(int v) => _setI('rtCol', v);
 
   /// เมนูแบบการ์ดเลื่อน (GAUGES / TOOLS) · false = แบบรายการเดิม
   bool get menuCarousel => _b('menuCarousel', true);

@@ -54,6 +54,7 @@ import 'ui_theme.dart';
 import 'menu_carousel.dart';
 import 'anime_pages.dart' show AnimeSetupPage;
 import 'pro_pages5.dart' show kFxList, kFxAll;
+import 'pro_pages6.dart' show kRtList, kRtColors, kRtDefault;
 
 part 'settings_more.dart';
 part 'menu_hud.dart';
@@ -854,6 +855,48 @@ class _DisplayTabState extends State<DisplayTab> {
             ]),
           ),
           const _Hint('จอรถหน่วงหรือกระตุก ลองปิด "เส้นความเร็วตอนเร่ง" กับ "นีออนเรืองแสง" ก่อน'),
+          ],
+          if (!kLivelog && !kDesktop) ...[
+          const _Header('หน้าเข็มยักษ์ (ไฟเลี้ยวไล่ดวง)'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Wrap(spacing: 12, runSpacing: 8, children: [
+              for (var i = 0; i < kRtColors.length; i++)
+                InkWell(
+                  onTap: () => s.rtCol = i,
+                  customBorder: const CircleBorder(),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: kRtColors[i],
+                      shape: BoxShape.circle,
+                      border: Border.all(color: s.rtCol == i ? Colors.white : Colors.transparent, width: 3),
+                    ),
+                    child: s.rtCol == i ? const Icon(Icons.check, color: Colors.black, size: 20) : null,
+                  ),
+                ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final (bit, name) in kRtList)
+                FilterChip(
+                  label: Text(name),
+                  selected: s.rtFx & bit != 0,
+                  onSelected: (v) => s.rtFx = v ? s.rtFx | bit : s.rtFx & ~bit,
+                ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(onPressed: () => s.rtFx = kRtDefault, child: const Text('คืนค่าเริ่มต้น')),
+            ),
+          ),
+          const _Hint('ไฟเลี้ยวจะขึ้นเมื่อเลือกรุ่นรถไว้ที่ โหมดเซอร์วิส → ขั้นสูง → ไฟเลี้ยว / ไฟหน้า ของรถ'),
           ],
           if (s.svcAnimeOn) ...[
           const _Header('หน้าเกจอนิเมะ'),

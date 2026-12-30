@@ -55,6 +55,8 @@ flutter:
       fonts: [{asset: assets/fonts/BebasNeue-Regular.ttf}]
     - family: Rajdhani
       fonts: [{asset: assets/fonts/Rajdhani-Bold.ttf}]
+    - family: SairaCond
+      fonts: [{asset: assets/fonts/SairaCondensed-Black.ttf}]
     - family: BlackOpsOne
       fonts: [{asset: assets/fonts/BlackOpsOne-Regular.ttf}]
     - family: ShareTechMono

@@ -38,6 +38,7 @@ class CarouselItem {
     'six' => ('SIX', 'ARC', Icons.apps),
     'osweep' => ('RACE', 'SWEEP', Icons.speed),
     'ohud' => ('HUD', 'HEAD-UP', Icons.center_focus_strong_outlined),
+    'rtach' => ('BIG TACH', 'TURN SIGNAL', Icons.speed),
     'avn' => ('ANIME', 'CHARACTER', Icons.face_retouching_natural),
     'a3d' => ('ANIME 3D', 'CHARACTER', Icons.view_in_ar_outlined),
     'amanga' => ('MANGA', 'COMIC', Icons.auto_stories_outlined),

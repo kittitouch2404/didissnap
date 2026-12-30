@@ -20,6 +20,7 @@ import 'pro_pages2.dart';
 import 'pro_pages3.dart';
 import 'pro_pages4.dart';
 import 'pro_pages5.dart';
+import 'pro_pages6.dart';
 import 'anime_pages.dart';
 import 'avatar3d.dart';
 import 'perf_page.dart';
@@ -79,7 +80,7 @@ class _DashShellState extends State<DashShell> {
     super.initState();
     _ids = widget.settings.pages;
     final want = widget.initialId == null ? -1 : _ids.indexOf(widget.initialId!);
-    final p = want >= 0 ? want : widget.settings.startPage;
+    final p = want >= 0 ? want : widget.settings.startIndex(_ids);
     _page = (p < 0 || p >= _ids.length) ? 0 : p;
     _pc = PageController(initialPage: _page);
     Native.setCurPage(_ids.isEmpty ? '' : _ids[_page]);
@@ -491,6 +492,7 @@ class _DashShellState extends State<DashShell> {
       'six' => paint((f) => SixArcPainter(f)),
       'osweep' => paint((f) => OrangeSweepPainter(f)),
       'ohud' => paint((f) => OrangeHudPainter(f)),
+      'rtach' => paint((f) => BigTachPainter(f)),
       'a3d' => _slotTap(id, Anime3dPage(key: ValueKey(id), hub: hub)),
       'avn' || 'amanga' => _slotTap(id, AnimePage(key: ValueKey(id), id: id, hub: hub)),
       'laptach' => paint((f) => LapTachPainter(f, hub.lap)),
@@ -512,6 +514,7 @@ class _DashShellState extends State<DashShell> {
   @override
   Widget build(BuildContext context) {
     final hub = widget.hub;
+    final ownLamps = _page < _ids.length && _ids[_page] == 'rtach'; // หน้านี้มีไฟเลี้ยว / ไฟหน้าในตัว ไม่ต้องโชว์แถบซ้ำ
     final stack = Stack(
         children: [
           PageView(
@@ -565,7 +568,7 @@ class _DashShellState extends State<DashShell> {
             right: 0,
             child: IgnorePointer(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                ListenableBuilder(listenable: hub.settings, builder: (_, __) => hub.settings.lampPos == 0 ? LampStrip(hub: hub) : const SizedBox.shrink()),
+                ListenableBuilder(listenable: hub.settings, builder: (_, __) => hub.settings.lampPos == 0 && !ownLamps ? LampStrip(hub: hub) : const SizedBox.shrink()),
                 _AlertBanner(hub: hub),
               ]),
             ),
@@ -577,11 +580,11 @@ class _DashShellState extends State<DashShell> {
             right: 0,
             child: IgnorePointer(
               child: Center(
-                child: ListenableBuilder(listenable: hub.settings, builder: (_, __) => kDesktop || hub.settings.lampPos == 1 ? LampStrip(hub: hub) : const SizedBox.shrink()),
+                child: ListenableBuilder(listenable: hub.settings, builder: (_, __) => (kDesktop || hub.settings.lampPos == 1) && !ownLamps ? LampStrip(hub: hub) : const SizedBox.shrink()),
               ),
             ),
           ),
-          Positioned.fill(child: LampBigArrows(hub: hub)),
+          if (!ownLamps) Positioned.fill(child: LampBigArrows(hub: hub)),
           // หน้าเตือนเต็มจอ (แดงกะพริบ) แตะ = ปิด + เงียบ 2 นาที
           if (!kDesktop)
           Positioned.fill(child: _AlertFull(hub: hub)),
