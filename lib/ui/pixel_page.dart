@@ -151,7 +151,8 @@ class _PixelPageState extends State<PixelPage> {
   AppSettings get s => widget.hub.settings;
   bool _ready = false, _shown = false;
   String _err = '';
-  int _try = 0;
+  int _try = 0, _nFps = 0;
+  bool _fps = false;
   Timer? _slow;
   DateTime _sent = DateTime.fromMillisecondsSinceEpoch(0);
   late final void Function(Map<String, dynamic>) _cb = _msg;
@@ -210,6 +211,12 @@ class _PixelPageState extends State<PixelPage> {
         });
       case 'err':
         AppLog.i('ตัวละครพิกเซล: ${m['m']}');
+      case 'fps':
+        // จดความลื่นครั้งเดียวต่อการเปิด (ไว้ดูใน log ว่าจอไหวแค่ไหน)
+        if (_shown && !_fps && ++_nFps > 2) {
+          _fps = true;
+          AppLog.i('ตัวละครพิกเซล: วาดได้ ${m['v']} ภาพ/วินาที');
+        }
     }
   }
 
