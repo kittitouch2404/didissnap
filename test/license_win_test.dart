@@ -165,6 +165,7 @@ void main() {
     await show();
     expect(find.text('เข้าแล้ว'), findsOneWidget);
     expect(License.gate(s.licenseKey, s.licSeen).valid, isTrue);
+    await t.pump(const Duration(seconds: 3)); // ให้ตัวเขียน log จบก่อน
   });
 
   testWidgets('หน้าล็อกอินของตัวทดสอบมีปุ่มแอดมิน', (t) async {
