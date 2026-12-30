@@ -7,6 +7,8 @@
 //    ADMIN_TOKEN   = รหัสแอดมิน (ยาว ๆ สุ่ม) — ใช้กับ /v1/admin/*
 //  Binding: KV = Workers KV namespace  (acc:<id> = บัญชี JSON · ev:<id>:<ts> = ประวัติ เก็บ 180 วัน)
 
+import { adminPage } from './admin_page.js';
+
 const EPOCH = Date.UTC(2020, 0, 1);
 const GRACE_DAYS = 7; // ใช้ออฟไลน์ได้กี่วันต่อคีย์หนึ่งใบ
 const PBKDF2_ITER = 20000;
@@ -224,11 +226,28 @@ async function admin(env, path, b) {
   return err('ไม่รู้จักคำสั่ง', 404);
 }
 
+// กันเดารหัสแอดมิน: ผิด 10 ครั้งจากที่เดียวกัน → พัก 15 นาที (จำในแรมของเซิร์ฟเวอร์แต่ละจุด = กันได้ระดับหนึ่ง ตัวกันจริงคือรหัสที่ยาว)
+const _bad = new Map();
+function badAdmin(ip, add = false) {
+  const now = Date.now();
+  let x = _bad.get(ip);
+  if (x && now - x.t > LOCK_MS) {
+    _bad.delete(ip);
+    x = undefined;
+  }
+  if (add) {
+    if (_bad.size > 5000) _bad.clear();
+    _bad.set(ip, { n: (x?.n || 0) + 1, t: now });
+  }
+  return (x?.n || 0) >= 10;
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const ip = req.headers.get('cf-connecting-ip') || '';
     if (url.pathname === '/' || url.pathname === '/v1/ping') return json({ ok: true, service: 'didis-license', today: today() });
+    if (url.pathname === '/admin' && req.method === 'GET') return adminPage();
     if (req.method !== 'POST') return err('POST only', 405);
     let b = {};
     try {
@@ -240,8 +259,10 @@ export default {
       if (url.pathname === '/v1/login') return await login(env, b, ip);
       if (url.pathname === '/v1/renew') return await renew(env, b, ip);
       if (url.pathname.startsWith('/v1/admin/')) {
+        if (badAdmin(ip)) return err('ใส่รหัสแอดมินผิดหลายครั้ง ลองใหม่ใน 15 นาที', 429, 'locked');
         const auth = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
         if (!env.ADMIN_TOKEN || env.ADMIN_TOKEN.length < 16 || !sameStr(auth, env.ADMIN_TOKEN)) {
+          badAdmin(ip, true);
           await new Promise((r) => setTimeout(r, 400));
           return err('รหัสแอดมินไม่ถูกต้อง', 401, 'admin');
         }

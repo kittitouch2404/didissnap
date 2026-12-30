@@ -24,6 +24,9 @@ async function T(name, f, want) {
   else { bad++; console.log(`FAIL ${name}: got ${got} want ${want} ${r.msg || ''} (${s}s)`); }
   return r;
 }
+const pg = await fetch(url + '/admin'), html = await pg.text();
+if (pg.status === 200 && html.includes('id="login"') && !html.includes('__NONCE__') && (pg.headers.get('content-security-policy') || '').includes("frame-ancestors 'none'")) console.log('PASS admin page');
+else { bad++; console.log('FAIL admin page', pg.status); }
 try {
   await T('create', () => call('/v1/admin/create', { id, pass, feat: 127, note: 'selftest' }, true), 'ok');
   const l = await T('login PC A', () => call('/v1/login', { id, pass, ...A }), 'ok');

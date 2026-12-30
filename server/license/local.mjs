@@ -8,6 +8,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lic')), 'w.mjs');
 fs.copyFileSync(path.join(here, 'worker.js'), tmp);
+fs.copyFileSync(path.join(here, 'admin_page.js'), path.join(path.dirname(tmp), 'admin_page.js'));
+fs.writeFileSync(path.join(path.dirname(tmp), 'package.json'), '{"type":"module"}');
 const worker = (await import(pathToFileURL(tmp).href)).default;
 const m = new Map();
 const KV = {
@@ -27,7 +29,7 @@ http.createServer(async (q, s) => {
   const r = await worker.fetch(new Request('http://x' + q.url, { method: q.method, headers: q.headers, body: ch.length ? Buffer.concat(ch) : undefined }), env);
   const t = await r.text();
   if (drop) { drop = false; return q.socket.destroy(); }
-  s.writeHead(r.status, { 'content-type': 'application/json; charset=utf-8' });
+  s.writeHead(r.status, Object.fromEntries(r.headers));
   s.end(t);
 }).listen(+port, '127.0.0.1');
 console.log(Buffer.from(crypto.createPublicKey(priv).export({ format: 'jwk' }).x, 'base64url').toString('hex'));
