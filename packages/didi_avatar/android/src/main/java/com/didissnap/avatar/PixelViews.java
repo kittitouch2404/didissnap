@@ -25,6 +25,7 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -38,15 +39,16 @@ import io.flutter.plugin.platform.PlatformViewFactory;
 /**
  * ตัวละครพิกเซล (WebView + WebGL2) · view type "didissnap/pixel" · channel didissnap/pixel
  *  ไฟล์หน้าเว็บอยู่ในแอป (assets/pxc) เสิร์ฟผ่านที่อยู่ปลอม https://didi.local/ — ไม่ต่อเน็ตเลย (ที่อยู่อื่นตอบ 403)
- *  2 โหมด: view = หน้าเกจ (เก็บตัวเดิมไว้ 90 วิ กลับมาหน้าเดิมไม่ต้องโหลดใหม่) · edit = หน้าแต่งตัว
+ *  โหมด: view = หน้าเกจพิกเซล · drive = หน้ารถ 3D ที่ผู้ใช้นำเข้าเอง (ไฟล์ html ในเครื่อง) — เก็บตัวเดิมไว้ 90 วิ กลับมาไม่ต้องโหลดใหม่
+ *        edit = หน้าแต่งตัว (ปิดแล้วทิ้งเลย)
  */
 class PixelViews extends PlatformViewFactory implements MethodChannel.MethodCallHandler {
     private static final String HOST = "didi.local";
     private static final long KEEP_MS = 90_000;
     private final MethodChannel ch;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private Page view, edit;
-    private volatile String model = "", motion = "";
+    private final Map<String, Page> pages = new HashMap<>();
+    private volatile String model = "", motion = "", pack = "";
 
     PixelViews(BinaryMessenger m) {
         super(StandardMessageCodec.INSTANCE);
@@ -57,20 +59,21 @@ class PixelViews extends PlatformViewFactory implements MethodChannel.MethodCall
     void close() {
         ch.setMethodCallHandler(null);
         main.removeCallbacksAndMessages(null);
-        drop(true);
-        drop(false);
+        for (Page p : pages.values()) p.kill();
+        pages.clear();
     }
 
-    private void drop(boolean isView) {
-        Page p = isView ? view : edit;
-        if (isView) view = null; else edit = null;
+    private void forget(Page p) { if (pages.get(p.mode) == p) pages.remove(p.mode); }
+
+    private void drop(String mode) {
+        Page p = pages.remove(mode);
         if (p != null) p.kill();
     }
 
     @Override public void onMethodCall(@NonNull MethodCall c, @NonNull MethodChannel.Result r) {
         switch (c.method) {
             case "js": {
-                Page p = "edit".equals(c.argument("mode")) ? edit : view;
+                Page p = pages.get(String.valueOf((Object) c.argument("mode")));
                 String code = c.argument("code");
                 if (p != null && p.web != null && code != null) p.web.evaluateJavascript(code, null);
                 r.success(p != null && p.web != null);
@@ -84,7 +87,7 @@ class PixelViews extends PlatformViewFactory implements MethodChannel.MethodCall
                 break;
             }
             case "drop":
-                drop(!"edit".equals(c.argument("mode")));
+                drop(String.valueOf((Object) c.argument("mode")));
                 r.success(null);
                 break;
             default:
@@ -93,12 +96,19 @@ class PixelViews extends PlatformViewFactory implements MethodChannel.MethodCall
     }
 
     @NonNull @Override public PlatformView create(Context context, int id, @Nullable Object args) {
-        final boolean isView = !"edit".equals(args);
-        if (!isView) { drop(true); drop(false); } // เปิด WebView ทีละตัว (แรมจอรถน้อย)
-        Page p = isView ? view : null;
+        // args = "view" | "edit" | "drive|<ไฟล์ html>"
+        final String[] a = String.valueOf(args).split("\\|", 2);
+        final String mode = a[0];
+        if (a.length > 1 && !a[1].equals(pack)) { drop(mode); pack = a[1]; }
+        // WebView กินแรม: หน้าอื่นที่พักไว้ทิ้งเลย · เปิดหน้าแต่งตัว = ปิดทุกหน้า
+        for (String m : new ArrayList<>(pages.keySet())) {
+            Page o = pages.get(m);
+            if (mode.equals("edit") || (!m.equals(mode) && o != null && !o.held)) drop(m);
+        }
+        Page p = pages.get(mode);
         if (p == null || p.web == null) {
-            p = new Page(context, isView);
-            if (isView) view = p; else edit = p;
+            p = new Page(context, mode);
+            pages.put(mode, p);
         } else {
             p.resume(context);
         }
@@ -114,6 +124,7 @@ class PixelViews extends PlatformViewFactory implements MethodChannel.MethodCall
         Holder(Page p) {
             this.p = p;
             turn = ++p.turn;
+            p.held = true;
             v = p.web != null ? p.web : new View(p.ctx);
         }
 
@@ -123,21 +134,22 @@ class PixelViews extends PlatformViewFactory implements MethodChannel.MethodCall
             final Page q = p;
             p = null;
             if (q == null || q.turn != turn) return; // มีหน้าใหม่หยิบไปใช้แล้ว
-            if (q.isView) q.rest();
-            else { if (edit == q) edit = null; q.kill(); }
+            q.held = false;
+            if (q.mode.equals("edit")) { forget(q); q.kill(); } else q.rest();
         }
     }
 
     private class Page {
-        final boolean isView;
+        final String mode;
+        boolean held;
         final MutableContextWrapper ctx;
         WebView web;
         int turn = 0;
-        private final Runnable end = () -> { if (view == Page.this) view = null; kill(); };
+        private final Runnable end = () -> { forget(Page.this); kill(); };
 
         @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
-        Page(Context c, boolean isView) {
-            this.isView = isView;
+        Page(Context c, String mode) {
+            this.mode = mode;
             ctx = new MutableContextWrapper(c);
             try {
                 web = new WebView(ctx);
@@ -155,24 +167,24 @@ class PixelViews extends PlatformViewFactory implements MethodChannel.MethodCall
             s.setSupportZoom(false);
             s.setCacheMode(WebSettings.LOAD_NO_CACHE);
             web.setBackgroundColor(Color.rgb(6, 5, 6));
-            web.setVerticalScrollBarEnabled(!isView);
+            web.setVerticalScrollBarEnabled(mode.equals("edit"));
             web.setOverScrollMode(View.OVER_SCROLL_NEVER);
             web.addJavascriptInterface(new Bridge(this), "DIDI");
             web.setWebViewClient(new Client(this));
-            web.loadUrl("https://" + HOST + "/index.html?app=1" + (isView ? "&view=1" : ""));
+            web.loadUrl("https://" + HOST + (mode.equals("drive") ? "/pack/index.html" : "/index.html?app=1" + (mode.equals("view") ? "&view=1" : "")));
         }
 
         void send(final String s) {
             main.post(() -> {
                 Map<String, Object> m = new HashMap<>();
-                m.put("mode", isView ? "view" : "edit");
+                m.put("mode", mode);
                 m.put("s", s);
                 ch.invokeMethod("msg", m);
             });
         }
 
         void rest() {
-            if (web == null) { if (view == this) view = null; return; }
+            if (web == null) { forget(this); return; }
             web.evaluateJavascript("window.PXA&&PXA.on(false)", null);
             web.onPause();
             main.removeCallbacks(end);
@@ -220,8 +232,8 @@ class PixelViews extends PlatformViewFactory implements MethodChannel.MethodCall
             String path = u.getPath() == null ? "" : u.getPath().replaceFirst("^/+", "");
             try {
                 InputStream in;
-                if (path.equals("own/model") || path.equals("own/motion")) {
-                    File f = new File(path.equals("own/model") ? model : motion);
+                if (path.equals("own/model") || path.equals("own/motion") || path.equals("pack/index.html")) {
+                    File f = new File(path.equals("own/model") ? model : path.equals("own/motion") ? motion : pack);
                     if (!f.isFile()) return empty(404);
                     in = new FileInputStream(f);
                 } else {
@@ -236,8 +248,7 @@ class PixelViews extends PlatformViewFactory implements MethodChannel.MethodCall
 
         @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
             boolean crash = Build.VERSION.SDK_INT >= 26 && d.didCrash();
-            if (view == p) view = null;
-            if (edit == p) edit = null;
+            forget(p);
             p.kill();
             p.send("{\"t\":\"gone\",\"m\":\"" + (crash ? "crash" : "low memory") + "\"}");
             return true; // ไม่ให้ทั้งแอปปิดตาม

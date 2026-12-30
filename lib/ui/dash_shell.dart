@@ -22,6 +22,7 @@ import 'pro_pages4.dart';
 import 'pro_pages5.dart';
 import 'anime_pages.dart';
 import 'avatar3d.dart';
+import 'drive3d_page.dart';
 import 'pixel_page.dart';
 import 'perf_page.dart';
 import 'pids_page.dart';
@@ -496,6 +497,7 @@ class _DashShellState extends State<DashShell> {
       'six' => paint((f) => SixArcPainter(f)),
       'osweep' => paint((f) => OrangeSweepPainter(f)),
       'ohud' => paint((f) => OrangeHudPainter(f)),
+      'drive3d' => Drive3dPage(key: ValueKey(id), hub: hub),
       'pixel' => _slotTap(id, PixelPage(key: ValueKey(id), hub: hub)),
       'a3d' => _slotTap(id, Anime3dPage(key: ValueKey(id), hub: hub)),
       'avn' || 'amanga' => _slotTap(id, AnimePage(key: ValueKey(id), id: id, hub: hub)),

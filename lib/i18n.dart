@@ -2732,4 +2732,13 @@ const Map<String, String> _en = {
   'จอนี้แรมไม่พอ ตัวละครถูกปิดไป\nลองเลือก "เบาเครื่อง" ในหน้าแต่งตัว': 'Not enough memory, the character was closed\nTry the lightest smoothness option in the dress-up page',
   'จอนี้แสดงตัวละครแบบนี้ไม่ได้\nลองอัปเดตแอป "Android System WebView" ของจอก่อน': 'This screen cannot show the character\nTry updating the "Android System WebView" app first',
   'ตัวละครพิกเซล เต้นตามรอบเครื่อง (แตะ = เปลี่ยนท่า · กดค้างที่ค่า = เลือกค่า · กดค้างที่ตัวละคร = แต่งตัว)': 'Pixel character dancing with RPM (tap = next dance · hold a value = choose · hold the character = dress up)',
+  'กำลังโหลดรถ 3D...': 'Loading 3D car...',
+  'หน้านี้ใช้ค่าจาก Superlink ของแอปอยู่แล้ว': 'This page already uses the Superlink data from this app',
+  'จอนี้แรมไม่พอ หน้ารถ 3D ถูกปิดไป': 'Not enough memory, the 3D page was closed',
+  'เปิดแอปนี้ไม่ได้': 'Cannot open this app',
+  'บันทึก CSV แล้ว อยู่ในโฟลเดอร์ดาวน์โหลด': 'CSV saved to the Downloads folder',
+  'บันทึก CSV ไม่ได้': 'Could not save the CSV',
+  'นำเข้าหน้ารถ 3D (ไฟล์ Didi Monitor .apk)': 'Import the 3D car page (Didi Monitor .apk)',
+  'หน้ารถ 3D ใส่แล้ว · แตะเพื่อเปลี่ยนไฟล์': '3D car page installed · tap to replace',
+  'เก็บในเครื่องนี้เท่านั้น · ใช้ค่าจาก Superlink ของแอปนี้': 'Kept on this device only · uses the Superlink data of this app',
 };
