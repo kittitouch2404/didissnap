@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,6 +29,35 @@ Uint8List _zip(Map<String, String> m) {
 }
 
 void main() {
+  // ฟอนต์จริงของแอป (ฟอนต์เทสกว้าง / สูงกว่า → ฟ้องล้นผิด ๆ)
+  setUpAll(() async {
+    for (final e in const {
+      'RussoOne': ['assets/fonts/RussoOne-Regular.ttf'],
+      'Audiowide': ['assets/fonts/Audiowide-Regular.ttf'],
+      'Orbitron': ['assets/fonts/Orbitron-VF.ttf'],
+      'Teko': ['assets/fonts/Teko-VF.ttf'],
+      'BebasNeue': ['assets/fonts/BebasNeue-Regular.ttf'],
+      'Rajdhani': ['assets/fonts/Rajdhani-Bold.ttf'],
+      'BlackOpsOne': ['assets/fonts/BlackOpsOne-Regular.ttf'],
+      'ShareTechMono': ['assets/fonts/ShareTechMono-Regular.ttf'],
+      'Kanit': ['assets/fonts/Kanit-SemiBold.ttf'],
+      'Michroma': ['assets/fonts/Michroma-Regular.ttf'],
+      'Bungee': ['assets/fonts/Bungee-Regular.ttf'],
+      'DSEG7': ['assets/fonts/DSEG7Classic-BoldItalic.ttf'],
+      'KanitUI': ['assets/fonts/Kanit-Regular.ttf', 'assets/fonts/Kanit-Bold.ttf'],
+      'PromptUI': ['assets/fonts/Prompt-Regular.ttf', 'assets/fonts/Prompt-Bold.ttf'],
+      'SarabunUI': ['assets/fonts/Sarabun-Regular.ttf', 'assets/fonts/Sarabun-Bold.ttf'],
+      'RobotoMono': ['assets/fonts/RobotoMono-VF.ttf'],
+      'Roboto': ['assets/fonts/Kanit-SemiBold.ttf'],
+    }.entries) {
+      final l = FontLoader(e.key);
+      for (final f in e.value) {
+        l.addFont(Future.value(ByteData.view(File(f).readAsBytesSync().buffer)));
+      }
+      await l.load();
+    }
+  });
+
   test('แกะ apk แล้วแทรกตัวเชื่อมก่อนปิด head', () async {
     final raw = _zip({'AndroidManifest.xml': 'x', 'assets/small.html': '<html>', 'assets/didi_monitor.html': _html});
     final out = utf8.decode([for (final p in drivePackHtml(raw)) ...p]);
