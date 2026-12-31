@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show debugPrintThrottled;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as im;
@@ -62,6 +63,9 @@ min2=0
 max2=1
 ''';
 
+/// พิมพ์บรรทัดยาวไม่ตัด
+void _say(String t) => debugPrintThrottled(t);
+
 void main() {
   final theme = {
     'properties.txt': utf8.encode('# My Theme | 1.0\nglobalDialStartAngle=0\nglobalDialStopAngle=90\nglobalHideTicks=false\ndisplayTextTitleColour=#102030\ndialNeedleColour=red'),
@@ -101,6 +105,8 @@ void main() {
     expect(((probeSkin(_zip({...theme, 'needle.png': _needle(2, 60)}), 'z').json!['edit'] as List).first as Map)['style'], 'arc');
     final k = probeSkin(_zip({'Theme.zip': _zip(theme), 'Preview.png': _png(99, 99), 'L/obd_1280x720.dash': utf8.encode(_dash), 'L/needle_1280x720.dash': utf8.encode('class0=x')}), 'kit.zip');
     expect(k.kind, SkinFile.torque);
+    _say('TQNEEDLE ${jsonEncode(a.json)}');
+    _say('TQARC ${jsonEncode(probeSkin(_zip({...theme, 'needle.png': _needle(2, 60), 'properties.txt': utf8.encode('globalHideTicks=true\ndisplayTextTitleColour=#FFE224\ndisplayTextValueColour=#FFE512')}), 'z').json)}');
     final s = (k.json!['slots'] as List).cast<Map>();
     expect(s.map((x) => x['metric']), ['rpm', 'ect']); // ซ้าย → ขวา · PID ที่ไม่รู้จักข้าม
     expect((s[0]['max'], s[0]['div'], s[1]['label'], s[1]['min']), (9000.0, 1000, 'WATER TEMP', -40.0));
@@ -154,7 +160,8 @@ void main() {
       }
     }
 
-    await t.pumpWidget(MaterialApp(theme: ThemeData.dark(), home: SkinEditPage(id: id, hub: hub)));
+    await t.pumpWidget(MaterialApp(theme: ThemeData.dark(), home: const Scaffold(body: Text('หน้าก่อน'))));
+    t.state<NavigatorState>(find.byType(Navigator)).push(MaterialPageRoute<void>(builder: (_) => SkinEditPage(id: id, hub: hub)));
     await run(12);
     for (final (_, name, _, _) in kSkinKinds) {
       await t.tap(find.widgetWithText(ActionChip, name));
@@ -195,6 +202,8 @@ void main() {
     await t.tap(find.text('บันทึก'));
     await run(12);
     expect(t.takeException(), isNull);
+    expect(find.text('หน้าก่อน'), findsOneWidget); // บันทึกแล้วกลับ
+    await t.pumpWidget(const SizedBox());
 
     hub.data
       ..rpm = 4250
@@ -208,7 +217,7 @@ void main() {
     expect((j['edit'] as List).first['m'], 'afr');
     expect(find.text('AFR'), findsOneWidget);
     expect(find.text('DIDIS'), findsOneWidget);
-    debugPrint('SKINJSON ${jsonEncode(j)}');
+    _say('SKINJSON ${jsonEncode(j)}');
     await t.pumpWidget(const SizedBox());
     hub.dispose();
     await t.pump(const Duration(seconds: 20));
