@@ -531,7 +531,8 @@ class _SkinEditPageState extends State<SkinEditPage> {
         ),
       ];
     }
-    final k = '${e['k']}', val = skinElHasValue(e), (lo, hi) = _range(e);
+    final k = '${e['k']}', val = skinElHasValue(e);
+    final (lo, hi) = _range(e);
     final auto = _around(e);
     return [
       Row(children: [
