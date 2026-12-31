@@ -43,7 +43,8 @@ Name: "{autoprograms}\Uninstall Didis License Test"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Didis License Test"; Filename: "{app}\Didis_LicenseTest.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Didis_LicenseTest.exe"; Description: "{cm:LaunchProgram,Didis License Test}"; Flags: nowait postinstall skipifsilent
+; shellexec: เครื่องที่ตั้ง "Run as administrator" ไว้ที่โปรแกรม → Windows ถามสิทธิ์แล้วเปิดให้ (แบบเดิมขึ้น CreateProcess failed; code 740)
+Filename: "{app}\Didis_LicenseTest.exe"; Description: "{cm:LaunchProgram,Didis License Test}"; Flags: shellexec nowait postinstall skipifsilent
 
 ; ถอนการติดตั้ง: ไม่ลบไฟล์ที่โปรแกรมสร้างไว้ในโฟลเดอร์ — ตั้งใจเก็บไว้
 

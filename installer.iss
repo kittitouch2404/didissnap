@@ -43,9 +43,10 @@ Name: "{autoprograms}\Uninstall Didissnap"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Didissnap"; Filename: "{app}\Didissnap.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Didissnap.exe"; Description: "{cm:LaunchProgram,Didissnap}"; Flags: nowait postinstall skipifsilent
+; shellexec: เครื่องที่ตั้ง "Run as administrator" ไว้ที่โปรแกรม → Windows ถามสิทธิ์แล้วเปิดให้ (แบบเดิมขึ้น CreateProcess failed; code 740)
+Filename: "{app}\Didissnap.exe"; Description: "{cm:LaunchProgram,Didissnap}"; Flags: shellexec nowait postinstall skipifsilent
 ; อัปเดตจากในโปรแกรม (ติดตั้งแบบเงียบ) → เปิดโปรแกรมตัวใหม่ให้เอง
-Filename: "{app}\Didissnap.exe"; Flags: nowait skipifnotsilent
+Filename: "{app}\Didissnap.exe"; Flags: shellexec nowait skipifnotsilent
 
 ; ถอนการติดตั้ง: ไม่ลบไฟล์ที่โปรแกรมสร้างไว้ในโฟลเดอร์ (เช่น didissnap_master.key ของเครื่องเจ้าของ · j2534log.ini) — ตั้งใจเก็บไว้
 

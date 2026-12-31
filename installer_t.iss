@@ -43,8 +43,9 @@ Name: "{autoprograms}\Uninstall Didislivelog_T"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Didislivelog_T"; Filename: "{app}\Didislivelog_T.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Didislivelog_T.exe"; Description: "{cm:LaunchProgram,Didislivelog_T}"; Flags: nowait postinstall skipifsilent
+; shellexec: เครื่องที่ตั้ง "Run as administrator" ไว้ที่โปรแกรม → Windows ถามสิทธิ์แล้วเปิดให้ (แบบเดิมขึ้น CreateProcess failed; code 740)
+Filename: "{app}\Didislivelog_T.exe"; Description: "{cm:LaunchProgram,Didislivelog_T}"; Flags: shellexec nowait postinstall skipifsilent
 ; อัปเดตจากในโปรแกรม (ติดตั้งแบบเงียบ) → เปิดโปรแกรมตัวใหม่ให้เอง
-Filename: "{app}\Didislivelog_T.exe"; Flags: nowait skipifnotsilent
+Filename: "{app}\Didislivelog_T.exe"; Flags: shellexec nowait skipifnotsilent
 
 ; ถอนการติดตั้ง: ไม่ลบไฟล์ที่โปรแกรมสร้างไว้ในโฟลเดอร์ (เช่น didissnap_master.key ของเครื่องเจ้าของ · j2534log.ini) — ตั้งใจเก็บไว้
