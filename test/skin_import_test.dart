@@ -193,7 +193,8 @@ void main() {
     expect(c.fix, isEmpty);
     s.setPageSlot('skin:d20-02', 21, 'm:LOAD'); // ค่าที่ตัววาดเขียนตายตัว (ความเร็ว)
     final c2 = dash20Slots({'0': 'water'}, s, 'skin:d20-02');
-    expect((c2.fix, c2.slots['21'], c2.src['u21']!.name), ({'speed': 'u21'}, null, 'LOAD'));
+    expect(c2.fix, {'speed': 'u21'});
+    expect((c2.slots['21'], c2.src['u21']!.name), (null, 'LOAD'));
     expect((c.vars['u1']![0], c.src['u1']!.name), ('CVT TEMP', 'CVT TEMP'));
     t.view.physicalSize = const Size(1024, 600);
     t.view.devicePixelRatio = 1;
