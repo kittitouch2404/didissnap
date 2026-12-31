@@ -79,7 +79,8 @@ Uint8List? _drivePage(Uint8List raw, [int depth = 0]) {
   for (final f in [...of(const ['.html', '.htm']), if (depth < 2) ...of(const ['.apk', '.zip'])]) {
     final Uint8List b;
     try {
-      b = Uint8List.fromList(f.content as List<int>);
+      final Object? c = f.content;
+      b = c is Uint8List ? c : Uint8List.fromList(c as List<int>); // ไม่ก๊อปซ้ำ (หน้าใหญ่ ~54 MB จอรถแรมน้อย)
     } catch (_) {
       continue; // ไฟล์นี้เสีย ลองไฟล์ถัดไป
     }
