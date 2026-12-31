@@ -125,7 +125,7 @@ List<Map<String, dynamic>> _items(SkinEl e, int slot) {
       } else {
         out.add(small('label', ox + sq * .3, oy + sq * .35, sq * .4, sq * .06, f: f));
         out.add(small('unit', ox + sq * .4, oy + sq * .69, sq * .2, sq * .045, f: f));
-        out.add(value(ox + sq * .34, oy + sq * .6, sq * .32, sq * .085, f: vf, col: vc)..['weight'] = 400);
+        out.add(value(ox + sq * .37, oy + sq * .6, sq * .26, sq * .075, f: vf, col: vc)..['weight'] = 400);
         out.add(at('needle', ox, oy, sq, sq, {
           'a0': a0, 'a1': a1, 'color': '${e['nc'] ?? '#FF3246'}',
           if (e['img'] is String) ...{'img': e['img'], 'px': .5, 'py': .5, 'len': 1.0} else ...{'len': .8, 'thick': _r(sq * .025), 'cap': _r(sq * .04)},

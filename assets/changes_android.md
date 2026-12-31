@@ -1,4 +1,5 @@
 ## 1.0.80
+- ใหม่: นำเข้าสกินจากที่อื่นได้โดยไม่ต้องมีไฟล์ skin.json (ตั้งค่า → หน้าปัด → สกินหน้าปัด) · ใช้รูปหน้าปัดอะไรก็ได้ (png / jpg / webp / gif หรือ zip รูป) แล้ววางตัวเลข แถบ วงโค้ง เข็ม บนรูปเองในแอป · ธีม Torque Pro แปลงให้อัตโนมัติ
 - Didi Launcher: นำเข้าหน้ารถ 3D จากไฟล์ .zip ที่มี .apk อยู่ข้างในได้เลย (Didi Monitor 1.12) · หน้าปัด 20 แบบใช้ค่าจาก Superlink ได้ · เวลารอบสนามขึ้นด้วยตอนจับเวลา
 - Didi Launcher: รถ 3D ย้ายมาเป็นธีมใน ตั้งค่า Launcher → ธีมหน้าปัด (แทนหน้าที่ต้องปัด) · ลากที่รถเพื่อหมุนดูได้จากหน้าหลักเลย · เปิดใช้ที่ โหมดเซอร์วิส → รถ 3D
 - Didi Launcher ใหม่: รถ 3D เป็นหน้าหลักเพิ่มอีกหน้า + หน้าเกจ · เปิดที่ โหมดเซอร์วิส → รถ 3D แล้วนำเข้าไฟล์ Didi Monitor (.apk) · ปัดซ้าย / ขวาที่หน้าหลักเพื่อสลับ · ใช้ค่าจาก Superlink ของแอปเลย ไฟเลี้ยว / ไฟหน้าติดตามรถจริง (รถที่ตั้งค่าไฟไว้)
@@ -159,6 +160,7 @@
 - Didi Launcher: มีหน้าเปิดตอนเปิดเครื่องแล้ว (โลโก้สุ่ม / คลิปเปิด / โลโก้ของฉัน ตามที่ตั้งใน "หน้าเปิด") แล้วค่อยเข้าหน้าหลัก · กดปุ่ม Home ทีหลังไม่เล่นซ้ำ
 - Didi Launcher: เอาหน้าปัด เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph ออก
 ### EN
+- New: import skins from elsewhere without a skin.json (Settings → Dashboard → skins) · use any dashboard picture (png / jpg / webp / gif or a zip of pictures) and place numbers, bars, arcs and needles on it in the app · Torque Pro themes are converted automatically
 - Didi Launcher: import the 3D car page straight from a .zip that contains the .apk (Didi Monitor 1.12) · its 20 gauge faces use live Superlink values, plus lap times while timing
 - Didi Launcher: 3 new dash themes (Cockpit · Arc band · Night minimal) · dash-light value symbols that change color with the value · per-panel backgrounds (carbon · aluminium · honeycomb · my photo)
 - Lap timer: 4 built-in tracks (Chang Buriram · Kaeng Krachan · Thailand Circuit · Bira) — no need to set the start line; direction learned on the first lap
