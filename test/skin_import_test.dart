@@ -229,6 +229,39 @@ void main() {
     await t.pump(const Duration(seconds: 30));
   });
 
+  testWidgets('ไฟล์ตัวอย่างที่แจกคู่กับข้อกำหนด: นำเข้าแล้ววาดครบ', (t) async {
+    final dir = Directory.systemTemp.createTempSync('sks');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (c) async => dir.path);
+    SharedPreferences.setMockInitialValues({});
+    final s = await AppSettings.load();
+    final hub = DataHub(s);
+    await t.runAsync(() async {
+      final r = await SkinStore.importAny('test/data/skin_sample.zip', s);
+      expect(r.name, 'Sample Blue');
+      await SkinStore.load(r.id);
+    });
+    t.view.physicalSize = const Size(1280, 720);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    hub.data
+      ..rpm = 4250
+      ..ect = 88
+      ..supportedPids.addAll({0x0C, 0x05});
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: SkinPage(id: 'sample-blue', hub: hub))));
+    for (var i = 0; i < 12; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(t.takeException(), isNull);
+    for (final x in ['COOLANT', 'THROTTLE', '°C', 'km/h', '88']) {
+      expect(find.text(x), findsWidgets, reason: x);
+    }
+    await t.pumpWidget(const SizedBox());
+    hub.dispose();
+    await t.pump(const Duration(seconds: 20));
+  });
+
   testWidgets('นำเข้ารูป → วางเกจ → ลาก → เปลี่ยนค่า → บันทึก → ใช้เป็นหน้าเกจ', (t) async {
     final dir = Directory.systemTemp.createTempSync('ski');
     addTearDown(() => dir.deleteSync(recursive: true));
