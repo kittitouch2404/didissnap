@@ -1,4 +1,7 @@
 ## 1.2.48
+- ใหม่: ต้องล็อกอินด้วย ID และรหัสผ่านจากผู้ขาย (1 บัญชี ต่อ 1 เครื่อง) · เครื่องที่ใช้โปรแกรมอยู่ก่อนแล้ว ใช้ต่อได้ 7 วันก่อนต้องล็อกอิน · ล็อกอินครั้งเดียว ใช้แบบไม่ต่อเน็ตได้ 7 วัน
+- เครื่องที่ลงโปรแกรมใหม่ เริ่มต่อรถให้เองตั้งแต่เปิดครั้งแรก
+- ตัวติดตั้งลบไฟล์ตัวเองหลังติดตั้งสำเร็จ
 - ใหม่: โชว์ไฟเลี้ยว / ไฟหน้า ของรถ Honda ที่ใช้ CAN (ต่อผ่าน Superlink 2026.12.30) · เปิดที่ โหมดเซอร์วิส → ขั้นสูง
 - อุณหภูมิน้ำมันเกียร์ CVT ของ Jazz / Fit GK (กล่อง 0E · 222301) ในค่าสำเร็จรูปและปุ่ม "ลองค่าที่รู้จัก"
 - ตั้งชื่อที่โชว์ของค่าเองได้ (หน่วย (แสดงผล) → ชื่อที่โชว์ (ตั้งเอง)) — เช่น CVT TEMP → ATF TEMP · มีผลทุกหน้า: หน้าปัด · Launcher · Live data · กราฟ · ดู log · ปล่อยว่าง = กลับเป็นชื่อเดิม · ชื่อที่เคยตั้งในหน้า Live data ก็ใช้ทุกหน้าด้วย · ไฟล์ log / ค่าที่ส่งพิทยังใช้ชื่อเดิม
@@ -28,6 +31,9 @@
 - รายการไฟล์ log (Timeplot / XY / ตารางน้ำมัน-ไฟ): คลิกขวาที่ไฟล์ → เปลี่ยนชื่อไฟล์ · ย้ายไปโฟลเดอร์รถอื่น (หรือสร้างโฟลเดอร์ใหม่)
 - Superlink ปล่อย WiFi เองได้ (คอมต่อ WiFi ของ Superlink ตรง ไม่ต้องมีฮอตสปอต) · ต้องอัปเดตเฟิร์มแวร์ Superlink
 ### EN
+- New: log in with the ID and password from your seller (1 account per PC) · PCs already using the program can continue for 7 days before login is required · after logging in it works offline for 7 days
+- Fresh installs now connect to the car by themselves on first start
+- The installer removes its own file after a successful install
 - Coolant / intake air: support new-standard PID 67/68 (non-hybrid Hondas from ~2018 such as City 1.0 Turbo, Civic 1.5T, HR-V have no PID 05/0F) · needs Superlink firmware 2026.12.20b
 - Superlink firmware update: fixed mid-way timeout (pause while Superlink sends status + auto-retry up to 3 times)
 - Superlink dropped and auto-reconnected with wrong/frozen values — now reconnects from scratch · values stalled 8 s while connected = auto reconnect

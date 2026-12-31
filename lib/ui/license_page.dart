@@ -1,4 +1,5 @@
 // license_page.dart — หน้า "ยืนยันสิทธิ์ใช้งาน" (Windows) + โหมดเจ้าของสร้างคีย์
+import 'dart:async';
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart' hide Text;
@@ -6,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../data/license.dart';
 import '../data/license_server.dart';
+import '../data/updater.dart';
 import 'license_admin.dart';
 
 export 'license_admin.dart' show showLicenseAdmin;
@@ -16,12 +18,21 @@ const _acc = Color(0xFFFF7A00);
 
 /// หน้ายืนยันสิทธิ์: โชว์รหัสเครื่อง + ช่องวางคีย์ · ผ่านแล้วไป [next]
 class ActivationPage extends StatefulWidget {
-  const ActivationPage({super.key, required this.settings, required this.next, this.auto = true});
+  const ActivationPage({super.key, required this.settings, required this.next, this.auto = true, this.onOk, this.grace = 0, this.updater});
   final AppSettings settings;
 
   /// เคยล็อกอินแล้วแต่ไม่ได้ต่อเน็ตเกินกำหนด → เช็กสิทธิ์ให้เองก่อน ไม่ต้องใส่รหัสใหม่
   final bool auto;
   final Widget Function() next;
+
+  /// ผ่านแล้ว (ก่อนไปหน้า [next]) — โปรแกรมหลักใช้เริ่มต่อรถ
+  final VoidCallback? onOk;
+
+  /// เครื่องที่ใช้อยู่ก่อนเปิดระบบล็อกอิน: เหลืออีกกี่วันที่กดใช้ต่อก่อนได้ · 0 = ต้องล็อกอิน
+  final int grace;
+
+  /// ให้อัปเดตโปรแกรมได้จากหน้านี้ (เข้าไม่ได้ก็ยังรับตัวแก้ได้)
+  final Updater? updater;
 
   @override
   State<ActivationPage> createState() => _LicensePageState();
@@ -50,8 +61,7 @@ class _LicensePageState extends State<ActivationPage> {
     if (!mounted) return;
     if (r.ok) {
       _pass.clear();
-      widget.settings.unlocked = true;
-      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => widget.next()));
+      _enter();
     } else {
       setState(() {
         _busy = false;
@@ -60,9 +70,21 @@ class _LicensePageState extends State<ActivationPage> {
     }
   }
 
+  void _enter() {
+    widget.settings.unlocked = true;
+    widget.onOk?.call();
+    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => widget.next()));
+  }
+
+  void _later() {
+    License.inGrace = true;
+    _enter();
+  }
+
   @override
   void initState() {
     super.initState();
+    unawaited(widget.updater?.check(auto: true));
     _key.text = widget.settings.licenseKey;
     _id.text = widget.settings.licAcct;
     if (widget.auto && _canRenew) WidgetsBinding.instance.addPostFrameCallback((_) => _renew());
@@ -80,7 +102,7 @@ class _LicensePageState extends State<ActivationPage> {
     final r = await LicenseServer.renewIfNeeded(widget.settings, force: true);
     if (!mounted) return;
     if (r.ok) {
-      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => widget.next()));
+      _enter();
       return;
     }
     setState(() {
@@ -107,8 +129,8 @@ class _LicensePageState extends State<ActivationPage> {
       setState(() => _msg = 'คีย์นี้มาจากการล็อกอิน ใช้วิธีล็อกอินแทน');
     } else if (r.valid) {
       widget.settings.licenseKey = _key.text.trim();
-      widget.settings.unlocked = true;
-      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => widget.next()));
+      LicenseServer.endGrace(widget.settings);
+      _enter();
     } else {
       setState(() => _msg = r.reason);
     }
@@ -230,6 +252,21 @@ class _LicensePageState extends State<ActivationPage> {
         const SizedBox(height: 12),
         const Text('เข้าสู่ระบบ', style: TextStyle(fontSize: 38, fontWeight: FontWeight.w900, letterSpacing: 1)),
         const Text('ใช้ ID และรหัสผ่านที่ได้จากผู้ขาย · บัญชีจะผูกกับเครื่องนี้เครื่องเดียว', style: TextStyle(fontSize: 17, color: Colors.white70)),
+        if (widget.grace > 0) ...[
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+            decoration: BoxDecoration(color: const Color(0xFF2A1A08), borderRadius: BorderRadius.circular(12), border: Border.all(color: _acc.withValues(alpha: 0.5))),
+            child: Row(children: [
+              const Expanded(child: Text('โปรแกรมรุ่นนี้ต้องล็อกอินก่อนใช้ · ขอ ID และรหัสผ่านจากผู้ขายได้เลย', style: TextStyle(fontSize: 15, color: Colors.white))),
+              const SizedBox(width: 10),
+              OutlinedButton(
+                onPressed: _busy ? null : _later,
+                child: Text('ใช้ต่อก่อน (เหลือ ${widget.grace} วัน)', style: const TextStyle(color: _acc, fontWeight: FontWeight.w700)),
+              ),
+            ]),
+          ),
+        ],
         const SizedBox(height: 22),
         TextField(
           controller: _id,
@@ -273,6 +310,22 @@ class _LicensePageState extends State<ActivationPage> {
           }),
           child: const Text('มีคีย์จากผู้ขายแล้ว (ไม่ต้องล็อกอิน)', style: TextStyle(color: Colors.white54)),
         ),
+        if (widget.updater != null)
+          ListenableBuilder(
+            listenable: widget.updater!,
+            builder: (_, __) {
+              final u = widget.updater!;
+              if (!u.hasNew) return const SizedBox();
+              return Row(children: [
+                Expanded(child: Text(u.busy && u.progress >= 0 ? 'กำลังโหลด... ${(u.progress * 100).round()}%' : u.status, style: const TextStyle(fontSize: 14, color: Colors.white70))),
+                TextButton.icon(
+                  onPressed: u.busy ? null : u.downloadAndInstall,
+                  icon: const Icon(Icons.system_update_alt, color: _acc),
+                  label: const Text('อัปเดตโปรแกรม', style: TextStyle(color: _acc)),
+                ),
+              ]);
+            },
+          ),
       ]),
     );
   }
@@ -413,7 +466,7 @@ Future<void> showLicenseManage(BuildContext context, AppSettings settings) async
             Row(children: [
               Icon(r.valid ? Icons.check_circle : Icons.error, color: r.valid ? const Color(0xFF3DDC84) : const Color(0xFFFF4A55)),
               const SizedBox(width: 8),
-              Text(r.valid ? 'เปิดใช้งานแล้ว · $exp' : r.reason, style: const TextStyle(fontSize: 16)),
+              Text(r.valid ? 'เปิดใช้งานแล้ว · $exp' : License.inGrace ? 'ยังไม่ได้ล็อกอิน · ใช้ต่อได้อีก ${LicenseServer.graceLeft(settings)} วัน' : r.reason, style: const TextStyle(fontSize: 16)),
             ]),
             if (settings.licAcct.isNotEmpty && settings.licToken.isNotEmpty) ...[
               const SizedBox(height: 8),
@@ -503,8 +556,11 @@ Future<void> showLicenseManage(BuildContext context, AppSettings settings) async
               FilledButton(
                 onPressed: () {
                   final v = License.verify(key.text);
-                  if (v.valid) {
+                  if (v.valid && v.server) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('คีย์นี้มาจากการล็อกอิน ใช้วิธีล็อกอินแทน')));
+                  } else if (v.valid) {
                     settings.licenseKey = key.text.trim();
+                    LicenseServer.endGrace(settings);
                     set(() {});
                   } else {
                     ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(v.reason)));

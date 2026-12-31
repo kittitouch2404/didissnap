@@ -148,7 +148,14 @@ class _DashAppState extends State<DashApp> {
       Native.m.invokeMethod<bool>('inSplit').then((v) => _split(v == true), onError: (_) => _split(false));
     }
     _applySystem();
-    if (widget.settings.unlocked) {
+    if (Platform.isWindows) {
+      // Windows ไม่มีหน้า PIN: ผ่านด่านสิทธิ์ = เริ่มต่อรถ (เดิมเครื่องที่ลงใหม่ไม่เริ่มเอง จนกว่าจะเปลี่ยนแหล่งข้อมูล)
+      _licOk = !kLicenseOn || License.gate(widget.settings.licenseKey, widget.settings.licSeen).valid;
+      _grace = _licOk! ? 0 : LicenseServer.graceLeft(widget.settings);
+      widget.settings.unlocked = _licOk!;
+      // restart ไม่ใช่ start: เปลี่ยน unlocked แล้ว hub สั่งต่อเองด้วย (start ซ้ำ = มีตัวต่อรถ 2 ตัว)
+      if (_licOk!) unawaited(widget.hub.restart());
+    } else if (widget.settings.unlocked) {
       widget.hub.start();
     }
     Native.syncAutoStart();   // เปิด service เบื้องหลัง (ถ้าเปิดส่งค่าให้จอ CYD หรือเปิดแอปอัตโนมัติไว้)
@@ -244,22 +251,32 @@ class _DashAppState extends State<DashApp> {
 
   /// ผลตรวจสิทธิ์ตอนเปิดโปรแกรม (ตรวจครั้งเดียว: ถูกระงับระหว่างใช้ = มีผลตอนเปิดครั้งหน้า ไม่เด้งออกกลางงาน)
   bool? _licOk;
+  int _grace = 0;
+  bool _licRenewed = false;
   Timer? _licTimer;
 
   /// ด่านเข้าโปรแกรม: Windows = ยืนยันสิทธิ์ (ผูกเครื่อง) · แอนดรอยด์ = รหัสเข้าแอป (PIN)
   Widget _gate() {
     if (Platform.isWindows) {
-      final first = _licOk == null;
-      _licOk ??= !kLicenseOn || License.gate(widget.settings.licenseKey, widget.settings.licSeen).valid;
       if (kLicenseOn) _licTimer ??= Timer.periodic(const Duration(minutes: 10), (t) {
         LicenseServer.touch(widget.settings);
         if (t.tick % 36 == 0) unawaited(LicenseServer.renewIfNeeded(widget.settings)); // เปิดค้างหลายวัน: ลองต่ออายุทุก 6 ชม.
       });
       if (_licOk == false) {
-        return ActivationPage(settings: widget.settings, next: _home);
+        return ActivationPage(
+          settings: widget.settings,
+          next: _home,
+          grace: _grace,
+          updater: widget.hub.updater,
+          onOk: () {
+            _licOk = _licRenewed = true;
+            unawaited(widget.hub.restart());
+          },
+        );
       }
       // บัญชีล็อกอิน: ต่ออายุคีย์เบื้องหลังเมื่อเหลือน้อย (เน็ตไม่มี = ใช้คีย์เดิมต่อ)
-      if (kLicenseOn && first) {
+      if (kLicenseOn && !_licRenewed) {
+        _licRenewed = true;
         LicenseServer.touch(widget.settings);
         unawaited(LicenseServer.renewIfNeeded(widget.settings));
       }

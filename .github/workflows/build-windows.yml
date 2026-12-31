@@ -4,6 +4,11 @@ name: Build Windows
 
 on:
   workflow_dispatch:
+    inputs:
+      draft:
+        description: 'ร่าง (ลูกค้ายังไม่เห็นเป็นอัปเดต)'
+        type: boolean
+        default: false
   push:
     branches: [cyd-wifi-link]
     paths: ['lib/**', 'pubspec.yaml', 'assets/**', 'installer.iss', 'tools/j2534bridge/**', 'tools/j2534log/**', '.github/workflows/build-windows.yml']
@@ -60,6 +65,15 @@ jobs:
 
       - run: flutter pub get
 
+      - name: License tests (Windows จริง + เซิร์ฟเวอร์จำลอง)
+        shell: bash
+        run: |
+          set -eo pipefail
+          SEED=$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))'); AD=$(node -e 'console.log(require("crypto").randomBytes(20).toString("hex"))')
+          node server/license/local.mjs "$SEED" "$AD" 8787 > pub.txt & sleep 4
+          PUB=$(tr -d '\r\n' < pub.txt); [ ${#PUB} = 64 ]
+          flutter test -r expanded --dart-define=LIC_SERVER=http://127.0.0.1:8787 --dart-define=LIC_PUB=$PUB --dart-define=LIC_ADMIN=$AD test/license_win_test.dart
+
       - name: Version
         shell: pwsh
         # เลขเวอร์ชันที่โชว์ (ต้องตรงกับ verName ใน lib/data/updater.dart) · เลข build ยังใช้เทียบอัปเดต / ชื่อ tag
@@ -113,6 +127,31 @@ jobs:
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyVer=${{ env.VER }}" installer.iss
           Get-Item Didissnap_Setup.exe
 
+      # ลองของจริงก่อนปล่อย: ลงใหม่ → อัปเดตทับแบบเงียบตอนโปรแกรมเปิดอยู่ (เหมือนกดอัปเดตในโปรแกรม) → ถอน
+      - name: ลองติดตั้ง / อัปเดต / ถอน
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\Didissnap"; $exe = "$dir\Didissnap.exe"
+          $dl = "$env:TEMP\ดาวน์โหลด A & B"; New-Item -ItemType Directory -Force $dl | Out-Null
+          $f = "$dl\Didissnap_Setup (1).exe"; $keep = "$dl\other.txt"; Set-Content $keep 'x'
+          $want = (Get-ChildItem pkg/Didissnap -Recurse -File).Count
+          foreach ($m in 'new','update') {
+            Copy-Item .\Didissnap_Setup.exe $f -Force
+            $old = (Get-Process Didissnap -ErrorAction SilentlyContinue).Id
+            $r = Start-Process $f -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS' -PassThru
+            if (-not $r.WaitForExit(180000)) { throw "setup hang ($m)" }
+            Start-Sleep 20
+            $got = (Get-ChildItem $dir -Recurse -File | Where-Object { $_.Name -notlike 'unins*' -and $_.Name -notlike 'j2534log*' -or $_.Name -eq 'j2534log.dll' }).Count
+            $p = @(Get-Process Didissnap -ErrorAction SilentlyContinue)
+            "INST $m exit=$($r.ExitCode) files=$got/$want setup-file-left=$(Test-Path $f) other=$(Test-Path $keep) running=$($p.Count) old=$old now=$($p.Id) responding=$($p.Responding) title=$($p.MainWindowTitle)"
+            if ($r.ExitCode -ne 0 -or $got -lt $want -or (Test-Path $f) -or -not (Test-Path $keep)) { throw "install $m" }
+            if ($p.Count -ne 1 -or ($old -and $p.Id -eq $old)) { throw "run after $m" }
+          }
+          Stop-Process -Name Didissnap; Start-Sleep 2
+          Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait; Start-Sleep 4
+          "INST after uninstall exe=$(Test-Path $exe)"
+          if (Test-Path $exe) { throw 'uninstall failed' }
+
       - uses: actions/upload-artifact@v4
         with:
           name: Didissnap_Windows
@@ -144,6 +183,7 @@ jobs:
           tag_name: win-${{ github.run_number }}
           name: Didissnap Windows ${{ env.VER }}
           prerelease: true
+          draft: ${{ inputs.draft == true }}
           body_path: notes.md
           files: |
             Didissnap_Windows.zip

@@ -2758,4 +2758,9 @@ const Map<String, String> _en = {
   'วันเวลาของเครื่องไม่ตรง ตั้งให้ถูกก่อนแล้วลองใหม่': 'The PC date/time is wrong. Set it correctly and try again',
   'กำลังเช็กสิทธิ์...': 'Checking license...',
   'คีย์นี้มาจากการล็อกอิน ใช้วิธีล็อกอินแทน': 'This key came from a login. Please log in instead',
+  'โปรแกรมรุ่นนี้ต้องล็อกอินก่อนใช้ · ขอ ID และรหัสผ่านจากผู้ขายได้เลย': 'This version needs a login. Ask your seller for an ID and password',
+  'ใช้ต่อก่อน': 'Use for now',
+  'ยังไม่ได้ล็อกอิน': 'Not logged in',
+  'ใช้ต่อได้อีก': 'can still be used for',
+  'อัปเดตโปรแกรม': 'Update program',
 };

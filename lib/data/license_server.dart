@@ -54,6 +54,35 @@ class LicenseServer {
     s.licenseKey = key;
     s.licToken = token;
     s.licSeen = License.seenStamp(License.clock(), key);
+    endGrace(s); // ล็อกอินแล้ว = จบช่วงผ่อนผัน (ถูกระงับทีหลังจะได้ไม่ย้อนกลับมาใช้ฟรี)
+  }
+
+  // ---------- ช่วงผ่อนผัน: เครื่องที่ใช้อยู่ก่อนเปิดระบบล็อกอิน ----------
+  static const _gKey = 'grace', _gSeen = 'grace-seen';
+
+  static void endGrace(AppSettings s) {
+    s.licGrace = 'none';
+    License.inGrace = false;
+  }
+
+  /// เหลือใช้ได้อีกกี่วันโดยยังไม่ล็อกอิน · 0 = ต้องล็อกอิน · ตัดสินครั้งเดียวตอนเปิดรุ่นนี้ครั้งแรก
+  static int graceLeft(AppSettings s) {
+    final now = License.clock();
+    if (s.licGrace.isEmpty) {
+      if (!s.usedBefore || s.licenseKey.isNotEmpty || s.licAcct.isNotEmpty) {
+        s.licGrace = 'none';
+        return 0;
+      }
+      s.licGrace = License.seenStamp(now, _gKey);
+      s.licGraceSeen = License.seenStamp(now, _gSeen);
+      AppLog.i('สิทธิ์ใช้งาน: เครื่องนี้ใช้อยู่ก่อน · ใช้ต่อได้ $kGraceDays วันก่อนต้องล็อกอิน');
+    }
+    final start = License.readSeen(s.licGrace, _gKey), seen = License.readSeen(s.licGraceSeen, _gSeen);
+    if (start == null || seen == null || now.isBefore(seen.subtract(const Duration(hours: 24)))) return 0; // ถูกแก้ / นาฬิกาย้อน
+    final t = now.isAfter(seen) ? now : seen;
+    s.licGraceSeen = License.seenStamp(t, _gSeen);
+    final left = kGraceDays - t.difference(start).inDays;
+    return left < 0 ? 0 : left;
   }
 
   static final Stopwatch _run = Stopwatch()..start();
@@ -63,6 +92,10 @@ class LicenseServer {
   static void touch(AppSettings s) {
     final used = _run.elapsed - _mark;
     _mark = _run.elapsed;
+    if (License.inGrace) {
+      graceLeft(s);
+      return;
+    }
     final seen = License.readSeen(s.licSeen, s.licenseKey);
     if (seen == null) return; // ถูกแก้ / คีย์จากโหมดเจ้าของ → ไม่สร้างให้ใหม่
     final now = License.clock(), min = seen.add(used);

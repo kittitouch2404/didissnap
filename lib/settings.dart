@@ -1706,6 +1706,13 @@ class AppSettings extends ChangeNotifier {
   /// ตราเวลาล่าสุดที่เปิดโปรแกรม (กันตั้งนาฬิกาย้อน) — ผูกกับเครื่อง + คีย์
   String get licSeen => _s('licSeen', '');
   set licSeen(String v) => _p.setString('licSeen', v);
+  /// ช่วงผ่อนผันของเครื่องที่ใช้โปรแกรมอยู่ก่อนเปิดระบบล็อกอิน: '' = ยังไม่ตัดสิน · 'none' = ไม่มี · อื่น ๆ = ตราเวลาวันเริ่มนับ
+  String get licGrace => _s('licGrace', '');
+  set licGrace(String v) => _p.setString('licGrace', v);
+  String get licGraceSeen => _s('licGraceSeen', '');
+  set licGraceSeen(String v) => _p.setString('licGraceSeen', v);
+  /// เคยเปิดโปรแกรมรุ่นก่อนมีระบบล็อกอินบนเครื่องนี้แล้วไหม (เคยเช็กอัปเดต / เคยเห็นหน้ามีอะไรใหม่ / เคยใส่รหัสเข้าแอป)
+  bool get usedBefore => updateLast > 0 || notesSeen > 0 || unlocked;
   /// รหัสแอดมินเซิร์ฟเวอร์สิทธิ์ (เก็บเฉพาะเครื่องเจ้าของ ถ้าเลือกจำไว้) — ไม่ถูกสำรอง
   String get licAdmin => _s('licAdmin', '');
   set licAdmin(String v) => _p.setString('licAdmin', v.trim());
@@ -2072,7 +2079,7 @@ class AppSettings extends ChangeNotifier {
   set graphSec(int v) => _setI('graphSec', v);
 
   // ---------- โปรไฟล์รถ + สำรองค่าตั้ง ----------
-  static const _noCopy = {'profNames', 'profCur', 'lastProfileSwitch', 'ghToken', 'unlocked', 'licenseKey', 'licAcct', 'licToken', 'licSeen', 'licAdmin'};
+  static const _noCopy = {'profNames', 'profCur', 'lastProfileSwitch', 'ghToken', 'unlocked', 'licenseKey', 'licAcct', 'licToken', 'licSeen', 'licAdmin', 'licGrace', 'licGraceSeen'};
   bool _isProfKey(String k) => k.startsWith('prof_') || _noCopy.contains(k);
 
   /// ค่าตั้งทั้งหมดเป็น JSON (ไม่รวมโปรไฟล์อื่น)

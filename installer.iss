@@ -1,4 +1,4 @@
-; ตัวติดตั้ง Didissnap บน Windows (Inno Setup) — CI สร้างให้ (.github/workflows/build-windows.yml)
+﻿; ตัวติดตั้ง Didissnap บน Windows (Inno Setup) — CI สร้างให้ (.github/workflows/build-windows.yml)
 ; ติดตั้งแบบผู้ใช้คนเดียว (ไม่ต้องสิทธิ์ admin) ที่ %LOCALAPPDATA%\Programs\Didissnap
 ;  → โปรแกรมอัปเดตตัวเอง (คัดลอกทับโฟลเดอร์) ได้โดยไม่ติดสิทธิ์ Program Files
 #ifndef MyVer
@@ -48,3 +48,23 @@ Filename: "{app}\Didissnap.exe"; Description: "{cm:LaunchProgram,Didissnap}"; Fl
 Filename: "{app}\Didissnap.exe"; Flags: nowait skipifnotsilent
 
 ; ถอนการติดตั้ง: ไม่ลบไฟล์ที่โปรแกรมสร้างไว้ในโฟลเดอร์ (เช่น didissnap_master.key ของเครื่องเจ้าของ · j2534log.ini) — ตั้งใจเก็บไว้
+
+[Messages]
+; บอกลูกค้าตรง ๆ ว่าไฟล์ติดตั้งจะหายไป
+FinishedLabelNoIcons=Setup has finished installing [name].%n%nThis setup file is deleted automatically.%nไฟล์ติดตั้งนี้จะถูกลบเองอัตโนมัติ
+FinishedLabel=Setup has finished installing [name]. You can start it from the installed shortcuts.%n%nThis setup file is deleted automatically.%nไฟล์ติดตั้งนี้จะถูกลบเองอัตโนมัติ
+
+[Code]
+// ลบไฟล์ setup ตัวเองทุกครั้งที่ติดตั้งสำเร็จ (ไม่มีตัวเลือกให้ปิด)
+//  ลบตัวเองตอนยังเปิดอยู่ไม่ได้ → ให้ cmd วนลองลบทุกวินาที (นานสุด ~30 นาที) เริ่มตั้งแต่ลงไฟล์เสร็จ
+//  → ค้างหน้าสุดท้ายไว้ / ปิดด้วย Task Manager ก็ยังถูกลบ · ยกเลิก / ลงไม่สำเร็จ = ไม่ถึงตรงนี้ ไฟล์ยังอยู่
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  R: Integer;
+  F: String;
+begin
+  if CurStep = ssPostInstall then begin
+    F := ExpandConstant('{srcexe}');
+    Exec(ExpandConstant('{cmd}'), '/D /C for /L %i in (1,1,1800) do @if exist "' + F + '" (ping -n 2 127.0.0.1 >nul & del /F /Q "' + F + '" 2>nul) else exit', ExpandConstant('{sys}'), SW_HIDE, ewNoWait, R);
+  end;
+end;

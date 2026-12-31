@@ -12,8 +12,9 @@ import 'package:didissnap/ui/license_page.dart';
 
 const _admin = String.fromEnvironment('LIC_ADMIN');
 
-Future<AppSettings> _s() async {
-  SharedPreferences.setMockInitialValues({});
+Future<AppSettings> _s([Map<String, Object> init = const {}]) async {
+  License.inGrace = false;
+  SharedPreferences.setMockInitialValues(init);
   return AppSettings.load();
 }
 
@@ -168,13 +169,72 @@ void main() {
     await t.pump(const Duration(seconds: 3)); // ให้ตัวเขียน log จบก่อน
   });
 
-  testWidgets('หน้าล็อกอินของตัวทดสอบมีปุ่มแอดมิน', (t) async {
+  group('ช่วงผ่อนผัน (เครื่องที่ใช้อยู่ก่อน)', () {
+    tearDown(() => License.clock = DateTime.now);
+    void at(int days, [int hours = 1]) => License.clock = () => DateTime.now().add(Duration(days: days, hours: hours));
+
+    test('เครื่องใหม่ไม่ได้ · เครื่องเก่าได้ 7 วัน', () async {
+      final a = await _s();
+      expect(LicenseServer.graceLeft(a), 0);
+      a.setUpdateSeen(1, ''); // เช็กอัปเดตทีหลังในหน้าล็อกอิน ต้องไม่กลายเป็น "เครื่องเก่า"
+      expect(LicenseServer.graceLeft(a), 0);
+      final s = await _s({'flutter.updateLast': 1});
+      expect(LicenseServer.graceLeft(s), 7);
+      at(3);
+      expect(LicenseServer.graceLeft(s), 4);
+      at(6, 23);
+      expect(LicenseServer.graceLeft(s), 1);
+      at(7);
+      expect(LicenseServer.graceLeft(s), 0);
+    });
+
+    test('ตั้งนาฬิกาย้อน / แก้ตราเวลา ไม่ได้วันเพิ่ม', () async {
+      final s = await _s({'flutter.updateLast': 1});
+      LicenseServer.graceLeft(s);
+      at(5);
+      expect(LicenseServer.graceLeft(s), 2);
+      License.clock = DateTime.now;
+      expect(LicenseServer.graceLeft(s), 0);
+      at(5);
+      s.licGrace = '${DateTime.now().add(const Duration(days: 5)).millisecondsSinceEpoch}.${s.licGrace.split('.').last}';
+      expect(LicenseServer.graceLeft(s), 0);
+    });
+
+    test('ล็อกอินแล้วถูกระงับ → ไม่ย้อนกลับมาใช้ช่วงผ่อนผัน', () async {
+      final s = await _s({'flutter.updateLast': 1}), id = await acc();
+      expect(LicenseServer.graceLeft(s), 7);
+      expect((await LicenseServer.login(s, id, 'password1')).ok, isTrue);
+      await LicenseServer.admin(_admin, 'update', {'id': id, 'disabled': true});
+      expect((await LicenseServer.renewIfNeeded(s, force: true)).code, 'disabled');
+      expect(LicenseServer.graceLeft(s), 0);
+    });
+
+    testWidgets('หน้าล็อกอินมีปุ่มใช้ต่อก่อน เฉพาะช่วงผ่อนผัน', (t) async {
+      await t.binding.setSurfaceSize(const Size(1280, 760));
+      final s = await _s({'flutter.updateLast': 1});
+      var ok = 0;
+      await t.pumpWidget(MaterialApp(home: ActivationPage(settings: s, grace: LicenseServer.graceLeft(s), onOk: () => ok++, next: () => const Text('เข้าแล้ว'))));
+      await t.pump();
+      expect(t.takeException(), isNull);
+      expect(License.has('', 'dyno'), isFalse);
+      await t.tap(find.text('ใช้ต่อก่อน (เหลือ 7 วัน)'));
+      await t.pumpAndSettle();
+      expect(find.text('เข้าแล้ว'), findsOneWidget);
+      expect((ok, s.unlocked, License.has('', 'dyno')), (1, true, true));
+      await t.pumpWidget(MaterialApp(key: UniqueKey(), home: ActivationPage(settings: s, next: () => const SizedBox())));
+      await t.pump();
+      expect(find.textContaining('ใช้ต่อก่อน'), findsNothing);
+      await t.pump(const Duration(seconds: 3));
+    });
+  });
+
+  testWidgets('ปุ่มแอดมินในหน้าล็อกอิน: มีเฉพาะตัวทดสอบ (ตัวขายจริงไม่มี)', (t) async {
     await t.binding.setSurfaceSize(const Size(1280, 760));
     final s = await _s();
     await t.pumpWidget(MaterialApp(home: ActivationPage(settings: s, next: () => const SizedBox())));
     await t.pump();
     expect(find.text('เข้าสู่ระบบ'), findsNWidgets(2));
-    expect(find.text('บัญชีลูกค้า'), findsOneWidget);
+    expect(find.text('บัญชีลูกค้า'), kLicTest > 0 ? findsOneWidget : findsNothing);
     expect(t.takeException(), isNull);
   });
 }

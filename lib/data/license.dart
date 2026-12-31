@@ -15,6 +15,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:ed25519_edwards/ed25519_edwards.dart' as ed;
 
+import '../platform_info.dart' show kToyota;
 import 'win_machine.dart';
 
 /// กุญแจสาธารณะ (32 ไบต์ hex) — ใช้ตรวจคีย์เท่านั้น ปลอดภัยที่จะเปิดเผย
@@ -55,10 +56,12 @@ class LicenseInfo {
   DateTime? get expiry => expDays == 0 ? null : _epoch.add(Duration(days: expDays));
 }
 
-/// เปิดระบบสิทธิ์ใช้งาน (คีย์ผูกเครื่อง) บน Windows หรือยัง · false = ปิดไว้ก่อน (โค้ดพร้อม ยังไม่บังคับใช้)
-///  เปิดเมื่อไหร่: แก้เป็น true แล้ว build Windows ใหม่ — ทุกเครื่องจะต้องใส่คีย์ก่อนเปิดโปรแกรม
-///  เปิดเฉพาะตัวทดสอบได้ด้วย --dart-define=LICTEST=<เลขรอบ> (build-lictest.yml) — ตัวปกติที่ปล่อยให้ลูกค้ายังปิดอยู่
-const kLicenseOn = kLicTest > 0;
+/// บังคับล็อกอิน (ใช้เฉพาะบน Windows — แอนดรอยด์ไม่เกี่ยว) · ตัว Toyota ยังไม่บังคับ:
+///  บัญชีหนึ่งมี token ได้ใบเดียว ถ้าเปิดทั้งสองโปรแกรมในเครื่องเดียวกันจะแย่งกันจนต้องล็อกอินใหม่เรื่อย ๆ
+const kLicenseOn = kLicTest > 0 || !kToyota;
+
+/// เครื่องที่ใช้โปรแกรมอยู่ก่อนเปิดระบบล็อกอิน: ใช้ต่อได้กี่วันโดยยังไม่ล็อกอิน
+const int kGraceDays = 7;
 
 /// ตัวทดสอบระบบสิทธิ์ (0 = ตัวปกติ): แยกค่าตั้งจากโปรแกรมจริง · ไม่อัปเดตตัวเอง · หน้าล็อกอินมีปุ่มบัญชีลูกค้า (แอดมิน)
 const int kLicTest = int.fromEnvironment('LICTEST');
@@ -98,14 +101,22 @@ class License {
 
   /// เครื่องนี้เปิดฟีเจอร์ [feat] ไหม (จากคีย์ [key]) · ไม่มีไลเซนส์ (เช่นแอนดรอยด์) = เปิดหมด
   static bool has(String key, String feat) {
-    if (!kLicenseOn || !Platform.isWindows) return true;
-    final r = verify(key);
+    if (!kLicenseOn || !Platform.isWindows || inGrace) return true;
+    // หน้ากราฟวาดใหม่หลายครั้ง/วิ → ตรวจลายเซ็นครั้งเดียวต่อคีย์ต่อวัน
+    final day = clock().toUtc().difference(_epoch).inDays;
+    final c = _hasCache;
+    final r = c != null && c.$1 == key && c.$2 == day ? c.$3 : verify(key);
+    _hasCache = (key, day, r);
     if (!r.valid) return false;
     for (final f in kLicenseFeatures) {
       if (f.$2 == feat) return r.feat & (1 << f.$1) != 0;
     }
     return true;
   }
+
+  /// กำลังใช้ในช่วงผ่อนผัน (ยังไม่ล็อกอิน) = เปิดทุกฟีเจอร์เหมือนเดิม
+  static bool inGrace = false;
+  static (String, int, LicenseInfo)? _hasCache;
 
   /// ตรวจคีย์กับเครื่องนี้ · [forMid] = ตรวจกับรหัสเครื่องอื่น (ตอนสร้างคีย์ไว้ดูตัวอย่าง)
   static LicenseInfo verify(String key, {String? forMid}) {
