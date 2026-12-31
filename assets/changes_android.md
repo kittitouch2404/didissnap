@@ -1,4 +1,5 @@
 ## 1.0.80
+- Didi Launcher: นำเข้าหน้ารถ 3D จากไฟล์ .zip ที่มี .apk อยู่ข้างในได้เลย (Didi Monitor 1.12) · หน้าปัด 20 แบบใช้ค่าจาก Superlink ได้ · เวลารอบสนามขึ้นด้วยตอนจับเวลา
 - Didi Launcher: รถ 3D ย้ายมาเป็นธีมใน ตั้งค่า Launcher → ธีมหน้าปัด (แทนหน้าที่ต้องปัด) · ลากที่รถเพื่อหมุนดูได้จากหน้าหลักเลย · เปิดใช้ที่ โหมดเซอร์วิส → รถ 3D
 - Didi Launcher ใหม่: รถ 3D เป็นหน้าหลักเพิ่มอีกหน้า + หน้าเกจ · เปิดที่ โหมดเซอร์วิส → รถ 3D แล้วนำเข้าไฟล์ Didi Monitor (.apk) · ปัดซ้าย / ขวาที่หน้าหลักเพื่อสลับ · ใช้ค่าจาก Superlink ของแอปเลย ไฟเลี้ยว / ไฟหน้าติดตามรถจริง (รถที่ตั้งค่าไฟไว้)
 - Didi Launcher ใหม่: หน้าเกจตัวละครพิกเซล เต้นตามรอบเครื่อง · เลือกชุด ผม ของแต่ง ลาย สี และท่าเต้น 30 ท่า · สุ่มท่าไปเรื่อยๆ หรือแตะจอเพื่อเปลี่ยนท่า · กดค้างที่ช่องค่าเพื่อเปลี่ยนค่า · กดค้างที่ตัวละครเพื่อแต่งตัว · ใส่ไฟล์ .vrm / .vrma ของตัวเองได้ · เปิดที่ โหมดเซอร์วิส → หน้าเกจอนิเมะ
@@ -158,6 +159,7 @@
 - Didi Launcher: มีหน้าเปิดตอนเปิดเครื่องแล้ว (โลโก้สุ่ม / คลิปเปิด / โลโก้ของฉัน ตามที่ตั้งใน "หน้าเปิด") แล้วค่อยเข้าหน้าหลัก · กดปุ่ม Home ทีหลังไม่เล่นซ้ำ
 - Didi Launcher: เอาหน้าปัด เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph ออก
 ### EN
+- Didi Launcher: import the 3D car page straight from a .zip that contains the .apk (Didi Monitor 1.12) · its 20 gauge faces use live Superlink values, plus lap times while timing
 - Didi Launcher: 3 new dash themes (Cockpit · Arc band · Night minimal) · dash-light value symbols that change color with the value · per-panel backgrounds (carbon · aluminium · honeycomb · my photo)
 - Lap timer: 4 built-in tracks (Chang Buriram · Kaeng Krachan · Thailand Circuit · Bira) — no need to set the start line; direction learned on the first lap
 - Auto start: crossing the start line at ≥ 40 km/h starts lap timing right away (slower, e.g. pit/paddock, doesn't)

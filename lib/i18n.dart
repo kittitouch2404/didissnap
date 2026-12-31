@@ -2738,7 +2738,7 @@ const Map<String, String> _en = {
   'เปิดแอปนี้ไม่ได้': 'Cannot open this app',
   'บันทึก CSV แล้ว อยู่ในโฟลเดอร์ดาวน์โหลด': 'CSV saved to the Downloads folder',
   'บันทึก CSV ไม่ได้': 'Could not save the CSV',
-  'นำเข้าหน้ารถ 3D (ไฟล์ Didi Monitor .apk)': 'Import the 3D car page (Didi Monitor .apk)',
+  'นำเข้าหน้ารถ 3D (ไฟล์ Didi Monitor .apk / .zip)': 'Import the 3D car page (Didi Monitor .apk)',
   'หน้ารถ 3D ใส่แล้ว · แตะเพื่อเปลี่ยนไฟล์': '3D car page installed · tap to replace',
   'เก็บในเครื่องนี้เท่านั้น · ใช้ค่าจาก Superlink ของแอปนี้': 'Kept on this device only · uses the Superlink data of this app',
   'หน้าหลักรถ 3D': '3D car home page',

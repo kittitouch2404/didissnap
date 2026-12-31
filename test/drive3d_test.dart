@@ -66,6 +66,16 @@ void main() {
     expect(() => drivePackHtml(_zip({'classes.dex': 'x'})), throwsA(isA<DrivePackError>()));
     expect(() => drivePackHtml(Uint8List.fromList([1, 2, 3, 4, 5])), throwsA(isA<DrivePackError>()));
     expect(() => drivePackHtml(Uint8List.fromList([0x50, 0x4B, 3, 4, 9, 9, 9, 9])), throwsA(isA<DrivePackError>()));
+    // zip แจก: พรีวิว .html ใหญ่กว่า + .apk ซ้อนข้างใน → ต้องได้หน้าใน .apk
+    final nest = Archive()
+      ..addFile(ArchiveFile('Preview.html', 9000, utf8.encode('<head></head>${'x' * 8987}')))
+      ..addFile(ArchiveFile('อ่าน.txt', 1, [65]))
+      ..addFile(ArchiveFile('DidiMonitor_v1.12.0.apk', raw.length, raw));
+    expect(utf8.decode([for (final p in drivePackHtml(Uint8List.fromList(ZipEncoder().encode(nest)!))) ...p]), out);
+    expect(() => drivePackHtml(_zip({'a.apk': 'ไม่ใช่ apk'})), throwsA(isA<DrivePackError>()));
+    // ไฟล์จริง (เฉพาะเครื่องที่มี): --dart-define=DRIVE_REAL=<zip>
+    const real = String.fromEnvironment('DRIVE_REAL');
+    if (real.isNotEmpty) expect(drivePackHtml(File(real).readAsBytesSync()).last.length, greaterThan(50 << 20));
     final d = Directory.systemTemp.createTempSync('dp');
     File('${d.path}/a.apk').writeAsBytesSync(raw);
     await importDrivePack('${d.path}/a.apk', '${d.path}/o.html');

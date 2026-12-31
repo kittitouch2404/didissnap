@@ -53,6 +53,18 @@ Map<String, num> driveValues(DataHub hub, Frame f) {
   n('oilTemp', f.oil, 1);
   n('trip', f.trip, 1);
   n('gear', double.tryParse(f.gear), 0);
+  final baro = d.pidBytes[0x33];
+  if (baro != null && baro.isNotEmpty) n('baro', baro[0] * 10.0, 0); // kPa → mbar
+  // เวลารอบสนาม (เฉพาะตอนจับเวลาอยู่) · หน่วยวินาที
+  final lt = hub.lap, ses = lt.cur;
+  if (ses != null) {
+    double? sec(int? ms) => ms == null ? null : ms / 1000;
+    n('lap', lt.lapNo.toDouble(), 0);
+    n('lapTime', sec(lt.curMs));
+    n('lapLast', sec(lt.lastLapMs));
+    n('lapBest', sec(ses.best?.ms));
+    n('delta', lt.liveDelta);
+  }
   void l(String k, bool? v) {
     if (v != null) m[k] = v ? 1 : 0;
   }
@@ -140,7 +152,7 @@ class _DriveSetupState extends State<DriveSetup> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.directions_car_filled_outlined, color: Ui.accent),
-            title: Text(s.drivePack.isEmpty ? 'นำเข้าหน้ารถ 3D (ไฟล์ Didi Monitor .apk)' : 'หน้ารถ 3D ใส่แล้ว · แตะเพื่อเปลี่ยนไฟล์'),
+            title: Text(s.drivePack.isEmpty ? 'นำเข้าหน้ารถ 3D (ไฟล์ Didi Monitor .apk / .zip)' : 'หน้ารถ 3D ใส่แล้ว · แตะเพื่อเปลี่ยนไฟล์'),
             subtitle: const Text('เก็บในเครื่องนี้เท่านั้น · ใช้ค่าจาก Superlink ของแอปนี้'),
             trailing: _busy
                 ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))

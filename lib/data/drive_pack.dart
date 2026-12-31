@@ -24,16 +24,19 @@ if(hold)return;
 if(!att){att=true;f({kind:'connected',protocol:'json',device:'Superlink',mac:''})}
 f({kind:'data',values:v,count:n,test:false})};
 document.addEventListener('DOMContentLoaded',function(){
-var s=document.createElement('style');s.textContent='#upDrive,#upMenu,#upNotice,#dBluetooth,#connect,#launcher,#dHomeSettings{display:none!important}';document.head.appendChild(s);
-var b=document.getElementById('hBle');if(b)b.addEventListener('click',function(e){e.stopImmediatePropagation();e.preventDefault();post({t:'link'})},true);
+var s=document.createElement('style');s.textContent='#upDrive,#upMenu,#upNotice,#dBluetooth,#connect,#launcher,#dHomeSettings,#ddDev{display:none!important}';document.head.appendChild(s);
+['hBle','ddBle'].forEach(function(i){var b=document.getElementById(i);if(b)b.addEventListener('click',function(e){e.stopImmediatePropagation();e.preventDefault();post({t:'link'})},true)});
 var h=document.getElementById('hBody'),off=['เชื่อมต่อ BLE','อัปเดตแอป','ตั้งเป็นโฮม','ตั้งค่าระบบ'];
 /* อยู่บนหน้าหลัก Launcher: เพิ่มทางไปหน้าเกจ / ตั้งค่าของ Launcher ในเมนูเดิม */
-var add=function(){if(!window.PXH||document.getElementById('pxAdd')||!h.lastElementChild)return;var t=(document.getElementById('hTitle')||{}).textContent,a=t==='หน้าปัด'?['dash','หน้าเกจ Didi Launcher','ทุกหน้าเกจที่ปัดซ้าย / ขวาได้']:t==='ตั้งค่าโฮม'?['lnset','ตั้งค่า Didi Launcher','ธีมหน้าปัด · พื้นหลัง']:null;if(!a)return;
-var q=h.lastElementChild.cloneNode(true),n=q.querySelector('span');q.id='pxAdd';q.style.display='';q.classList.remove('on');if(n){n.textContent=a[1];n.appendChild(document.createElement('br'));var m=document.createElement('small');m.textContent=a[2];n.appendChild(m)}
-q.onclick=function(){var x=document.getElementById('hX');if(x)x.click();post({t:'cmd',a:a[0],b:''})};h.insertBefore(q,h.firstChild)};
+var add=function(){if(!window.PXH||document.getElementById('pxAdd')||!h.lastElementChild)return;var t=(document.getElementById('hTitle')||{}).textContent,D=['dash','หน้าเกจ Didi Launcher','ทุกหน้าเกจที่ปัดซ้าย / ขวาได้'],L=['lnset','ตั้งค่า Didi Launcher','ธีมหน้าปัด · พื้นหลัง'];
+/* รุ่น 1.12 ปุ่มหน้าปัดเปิดหน้าปัด 20 แบบเลย (ไม่มีเมนู) → รวมไว้ในเมนูตั้งค่า */
+var l=t==='หน้าปัด'?[D]:t==='ตั้งค่าโฮม'?(document.getElementById('dd')?[L,D]:[L]):[],at=h.firstChild,src=h.lastElementChild;
+l.forEach(function(a,i){var q=src.cloneNode(true),n=q.querySelector('span');q.id=i?'pxAdd2':'pxAdd';q.style.display='';q.classList.remove('on');if(n){n.textContent=a[1];n.appendChild(document.createElement('br'));var m=document.createElement('small');m.textContent=a[2];n.appendChild(m)}
+q.onclick=function(){var x=document.getElementById('hX');if(x)x.click();post({t:'cmd',a:a[0],b:''})};h.insertBefore(q,at)})};
 if(h)new MutationObserver(function(){add();[].forEach.call(h.children,function(c){var t=c.textContent||'';if(off.some(function(o){return t.indexOf(o)===0}))c.style.display='none'})}).observe(h,{childList:true,subtree:true});
-var l=document.getElementById('dLook'),was=null,g=function(){var o=!!l&&!l.hidden;if(o!==was){was=o;post({t:'grab',on:o})}};
-if(l){new MutationObserver(g).observe(l,{attributes:true,attributeFilter:['hidden']});g()}
+/* ดูรถ 360° / หน้าปัด 20 แบบ (รุ่น 1.12) ใช้การปัดเอง → บอกแอปไม่ให้แย่งไปเปลี่ยนหน้า */
+var w=['dLook','dd'].map(function(i){return document.getElementById(i)}).filter(Boolean),was=null,g=function(){var o=w.some(function(e){return !e.hidden});if(o!==was){was=o;post({t:'grab',on:o})}};
+if(w.length){w.forEach(function(e){new MutationObserver(g).observe(e,{attributes:true,attributeFilter:['hidden']})});g()}
 });
 })();</script>''';
 
@@ -58,27 +61,39 @@ int _find(Uint8List d, List<int> k, [int from = 0]) {
   return -1;
 }
 
+/// หน้านี้คือ Didi Monitor รุ่นที่มีรถ 3D ไหม
+bool _isDrive(Uint8List h) => _find(h, utf8.encode('</head>')) >= 0 && _find(h, utf8.encode('window.fromAndroid')) >= 0 && _find(h, utf8.encode('roadGL')) >= 0;
+
+/// หาหน้า Didi Monitor ในไฟล์ · zip ที่มี .apk / .zip ซ้อนอยู่ก็หาต่อให้ (zip แจกมักใส่ .apk คู่กับหน้าพรีวิว / คู่มือ .html)
+Uint8List? _drivePage(Uint8List raw, [int depth = 0]) {
+  if (raw.length <= 4 || raw[0] != 0x50 || raw[1] != 0x4B) return _isDrive(raw) ? raw : null;
+  final Archive a;
+  try {
+    a = ZipDecoder().decodeBytes(raw);
+  } catch (_) {
+    if (depth > 0) return null;
+    throw const DrivePackError('เปิดไฟล์ไม่ได้ ไฟล์อาจไม่ครบ ลองดาวน์โหลดใหม่');
+  }
+  List<ArchiveFile> of(List<String> ext) =>
+      [for (final f in a.files) if (f.isFile && f.size <= 200 << 20 && ext.any(f.name.toLowerCase().endsWith)) f]..sort((x, y) => y.size.compareTo(x.size));
+  for (final f in [...of(const ['.html', '.htm']), if (depth < 2) ...of(const ['.apk', '.zip'])]) {
+    final Uint8List b;
+    try {
+      b = Uint8List.fromList(f.content as List<int>);
+    } catch (_) {
+      continue; // ไฟล์นี้เสีย ลองไฟล์ถัดไป
+    }
+    final h = _drivePage(b, depth + 1);
+    if (h != null) return h;
+  }
+  return null;
+}
+
 /// ไบต์ไฟล์ (.apk / .zip / .html) → หน้า html ที่แทรกตัวเชื่อมแล้ว (3 ท่อน เขียนต่อกัน)
 List<List<int>> drivePackHtml(Uint8List raw) {
-  Uint8List html = raw;
-  if (raw.length > 4 && raw[0] == 0x50 && raw[1] == 0x4B) {
-    final Archive a;
-    try {
-      a = ZipDecoder().decodeBytes(raw);
-    } catch (_) {
-      throw const DrivePackError('เปิดไฟล์ไม่ได้ ไฟล์อาจไม่ครบ ลองดาวน์โหลดใหม่');
-    }
-    ArchiveFile? best;
-    for (final f in a.files) {
-      if (f.isFile && f.name.toLowerCase().endsWith('.html') && (best == null || f.size > best.size)) best = f;
-    }
-    if (best == null) throw const DrivePackError('ในไฟล์นี้ไม่มีหน้า Didi Monitor');
-    html = Uint8List.fromList(best.content as List<int>);
-  }
+  final html = _drivePage(raw);
+  if (html == null) throw const DrivePackError('ไฟล์นี้ไม่ใช่ Didi Monitor รุ่นที่มีหน้ารถ 3D');
   final head = _find(html, utf8.encode('</head>'));
-  if (head < 0 || _find(html, utf8.encode('window.fromAndroid')) < 0 || _find(html, utf8.encode('roadGL')) < 0) {
-    throw const DrivePackError('ไฟล์นี้ไม่ใช่ Didi Monitor รุ่นที่มีหน้ารถ 3D');
-  }
   return [Uint8List.sublistView(html, 0, head), utf8.encode(kDriveShim), Uint8List.sublistView(html, head)];
 }
 
