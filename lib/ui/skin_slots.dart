@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../data/hub.dart';
 import '../data/services.dart';
 import '../data/skin.dart';
+import '../data/skin_build.dart' show niceScale;
+export '../data/skin_build.dart' show niceScale;
 import '../settings.dart';
 import 'live.dart';
 
@@ -17,22 +19,9 @@ import 'live.dart';
 
 double _n(Map<String, dynamic> m, String k, double def) => (m[k] as num?)?.toDouble() ?? def;
 
-/// แบ่งสเกลให้ลงตัว: (ต่ำ, สูง, ห่างช่องละ) — ขยายช่วงออกให้พอดีขีด ไม่เกิน 10 ช่อง
-(double, double, double) niceScale(double lo, double hi) {
-  if (!lo.isFinite || !hi.isFinite || hi - lo < 1e-6) return (0, 100, 10);
-  final span = hi - lo;
-  final p = math.pow(10, (math.log(span / 10) / math.ln10).floor()).toDouble();
-  for (final k in const [1.0, 2.0, 5.0, 10.0, 20.0]) {
-    final st = p * k;
-    final a = (lo / st + 1e-6).floor(), b = (hi / st - 1e-6).ceil();
-    if (b - a <= 10) return (a * st, b * st, st);
-  }
-  return (lo, hi, span / 10);
-}
-
 /// ช่องหนึ่งช่องหลังรวมค่าที่ผู้ใช้เลือกแล้ว
 class SkinSlot {
-  SkinSlot._(this.label, this.unit, this.lo, this.hi, this.major, this.sub, this.div, this.dec, this.metric, this.pick);
+  SkinSlot._(this.label, this.unit, this.lo, this.hi, this.major, this.sub, this.div, this.dec, this.metric, this.pick, {this.own = false});
   final String label, unit;
   final double lo, hi, major, div;
   final int sub, dec;
@@ -40,22 +29,29 @@ class SkinSlot {
   /// ค่าที่มากับสกิน (ชื่อใน kSkinMetrics) — ใช้เมื่อผู้ใช้ไม่ได้เลือกเอง
   final String metric;
   final GMetric? pick;
+
+  /// ค่าที่ตั้งมากับสกินเอง (ไม่ใช่กดค้างเปลี่ยน) → เก็บช่วงสีแดง / เตือนของสกินไว้
+  final bool own;
   final Smooth _sm = Smooth();
   double? _v;
 
   static SkinSlot of(Map<String, dynamic> j, AppSettings s, String page, int i) {
-    final id = s.pageSlot(page, i);
+    final own = '${j['pick'] ?? ''}', cur = s.pageSlot(page, i);
+    final id = cur.isEmpty ? own : cur;
     if (id.startsWith('m:')) {
       for (final m in kGMetrics) {
         if (m.name != id.substring(2)) continue;
         // ค่ากล่องแต่ง / เทอร์โบ ที่ยังไม่ส่งมา = โชว์ -- รอไว้ · Custom / Honda ที่ถูกลบไปแล้ว = กลับค่าเดิมของสกิน
         if ((m.custom != null || m.honda != null) && !metricOn(m, s)) continue;
         final (lab, unit, a, b) = gInfo(m, s);
-        final (lo, hi, st) = niceScale(a, b);
+        final mine = id == own;
+        // ช่วงที่ตั้งเองในหน้าจัดวาง (ให้ตรงกับเลขในรูป) ใช้ได้เฉพาะค่าที่มากับสกิน
+        final fix = mine && j['fix'] == true && j['min'] is num && j['max'] is num;
+        final (lo, hi, st) = fix ? (_n(j, 'min', a), _n(j, 'max', b), _n(j, 'major', 10)) : niceScale(a, b);
         final div = hi.abs() >= 3000 ? 1000.0 : 1.0;
         // ขีดย่อยให้ลงตัว: ห่างช่องละ 2 / 20 → 4 ช่องย่อย · อื่น ๆ 5
         final lead = st / math.pow(10, (math.log(st) / math.ln10 + 1e-9).floor());
-        return SkinSlot._(div > 1 ? '$lab\nx1000' : lab, unit, lo, hi, st, (lead - 2).abs() < 0.01 ? 4 : 5, div, gDec(m, s), '', m);
+        return SkinSlot._(mine && j['label'] is String ? j['label'] as String : div > 1 && !mine ? '$lab\nx1000' : lab, unit, lo, hi, st, (lead - 2).abs() < 0.01 ? 4 : 5, div, gDec(m, s), '', m, own: mine);
       }
     }
     final k = (j['metric'] as String?) ?? 'rpm';
@@ -84,7 +80,7 @@ class SkinSlot {
         'min': lo,
         'max': hi,
         'dec': dec,
-        if (pick != null) ...{'warnAbove': null, 'warnBelow': null, 'redFrom': null, 'unit': false, 'metric': ''},
+        if (pick != null) ...{if (!own) ...{'warnAbove': null, 'warnBelow': null, 'redFrom': null}, 'unit': false, 'metric': ''},
       };
 }
 

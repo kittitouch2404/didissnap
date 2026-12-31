@@ -55,6 +55,7 @@ import 'menu_carousel.dart';
 import 'anime_pages.dart' show AnimeSetupPage;
 import 'pixel_page.dart' show PixelSetupPage;
 import 'pro_pages5.dart' show kFxList, kFxAll;
+import 'skin_edit.dart';
 
 part 'settings_more.dart';
 part 'menu_hud.dart';
@@ -1043,7 +1044,14 @@ class _DisplayTabState extends State<DisplayTab> {
             SwitchListTile(
               dense: true,
               secondary: p.$1.startsWith('skin:')
-                  ? IconButton(
+                  ? Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (s.skinEditable(p.$1.substring(5)))
+                        IconButton(
+                          tooltip: tr('จัดวางเกจ'),
+                          icon: const Icon(Icons.edit_outlined),
+                          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SkinEditPage(id: p.$1.substring(5), hub: hub))),
+                        ),
+                      IconButton(
                       tooltip: tr('ลบสกินนี้'),
                       icon: const Icon(Icons.delete_outline),
                       onPressed: () async {
@@ -1060,7 +1068,8 @@ class _DisplayTabState extends State<DisplayTab> {
                         );
                         if (ok == true) await SkinStore.delete(p.$1.substring(5), s);
                       },
-                    )
+                    ),
+                    ])
                   : p.$1.startsWith('gif') && s.gifPageCount > 1
                   ? IconButton(
                       tooltip: tr('ลบหน้านี้'),
@@ -1113,26 +1122,27 @@ class _DisplayTabState extends State<DisplayTab> {
             ),
           ),
           if (!kDesktop) ...[
-          const _Header('สกินหน้าปัด (ออกแบบเอง)'),
+          const _Header('สกินหน้าปัด (นำเข้า / ทำเอง)'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.icon(
+            child: Wrap(spacing: 10, runSpacing: 8, children: [
+              FilledButton.icon(
                 icon: const Icon(Icons.file_open_outlined),
-                label: const Text('นำเข้าสกิน (.zip)'),
+                label: const Text('นำเข้าสกิน (.zip / รูป)'),
                 onPressed: () async {
-                  final path = await Native.pickFile(mime: 'application/zip');
-                  if (path == null) return;
-                  try {
-                    final name = await SkinStore.importZip(path, s);
-                    if (context.mounted) _snack(context, 'นำเข้า "$name" แล้ว — ปัดไปหน้าสุดท้ายเพื่อดู');
-                  } catch (e) {
-                    if (context.mounted) _snack(context, 'นำเข้าไม่ได้: $e');
-                  }
+                  final m = await importSkinFlow(context, hub);
+                  if (m != null && context.mounted) _snack(context, m);
                 },
               ),
-            ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.add_photo_alternate_outlined),
+                label: const Text('ทำหน้าเกจจากรูป'),
+                onPressed: () async {
+                  final m = await importSkinFlow(context, hub, gallery: true);
+                  if (m != null && context.mounted) _snack(context, m);
+                },
+              ),
+            ]),
           ),
           if (kLauncher && SkinStore.builtin.any((id) => !s.skins.any((e) => e.$1 == id)))
             Padding(
@@ -1149,8 +1159,8 @@ class _DisplayTabState extends State<DisplayTab> {
                 ),
               ),
             ),
-          const _Hint('ออกแบบในเว็บ "Didissnap Skin Designer" (เปิดบนคอม/มือถือ) → Export ได้ไฟล์ .zip → ส่งไฟล์มาที่จอนี้ → กดนำเข้า\n'
-              'สกินชื่อเดิม = เขียนทับของเดิม (แก้แล้วนำเข้าใหม่ได้เลย) · ลบได้จากปุ่มถังขยะในรายการหน้าด้านบน\nสกินที่มีช่องเลือกค่า: กดค้างที่เกจในหน้านั้น → เลือกค่าที่จะแสดง'),
+          const _Hint('ใช้ได้: สกินของแอป · ธีม Torque Pro (แปลงให้เอง) · รูปหน้าปัดจากที่ไหนก็ได้ (png / jpg / webp / gif) หรือ zip รูป — เลือกรูปแล้ววางเกจเองในแอป\n'
+              'แก้การจัดวาง = ปุ่มดินสอในรายการหน้าด้านบน · ลบ = ปุ่มถังขยะ · ในหน้าเกจ กดค้างที่เกจเพื่อเปลี่ยนค่า'),
           ],
         ]),
       ),

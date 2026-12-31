@@ -54,7 +54,10 @@ bool _b(Map<String, dynamic> m, String k, [bool def = false]) => m[k] is bool ? 
 
 /// หน้าสกิน: โหลดไฟล์ครั้งเดียว แล้ววาดทุกเฟรมจากค่ารถ
 class SkinPage extends StatefulWidget {
-  const SkinPage({super.key, required this.id, required this.hub});
+  const SkinPage({super.key, required this.id, required this.hub, this.data});
+
+  /// ตัวอย่างในหน้าจัดวาง: วาดจากข้อมูลนี้แทนไฟล์ · ค่าที่รถยังไม่ส่ง = โชว์ค่าสมมติ
+  final SkinData? data;
   final String id;
   final DataHub hub;
   @override
@@ -81,7 +84,20 @@ class _SkinPageState extends State<SkinPage> {
   void initState() {
     super.initState();
     widget.hub.settings.addListener(_onSettings);
-    _load();
+    if (widget.data != null) {
+      _s = widget.data;
+    } else {
+      _load();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SkinPage old) {
+    super.didUpdateWidget(old);
+    if (widget.data != null && !identical(widget.data, old.data)) {
+      _s = widget.data;
+      _sig = '';
+    }
   }
 
   @override
@@ -98,12 +114,15 @@ class _SkinPageState extends State<SkinPage> {
   List<SkinSlot> _slots = const [];
   String _sig = '';
   double _lastT = -1;
-  String get _page => 'skin:${widget.id}';
+  String get _page => widget.data != null ? 'skin-edit' : 'skin:${widget.id}';
 
   /// สร้างช่องใหม่เฉพาะตอนค่าที่เลือก / ชื่อ / หน่วย / ช่วง เปลี่ยน (ไม่รีเซ็ตเข็มทุกครั้งที่ตั้งค่าอื่น)
   void _syncSlots(SkinData s) {
     final js = s.slots;
-    if (js.isEmpty) return;
+    if (js.isEmpty) {
+      _slots = const [];
+      return;
+    }
     final l = [for (var i = 0; i < js.length; i++) SkinSlot.of(js[i], widget.hub.settings, _page, i)];
     final sig = [for (final e in l) '${e.pick?.name}|${e.label}|${e.unit}|${e.lo}|${e.hi}|${e.major}|${e.dec}'].join(';');
     if (sig == _sig) return;
@@ -127,10 +146,13 @@ class _SkinPageState extends State<SkinPage> {
     }
   }
 
-  static const _still = {'image', 'label', 'unit', 'scale'};
+  static const _still = {'image', 'box', 'label', 'unit', 'scale'};
 
   /// ชื่อค่า / หน่วย / สเกล — ไม่ขึ้นกับค่าสด วาดครั้งเดียว
   Widget _slotStill(SkinData s, Map<String, dynamic> it) {
+    if (it['type'] == 'box') {
+      return DecoratedBox(decoration: BoxDecoration(color: skinColor(it['color'], Colors.black), borderRadius: BorderRadius.circular(_d(it, 'r', 0))));
+    }
     final sl = _slotOf(it);
     if (sl == null) return const SizedBox();
     if (it['type'] == 'scale') {
@@ -139,6 +161,7 @@ class _SkinPageState extends State<SkinPage> {
     final txt = it['type'] == 'unit' ? sl.unit : skinLabelLines(sl.label, (it['lines'] as num?)?.toInt() ?? 1);
     return FittedBox(
       fit: BoxFit.scaleDown,
+      alignment: switch (it['align']) { 'left' => Alignment.centerLeft, 'right' => Alignment.centerRight, _ => Alignment.center },
       child: Text(txt,
           textAlign: TextAlign.center,
           style: TextStyle(
@@ -160,7 +183,7 @@ class _SkinPageState extends State<SkinPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_rev != widget.hub.settings.skinRev) _load();
+    if (widget.data == null && _rev != widget.hub.settings.skinRev) _load();
     final s = _s;
     if (_err != null) {
       return Center(child: Text('สกินเปิดไม่ได้: $_err', style: const TextStyle(color: Colors.white70)));
@@ -178,11 +201,13 @@ class _SkinPageState extends State<SkinPage> {
           height: s.h,
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
-            onLongPressStart: s.slots.isEmpty ? null : (d) => _pick(s, d.localPosition),
+            onLongPressStart: s.slots.isEmpty || widget.data != null ? null : (d) => _pick(s, d.localPosition),
             child: Stack(clipBehavior: Clip.hardEdge, children: [
             Positioned.fill(child: ColoredBox(color: bgColor)),
             if (bgFile != null)
-              Positioned.fill(child: Image.file(File(bgFile), fit: BoxFit.fill, gaplessPlayback: true)),
+              Positioned.fill(
+                  child: Image.file(File(bgFile),
+                      fit: BoxFit.fill, gaplessPlayback: true, cacheWidth: (s.json['bgW'] as num?)?.toInt())), // รูปถ่ายใหญ่มาก: ย่อตอนโหลด กันแรมเต็ม
             // รูป/GIF ที่ไม่ขึ้นกับค่า วาดครั้งเดียว (GIF เล่นเอง)
             for (final it in s.items)
               if (_still.contains(it['type'])) _pos(it, it['type'] == 'image' ? _image(s, it) : _slotStill(s, it)),
@@ -230,7 +255,8 @@ class _SkinPageState extends State<SkinPage> {
 
   Widget _item(SkinData s, Map<String, dynamic> it, Frame f, {SkinSlot? slot}) {
     final metric = (it['metric'] as String?) ?? 'rpm';
-    final v = slot?.pick != null ? slot!.value : skinVal(f, metric);
+    var v = slot?.pick != null ? slot!.value : skinVal(f, metric);
+    if (widget.data != null && slot != null && f.link != LinkState.connected) v = slot.lo + (slot.hi - slot.lo) * .62;
     switch (it['type']) {
       case 'value':
         final info = kSkinMetrics[metric];
@@ -284,6 +310,7 @@ class _SkinPageState extends State<SkinPage> {
     final ta = switch (it['align']) { 'left' => TextAlign.left, 'center' => TextAlign.center, _ => TextAlign.right };
     final sw = _d(it, 'strokeW', 0);
     Widget t(TextStyle st) => Text(txt, style: st, textAlign: ta, maxLines: 1, softWrap: false);
+    if (_b(it, 'fitw')) return FittedBox(fit: BoxFit.scaleDown, alignment: align, child: t(style.copyWith(color: col))); // เลขยาว = ย่อให้พอดีกรอบ
     return OverflowBox(
       maxWidth: double.infinity,
       alignment: align,

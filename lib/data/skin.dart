@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../settings.dart';
 import 'app_log.dart';
+import 'skin_build.dart';
 
 /// ======================================================================
 ///  สกินหน้าปัด (ออกแบบเองในเว็บ Didissnap Skin Designer → ไฟล์ .zip → นำเข้าในแอป)
@@ -95,17 +99,98 @@ class SkinStore {
     return d;
   }
 
+  /// รหัสโฟลเดอร์ที่ยังไม่มีใครใช้ (รูปชื่อซ้ำกันต้องไม่ทับสกินเดิม)
+  static Future<String> _freeId(String name) async {
+    final base = _slug(name), r = (await root()).path;
+    var id = base;
+    for (var i = 2; Directory('$r/$id').existsSync(); i++) {
+      id = '$base-$i';
+    }
+    return id;
+  }
+
   static String _slug(String s) {
     final t = s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
     return t.isEmpty ? 'skin${DateTime.now().millisecondsSinceEpoch % 100000}' : (t.length > 24 ? t.substring(0, 24) : t);
   }
 
-  /// นำเข้าไฟล์ .zip → คืนชื่อสกิน (ชื่อซ้ำ = เขียนทับของเดิม)
-  static Future<String> importZip(String path, AppSettings s) async {
-    final (id, name) = await _extract(await File(path).readAsBytes());
+  /// นำเข้าไฟล์อะไรก็ได้: สกินของแอป (.zip มี skin.json) · ธีม Torque Pro (แปลงให้) · รูปภาพ / zip รูปภาพ
+  ///  คืน (id, ชื่อ) ถ้าลงให้แล้ว · เป็นรูป = คืนรายการรูปให้ผู้ใช้เลือก แล้วเรียก [fromPicture]
+  static Future<({String id, String name, bool torque, List<(String, Uint8List)> pics})> importAny(String path, AppSettings s) async {
+    final p = await _probe(await File(path).readAsBytes(), path.split(RegExp(r'[/\\]')).last);
+    switch (p.kind) {
+      case SkinFile.pictures:
+        return (id: '', name: '', torque: false, pics: p.pics);
+      case SkinFile.own:
+        final (id, name) = await _extract(p.zip!);
+        _cache.remove(id);
+        s.addSkin(id, name);
+        return (id: id, name: name, torque: false, pics: const <(String, Uint8List)>[]);
+      case SkinFile.torque:
+        final name = '${p.json!['name']}';
+        // นำเข้าซ้ำ = ทับของเดิม · แต่ห้ามทับสกินอื่นที่ชื่อบังเอิญเหมือนกัน (เช่น หน้าเกจที่มากับแอป)
+        final id = s.skinEditable(_slug(name)) ? _slug(name) : await _freeId(name);
+        await _write(id, p.json!, p.files);
+        _clearPicks(s, id);
+        s.addSkin(id, name, edit: true);
+        AppLog.i('นำเข้าธีม Torque "$name"');
+        return (id: id, name: name, torque: true, pics: const <(String, Uint8List)>[]);
+    }
+  }
+
+  // แยกเป็นฟังก์ชันของตัวเอง: closure ที่ส่งเข้า Isolate ต้องไม่พก AppSettings ไปด้วย
+  static Future<SkinProbe> _probe(Uint8List b, String name) => Isolate.run(() => probeSkin(b, name));
+
+  static Future<void> _write(String id, Map<String, dynamic> json, Map<String, Uint8List> files) async {
+    final dir = Directory('${(await root()).path}/$id');
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
+    dir.createSync(recursive: true);
+    files.forEach((k, v) => File('${dir.path}/$k').writeAsBytesSync(v));
+    File('${dir.path}/skin.json').writeAsStringSync(jsonEncode(json));
     _cache.remove(id);
-    s.addSkin(id, name);
-    return name;
+  }
+
+  /// ลืมค่าที่เคยกดค้างเปลี่ยนไว้ (ลำดับช่องเปลี่ยนไปแล้ว)
+  static void _clearPicks(AppSettings s, String id) {
+    for (var i = 0; i < 40; i++) {
+      if (s.pageSlot('skin:$id', i).isNotEmpty) s.setPageSlot('skin:$id', i, '');
+    }
+  }
+
+  /// รูปภาพ → สกินเปล่าที่มีรูปเป็นพื้นหลัง (วางเกจเองในหน้าจัดวาง) · คืน id
+  static Future<String> fromPicture(String name, Uint8List bytes, AppSettings s) async {
+    final ext = pictureExt(bytes);
+    if (ext == null) throw 'ไฟล์นี้ไม่ใช่รูปภาพ';
+    int w, h;
+    try {
+      // อ่านผ่านตัวถอดรูปจริง (รูปถ่ายที่หมุนด้วย EXIF ได้สัดส่วนถูก)
+      final c = await ui.instantiateImageCodec(bytes, targetWidth: 640);
+      final f = await c.getNextFrame();
+      w = f.image.width;
+      h = f.image.height;
+      f.image.dispose();
+      c.dispose();
+    } catch (_) {
+      throw 'เปิดรูปนี้ไม่ได้';
+    }
+    final n = name.trim().isEmpty ? 'รูปของฉัน' : name.trim();
+    final id = await _freeId(n);
+    final j = buildSkin(name: n, w: 1280, h: (1280 * h / math.max(1, w)).clamp(300, 2600).roundToDouble(), bg: 'bg.$ext', edit: const []);
+    if (ext != 'gif') j['bgW'] = 1920;
+    await _write(id, j, {'bg.$ext': bytes});
+    s.addSkin(id, n, edit: true);
+    AppLog.i('สร้างสกินจากรูป "$n" ${w}x$h');
+    return id;
+  }
+
+  /// บันทึกจากหน้าจัดวาง
+  static Future<void> saveEdit(String id, Map<String, dynamic> json, AppSettings s) async {
+    final f = File('${(await root()).path}/$id/skin.json'), t = File('${f.path}.tmp');
+    await t.writeAsString(jsonEncode(json), flush: true);
+    await t.rename(f.path);
+    _cache.remove(id);
+    _clearPicks(s, id);
+    s.addSkin(id, '${json['name']}', edit: true);
   }
 
   // ---------- หน้าเกจที่มากับแอป (Didi Launcher) ----------
@@ -159,11 +244,7 @@ class SkinStore {
         break;
       }
     }
-    // ธีมของแอปอื่น (Torque Pro): บอกให้ชัดว่าคนละแบบ ไม่ใช่ไฟล์เสีย
-    if (sj == null && a.files.any((f) => f.name.endsWith('dial_background.png') || f.name.endsWith('.dash'))) {
-      throw 'ไฟล์นี้เป็นธีมของแอป Torque Pro — คนละแบบกับสกินของแอปนี้ ต้องแปลงก่อน';
-    }
-    if (sj == null) throw 'ไม่มี skin.json ในไฟล์ — ใช้ไฟล์ที่ Export จากเว็บ Skin Designer';
+    if (sj == null) throw 'ไม่มี skin.json ในไฟล์';
     final prefix = sj.name.substring(0, sj.name.length - 'skin.json'.length);
     final Map<String, dynamic> j;
     try {

@@ -65,10 +65,7 @@ void main() {
       ],
     };
     await t.runAsync(() async {
-      // ธีม Torque: บอกว่าคนละแบบ
-      final tq = _zip(dir, 'tq.zip', {'properties.txt': 'x=1', 'dial_background.png': 'x'});
-      await expectLater(SkinStore.importZip(tq.path, s), throwsA(contains('Torque')));
-      expect(await SkinStore.importZip(_zip(dir, 'a.zip', {'skin.json': jsonEncode(skin)}).path, s), 'Slot Test');
+      expect((await SkinStore.importAny(_zip(dir, 'a.zip', {'skin.json': jsonEncode(skin)}).path, s)).name, 'Slot Test');
       await SkinStore.load('slot-test');
     });
     t.view.physicalSize = const Size(1280, 720);

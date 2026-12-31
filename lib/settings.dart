@@ -1488,7 +1488,12 @@ class AppSettings extends ChangeNotifier {
           if (e.contains('|')) (e.substring(0, e.indexOf('|')), e.substring(e.indexOf('|') + 1)),
       ];
 
-  void addSkin(String id, String name) {
+  /// สกินที่แก้การจัดวางในแอปได้ (มาจากรูป / ธีม Torque)
+  bool skinEditable(String id) => (_p.getStringList('skinsEdit') ?? const <String>[]).contains(id);
+
+  void addSkin(String id, String name, {bool edit = false}) {
+    final ed = List<String>.from(_p.getStringList('skinsEdit') ?? const <String>[])..remove(id);
+    _p.setStringList('skinsEdit', [...ed, if (edit) id]);
     final l = List<String>.from(_p.getStringList('skins') ?? const <String>[]);
     final i = l.indexWhere((e) => e.startsWith('$id|'));
     if (i >= 0) {
@@ -1516,6 +1521,7 @@ class AppSettings extends ChangeNotifier {
 
   void removeSkin(String id) {
     final l = List<String>.from(_p.getStringList('skins') ?? const <String>[])..removeWhere((e) => e.startsWith('$id|'));
+    _p.setStringList('skinsEdit', List<String>.from(_p.getStringList('skinsEdit') ?? const <String>[])..remove(id));
     _p.setStringList('skins', l);
     skinRev++;
     notifyListeners();
