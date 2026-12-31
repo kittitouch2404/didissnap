@@ -10,6 +10,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../data/app_log.dart';
+import '../data/dash20.dart' show kDashFixed;
 import '../data/hub.dart';
 import '../data/services.dart';
 import '../data/skin.dart';
@@ -21,10 +22,10 @@ import 'live.dart';
 import 'pixel_page.dart' show PixelLink;
 
 /// ช่องที่ผู้ใช้เลือกค่าเอง → ตัวแปรใหม่ในตัววาด (u0, u1, …) · คืน (ช่อง → ตัวแปร, นิยามตัวแปร, ค่าที่ต้องส่งเพิ่ม)
-({Map<String, String> slots, Map<String, List<Object>> vars, Map<String, GMetric> src}) dash20Slots(Map<String, dynamic> preset, AppSettings s, String page) {
+({Map<String, String> slots, Map<String, String> fix, Map<String, List<Object>> vars, Map<String, GMetric> src}) dash20Slots(Map<String, dynamic> preset, AppSettings s, String page) {
   final slots = {for (final e in preset.entries) e.key: '${e.value}'};
-  final vars = <String, List<Object>>{}, src = <String, GMetric>{};
-  for (var i = 0; i < 16; i++) {
+  final vars = <String, List<Object>>{}, src = <String, GMetric>{}, fix = <String, String>{};
+  for (var i = 0; i < 20 + kDashFixed.length; i++) {
     final id = s.pageSlot(page, i);
     if (!id.startsWith('m:')) continue;
     for (final m in kGMetrics) {
@@ -32,10 +33,10 @@ import 'pixel_page.dart' show PixelLink;
       final (l, u, lo, hi) = gInfo(m, s);
       vars['u$i'] = [l.toUpperCase(), u, lo, hi <= lo ? lo + 1 : hi, gDec(m, s), l];
       src['u$i'] = m;
-      slots['$i'] = 'u$i';
+      i >= 20 ? fix[kDashFixed[i - 20]] = 'u$i' : slots['$i'] = 'u$i';
     }
   }
-  return (slots: slots, vars: vars, src: src);
+  return (slots: slots, fix: fix, vars: vars, src: src);
 }
 
 class Dash20View extends StatefulWidget {
@@ -119,7 +120,7 @@ class _Dash20ViewState extends State<Dash20View> {
   void _push(Frame f) {
     if (!_ready) return;
     final c = dash20Slots((widget.data.json['face20'] as Map?)?.cast<String, dynamic>() ?? const {}, s, _page);
-    final j = jsonEncode({'face': _face, 'slots': c.slots, 'vars': c.vars, 'red': s.redline});
+    final j = jsonEncode({'face': _face, 'slots': c.slots, 'fix': c.fix, 'vars': c.vars, 'red': s.redline});
     if (j != _sig) {
       _sig = j;
       _src = c.src;
@@ -141,12 +142,18 @@ class _Dash20ViewState extends State<Dash20View> {
   Future<void> _pick(Offset p, Size z) async {
     final k = math.min(z.width / 1280, z.height / 600);
     final q = Offset((p.dx - (z.width - 1280 * k) / 2) / k, (p.dy - (z.height - 600 * k) / 2) / k);
-    for (final (i, r) in _hits) {
-      if (!r.contains(q)) continue;
-      final v = await pickDashValue(context, widget.hub, s.pageSlot(_page, i), reset: true, lap: false);
-      if (v != null) s.setPageSlot(_page, i, v);
+    // กรอบซ้อนกัน = เอาอันเล็กสุด (ตรงกับที่กดมากกว่า)
+    final l = [for (final e in _hits) if (e.$2.contains(q)) e]..sort((a, b) => (a.$2.width * a.$2.height).compareTo(b.$2.width * b.$2.height));
+    if (l.isEmpty) {
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(duration: Duration(seconds: 2), content: Text('ตรงนี้เปลี่ยนค่าไม่ได้ — กดค้างที่ตัวเลขช่องอื่น (รอบเครื่อง / เข็มที่มีสเกลพิมพ์ไว้ เปลี่ยนไม่ได้)')));
       return;
     }
+    final i = l.first.$1;
+    unawaited(HapticFeedback.mediumImpact());
+    final v = await pickDashValue(context, widget.hub, s.pageSlot(_page, i), reset: true, lap: false);
+    if (v != null) s.setPageSlot(_page, i, v);
   }
 
   Widget _note(String t, {bool retry = false}) => Center(

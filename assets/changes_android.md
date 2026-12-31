@@ -1,4 +1,5 @@
 ## 1.0.80
+- Didi Launcher: หน้าปัดชุด Didi 20 แบบ กดค้างเปลี่ยนค่าได้เกือบทุกจุดแล้ว รวมเกียร์ ความเร็ว เวลารอบ (ยกเว้นรอบเครื่อง และเข็มที่มีสเกลพิมพ์ไว้)
 - Didi Launcher: แก้หน้าปัดชุด Didi 20 แบบเลื่อนไปทางซ้ายจนล้นจอ (หน้าที่เพิ่มไว้แล้วหายเอง ไม่ต้องนำเข้าใหม่)
 - Didi Launcher: หน้าปัดชุด Didi 20 แบบ แยกเป็นหน้าเกจทีละแบบได้ · นำเข้าจากไฟล์ .json หรือ Didi Monitor (.apk / .zip รุ่น 1.12+) ที่ ตั้งค่า → หน้าปัด → นำเข้าสกิน · กดค้างที่ช่องเพื่อเปลี่ยนเป็นค่าไหนก็ได้ของแอป
 - ใหม่: นำเข้าสกินจากที่อื่นได้โดยไม่ต้องมีไฟล์ skin.json (ตั้งค่า → หน้าปัด → สกินหน้าปัด) · ใช้รูปหน้าปัดอะไรก็ได้ (png / jpg / webp / gif หรือ zip รูป) แล้ววางตัวเลข แถบ วงโค้ง เข็ม บนรูปเองในแอป · ธีม Torque Pro แปลงให้อัตโนมัติ
@@ -162,6 +163,7 @@
 - Didi Launcher: มีหน้าเปิดตอนเปิดเครื่องแล้ว (โลโก้สุ่ม / คลิปเปิด / โลโก้ของฉัน ตามที่ตั้งใน "หน้าเปิด") แล้วค่อยเข้าหน้าหลัก · กดปุ่ม Home ทีหลังไม่เล่นซ้ำ
 - Didi Launcher: เอาหน้าปัด เกจกลมมีเข็ม · Sweep · Yellow box · Bar graph ออก
 ### EN
+- Didi Launcher: hold almost any value on the Didi 20 faces to change it, including gear, speed and lap times (except RPM and needles with a printed scale)
 - Didi Launcher: fixed the Didi 20 faces being pushed off the left of the screen (pages you already added fix themselves)
 - Didi Launcher: the Didi 20 gauge faces as separate gauge pages · import the .json presets or Didi Monitor (.apk / .zip 1.12+) in Settings → Dashboard → Import skin · hold a slot to show any app value
 - New: import skins from elsewhere without a skin.json (Settings → Dashboard → skins) · use any dashboard picture (png / jpg / webp / gif or a zip of pictures) and place numbers, bars, arcs and needles on it in the app · Torque Pro themes are converted automatically

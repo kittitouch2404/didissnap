@@ -40,19 +40,46 @@ List<DashFace>? dashPresets(Uint8List b) {
 }
 
 /// ตัวขับ: วาดหน้าเดียวเต็มจอ รับค่าจากแอป · บอกตำแหน่งช่องกลับไปให้กดค้างเปลี่ยนค่าได้
-const _driver = r'''<script>(function(){
+const _driver = r'''<script>/*d20drv*/(function(){
 var D=window.Dash20,cv=document.getElementById('c'),post=function(o){try{window.DIDI.post(JSON.stringify(o))}catch(e){}};
 var cfg={face:1,slots:{},red:7000},tgt={},cur={},hist=[],on=true,live=false,last=0,lt=0,sig='',own=[];
 function fit(){var k=Math.min(innerWidth/1280,innerHeight/600),s=Math.max(640,Math.min(1920,Math.round(1280*k*(window.devicePixelRatio||1)/32)*32));
 cv.style.width=Math.round(1280*k)+'px';cv.style.height=Math.round(600*k)+'px';if(cv.width!==s){cv.width=s;cv.height=Math.round(s*600/1280)}}
+/* ค่าที่ตัววาดเขียนตายตัวในหน้า (เกียร์ ความเร็ว เวลารอบ ฯลฯ) → ให้กดค้างเปลี่ยนได้ด้วย
+   ครอบตัวช่วยวาด: เปลี่ยนเฉพาะตัวเลข + ชื่อ + หน่วยของค่านั้น · เข็ม / แถบที่พิมพ์สเกลไว้แล้วไม่แตะ (เลขจะไม่ตรงสเกล) */
+var FK=['gear','speed','lap','time','best','last','delta','trip','fuel','map'],LAB={gear:['GEAR'],speed:['SPEED'],lap:['LAP'],time:['CURRENT LAP','LAP TIME'],best:['BEST LAP','BEST'],last:['LAST LAP','LAST'],delta:['DELTA'],trip:['TRIP'],fuel:['FUEL'],map:['MAP']},
+raw={},fixH=[],mode={},hasLab={},pc=document.createElement('canvas');pc.width=1280;pc.height=600;
+var real=function(k){return k.charAt(0)==='~'?k.slice(1):k},mk=function(k){return String.fromCharCode(0xE000+FK.indexOf(k))},clean=function(s){return s.replace(/[\uE000-\uE00F]/g,'')};
+var nrm=function(s){return s.replace(/\s+/g,' ').trim()};
+function probe(){fixH=[];mode={};hasLab={};var o=raw[cfg.face];if(!o)return;var fn={},box={},cur=null,slotK={},base=1;
+var add=function(k,c,x0,y0,x1,y1){var m=c.getTransform?c.getTransform():null;if(!m)return;[[x0,y0],[x1,y0],[x0,y1],[x1,y1]].forEach(function(p){var X=m.a*p[0]+m.c*p[1]+m.e,Y=m.b*p[0]+m.d*p[1]+m.f,b=box[k]||(box[k]=[1e9,1e9,-1e9,-1e9]);b[0]=Math.min(b[0],X);b[1]=Math.min(b[1],Y);b[2]=Math.max(b[2],X);b[3]=Math.max(b[3],Y)})};
+D[cfg.face]=function(u){var w=Object.create(u);['n','v','label','unit','frac','range'].forEach(function(f){w[f]=function(k){var q=real(k),sl=q!==k,r=u[f](q);if(f!=='n')cur=null;if(sl||FK.indexOf(q)<0)return r;(fn[q]=fn[q]||{})[f]=1;if(f==='v'){cur=q;return mk(q)+r}return r}});
+w.slot=function(i,k,x,y,ww,h){cur=null;return '~'+u.slot(i,k,x,y,ww,h)};
+w.poly=function(p,c){if(cur&&!(mode[cur]==='t'))p.forEach(function(a){add(cur,u.c,a[0],a[1],a[0],a[1])});u.poly(p,c)};
+w.text=function(s,x,y,z,c,al,mw,f,wt){s=String(s);var t=clean(s);u.text(t,x,y,z,c,al,mw,f,wt);var tw=Math.min(u.c.measureText(t).width,mw||1280),l=al==='left'?x:al==='right'?x-tw:x-tw/2;
+FK.forEach(function(k){if(s.indexOf(mk(k))>=0){if(mode[k]!=='t'){mode[k]='t';delete box[k]}if(t.indexOf('\u2022')>=0){var a=s.split('\u2022'),i=a[0].indexOf(mk(k))>=0?0:1;add(k,u.c,l+tw*(i?.5:0),y-z/2,l+tw*(i?1:.5),y+z/2)}else add(k,u.c,l,y-z/2,l+tw,y+z/2)}if(LAB[k].some(function(q){return nrm(t).indexOf(q)===0&&!/PRESS|RATE|TEMP/.test(t)}))hasLab[k]=1});if(s===t)cur=null};
+o(w)};
+try{D.draw(pc,cfg.face,D.demo(8.25),{slots:cfg.slots,redline:99999,hist:[],demo:false})}catch(e){}
+D[cfg.face]=o;
+FK.forEach(function(k,i){var f=fn[k],b=box[k];if(!f||!b||!f.v||f.range&&!f.label&&f.n)return;
+if(f.n&&k!=='delta'&&k!=='fuel')return;if(f.frac&&(f.n||!f.label))return;
+var x=(b[0]+b[2])/2,y=(b[1]+b[3])/2,W=Math.max(120,b[2]-b[0]+24),H=Math.max(84,b[3]-b[1]+28);fixH.push([20+i,x-W/2,y-H/2,W,H])})}
+function wrap(){var F=cfg.face,o=raw[F]||(raw[F]=D[F]);if(!o)return;D[F]=o;probe();var fx={};fixH.forEach(function(h){var k=FK[h[0]-20],v=(cfg.fix||{})[k];if(v&&D.vars[v])fx[k]=v});if(!Object.keys(fx).length)return;
+D[F]=function(u){var w=Object.create(u);['n','v','label','unit','frac','range'].forEach(function(f){w[f]=function(k){var q=real(k);if(f==='n'&&k==='delta'&&fx.delta)return null;if(q!==k||!fx[q]||f==='n')return u[f](q);var r=u[f](fx[q]);return f==='v'&&mode[q]==='t'?mk(q)+r:r}});
+w.slot=function(i,k,x,y,ww,h){var r=u.slot(i,k,x,y,ww,h);return fx[r]?'~'+r:r};
+w.text=function(s,x,y,z,c,al,mw,f,wt){if(fx.gear&&(F===12||F>13&&F<17)&&nrm(clean(String(s)))==='GEAR'){u.c.font='700 '+z+'px '+(f||'D20')+',sans-serif';return u.text(u.label(fx.gear),x,y,z,c,al,u.c.measureText('GEAR').width*1.35,f,wt)}s=String(s).split('\u2022').map(function(p){for(var k in fx){var nl=u.label(fx[k]),nu=u.unit(fx[k]),t=nrm(clean(p)),ou=D.vars[k][1];
+if(p.indexOf(mk(k))>=0){var i=p.indexOf(mk(k)),pre=nrm(clean(p.slice(0,i))),val=u.v(fx[k]),rest=nrm(p.slice(i+1+val.length));if(LAB[k].indexOf(pre)>=0)return ' '+nl+'  '+val+(nu?' '+nu:'')+' ';if(rest)return pre+(hasLab[k]?'':nl+' ')+val+(nu?' '+nu:'');return clean(p)}
+if(LAB[k].indexOf(t)>=0)return nl+(k==='speed'||!nu?'':'  '+nu);
+if(ou&&LAB[k].some(function(q){return t===q+' '+ou}))return nl+(nu?'  '+nu:'');
+if(k==='speed'&&t===ou)return hasLab[k]?nu:nl+(nu?'  '+nu:'')}return p}).join('\u2022');u.text(clean(s),x,y,z,c,al,mw,f,wt)};o(w)}}
 var soft={rpm:1,speed:1,map:1,boost:1,tps:1,maf:1};
 function tick(n){if(!on)return;requestAnimationFrame(tick);if(n-last<32)return;last=n;
 for(var k in tgt){var b=tgt[k],a=cur[k];cur[k]=soft[k]&&a!=null&&b!=null?a+(b-a)*.4:b}
 var t=n/1000;if(live&&t-lt>.095){lt=t;var h={t:t};for(var q in cur)h[q]=cur[q];hist.push(h);while(hist.length>325||hist.length&&hist[0].t<t-30.15)hist.shift()}
 try{var r=D.draw(cv,cfg.face,cur,{slots:cfg.slots,redline:cfg.red,hist:hist,alert:null,demo:false})||[],z=JSON.stringify(r.map(function(e){return [e.i,Math.round(e.x),Math.round(e.y),Math.round(e.w),Math.round(e.h)]}));
-if(z!==sig){sig=z;post({t:'hits',h:r.map(function(e){return [e.i,e.x,e.y,e.w,e.h]})})}}catch(e){if(sig!=='x'){sig='x';post({t:'err',m:String(e)})}}}
+if(z!==sig){sig=z;post({t:'hits',h:r.map(function(e){return [e.i,e.x,e.y,e.w,e.h]}).concat(fixH)})}}catch(e){if(sig!=='x'){sig='x';post({t:'err',m:String(e)})}}}
 window.PXA={on:function(v){if(!v)on=false},again:function(){if(!on){on=true;requestAnimationFrame(tick)}sig='';post({t:'ready'})}};
-window.D20={set:function(c){own.forEach(function(k){delete D.vars[k];delete cur[k];delete tgt[k]});own=Object.keys(c.vars||{});own.forEach(function(k){D.vars[k]=c.vars[k]});cfg=c;sig='';hist=[]},
+window.D20={set:function(c){own.forEach(function(k){delete D.vars[k];delete cur[k];delete tgt[k]});own=Object.keys(c.vars||{});own.forEach(function(k){D.vars[k]=c.vars[k]});if(raw[cfg.face])D[cfg.face]=raw[cfg.face];cfg=c;sig='';hist=[];try{wrap()}catch(e){fixH=[];if(raw[cfg.face])D[cfg.face]=raw[cfg.face];post({t:'err',m:'wrap '+e})}},
 live:function(v,s){live=v;tgt=D.from(s);if(!v)cur={}}};
 addEventListener('resize',fit);fit();tgt=D.from({});
 var go=function(){requestAnimationFrame(tick);post({t:'ready'})};
@@ -101,12 +128,17 @@ String? dashEngine(Uint8List html) {
 const _fixMark = '/*d20fix1*/';
 
 /// ตัววาดจากหน้าพรีวิว (.html) เปิด "หน้าเลือกหน้าปัด" ของมันเองต่อท้าย → ไปเบียดหน้าปัดจนเลื่อนออกนอกจอ
-///  ตัดคำสั่งเปิดทิ้ง + ให้มีแต่หน้าปัดบนจอ · ใช้ซ้ำกับไฟล์ที่แอปรุ่น 1.2.4 เก็บไว้แล้วได้ (ไม่ต้องนำเข้าใหม่)
+///  ตัดคำสั่งเปิดทิ้ง + ให้มีแต่หน้าปัดบนจอ + ใส่ตัวขับรุ่นล่าสุด · ใช้ซ้ำกับไฟล์ที่แอปรุ่นก่อนเก็บไว้ได้ (ไม่ต้องนำเข้าใหม่)
 String dashFix(String html) {
-  if (html.contains(_fixMark)) return html;
-  return html
-      .replaceFirst('</style></head>', '$_fixMark body>*:not(#c){display:none!important}#c{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%)}</style></head>')
-      .replaceAll(RegExp(r'window\.Dash20\.install\(\{[\s\S]*?\}\);?\s*(?=</script>)'), '');
+  var h = html;
+  if (!h.contains(_fixMark)) {
+    h = h
+        .replaceFirst('</style></head>', '$_fixMark body>*:not(#c){display:none!important}#c{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%)}</style></head>')
+        .replaceAll(RegExp(r'window\.Dash20\.install\(\{[\s\S]*?\}\);?\s*(?=</script>)'), '');
+  }
+  // ตัวขับ = สคริปต์สุดท้ายของหน้า
+  final i = h.lastIndexOf('<script>');
+  return i > 0 && !h.endsWith('$_driver</body></html>') ? '${h.substring(0, i)}$_driver</body></html>' : h;
 }
 
 /// ชื่อหน้าปัดในตัววาด (ดัชนี = เลขแบบ · ช่อง 0 ว่าง)
@@ -125,6 +157,9 @@ List<String> dashEngineNames(String head) {
     return const [];
   }
 }
+
+/// ค่าที่เขียนตายตัวในหน้าปัด (ช่องที่ 20 + ดัชนี) — ลำดับเดียวกับ FK ในตัวขับ
+const kDashFixed = ['gear', 'speed', 'lap', 'time', 'best', 'last', 'delta', 'trip', 'fuel', 'map'];
 
 int _find(Uint8List d, String s, [int from = 0]) {
   final k = ascii.encode(s), n = d.length - k.length, a = k[0];

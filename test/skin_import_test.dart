@@ -156,6 +156,8 @@ void main() {
     final pv = dashEngine(Uint8List.fromList(utf8.encode('<script>$core\nwindow.Dash20.install({native:false,blocked:()=>false,read:()=>({mode:"DEMO",values:{}})});\n</script>')))!;
     expect(pv, allOf(contains(core), isNot(contains('Dash20.install(')), contains('body>*:not(#c){display:none!important}'), contains('window.D20=')));
     expect(dashFix(pv), pv);
+    // ไฟล์ที่แอปรุ่นก่อนเก็บไว้ (ตัวขับเก่า) → ได้ตัวขับใหม่ ส่วนตัววาดเหมือนเดิม
+    expect(dashFix('${pv.substring(0, pv.lastIndexOf('<script>'))}<script>(function(){เก่า})();</script></body></html>'), pv);
     expect('</script>'.allMatches(pv).length, 3); // ตัดเฉพาะคำสั่งนั้น
   });
 
@@ -188,6 +190,10 @@ void main() {
     s.setPageSlot('skin:d20-02', 1, 'm:CVT TEMP');
     final c = dash20Slots({'0': 'water', '1': 'op'}, s, 'skin:d20-02');
     expect(c.slots, {'0': 'water', '1': 'u1'});
+    expect(c.fix, isEmpty);
+    s.setPageSlot('skin:d20-02', 21, 'm:LOAD'); // ค่าที่ตัววาดเขียนตายตัว (ความเร็ว)
+    final c2 = dash20Slots({'0': 'water'}, s, 'skin:d20-02');
+    expect((c2.fix, c2.slots['21'], c2.src['u21']!.name), ({'speed': 'u21'}, null, 'LOAD'));
     expect((c.vars['u1']![0], c.src['u1']!.name), ('CVT TEMP', 'CVT TEMP'));
     t.view.physicalSize = const Size(1024, 600);
     t.view.devicePixelRatio = 1;
