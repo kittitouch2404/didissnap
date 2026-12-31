@@ -166,10 +166,23 @@ class SkinStore {
   // ---------- หน้าปัดชุด Didi (ตัววาดอยู่ในไฟล์ของผู้ใช้) ----------
   static Future<File> _engineFile() async => File('${(await getApplicationDocumentsDirectory()).path}/dash20.html');
 
+  static bool _engineOk = false;
+  static void forgetEngine() => _engineOk = false;
+
   /// ไฟล์ตัววาด · null = ยังไม่มีในเครื่องนี้
   static Future<File?> dashEngineFile() async {
     final f = await _engineFile();
-    return f.existsSync() ? f : null;
+    if (!f.existsSync()) return null;
+    if (!_engineOk) {
+      final h = await f.readAsString(), n = dashFix(h);
+      if (n != h) {
+        final t = File('${f.path}.tmp');
+        await t.writeAsString(n, flush: true);
+        await t.rename(f.path);
+      }
+      _engineOk = true;
+    }
+    return f;
   }
 
   /// ชื่อหน้าปัดที่ตัววาดในเครื่องมี (ดัชนี = เลขแบบ)

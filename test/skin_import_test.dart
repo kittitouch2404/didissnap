@@ -152,6 +152,11 @@ void main() {
     expect(dashEngine(Uint8List.fromList(utf8.encode('<style>@font-face{font-family:Kanit;src:a}@font-face{font-family:D20R;src:b}</style><script>$core</script>'))),
         allOf(contains('font-family:D20R'), isNot(contains('Kanit'))));
     expect(probeSkin(_zip({'a.json': preset(1), 'm.apk': apk}), 'x').faces.single.name, 'Face 1');
+    // หน้าพรีวิว (.html) เปิดหน้าเลือกหน้าปัดของตัวเองต่อท้าย → ต้องตัดทิ้ง ไม่งั้นเบียดหน้าปัดออกนอกจอ
+    final pv = dashEngine(Uint8List.fromList(utf8.encode('<script>$core\nwindow.Dash20.install({native:false,blocked:()=>false,read:()=>({mode:"DEMO",values:{}})});\n</script>')))!;
+    expect(pv, allOf(contains(core), isNot(contains('Dash20.install(')), contains('body>*:not(#c){display:none!important}'), contains('window.D20=')));
+    expect(dashFix(pv), pv);
+    expect('</script>'.allMatches(pv).length, 3); // ตัดเฉพาะคำสั่งนั้น
   });
 
   testWidgets('หน้าปัดชุด Didi: ยังไม่มีตัววาด → ใช้ตัววาดที่นำเข้า → เลือกแบบ → เป็นหน้าเกจ', (t) async {
@@ -167,6 +172,11 @@ void main() {
       expect((await SkinStore.importAny(f.path, s)).names, isEmpty);
       final e = File('${dir.path}/m.html')..writeAsStringSync(apkHtml);
       expect((await SkinStore.importAny(e.path, s)).names, ['', 'Blue Apex', 'Yellow Arc']);
+      // ไฟล์ที่แอป 1.2.4 เก็บไว้ (ยังไม่แก้) → แก้ให้เองตอนเปิด ไม่ต้องนำเข้าใหม่
+      final old = File('${dir.path}/dash20.html');
+      old.writeAsStringSync(old.readAsStringSync().replaceAll(RegExp(r'/\*d20fix1\*/.*?(?=</style>)'), ''));
+      SkinStore.forgetEngine();
+      expect((await SkinStore.dashEngineFile())!.readAsStringSync(), contains('#c{position:fixed'));
       r = await SkinStore.importAny(f.path, s);
       expect(r.names.length, 3); // ครั้งต่อไปไม่ต้องเลือกไฟล์ตัววาดอีก
       expect(await SkinStore.addFace(r.faces.first, s), 'd20-02');

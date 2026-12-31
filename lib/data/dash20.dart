@@ -93,9 +93,20 @@ String? dashEngine(Uint8List html) {
       fonts.write('@font-face{font-family:${m[1]};font-weight:${m[2]};src:url(data:font/ttf;base64,${ascii.decode(Uint8List.sublistView(html, b, e), allowInvalid: true)}) format("truetype")}');
     }
   }
-  return '<!--dash20 ${jsonEncode(names)}-->\n<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+  return dashFix('<!--dash20 ${jsonEncode(names)}-->\n<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
       '<style>$fonts html,body{margin:0;height:100%;background:#060910;overflow:hidden}body{display:flex;align-items:center;justify-content:center}</style></head>'
-      '<body><canvas id="c" width="1280" height="600"></canvas>$_poly<script>$code</script>$_driver</body></html>';
+      '<body><canvas id="c" width="1280" height="600"></canvas>$_poly<script>$code</script>$_driver</body></html>');
+}
+
+const _fixMark = '/*d20fix1*/';
+
+/// ตัววาดจากหน้าพรีวิว (.html) เปิด "หน้าเลือกหน้าปัด" ของมันเองต่อท้าย → ไปเบียดหน้าปัดจนเลื่อนออกนอกจอ
+///  ตัดคำสั่งเปิดทิ้ง + ให้มีแต่หน้าปัดบนจอ · ใช้ซ้ำกับไฟล์ที่แอปรุ่น 1.2.4 เก็บไว้แล้วได้ (ไม่ต้องนำเข้าใหม่)
+String dashFix(String html) {
+  if (html.contains(_fixMark)) return html;
+  return html
+      .replaceFirst('</style></head>', '$_fixMark body>*:not(#c){display:none!important}#c{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%)}</style></head>')
+      .replaceAll(RegExp(r'window\.Dash20\.install\(\{[\s\S]*?\}\);?\s*(?=</script>)'), '');
 }
 
 /// ชื่อหน้าปัดในตัววาด (ดัชนี = เลขแบบ · ช่อง 0 ว่าง)
