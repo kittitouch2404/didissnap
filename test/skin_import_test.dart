@@ -172,13 +172,13 @@ void main() {
     // ลากชิ้นสุดท้ายไปมุม แล้วขยาย
     final last = find.byKey(const ValueKey('el6'));
     final p0 = t.getTopLeft(last);
-    await t.drag(last, const Offset(-120, -60));
+    await t.drag(last, const Offset(170, 90));
     await run(2);
-    expect(t.getTopLeft(last).dx, lessThan(p0.dx - 60));
+    expect(t.getTopLeft(last).dx, greaterThan(p0.dx + 90));
     final w0 = t.getSize(last).width;
-    await t.drag(find.byKey(const ValueKey('resize')), const Offset(60, 40));
+    await t.drag(find.byKey(const ValueKey('resize')), const Offset(-60, -40));
     await run(2);
-    expect(t.getSize(last).width, greaterThan(w0 + 20));
+    expect(t.getSize(last).width, lessThan(w0 - 20));
     await t.tap(find.byIcon(Icons.undo)); // ย้อน = ขนาดเดิม
     await run(2);
     expect(t.getSize(last).width, closeTo(w0, 1));
