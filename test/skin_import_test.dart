@@ -11,10 +11,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as im;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:didissnap/data/dash20.dart';
 import 'package:didissnap/data/hub.dart';
 import 'package:didissnap/data/skin.dart';
 import 'package:didissnap/data/skin_build.dart';
 import 'package:didissnap/settings.dart';
+import 'package:didissnap/ui/dash20_page.dart';
 import 'package:didissnap/ui/skin_edit.dart';
 import 'package:didissnap/ui/skin_page.dart';
 
@@ -124,6 +126,90 @@ void main() {
     Map one(String k) => (buildSkin(name: 'x', w: 1280, h: 720, edit: [{'k': k, 'x': 0, 'y': 0, 'w': 200, 'h': 200, 'm': 'map', 'lo': 0, 'hi': 255}])['slots'] as List).single as Map;
     expect(one('needle')['max'], 255); // เข็มทับรูป = เป๊ะตามเลขในรูป
     expect(one('dial')['max'], 300); // วาดขีดเอง = ขยายให้ลงขีด
+  });
+
+  const core = "window.Dash20={};D.names=['','Blue Apex','Yellow Arc'];D.draw=function(){};";
+  const apkHtml = '<html><script>x(["RaceGrid", "400", "AAA"], ["D20", "700", "QUJD"], ["D20I", "700", "REVG"])</script><style>a{font:1em D20}</style><script>$core</script><script>จบ</script></html>';
+  Uint8List preset(int n, [Map<String, Object> slots = const {}]) =>
+      Uint8List.fromList(utf8.encode(jsonEncode({'format': 'DidiMonitor.GaugePresets', 'pages': [{'id': n, 'name': 'Face $n', 'rendererId': n, 'slotOverrides': slots}]})));
+
+  test('หน้าปัดชุด Didi: .json · ตัววาดใน .apk / .html · รวมกัน', () {
+    final j = probeSkin(_zip({'b.json': preset(21), 'a.json': preset(2, {'0': 'water', '1': 'x;bad()', 'z': 'op'}), 'handheld.jpg': _png(9, 9)}), 'j.zip');
+    expect((j.kind, j.engine), (SkinFile.dash, null)); // มีรูปติดมาด้วยก็ยังเป็นหน้าปัด
+    expect(j.faces.map((f) => f.no), [2, 21]);
+    expect(j.faces.first.slots, {'0': 'water'}); // ชื่อค่าแปลก ๆ ตัดทิ้ง
+    expect(j.faces.first.id, 'd20-02');
+    expect(probeSkin(preset(3), 'a.json').faces.single.no, 3);
+    expect(() => probeSkin(Uint8List.fromList(utf8.encode('{"a":1}')), 'a.json'), throwsA(contains('.json')));
+    final apk = _zip({'classes.dex': [1], 'assets/didi_monitor.html': utf8.encode(apkHtml)});
+    for (final z in [apk, _zip({'Start.html': utf8.encode('<html>'), 'm.apk': apk, 'p.png': _png(9, 9)}), Uint8List.fromList(utf8.encode(apkHtml))]) {
+      final p = probeSkin(z, 'x');
+      expect(p.kind, SkinFile.dash);
+      expect(p.faces.map((f) => f.title), ['01 Blue Apex', '02 Yellow Arc']);
+      expect(dashEngineNames(p.engine!), ['', 'Blue Apex', 'Yellow Arc']);
+      expect(p.engine, allOf(contains(core), contains('font-family:D20;'), contains('font-family:D20I;'), contains('REVG'), isNot(contains('RaceGrid')), isNot(contains('จบ'))));
+    }
+    expect(dashEngine(Uint8List.fromList(utf8.encode('<style>@font-face{font-family:Kanit;src:a}@font-face{font-family:D20R;src:b}</style><script>$core</script>'))),
+        allOf(contains('font-family:D20R'), isNot(contains('Kanit'))));
+    expect(probeSkin(_zip({'a.json': preset(1), 'm.apk': apk}), 'x').faces.single.name, 'Face 1');
+  });
+
+  testWidgets('หน้าปัดชุด Didi: ยังไม่มีตัววาด → ใช้ตัววาดที่นำเข้า → เลือกแบบ → เป็นหน้าเกจ', (t) async {
+    final dir = Directory.systemTemp.createTempSync('skd');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (c) async => dir.path);
+    SharedPreferences.setMockInitialValues({});
+    final s = await AppSettings.load();
+    final hub = DataHub(s);
+    late SkinImport r;
+    await t.runAsync(() async {
+      final f = File('${dir.path}/a.zip')..writeAsBytesSync(_zip({'a.json': preset(2, {'0': 'water', '1': 'op'}), 'b.json': preset(9)}));
+      expect((await SkinStore.importAny(f.path, s)).names, isEmpty);
+      final e = File('${dir.path}/m.html')..writeAsStringSync(apkHtml);
+      expect((await SkinStore.importAny(e.path, s)).names, ['', 'Blue Apex', 'Yellow Arc']);
+      r = await SkinStore.importAny(f.path, s);
+      expect(r.names.length, 3); // ครั้งต่อไปไม่ต้องเลือกไฟล์ตัววาดอีก
+      expect(await SkinStore.addFace(r.faces.first, s), 'd20-02');
+      expect((await SkinStore.load('d20-02')).json['kind'], 'dash20');
+    });
+    expect(s.allPages.last.$1, 'skin:d20-02');
+    expect(s.skinEditable('d20-02'), isFalse);
+    // ช่องที่กดค้างเลือกค่าเอง
+    s.setPageSlot('skin:d20-02', 1, 'm:CVT TEMP');
+    final c = dash20Slots({'0': 'water', '1': 'op'}, s, 'skin:d20-02');
+    expect(c.slots, {'0': 'water', '1': 'u1'});
+    expect((c.vars['u1']![0], c.src['u1']!.name), ('CVT TEMP', 'CVT TEMP'));
+    t.view.physicalSize = const Size(1024, 600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: SkinPage(id: 'd20-02', hub: hub))));
+    for (var i = 0; i < 6; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(Dash20View), findsOneWidget);
+    expect(t.takeException(), isNull);
+    // หน้าเลือกแบบ
+    List<DashFace>? got;
+    await t.pumpWidget(MaterialApp(
+        key: UniqueKey(),
+        home: Builder(
+            builder: (c) => TextButton(
+                onPressed: () async => got = await Navigator.of(c).push(MaterialPageRoute(builder: (_) => DashFacePicker(faces: [for (var i = 1; i <= 20; i++) DashFace(i, 'Face $i')], have: const {'d20-02'}, note: 'x'))),
+                child: const Text('go')))));
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    expect(find.text('02 Face 2 · มีแล้ว'), findsOneWidget);
+    await t.tap(find.text('05 Face 5'));
+    await t.tap(find.text('03 Face 3'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('ใช้ 2 แบบ'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(got!.map((f) => f.no), [3, 5]);
+    await t.pumpWidget(const SizedBox());
+    hub.dispose();
+    await t.pump(const Duration(seconds: 30));
   });
 
   testWidgets('นำเข้ารูป → วางเกจ → ลาก → เปลี่ยนค่า → บันทึก → ใช้เป็นหน้าเกจ', (t) async {

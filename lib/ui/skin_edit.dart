@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' hide Text;
 
+import '../data/dash20.dart';
 import '../data/hub.dart';
 import '../data/native.dart';
 import '../data/services.dart';
@@ -25,6 +26,7 @@ Future<String?> importSkinFlow(BuildContext context, DataHub hub, {bool gallery 
   if (path == null) return null;
   try {
     final r = await SkinStore.importAny(path, s);
+    if (r.faces.isNotEmpty) return await _faces(nav, s, r);
     if (r.pics.isEmpty) {
       return r.torque ? 'แปลงธีม Torque "${r.name}" แล้ว — ปัดไปหน้าสุดท้ายเพื่อดู · แก้การจัดวางได้จากปุ่มดินสอ' : 'นำเข้า "${r.name}" แล้ว — ปัดไปหน้าสุดท้ายเพื่อดู';
     }
@@ -44,6 +46,85 @@ Future<String?> importSkinFlow(BuildContext context, DataHub hub, {bool gallery 
   } catch (e) {
     return e is String ? e : 'นำเข้าไม่ได้: $e';
   }
+}
+
+/// หน้าปัดชุด Didi: ยังไม่มีตัววาด = ขอไฟล์ Didi Monitor ก่อน → เลือกแบบ → เพิ่มเป็นหน้าเกจ
+Future<String?> _faces(NavigatorState nav, AppSettings s, SkinImport r) async {
+  var names = r.names;
+  if (names.isEmpty) {
+    if (!nav.mounted) return null;
+    final ok = await showDialog<bool>(
+      context: nav.context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('ต้องใช้ตัววาดหน้าปัดด้วย'),
+        content: const Text('ไฟล์ .json นี้บอกแค่ว่าใช้แบบไหน ช่องไหนเป็นค่าอะไร\nเลือกไฟล์ Didi Monitor รุ่น 1.12 ขึ้นไป (.apk หรือ .zip) อีก 1 ไฟล์ — ทำครั้งเดียว ครั้งหน้าไม่ต้องเลือกแล้ว'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ยกเลิก')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('เลือกไฟล์')),
+        ],
+      ),
+    );
+    if (ok != true) return null;
+    final p = await Native.pickFile();
+    if (p == null) return null;
+    names = (await SkinStore.importAny(p, s)).names;
+    if (names.isEmpty) return 'ไฟล์นี้ไม่มีตัววาดหน้าปัด — ใช้ Didi Monitor รุ่น 1.12 ขึ้นไป';
+  }
+  final can = [for (final f in r.faces) if (f.no < names.length) f], no = [for (final f in r.faces) if (f.no >= names.length) f];
+  final miss = no.isEmpty ? '' : 'แบบที่ ${no.map((f) => f.no).join(', ')} ยังใช้ไม่ได้ ต้องนำเข้า Didi Monitor รุ่นใหม่กว่านี้';
+  if (can.isEmpty) return miss;
+  var pick = can;
+  if (can.length > 1) {
+    if (!nav.mounted) return null;
+    final x = await nav.push<List<DashFace>>(MaterialPageRoute(builder: (_) => DashFacePicker(faces: can, have: {for (final e in s.skins) e.$1}, note: miss)));
+    if (x == null || x.isEmpty) return null;
+    pick = x;
+  }
+  for (final f in pick) {
+    await SkinStore.addFace(f, s);
+  }
+  return 'เพิ่มแล้ว ${pick.length} หน้า — ปัดไปหน้าท้าย ๆ เพื่อดู';
+}
+
+/// เลือกหน้าปัดชุด Didi ที่จะใช้
+class DashFacePicker extends StatefulWidget {
+  const DashFacePicker({super.key, required this.faces, required this.have, this.note = ''});
+  final List<DashFace> faces;
+  final Set<String> have;
+  final String note;
+  @override
+  State<DashFacePicker> createState() => _DashFacePickerState();
+}
+
+class _DashFacePickerState extends State<DashFacePicker> {
+  final _on = <int>{};
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text('เลือกหน้าปัด (${widget.faces.length})'), actions: [
+          TextButton(
+              onPressed: () => setState(() => _on.length == widget.faces.length ? _on.clear() : _on.addAll([for (final f in widget.faces) f.no])),
+              child: Text(_on.length == widget.faces.length ? 'ไม่เลือก' : 'เลือกทั้งหมด')),
+          Padding(
+            padding: const EdgeInsets.only(right: 12, left: 8),
+            child: FilledButton(
+                onPressed: _on.isEmpty ? null : () => Navigator.pop(context, [for (final f in widget.faces) if (_on.contains(f.no)) f]), child: Text('ใช้ ${_on.length} แบบ')),
+          ),
+        ]),
+        body: ListView(padding: const EdgeInsets.all(14), children: [
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final f in widget.faces)
+              FilterChip(
+                label: Text(widget.have.contains(f.id) ? '${f.title} · มีแล้ว' : f.title, style: const TextStyle(fontSize: 16)),
+                selected: _on.contains(f.no),
+                onSelected: (v) => setState(() => v ? _on.add(f.no) : _on.remove(f.no)),
+              ),
+          ]),
+          if (widget.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 16), child: Text(widget.note, style: const TextStyle(color: Color(0xFFFFB347)))),
+          const Padding(
+              padding: EdgeInsets.only(top: 16),
+              child: Text('แต่ละแบบกลายเป็นหน้าเกจ 1 หน้า ปัดไปมาได้ · กดค้างที่ช่องค่าเพื่อเปลี่ยนค่า · เลือกเฉพาะที่ใช้จริงจะปัดหาง่ายกว่า', style: TextStyle(color: Colors.white70, height: 1.4))),
+        ]),
+      );
 }
 
 /// zip มีหลายรูป → เลือกรูปที่จะทำเป็นหน้าเกจ

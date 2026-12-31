@@ -28,6 +28,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import io.flutter.plugin.common.BinaryMessenger;
 import io.flutter.plugin.common.MethodCall;
@@ -48,7 +49,9 @@ class PixelViews extends PlatformViewFactory implements MethodChannel.MethodCall
     private final MethodChannel ch;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, Page> pages = new HashMap<>();
-    private volatile String model = "", motion = "", pack = "";
+    private volatile String model = "", motion = "";
+    /** โหมด → ไฟล์ html ของผู้ใช้ (drive = หน้ารถ 3D · d20x<เลข> = หน้าปัด Didi ทีละแบบ) */
+    private final Map<String, String> packs = new ConcurrentHashMap<>();
 
     PixelViews(BinaryMessenger m) {
         super(StandardMessageCodec.INSTANCE);
@@ -96,10 +99,10 @@ class PixelViews extends PlatformViewFactory implements MethodChannel.MethodCall
     }
 
     @NonNull @Override public PlatformView create(Context context, int id, @Nullable Object args) {
-        // args = "view" | "edit" | "drive|<ไฟล์ html>"
+        // args = "view" | "edit" | "drive|<ไฟล์ html>" | "d20x<เลข>|<ไฟล์ html>"
         final String[] a = String.valueOf(args).split("\\|", 2);
         final String mode = a[0];
-        if (a.length > 1 && !a[1].equals(pack)) { drop(mode); pack = a[1]; }
+        if (a.length > 1 && !a[1].equals(packs.get(mode))) { drop(mode); packs.put(mode, a[1]); }
         // WebView กินแรม: หน้าอื่นที่พักไว้ทิ้งเลย · เปิดหน้าแต่งตัว = ปิดทุกหน้า
         for (String m : new ArrayList<>(pages.keySet())) {
             Page o = pages.get(m);
@@ -171,7 +174,7 @@ class PixelViews extends PlatformViewFactory implements MethodChannel.MethodCall
             web.setOverScrollMode(View.OVER_SCROLL_NEVER);
             web.addJavascriptInterface(new Bridge(this), "DIDI");
             web.setWebViewClient(new Client(this));
-            web.loadUrl("https://" + HOST + (mode.equals("drive") ? "/pack/index.html" : "/index.html?app=1" + (mode.equals("view") ? "&view=1" : "")));
+            web.loadUrl("https://" + HOST + (packs.containsKey(mode) ? "/pack/index.html" : "/index.html?app=1" + (mode.equals("view") ? "&view=1" : "")));
         }
 
         void send(final String s) {
@@ -233,7 +236,7 @@ class PixelViews extends PlatformViewFactory implements MethodChannel.MethodCall
             try {
                 InputStream in;
                 if (path.equals("own/model") || path.equals("own/motion") || path.equals("pack/index.html")) {
-                    File f = new File(path.equals("own/model") ? model : path.equals("own/motion") ? motion : pack);
+                    File f = new File(path.equals("own/model") ? model : path.equals("own/motion") ? motion : String.valueOf(packs.get(p.mode)));
                     if (!f.isFile()) return empty(404);
                     in = new FileInputStream(f);
                 } else {

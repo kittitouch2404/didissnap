@@ -10,7 +10,9 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../settings.dart';
+import '../platform_info.dart' show kLauncher;
 import 'app_log.dart';
+import 'dash20.dart';
 import 'skin_build.dart';
 
 /// ======================================================================
@@ -89,6 +91,18 @@ class SkinData {
   }
 }
 
+/// ผลการนำเข้า
+class SkinImport {
+  const SkinImport({this.id = '', this.name = '', this.torque = false, this.pics = const [], this.faces = const [], this.names = const []});
+  final String id, name;
+  final bool torque;
+  final List<(String, Uint8List)> pics;
+
+  /// หน้าปัดชุด Didi ในไฟล์ · [names] = แบบที่ตัววาดในเครื่องมี (ว่าง = ยังไม่มีตัววาด)
+  final List<DashFace> faces;
+  final List<String> names;
+}
+
 class SkinStore {
   static final Map<String, Future<SkinData>> _cache = {};
   static int _serial = 0;
@@ -114,18 +128,29 @@ class SkinStore {
     return t.isEmpty ? 'skin${DateTime.now().millisecondsSinceEpoch % 100000}' : (t.length > 24 ? t.substring(0, 24) : t);
   }
 
-  /// นำเข้าไฟล์อะไรก็ได้: สกินของแอป (.zip มี skin.json) · ธีม Torque Pro (แปลงให้) · รูปภาพ / zip รูปภาพ
-  ///  คืน (id, ชื่อ) ถ้าลงให้แล้ว · เป็นรูป = คืนรายการรูปให้ผู้ใช้เลือก แล้วเรียก [fromPicture]
-  static Future<({String id, String name, bool torque, List<(String, Uint8List)> pics})> importAny(String path, AppSettings s) async {
+  /// นำเข้าไฟล์อะไรก็ได้: สกินของแอป (.zip มี skin.json) · ธีม Torque Pro (แปลงให้) · รูปภาพ / zip รูปภาพ · หน้าปัดชุด Didi
+  ///  ลงให้เลย = มี id · เป็นรูป / หน้าปัดหลายแบบ = คืนรายการให้ผู้ใช้เลือก แล้วเรียก [fromPicture] / [addFace]
+  static Future<SkinImport> importAny(String path, AppSettings s) async {
     final p = await _probe(await File(path).readAsBytes(), path.split(RegExp(r'[/\\]')).last);
     switch (p.kind) {
       case SkinFile.pictures:
-        return (id: '', name: '', torque: false, pics: p.pics);
+        return SkinImport(pics: p.pics);
+      case SkinFile.dash:
+        if (!kLauncher) throw 'หน้าปัดชุดนี้ใช้ได้ในแอป Didi Launcher เท่านั้น';
+        if (p.engine != null) await _putEngine(p.engine!);
+        var names = await dashFaces();
+        // เคยนำเข้าหน้ารถ 3D รุ่นที่มีหน้าปัดชุดนี้ไว้แล้ว → ใช้ตัววาดจากไฟล์นั้น
+        if (names.isEmpty && s.drivePack.isNotEmpty && File(s.drivePack).existsSync()) {
+          final e = await _engineOf(s.drivePack);
+          if (e != null) await _putEngine(e);
+          names = await dashFaces();
+        }
+        return SkinImport(faces: p.faces, names: names);
       case SkinFile.own:
         final (id, name) = await _extract(p.zip!);
         _cache.remove(id);
         s.addSkin(id, name);
-        return (id: id, name: name, torque: false, pics: const <(String, Uint8List)>[]);
+        return SkinImport(id: id, name: name);
       case SkinFile.torque:
         final name = '${p.json!['name']}';
         // นำเข้าซ้ำ = ทับของเดิม · แต่ห้ามทับสกินอื่นที่ชื่อบังเอิญเหมือนกัน (เช่น หน้าเกจที่มากับแอป)
@@ -134,8 +159,42 @@ class SkinStore {
         _clearPicks(s, id);
         s.addSkin(id, name, edit: true);
         AppLog.i('นำเข้าธีม Torque "$name"');
-        return (id: id, name: name, torque: true, pics: const <(String, Uint8List)>[]);
+        return SkinImport(id: id, name: name, torque: true);
     }
+  }
+
+  // ---------- หน้าปัดชุด Didi (ตัววาดอยู่ในไฟล์ของผู้ใช้) ----------
+  static Future<File> _engineFile() async => File('${(await getApplicationDocumentsDirectory()).path}/dash20.html');
+
+  /// ไฟล์ตัววาด · null = ยังไม่มีในเครื่องนี้
+  static Future<File?> dashEngineFile() async {
+    final f = await _engineFile();
+    return f.existsSync() ? f : null;
+  }
+
+  /// ชื่อหน้าปัดที่ตัววาดในเครื่องมี (ดัชนี = เลขแบบ)
+  static Future<List<String>> dashFaces() async {
+    final f = await dashEngineFile();
+    if (f == null) return const [];
+    final h = await f.openRead(0, 4096).expand((b) => b).toList();
+    return dashEngineNames(utf8.decode(h, allowMalformed: true).split('\n').first);
+  }
+
+  static Future<void> _putEngine(String html) async {
+    // มีรุ่นที่แบบเยอะกว่าอยู่แล้ว = ไม่ถอยกลับ
+    if (dashEngineNames(html.split('\n').first).length < (await dashFaces()).length) return;
+    final f = await _engineFile(), t = File('${f.path}.tmp');
+    await t.writeAsString(html, flush: true);
+    await t.rename(f.path);
+  }
+
+  static Future<String?> _engineOf(String path) => Isolate.run(() => dashEngine(File(path).readAsBytesSync()));
+
+  /// เพิ่มหน้าปัด Didi 1 แบบเป็นหน้าเกจ
+  static Future<String> addFace(DashFace f, AppSettings s) async {
+    await _write(f.id, {'format': 'didissnap-skin', 'version': 1, 'name': f.title, 'kind': 'dash20', 'face': f.no, 'face20': f.slots}, const {});
+    s.addSkin(f.id, f.title);
+    return f.id;
   }
 
   // แยกเป็นฟังก์ชันของตัวเอง: closure ที่ส่งเข้า Isolate ต้องไม่พก AppSettings ไปด้วย

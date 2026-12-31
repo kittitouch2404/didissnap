@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../data/hub.dart';
 import '../data/skin.dart';
+import 'dash20_page.dart';
 import 'lap_dash.dart' show pickDashValue;
 import 'live.dart';
 import 'skin_slots.dart';
@@ -189,6 +190,7 @@ class _SkinPageState extends State<SkinPage> {
       return Center(child: Text('สกินเปิดไม่ได้: $_err', style: const TextStyle(color: Colors.white70)));
     }
     if (s == null) return const Center(child: CircularProgressIndicator());
+    if (s.json['kind'] == 'dash20') return Dash20View(key: ValueKey('d20${s.id}'), data: s, hub: widget.hub);
     _syncSlots(s);
     final bgFile = s.file(s.json['bg'] as String?);
     final bgColor = skinColor(s.json['bgColor'], Colors.black);

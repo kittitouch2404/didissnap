@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:image/image.dart' as im;
 
+import 'dash20.dart';
 import 'skin.dart' show kSkinMetrics;
 
 typedef SkinEl = Map<String, dynamic>;
@@ -154,10 +155,10 @@ Map<String, dynamic> buildSkin({required String name, required double w, require
 }
 
 // ====================================================================== แยกชนิดไฟล์
-enum SkinFile { own, torque, pictures }
+enum SkinFile { own, torque, pictures, dash }
 
 class SkinProbe {
-  SkinProbe(this.kind, {this.zip, this.json, this.files = const {}, this.pics = const []});
+  SkinProbe(this.kind, {this.zip, this.json, this.files = const {}, this.pics = const [], this.faces = const [], this.engine});
   final SkinFile kind;
 
   /// own: ไบต์ zip ที่มี skin.json
@@ -166,6 +167,10 @@ class SkinProbe {
   /// torque: skin.json ที่แปลงแล้ว + ไฟล์ที่ต้องเขียน
   final Map<String, dynamic>? json;
   final Map<String, Uint8List> files;
+
+  /// dash: หน้าปัดชุด Didi (จาก .json หรือทุกแบบในตัววาด) + ตัววาด (null = ไฟล์นี้ไม่มี)
+  final List<DashFace> faces;
+  final String? engine;
 
   /// pictures: (ชื่อ, ไบต์)
   final List<(String, Uint8List)> pics;
@@ -199,6 +204,13 @@ Uint8List? _bytes(ArchiveFile f) {
 
 /// ไฟล์ที่ผู้ใช้เลือก → เป็นสกินแบบไหน · โยนข้อความอธิบายถ้าใช้ไม่ได้
 SkinProbe probeSkin(Uint8List raw, String fileName) {
+  if (raw.isNotEmpty && raw[0] != 0x50 && (raw[0] == 0x7B || raw[0] == 0xEF || raw[0] == 0x3C || raw[0] == 0x0A || raw[0] == 0x0D || raw[0] == 0x20)) {
+    final f = dashPresets(raw);
+    if (f != null && f.isNotEmpty) return SkinProbe(SkinFile.dash, faces: f);
+    final e = dashEngine(raw);
+    if (e != null) return _dash(const [], e);
+    if (raw[0] == 0x7B) throw 'ไฟล์ .json นี้ไม่ใช่ของแอปนี้หรือ Didi Monitor';
+  }
   final ext = pictureExt(raw);
   if (ext != null) return SkinProbe(SkinFile.pictures, pics: [(_base(fileName), raw)]);
   if (raw.length > 4 && raw[0] == 0x52 && raw[1] == 0x61 && raw[2] == 0x72) throw 'ไฟล์ .rar เปิดไม่ได้ — แตกไฟล์แล้วบีบใหม่เป็น .zip หรือเลือกรูปข้างในโดยตรง';
@@ -226,6 +238,17 @@ SkinProbe probeSkin(Uint8List raw, String fileName) {
       if (r != null) return r;
     } catch (_) {}
   }
+  // Didi Monitor: รายการหน้าปัด .json และ / หรือตัววาดใน .apk / .html
+  final faces = <int, DashFace>{};
+  for (final f in fs) {
+    if (!low(f).endsWith('.json') || f.size > 4 << 20) continue;
+    final b = _bytes(f);
+    for (final x in b == null ? const <DashFace>[] : dashPresets(b) ?? const <DashFace>[]) {
+      faces[x.no] = x;
+    }
+  }
+  final eng = _engineIn(a);
+  if (faces.isNotEmpty || eng != null) return _dash([for (final k in faces.keys.toList()..sort()) faces[k]!], eng);
   if (fs.any((f) => low(f).endsWith('.apk'))) throw 'ไฟล์นี้เป็นแอป ไม่ใช่สกิน — ถ้าเป็น Didi Monitor ให้นำเข้าที่ โหมดเซอร์วิส → รถ 3D';
   final pics = <(String, Uint8List)>[];
   var all = 0;
@@ -243,6 +266,29 @@ SkinProbe probeSkin(Uint8List raw, String fileName) {
   }
   if (fs.any((f) => low(f).endsWith('.html') || low(f).endsWith('.htm'))) throw 'ในไฟล์มีแต่หน้าเว็บ (.html) ใส่ค่ารถเข้าไปไม่ได้ — แคปหน้าจอเป็นรูป แล้วนำเข้ารูปแทน';
   throw 'ในไฟล์นี้ไม่มีสกินหรือรูปภาพ';
+}
+
+SkinProbe _dash(List<DashFace> l, String? engine) {
+  if (l.isNotEmpty || engine == null) return SkinProbe(SkinFile.dash, faces: l, engine: engine);
+  final n = dashEngineNames(engine);
+  return SkinProbe(SkinFile.dash, faces: [for (var i = 1; i < n.length; i++) DashFace(i, n[i])], engine: engine);
+}
+
+/// ตัววาดหน้าปัด Didi ใน .html หรือ .apk ที่ซ้อนอยู่ (เลือกไฟล์เล็กก่อน เร็วกว่า)
+String? _engineIn(Archive a, [int depth = 0]) {
+  final l = [
+    for (final f in a.files)
+      if (f.isFile && f.size <= 200 << 20 && RegExp(depth == 0 ? r'\.(html?|apk)$' : r'\.html?$').hasMatch(f.name.toLowerCase())) f
+  ]..sort((x, y) => x.size.compareTo(y.size));
+  for (final f in l) {
+    final b = _bytes(f);
+    if (b == null) continue;
+    try {
+      final e = f.name.toLowerCase().endsWith('.apk') ? _engineIn(ZipDecoder().decodeBytes(b), depth + 1) : dashEngine(b);
+      if (e != null) return e;
+    } catch (_) {}
+  }
+  return null;
 }
 
 SkinProbe? _ownOrTorque(Uint8List raw, List<ArchiveFile> fs, Map<String, Uint8List?> dash, {String name = ''}) {
