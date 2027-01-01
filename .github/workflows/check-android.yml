@@ -1,29 +1,21 @@
-# ตรวจว่าแอปแอนดรอยด์ยังคอมไพล์ผ่าน เมื่อเปลี่ยนไลบรารี (pubspec) — ไม่ปล่อย release
 name: Check Android build
-
 on:
-  push:
-    branches: [cyd-wifi-link]
-    paths: ['pubspec.yaml', '.github/workflows/check-android.yml']
   workflow_dispatch:
-
 jobs:
-  build:
+  app:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
       - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - run: flutter create --org com.didissnap --platforms android --project-name didissnap .
+        with: {channel: stable, cache: true}
       - run: flutter pub get
-      - name: Disable release lint
-        run: |
-          f=android/app/build.gradle.kts; [ -f "$f" ] || f=android/app/build.gradle
-          printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n' >> "$f"
-      - run: flutter build apk --release --dart-define=BUILD=1
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings lib/ test/skin_import_test.dart test/boot_logo_test.dart
+      - if: always()
+        run: flutter test -j 1 -r expanded --dart-define=TEST_ANDROID=true --dart-define=LAUNCHER=true test/boot_logo_test.dart test/skin_import_test.dart
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - run: flutter create --org com.didissnap --platforms android --project-name didissnap .
+      - run: flutter pub add didi_avatar --path packages/didi_avatar
+      - shell: bash
+        run: "set -o pipefail; flutter build apk --debug --dart-define=LAUNCHER=true 2>&1 | tail -40"
+      - run: unzip -l build/app/outputs/flutter-apk/app-debug.apk | grep logo_didis
