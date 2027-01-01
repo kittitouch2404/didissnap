@@ -2819,4 +2819,8 @@ const Map<String, String> _en = {
   'ไม่พบตัววาดหน้าปัดในเครื่องนี้\nนำเข้าไฟล์ Didi Monitor (.apk / .zip) ใหม่ที่ ตั้งค่า → หน้าปัด → นำเข้าสกิน': 'Gauge artwork not found on this device\nImport the Didi Monitor file (.apk / .zip) again in Settings → Dashboard → Import skin',
   'ใช้ได้: สกินของแอป · ธีม Torque Pro (แปลงให้เอง) · รูปหน้าปัดจากที่ไหนก็ได้ (png / jpg / webp / gif) หรือ zip รูป — เลือกรูปแล้ววางเกจเองในแอป · หน้าปัดชุด Didi 20 แบบ (.json / Didi Monitor .apk)\nแก้การจัดวาง = ปุ่มดินสอในรายการหน้าด้านบน · ลบ = ปุ่มถังขยะ · ในหน้าเกจ กดค้างที่เกจเพื่อเปลี่ยนค่า': 'Works with: app skins · Torque Pro themes (converted for you) · any dashboard picture (png / jpg / webp / gif) or a zip of pictures — pick one and place gauges in the app · the Didi 20 faces (.json / Didi Monitor .apk)\nEdit the layout = pencil in the page list above · delete = trash · on the page, hold a gauge to change its value',
   'ตรงนี้เปลี่ยนค่าไม่ได้ — กดค้างที่ตัวเลขช่องอื่น (รอบเครื่อง / เข็มที่มีสเกลพิมพ์ไว้ เปลี่ยนไม่ได้)': "This spot can't be changed — hold another number (RPM and needles with a printed scale are fixed)",
+  'โลโก้ DIDIS (ไฟหน้า)': 'DIDIS logo (headlights)',
+  '~3 วินาที (แตะจอเพื่อข้าม)': '~3 seconds (tap to skip)',
+  'โลโก้ของฉันอย่างเดียว': 'My logo only',
+  'รูป / GIF / วิดีโอ ที่เลือกเอง แล้วเข้าหน้าหลัก': 'Your own picture / GIF / video, then the home page',
 };

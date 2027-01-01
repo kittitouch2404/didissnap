@@ -25,6 +25,7 @@ import '../data/freeze.dart';
 import '../data/dyno.dart';
 import '../data/elm_source.dart';
 import '../data/key_sound.dart';
+import 'boot_video.dart';
 import 'custom_logo.dart';
 import '../data/hub.dart';
 import '../data/native.dart';
@@ -897,6 +898,8 @@ class _DisplayTabState extends State<DisplayTab> {
           if (!kLivelog) ...[ // Didislivelog: ไม่มีโลโก้ / เสียง
           KeyedSubtree(key: _logoKey, child: const _Header('ตอนเปิดแอป')),
           for (final (v, t, sub) in const [
+            (3, 'โลโก้ DIDIS (ไฟหน้า)', '~3 วินาที (แตะจอเพื่อข้าม)'),
+            (4, 'โลโก้ของฉันอย่างเดียว', 'รูป / GIF / วิดีโอ ที่เลือกเอง แล้วเข้าหน้าหลัก'),
             (2, 'โลโก้สุ่ม OYT (แบบจอ ESP32-S3 4.3")', 'สุ่มสี 8 สี + ฟอนต์ 8/16/32-bit ทุกครั้ง ~6 วินาที (แตะจอเพื่อข้าม)'),
             (1, 'คลิปวิดีโอ', 'เล่นจนจบ → จอดำ → เข้าหน้าปัด (แตะจอเพื่อข้าม)'),
             (0, 'ไม่มี (เข้าหน้าปัดทันที)', ''),
@@ -908,9 +911,30 @@ class _DisplayTabState extends State<DisplayTab> {
               subtitle: sub.isEmpty ? null : Text(sub),
               value: v,
               groupValue: s.bootMode,
-              onChanged: (x) => s.bootMode = x ?? 2,
+              onChanged: (x) async {
+                // โลโก้ของฉัน: ยังไม่มีไฟล์ → ให้เลือกก่อน (ยกเลิก = ไม่เปลี่ยน)
+                if (x == 4) {
+                  if (s.myLogoPath.isEmpty && !await CustomLogoPage.pick(s)) return;
+                  s.myLogoOn = true;
+                }
+                s.bootMode = x ?? 2;
+              },
             ),
-          if (kDesktop || s.bootMode == 2) ...[
+          if (s.bootMode == 3 && !kDesktop)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (ctx) => BootVideoPage(settings: s, logo: true, next: () => const _PreviewDone()))),
+                  icon: const Icon(Icons.play_arrow),
+                  label: const Text('ดูตัวอย่าง'),
+                ),
+              ),
+            ),
+          if (kDesktop || s.bootMode == 2 || s.bootMode == 4) ...[
+            if (kDesktop || s.bootMode == 2)
             SwitchListTile(
               dense: true,
               title: Text(kDesktop ? 'โลโก้ของฉัน (เล่นต่อจากหน้าเปิด Didislivelog)' : 'โลโก้ของฉัน (เล่นต่อจากโลโก้สุ่ม)'),

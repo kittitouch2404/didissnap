@@ -311,6 +311,8 @@ class _DashAppState extends State<DashApp> {
             // โลโก้ของฉัน เล่นต่อจากโลโก้สุ่ม (ถ้าตั้งไว้)
             next: mine,
           ),
+        3 => BootVideoPage(settings: widget.settings, logo: true, next: first), // โลโก้ DIDIS (ไฟหน้า)
+        4 => mine(), // โลโก้ของฉันอย่างเดียว
         _ => first(),
       };
   }

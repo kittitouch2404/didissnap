@@ -291,7 +291,7 @@ class _HudMenuPageState extends State<HudMenuPage> {
           if (!kLivelog) (kDesktop ? 'โลโก้' : 'โลโก้ / เสียง',
               kDesktop
                   ? 'Didislivelog · ${tr('โลโก้ของฉัน')} ${tr(s.myLogoOn && s.myLogoPath.isNotEmpty ? 'เปิด' : 'ปิด')}'
-                  : '${switch (s.bootMode) { 2 => 'OYT สุ่ม', 1 => 'คลิป', _ => 'ไม่มีโลโก้' }} · ${KeySound.builtIn[s.keySound.clamp(0, KeySound.builtIn.length - 1)].$1}',
+                  : '${switch (s.bootMode) { 3 => 'DIDIS', 4 => 'โลโก้ของฉัน', 2 => 'OYT สุ่ม', 1 => 'คลิป', _ => 'ไม่มีโลโก้' }} · ${KeySound.builtIn[s.keySound.clamp(0, KeySound.builtIn.length - 1)].$1}',
               Icons.auto_awesome, () => _open(kDesktop ? 'โลโก้' : 'โลโก้ / เสียง', () => DisplayTab(settings: s, hub: hub, logoFirst: true))),
           ('อัปเดต / log', hub.updater.hasNew ? 'มีเวอร์ชันใหม่ ${verName(hub.updater.latest)}' : '$kVersion · ส่ง log ปัญหา',
               hub.updater.hasNew ? Icons.new_releases_outlined : Icons.system_update_alt, _toolsDialog),

@@ -1393,8 +1393,9 @@ class AppSettings extends ChangeNotifier {
   set showOnLock(bool v) => _setB('showOnLock', v);
 
   // ---------- คลิปตอนเปิดแอป ----------
-  /// ตอนเปิดแอป: 0 = เข้าหน้าปัดเลย, 1 = คลิปวิดีโอ, 2 = โลโก้สุ่มแบบจอ ESP32-S3 (ค่าเริ่มต้น)
-  int get bootMode => kLivelog ? 0 : _i('bootMode', 2); // Didislivelog: ไม่มีโลโก้ตอนเปิด
+  /// ตอนเปิดแอป: 0 = เข้าหน้าปัดเลย, 1 = คลิปวิดีโอ, 2 = โลโก้สุ่มแบบจอ ESP32-S3, 3 = โลโก้ DIDIS (ไฟหน้า), 4 = โลโก้ของฉันอย่างเดียว
+  /// ค่าเริ่ม: Didi Launcher = 3 (ถ้าเคยตั้งโลโก้ของฉันไว้ คงแบบเดิม = 2) · แอปอื่น = 2
+  int get bootMode => kLivelog ? 0 : _i('bootMode', kLauncher && !myLogoOn ? 3 : 2); // Didislivelog: ไม่มีโลโก้ตอนเปิด
   set bootMode(int v) => _setI('bootMode', v);
   /// เสียงตอนบิดกุญแจ: 0 ปิด, 1 8-bit, 2 Whoosh, 3 เครื่องยนต์, 4 ไฟล์ของฉัน
   int get keySound => kLivelog ? 0 : _i('keySound', 1); // Didislivelog: ไม่มีเสียงบิดกุญแจ
