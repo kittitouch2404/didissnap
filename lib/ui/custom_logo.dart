@@ -85,7 +85,9 @@ class _CustomLogoPageState extends State<CustomLogoPage> {
         setState(() => _show = true);
         await c.play();
         c.addListener(_onVideo);
-      }).catchError((_) => _end());
+      }).catchError((_) {
+        _end();
+      });
       _t = Timer(const Duration(seconds: 30), _end);         // กันค้าง
     } else {
       // รูป/GIF: ค่อย ๆ ขึ้น ค้างตามเวลาที่ตั้ง แล้วค่อย ๆ หาย
